@@ -1,0 +1,6 @@
+/* O conteúdo de cada segmento da janela de ajustar: o campo ou a explicação curta e a lista, num passo só. */
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
