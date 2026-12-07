@@ -36,11 +36,17 @@ export type SkeletonToolbarShape = {
 
 export type PageSkeletonProps = {
   /** "rows" é o nome antigo da tabela e vale o mesmo; "grid" é o antigo dos cartões. */
-  shape?: "table" | "rows" | "cards" | "grid" | "board" | "sections" | "inbox" | "canvas";
+  shape?: "table" | "rows" | "cards" | "grid" | "board" | "sections" | "inbox" | "canvas" | "editor" | "panels" | "detail";
   /** As colunas da tabela, em rem, da primeira (o nome, com legenda) à última antes das ações. */
   columns?: number[];
   /** O desenho do cartão na grade. */
-  card?: "record" | "profile" | "item";
+  card?: "record" | "profile" | "item" | "project";
+  /** O título da tela com a linha do endereço embaixo, acima da barra (portfólio, domínios). */
+  heading?: boolean;
+  /** Sem o recuo da prancha, para o corpo que encosta nas bordas (a conta, com a capa de ponta a ponta). */
+  bleed?: boolean;
+  /** As colunas do editor: o formulário estreito com a prévia larga (projeto) ou o contrário (formulário). */
+  editor?: "project" | "form";
   /** Quantos cartões, linhas ou colunas desenhar. */
   count?: number;
   /** A barra da tela; `false` nas telas que não têm barra (configurações, currículo, editores). */
@@ -57,12 +63,24 @@ const DEFAULT_TOOLBAR: SkeletonToolbarShape = { search: true, filter: true, view
    de tijolos iguais e também não mudar a cada visita. */
 const WIDTHS = ["72%", "48%", "60%", "38%", "66%", "54%"];
 
-export function PageSkeleton({ shape = "table", columns, card = "record", count, toolbar = DEFAULT_TOOLBAR, label = "Carregando", children }: PageSkeletonProps) {
+export function PageSkeleton({ shape = "table", columns, card = "record", count, toolbar = DEFAULT_TOOLBAR, heading = false, bleed = false, editor = "project", label = "Carregando", children }: PageSkeletonProps) {
+  /* O editor ocupa a prancha de ponta a ponta, sem recuo e sem barra, como o de verdade. */
+  if (shape === "editor") {
+    return (
+      <div className={styles.screen} data-bare="" data-bleed="">
+        <span role="status" aria-live="polite" className={styles.status}>
+          {label}
+        </span>
+        <SkeletonEditor layout={editor} />
+      </div>
+    );
+  }
   return (
-    <div className={styles.screen} data-bare={toolbar ? undefined : ""}>
+    <div className={styles.screen} data-bare={toolbar ? undefined : ""} data-heading={heading ? "" : undefined} data-bleed={bleed ? "" : undefined}>
       <span role="status" aria-live="polite" className={styles.status}>
         {label}
       </span>
+      {heading ? <SkeletonHeading /> : null}
       {toolbar ? <SkeletonToolbar {...toolbar} /> : null}
       <div className={styles.body}>
         {children ??
@@ -74,6 +92,13 @@ export function PageSkeleton({ shape = "table", columns, card = "record", count,
             <SkeletonInbox />
           ) : shape === "canvas" ? (
             <SkeletonCanvas />
+          ) : shape === "panels" ? (
+            <SkeletonPanels count={count} />
+          ) : shape === "detail" ? (
+            <div className={styles.detail}>
+              <SkeletonSections count={1} />
+              <SkeletonSections count={count ?? 2} />
+            </div>
           ) : shape === "cards" || shape === "grid" ? (
             <SkeletonCards card={card} count={count} />
           ) : (
@@ -84,6 +109,19 @@ export function PageSkeleton({ shape = "table", columns, card = "record", count,
               </div>
             </>
           ))}
+      </div>
+    </div>
+  );
+}
+
+/** O título da tela e, embaixo, o endereço com o botão de copiar, como em portfólio e domínios. */
+export function SkeletonHeading() {
+  return (
+    <div className={styles.heading}>
+      <Skeleton width="9rem" height="1.5rem" />
+      <div className={styles.line}>
+        <Skeleton width="16rem" height="0.75rem" />
+        <Skeleton shape="rect" width="1.25rem" height="1.25rem" />
       </div>
     </div>
   );
@@ -149,13 +187,50 @@ export function SkeletonTable({ columns = [13, 11, 8, 8, 9, 8], rows = 14, actio
 }
 
 /** A grade de cartões, no desenho de cada tipo de lista. */
-export function SkeletonCards({ card = "record", count }: { card?: "record" | "profile" | "item"; count?: number }) {
-  const total = count ?? (card === "profile" ? 18 : 9);
+export function SkeletonCards({ card = "record", count }: { card?: "record" | "profile" | "item" | "project"; count?: number }) {
+  const total = count ?? (card === "profile" ? 18 : card === "project" ? 6 : 9);
   return (
     <div className={styles.grid} data-card={card}>
       {Array.from({ length: total }, (_, index) =>
-        card === "profile" ? <ProfileBones key={index} /> : card === "item" ? <ItemBones key={index} index={index} /> : <RecordBones key={index} index={index} />,
+        card === "profile" ? (
+          <ProfileBones key={index} />
+        ) : card === "item" ? (
+          <ItemBones key={index} index={index} />
+        ) : card === "project" ? (
+          <ProjectBones key={index} index={index} />
+        ) : (
+          <RecordBones key={index} index={index} />
+        ),
       )}
+    </div>
+  );
+}
+
+/* O cartão de projeto: o cliente com a logo, a data e a situação no alto, a capa, o nome, a descrição em duas
+   linhas e o pé com o prazo. */
+function ProjectBones({ index }: { index: number }) {
+  return (
+    <div className={styles.card} data-card="project">
+      <div className={styles.line}>
+        <Skeleton shape="rect" width="1.75rem" height="1.75rem" />
+        <div className={styles.stack} data-grow="">
+          <Skeleton width="48%" height="0.75rem" />
+          <Skeleton width="30%" height="0.5625rem" />
+        </div>
+        <Skeleton shape="rect" className={styles.pill} width="3rem" />
+        <Skeleton shape="rect" width="1.25rem" height="1.25rem" />
+      </div>
+      <Skeleton shape="rect" className={styles.cover} />
+      <div className={styles.stack}>
+        <Skeleton width={WIDTHS[index % WIDTHS.length]} height="1rem" />
+        <Skeleton width="100%" height="0.6875rem" />
+        <Skeleton width="62%" height="0.6875rem" />
+      </div>
+      <div className={styles.line}>
+        <Skeleton shape="rect" width="1.5rem" height="1.5rem" />
+        <span className={styles.spacer} />
+        <Skeleton shape="rect" className={styles.pill} width="5rem" />
+      </div>
     </div>
   );
 }
@@ -343,6 +418,92 @@ export function SkeletonCanvas() {
           </div>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Os painéis de indicadores (resultados do NPS): três caixas lado a lado, com o título, o selo e o gráfico, e a
+    caixa larga do histórico embaixo. */
+export function SkeletonPanels({ count = 3 }: { count?: number }) {
+  return (
+    <div className={styles.panels}>
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className={styles.panel}>
+          <div className={styles.line}>
+            <Skeleton width="6rem" height="0.875rem" />
+            <span className={styles.spacer} />
+            <Skeleton width="4rem" height="0.625rem" />
+          </div>
+          <Skeleton shape="circle" className={styles.gauge} />
+          <div className={styles.line}>
+            <Skeleton width="28%" height="0.75rem" />
+            <span className={styles.spacer} />
+            <Skeleton width="28%" height="0.75rem" />
+            <span className={styles.spacer} />
+            <Skeleton width="28%" height="0.75rem" />
+          </div>
+        </div>
+      ))}
+      <div className={styles.panel} data-wide="">
+        <div className={styles.line}>
+          <Skeleton width="8rem" height="0.875rem" />
+          <span className={styles.spacer} />
+          <Skeleton shape="rect" className={styles.pill} width="5.5rem" />
+        </div>
+        <div className={styles.bars}>
+          {["46%", "62%", "54%", "78%", "70%", "88%", "66%", "92%"].map((height, index) => (
+            <Skeleton key={index} shape="rect" height={height} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** O editor de página inteira (projeto, formulário): a linha com a volta e o nome, o formulário em partes
+    numeradas de um lado e a prévia no fundo agrupado do outro. */
+export function SkeletonEditor({ layout = "project" }: { layout?: "project" | "form" }) {
+  return (
+    <div className={styles.editor} data-layout={layout}>
+      <div className={styles.editorHead}>
+        <Skeleton shape="rect" width="1.25rem" height="1.25rem" />
+        <Skeleton width="8rem" height="0.875rem" />
+      </div>
+      <div className={styles.editorForm}>
+        {[3, 2, 2].map((fields, part) => (
+          <div key={part} className={styles.part}>
+            <div className={styles.line}>
+              <Skeleton shape="rect" width="1.5rem" height="1.5rem" />
+              <div className={styles.stack} data-grow="">
+                <Skeleton width="40%" height="0.875rem" />
+                <Skeleton width="64%" height="0.625rem" />
+              </div>
+            </div>
+            {Array.from({ length: fields }, (_, field) => (
+              <div key={field} className={styles.stack}>
+                <Skeleton width="5rem" height="0.625rem" />
+                <Skeleton shape="rect" height={field === fields - 1 && part === 0 ? "4.5rem" : "2.25rem"} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className={styles.editorPreview}>
+        <Skeleton width="7rem" height="0.625rem" />
+        <div className={styles.previewCard}>
+          <Skeleton shape="rect" className={styles.cover} data-tall="" />
+          <Skeleton width="56%" height="1.125rem" />
+          <Skeleton width="80%" height="0.6875rem" />
+          <div className={styles.fields}>
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className={styles.stack}>
+                <Skeleton width="60%" height="0.5625rem" />
+                <Skeleton width="80%" height="1rem" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

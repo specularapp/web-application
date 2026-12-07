@@ -1,0 +1,152 @@
+/* Os esqueletos das telas de configurações, nas medidas das de verdade. */
+
+.account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-5);
+}
+
+/* A tela vem sem recuo (`bleed`), então a moldura do perfil vai de ponta a ponta, como a da conta, e as partes de
+   baixo recuperam o recuo da prancha. */
+.profile {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-end: var(--space-4);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.part {
+  padding-inline: var(--space-4);
+}
+
+@media (min-width: 48rem) {
+  .part {
+    padding-inline: var(--space-6);
+  }
+}
+
+.cover.cover {
+  width: 100%;
+  height: 9rem;
+  border-radius: 0;
+}
+
+@media (min-width: 48rem) {
+  .cover.cover {
+    height: 12rem;
+  }
+}
+
+.identity {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-end;
+  margin-block-start: -2.75rem;
+  padding-inline: var(--space-4);
+}
+
+.photo.photo {
+  flex-shrink: 0;
+  width: 5.5rem;
+  height: 5.5rem;
+  outline: 0.25rem solid var(--color-bg);
+}
+
+.names {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.names[data-grow] {
+  flex: 1;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+}
+
+.pill.pill {
+  height: 1.5rem;
+  border-radius: var(--radius-full);
+}
+
+.part {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.box {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.box[data-list] {
+  gap: 0;
+  align-self: start;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.box[data-list] > .row {
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-4);
+}
+
+.box[data-list] > .row + .row {
+  border-block-start: 0.0625rem solid color-mix(in oklab, var(--color-border) 50%, transparent);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-4);
+}
+
+/* A foto, o nome e as tecnologias no mesmo recuo das partes, maior a partir de 48rem. */
+@media (min-width: 48rem) {
+  .identity,
+  .pills {
+    padding-inline: var(--space-6);
+  }
+}

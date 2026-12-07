@@ -792,6 +792,22 @@ tabela de verdade (cobranças, despesas, a receber, a pagar, movimentações, tr
 e-mails e fluxos), o quadro (contratos, funil de vendas, tarefas, tratativas) ou os cartões (clientes e
 fornecedores em perfil, catálogo, automações e pesquisas em item, projetos em registro).
 
+Revisto em 2026-12-07 (a pedido: "ajuste todos os skeletons de todas as páginas" e "todas as páginas que têm tabela
+têm que ter grid, sempre padronize isso"): **nenhuma rota cai no esqueleto genérico se a forma dela for outra**. Tela
+com tabela mostra a tabela com a grade e as colunas da de verdade; cartões, quadro, editor e painéis, a mesma coisa.
+Formas novas no `PageSkeleton`: o cartão `project` (o cliente no alto, a capa, o nome, a descrição e o prazo), usado
+em projetos; `editor`, a página inteira sem recuo com a linha da volta, o formulário em partes e a prévia no fundo
+agrupado (`editor="project"` com o formulário de 27rem, `editor="form"` com o construtor maior), em novo e editar
+projeto e no editor de formulário; `panels`, as três caixas de indicador com o histórico largo embaixo, nos resultados
+do NPS; `detail`, a coluna do formulário ao lado do histórico, no detalhe da aprovação; `heading`, o título com o
+endereço antes da barra (portfólio, domínios, respostas do formulário); e `bleed`, sem o recuo da prancha. As telas
+de configurações que não são só tabela têm corpo próprio em `features/settings/components/settings-skeletons.tsx`
+(`AccountSkeleton` com a capa de ponta a ponta, `PlanSkeleton` com a assinatura e as faturas, `NotificationsSkeleton`
+com a caixa da lista). Ganharam `loading.tsx` aprovações (e o detalhe), formulários (lista, editor e respostas),
+feedbacks, pedidos, notas fiscais, NPS, resultados do NPS, novo e editar projeto, o editor de automação, o convite e,
+em configurações, conta, membros, domínios, notificações, plano, integrações e canais; API e webhooks passaram a dar
+as colunas de verdade. Ao criar uma tela ou trocar a forma de uma, o `loading.tsx` dela muda junto.
+
 ### O que a consulta faz e o que a memória faz
 
 Filtrar, ordenar e cortar é **condição de SQL** em clientes, catálogo, projetos, orçamentos e contratos: a

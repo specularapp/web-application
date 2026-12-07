@@ -391,3 +391,169 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ---------- O título com o endereço ---------- */
+
+/* Com o título, a tela ganha uma linha antes da barra. */
+.screen[data-heading] {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.screen[data-heading][data-bare] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* ---------- O cartão de projeto ---------- */
+
+.card[data-card="project"] {
+  gap: var(--space-3);
+}
+
+.cover.cover {
+  width: 100%;
+  height: 9.5rem;
+  border-radius: var(--radius-lg);
+}
+
+.cover[data-tall] {
+  height: 14rem;
+}
+
+/* ---------- Os painéis ---------- */
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: stretch;
+  padding: var(--space-4);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.panel[data-wide] {
+  grid-column: 1 / -1;
+}
+
+.gauge.gauge {
+  justify-self: center;
+  width: 9rem;
+  height: 9rem;
+}
+
+.bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: end;
+  height: 10rem;
+}
+
+/* ---------- O editor de página inteira ---------- */
+
+/* Sem recuo: o editor encosta nas bordas da prancha, como o de verdade. */
+.screen[data-bleed] {
+  padding: 0;
+}
+
+.editor {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (min-width: 64rem) {
+  .editor[data-layout="project"] {
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+  }
+
+  .editor[data-layout="form"] {
+    grid-template-columns: minmax(0, 1.15fr) minmax(21rem, 0.85fr);
+  }
+}
+
+.editorHead {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 var(--space-4);
+  border-block-end: 0.0625rem solid var(--color-border);
+}
+
+.editorForm {
+  display: grid;
+  align-content: start;
+  gap: var(--space-6);
+  min-height: 0;
+  padding: var(--space-5);
+  overflow: hidden;
+}
+
+.part {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.editorPreview {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .editorPreview {
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+    min-height: 0;
+    padding: var(--space-5);
+    overflow: hidden;
+    background-color: var(--color-bg-grouped);
+    border-inline-start: 0.0625rem solid var(--color-border);
+  }
+}
+
+.previewCard {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+/* ---------- O detalhe com a coluna ao lado ---------- */
+
+/* A coluna do formulário à esquerda e o histórico à direita (o detalhe da aprovação); uma só abaixo de 64rem. */
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-content: start;
+}
+
+@media (min-width: 64rem) {
+  .detail {
+    grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.detail .sections {
+  max-width: none;
+}
