@@ -1,0 +1,433 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { channelLabels, type ChannelKind, type MetaEvent, type InboundMessage, type WhatsAppTemplate } from "@/features/channels/meta";
+import { contactProfileOf, sendTemplateThroughChannel, sendThroughChannel, teamOfChannel, whatsappTemplatesOf } from "@/features/channels/service";
+import { listTeamMembers } from "@/features/organizations/service";
+import { dbMessage } from "@/lib/db/message";
+import type { Database, Json } from "@/types/database";
+import { fillTemplate } from "./inbox";
+import type { SendInboxMessageInput, SendInboxTemplateInput, StartInboxConversationInput, UpdateInboxConversationInput } from "./schemas";
+import type { DeliveryStatus, InboxConversation, InboxMessage, MessageAuthor, MessageKind, MessageTemplate, TeamMember } from "./types";
+
+/**
+ * A caixa de entrada dos canais da Meta (2026-12-07): as conversas e as mensagens no banco, o que o webhook trouxe e o
+ * que a equipe manda. A regra de quem escreve o quê é da RLS (`inbox/20261207150259_create_inbox_tables.sql`): a
+ * pessoa grava a mensagem dela nascendo "enviando" e o servidor, com a chave secreta, fala com a Meta e anota a volta.
+ * A web (actions) e o aplicativo (`api/v1/conversas`) passam pelas mesmas funções daqui.
+ */
+export type InboxClient = SupabaseClient<Database>;
+
+type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+
+const CONVERSATION_COLUMNS =
+  "id, channel, contact_external_id, contact_name, contact_phone, contact_username, status, assignee_id, unread, pinned, starred, waiting_since, window_expires_at, last_message_at, created_at";
+const MESSAGE_COLUMNS = "id, conversation_id, external_id, author, author_name, kind, body, status, error, attachment, template, reply_to_id, created_at";
+
+type ConversationRow = Pick<
+  Database["public"]["Tables"]["inbox_conversations"]["Row"],
+  | "id"
+  | "channel"
+  | "contact_external_id"
+  | "contact_name"
+  | "contact_phone"
+  | "contact_username"
+  | "status"
+  | "assignee_id"
+  | "unread"
+  | "pinned"
+  | "starred"
+  | "waiting_since"
+  | "window_expires_at"
+  | "last_message_at"
+  | "created_at"
+>;
+type MessageRow = Pick<
+  Database["public"]["Tables"]["inbox_messages"]["Row"],
+  "id" | "conversation_id" | "external_id" | "author" | "author_name" | "kind" | "body" | "status" | "error" | "attachment" | "template" | "reply_to_id" | "created_at"
+>;
+
+const MESSAGE_KINDS: MessageKind[] = ["text", "image", "audio", "document", "template", "note"];
+const DELIVERY: DeliveryStatus[] = ["sending", "sent", "delivered", "read", "failed"];
+
+const object = (value: Json | null): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+
+function toMessage(row: MessageRow, byId: Map<string, MessageRow>): InboxMessage {
+  const author: MessageAuthor = row.author === "contact" || row.author === "system" ? row.author : "agent";
+  const kind = MESSAGE_KINDS.includes(row.kind as MessageKind) ? (row.kind as MessageKind) : "text";
+  const attachment = object(row.attachment);
+  const template = object(row.template);
+  const quoted = row.reply_to_id ? byId.get(row.reply_to_id) : undefined;
+  return {
+    id: row.id,
+    author,
+    ...(row.author_name ? { authorName: row.author_name } : {}),
+    kind,
+    text: row.body,
+    at: row.created_at,
+    ...(row.status && DELIVERY.includes(row.status as DeliveryStatus) ? { status: row.status as DeliveryStatus } : {}),
+    ...(row.attachment ? { attachment: { name: String(attachment.name ?? "Anexo"), size: Number(attachment.size) || 0 } } : {}),
+    ...(quoted ? { replyTo: { id: quoted.id, text: quoted.body, author: quoted.author === "contact" ? "contact" : "agent", kind: MESSAGE_KINDS.includes(quoted.kind as MessageKind) ? (quoted.kind as MessageKind) : "text" } } : {}),
+    ...(row.template
+      ? {
+          template: {
+            header: typeof template.header === "string" ? template.header : undefined,
+            footer: typeof template.footer === "string" ? template.footer : undefined,
+            buttons: Array.isArray(template.buttons) ? template.buttons.filter((button): button is string => typeof button === "string") : undefined,
+          },
+        }
+      : {}),
+  };
+}
+
+function toConversation(row: ConversationRow, messages: InboxMessage[]): InboxConversation {
+  const status = row.status === "aguardando" || row.status === "resolvida" ? row.status : "aberta";
+  return {
+    id: row.id,
+    contact: {
+      id: `${row.id}:contato`,
+      name: row.contact_name || (row.contact_username ? `@${row.contact_username}` : row.contact_phone ? `+${row.contact_phone}` : `Contato do ${channelLabels[row.channel]}`),
+      ...(row.contact_phone ? { phone: row.contact_phone } : {}),
+      ...(row.contact_username ? { username: row.contact_username } : {}),
+      tags: [],
+      source: row.channel === "instagram" ? "instagram" : "organico",
+      stage: "novo",
+      createdAt: row.created_at,
+    },
+    status,
+    assigneeId: row.assignee_id,
+    unread: row.unread,
+    pinned: row.pinned,
+    starred: row.starred,
+    waitingSince: row.waiting_since,
+    windowExpiresAt: row.window_expires_at,
+    messages,
+  };
+}
+
+const CONVERSATION_LIMIT = 200;
+const MESSAGE_LIMIT = 5000;
+
+/** As conversas mais recentes do canal, com as mensagens de cada uma em ordem. */
+export async function listInboxConversations(client: InboxClient, organizationId: string, channel: ChannelKind): Promise<InboxConversation[]> {
+  const { data: rows, error } = await client
+    .from("inbox_conversations")
+    .select(CONVERSATION_COLUMNS)
+    .eq("organization_id", organizationId)
+    .eq("channel", channel)
+    .order("last_message_at", { ascending: false, nullsFirst: false })
+    .limit(CONVERSATION_LIMIT);
+  if (error || !rows || rows.length === 0) return [];
+
+  const { data: messageRows } = await client
+    .from("inbox_messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("organization_id", organizationId)
+    .in(
+      "conversation_id",
+      rows.map((row) => row.id),
+    )
+    .order("created_at", { ascending: false })
+    .limit(MESSAGE_LIMIT);
+  /* As mais recentes primeiro, para o teto cortar as antigas; a conversa mostra em ordem. */
+  const ordered = (messageRows ?? []).toReversed();
+  const byId = new Map(ordered.map((row) => [row.id, row]));
+  const grouped = new Map<string, InboxMessage[]>();
+  for (const row of ordered) {
+    const list = grouped.get(row.conversation_id) ?? [];
+    list.push(toMessage(row, byId));
+    grouped.set(row.conversation_id, list);
+  }
+  return rows.map((row) => toConversation(row, grouped.get(row.id) ?? []));
+}
+
+/** A equipe como a caixa de entrada mostra: quem pode ser responsável por uma conversa. */
+export async function inboxTeam(client: InboxClient, organizationId: string): Promise<TeamMember[]> {
+  const members = await listTeamMembers(client, organizationId);
+  return members.map((member) => ({ id: member.userId, name: member.name || member.email || "Pessoa da equipe", role: member.headline || "Equipe" }));
+}
+
+const templateId = (template: WhatsAppTemplate) => `${template.name}:${template.language}`;
+
+const toTemplate = (template: WhatsAppTemplate): MessageTemplate => ({
+  id: templateId(template),
+  name: template.name,
+  category: template.category === "MARKETING" ? "MARKETING" : "UTILITY",
+  body: template.body,
+  variables: Array.from({ length: template.variables }, (_, index) => `variável ${index + 1}`),
+  ...(template.header ? { header: template.header } : {}),
+  ...(template.footer ? { footer: template.footer } : {}),
+  ...(template.buttons.length > 0 ? { buttons: template.buttons } : {}),
+});
+
+/** Os modelos aprovados do WhatsApp da equipe, no formato da caixa de entrada. */
+export async function inboxTemplates(admin: InboxClient, organizationId: string): Promise<MessageTemplate[]> {
+  return (await whatsappTemplatesOf(admin, organizationId)).map(toTemplate);
+}
+
+/* ---------- O que a equipe faz ---------- */
+
+type Author = { userId: string; name: string };
+
+const recipientOf = (conversation: Pick<ConversationRow, "channel" | "contact_phone" | "contact_external_id">) =>
+  conversation.channel === "whatsapp" ? (conversation.contact_phone ?? conversation.contact_external_id) : conversation.contact_external_id;
+
+const windowOpen = (expiresAt: string | null) => expiresAt !== null && Date.parse(expiresAt) > Date.now();
+
+async function readConversation(client: InboxClient, organizationId: string, id: string) {
+  const { data } = await client.from("inbox_conversations").select(CONVERSATION_COLUMNS).eq("organization_id", organizationId).eq("id", id).maybeSingle();
+  return data;
+}
+
+/* Grava a volta da Meta na mensagem que saiu: enviada com o id dela, ou não entregue com o motivo. */
+async function settle(admin: InboxClient, messageId: string, sent: Awaited<ReturnType<typeof sendThroughChannel>>) {
+  const values = sent.ok ? { status: "sent", external_id: sent.messageId, error: null } : { status: "failed", error: sent.error.slice(0, 300) };
+  const { data } = await admin.from("inbox_messages").update(values).eq("id", messageId).select(MESSAGE_COLUMNS).single();
+  return data;
+}
+
+export type SentMessage = { message: InboxMessage; error: string | null };
+
+/** Uma mensagem de texto (ou uma nota interna, que não sai do sistema) numa conversa. */
+export async function sendInboxMessage(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: SendInboxMessageInput): Promise<Result<SentMessage>> {
+  const conversation = await readConversation(client, organizationId, input.conversationId);
+  if (!conversation) return { ok: false, error: "Conversa não encontrada." };
+  const label = channelLabels[conversation.channel];
+  if (input.mode === "text" && !windowOpen(conversation.window_expires_at)) {
+    return { ok: false, error: conversation.channel === "whatsapp" ? "A janela de 24 horas fechou: para falar com o contato, mande um modelo aprovado." : `O ${label} só deixa responder até 24 horas depois da última mensagem do contato.` };
+  }
+
+  let replyExternal: string | null = null;
+  if (input.replyToId) {
+    const { data: quoted } = await client.from("inbox_messages").select("external_id").eq("conversation_id", conversation.id).eq("id", input.replyToId).maybeSingle();
+    replyExternal = quoted?.external_id ?? null;
+  }
+
+  const note = input.mode === "note";
+  const { data: created, error } = await client
+    .from("inbox_messages")
+    .insert({
+      organization_id: organizationId,
+      conversation_id: conversation.id,
+      author: "agent",
+      author_id: author.userId,
+      author_name: author.name.slice(0, 120),
+      kind: note ? "note" : "text",
+      body: input.text,
+      status: note ? null : "sending",
+      reply_to_id: input.replyToId ?? null,
+    })
+    .select(MESSAGE_COLUMNS)
+    .single();
+  if (error || !created) return { ok: false, error: dbMessage(error, "Não deu para guardar a mensagem. Tente de novo em instantes.") };
+  if (note) return { ok: true, data: { message: toMessage(created, new Map()), error: null } };
+
+  const sent = await sendThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), input.text, replyExternal);
+  const settled = (await settle(admin, created.id, sent)) ?? created;
+  return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error } };
+}
+
+/** Manda de novo uma mensagem que não saiu. */
+export async function retryInboxMessage(client: InboxClient, admin: InboxClient, organizationId: string, messageId: string): Promise<Result<SentMessage>> {
+  const { data: message } = await client.from("inbox_messages").select(`${MESSAGE_COLUMNS}, author_id`).eq("organization_id", organizationId).eq("id", messageId).maybeSingle();
+  if (!message || message.author !== "agent" || message.status !== "failed" || message.kind !== "text") return { ok: false, error: "Só dá para reenviar uma mensagem de texto que não saiu." };
+  const conversation = await readConversation(client, organizationId, message.conversation_id);
+  if (!conversation) return { ok: false, error: "Conversa não encontrada." };
+  if (!windowOpen(conversation.window_expires_at)) return { ok: false, error: "A janela de 24 horas fechou: a mensagem não pode mais sair." };
+
+  await admin.from("inbox_messages").update({ status: "sending", error: null }).eq("id", message.id);
+  const sent = await sendThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), message.body);
+  const settled = (await settle(admin, message.id, sent)) ?? message;
+  return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error } };
+}
+
+/* O modelo pelo id `nome:idioma`, dos aprovados na conta: o corpo vem da Meta, nunca do que a tela mandou. */
+async function findTemplate(admin: InboxClient, organizationId: string, id: string) {
+  const templates = await whatsappTemplatesOf(admin, organizationId);
+  return templates.find((template) => templateId(template) === id) ?? null;
+}
+
+async function sendTemplateIn(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, conversation: ConversationRow, template: WhatsAppTemplate, values: string[]): Promise<Result<SentMessage>> {
+  if (values.length !== template.variables) return { ok: false, error: `O modelo pede ${template.variables} ${template.variables === 1 ? "variável" : "variáveis"}.` };
+  const { data: created, error } = await client
+    .from("inbox_messages")
+    .insert({
+      organization_id: organizationId,
+      conversation_id: conversation.id,
+      author: "agent",
+      author_id: author.userId,
+      author_name: template.name.slice(0, 120),
+      kind: "template",
+      body: fillTemplate(template.body, values).slice(0, 4096),
+      status: "sending",
+      template: { header: template.header ?? null, footer: template.footer ?? null, buttons: template.buttons },
+    })
+    .select(MESSAGE_COLUMNS)
+    .single();
+  if (error || !created) return { ok: false, error: dbMessage(error, "Não deu para guardar a mensagem. Tente de novo em instantes.") };
+  const sent = await sendTemplateThroughChannel(admin, organizationId, recipientOf(conversation), { name: template.name, language: template.language, values });
+  const settled = (await settle(admin, created.id, sent)) ?? created;
+  return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error } };
+}
+
+/** Um modelo aprovado numa conversa do WhatsApp, com a janela aberta ou fechada. */
+export async function sendInboxTemplate(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: SendInboxTemplateInput): Promise<Result<SentMessage>> {
+  const conversation = await readConversation(client, organizationId, input.conversationId);
+  if (!conversation) return { ok: false, error: "Conversa não encontrada." };
+  if (conversation.channel !== "whatsapp") return { ok: false, error: "Modelos aprovados são só do WhatsApp." };
+  const template = await findTemplate(admin, organizationId, input.templateId);
+  if (!template) return { ok: false, error: "Esse modelo não está aprovado na conta do WhatsApp." };
+  return sendTemplateIn(client, admin, organizationId, author, conversation, template, input.values);
+}
+
+/** Abre uma conversa nova no WhatsApp, que só começa por modelo aprovado. Número que já tem conversa reaproveita ela. */
+export async function startInboxConversation(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: StartInboxConversationInput): Promise<Result<{ conversation: InboxConversation; error: string | null }>> {
+  const phone = input.phone.length <= 11 ? `55${input.phone}` : input.phone;
+  const template = await findTemplate(admin, organizationId, input.templateId);
+  if (!template) return { ok: false, error: "Esse modelo não está aprovado na conta do WhatsApp." };
+
+  const { data: existing } = await client.from("inbox_conversations").select(CONVERSATION_COLUMNS).eq("organization_id", organizationId).eq("channel", "whatsapp").or(`contact_phone.eq.${phone},contact_external_id.eq.${phone}`).maybeSingle();
+  let conversation = existing;
+  if (!conversation) {
+    const { data, error } = await client
+      .from("inbox_conversations")
+      .insert({ organization_id: organizationId, channel: "whatsapp", contact_external_id: phone, contact_phone: phone, contact_name: input.name, assignee_id: author.userId })
+      .select(CONVERSATION_COLUMNS)
+      .single();
+    if (error || !data) return { ok: false, error: dbMessage(error, "Não deu para abrir a conversa. Tente de novo em instantes.") };
+    conversation = data;
+  }
+
+  const sent = await sendTemplateIn(client, admin, organizationId, author, conversation, template, input.values);
+  if (!sent.ok) return sent;
+  const fresh = (await readConversation(client, organizationId, conversation.id)) ?? conversation;
+  return { ok: true, data: { conversation: toConversation(fresh, [sent.data.message]), error: sent.data.error } };
+}
+
+/** O que é da equipe na conversa: situação, responsável, fixar, favoritar e lida. */
+export async function updateInboxConversation(client: InboxClient, organizationId: string, input: UpdateInboxConversationInput): Promise<Result<undefined>> {
+  const values: Database["public"]["Tables"]["inbox_conversations"]["Update"] = {};
+  if (input.status) values.status = input.status;
+  if (input.assigneeId !== undefined) {
+    values.assignee_id = input.assigneeId;
+    if (input.assigneeId) values.waiting_since = null;
+  }
+  if (input.pinned !== undefined) values.pinned = input.pinned;
+  if (input.starred !== undefined) values.starred = input.starred;
+  if (input.unread !== undefined) values.unread = input.unread;
+  const { data, error } = await client.from("inbox_conversations").update(values).eq("organization_id", organizationId).eq("id", input.id).select("id").maybeSingle();
+  if (error) return { ok: false, error: dbMessage(error, "Não deu para mudar a conversa agora.") };
+  if (!data) return { ok: false, error: "Conversa não encontrada." };
+  return { ok: true, data: undefined };
+}
+
+/* ---------- O que chega pelo webhook (chave secreta) ---------- */
+
+const RANK: Record<string, number> = { sending: 0, sent: 1, delivered: 2, read: 3 };
+const lowerThan = (status: "sent" | "delivered" | "read") => Object.keys(RANK).filter((key) => RANK[key] < RANK[status]);
+
+/* Os ids entram num filtro `or` do PostgREST: só passa o que não tem vírgula, parêntese nem aspas. */
+const SAFE_ID = /^[\w.:-]{1,128}$/;
+
+async function conversationFor(admin: InboxClient, organizationId: string, event: InboundMessage) {
+  if (!SAFE_ID.test(event.contactId) || (event.contactPhone && !SAFE_ID.test(event.contactPhone))) return null;
+  const filter = event.contactPhone ? `contact_external_id.eq.${event.contactId},contact_phone.eq.${event.contactPhone}` : `contact_external_id.eq.${event.contactId}`;
+  const { data: found } = await admin.from("inbox_conversations").select("id, contact_name, contact_username").eq("organization_id", organizationId).eq("channel", event.channel).or(filter).limit(1).maybeSingle();
+  if (found) {
+    if (event.contactName && !found.contact_name) await admin.from("inbox_conversations").update({ contact_name: event.contactName }).eq("id", found.id);
+    return found.id;
+  }
+
+  const profile = event.channel === "whatsapp" ? { name: event.contactName, username: null } : await contactProfileOf(admin, organizationId, event.channel, event.contactId);
+  const { data: created, error } = await admin
+    .from("inbox_conversations")
+    .insert({ organization_id: organizationId, channel: event.channel, contact_external_id: event.contactId, contact_phone: event.contactPhone, contact_name: event.contactName || profile.name, contact_username: profile.username })
+    .select("id")
+    .single();
+  if (created) return created.id;
+  /* Duas entregas da mesma primeira mensagem ao mesmo tempo: a outra criou a conversa. */
+  if (error?.code === "23505") {
+    const { data } = await admin.from("inbox_conversations").select("id").eq("organization_id", organizationId).eq("channel", event.channel).eq("contact_external_id", event.contactId).maybeSingle();
+    return data?.id ?? null;
+  }
+  return null;
+}
+
+export type RecordedMessage = InboundMessage & { organizationId: string };
+
+/**
+ * Grava no banco o que o webhook da Meta trouxe e devolve as mensagens novas (com a equipe), para as automações. A
+ * reentrega da mesma mensagem não duplica (o id da Meta é único na conversa) e não volta na lista; a situação de
+ * entrega só avança (enviada, entregue, lida), e "não entregue" vale só para o que ainda não foi entregue.
+ */
+export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]): Promise<RecordedMessage[]> {
+  const teams = new Map<string, string | null>();
+  const teamOf = async (channel: ChannelKind, accountId: string) => {
+    const key = `${channel}:${accountId}`;
+    if (!teams.has(key)) teams.set(key, await teamOfChannel(admin, channel, accountId));
+    return teams.get(key) ?? null;
+  };
+
+  /* Sem as tabelas neste ambiente (migração ainda não aplicada), nada é gravado, mas as automações seguem recebendo. */
+  const { error: missing } = await admin.from("inbox_conversations").select("id").limit(1);
+
+  const recorded: RecordedMessage[] = [];
+  for (const event of events) {
+    const organizationId = await teamOf(event.channel, event.accountId);
+    if (!organizationId) continue;
+    if (missing) {
+      if (event.type === "message") recorded.push({ ...event, organizationId });
+      continue;
+    }
+
+    if (event.type === "message") {
+      const conversationId = await conversationFor(admin, organizationId, event);
+      if (!conversationId) continue;
+      let replyToId: string | null = null;
+      if (event.replyTo) {
+        const { data } = await admin.from("inbox_messages").select("id").eq("conversation_id", conversationId).eq("external_id", event.replyTo).maybeSingle();
+        replyToId = data?.id ?? null;
+      }
+      const { error } = await admin.from("inbox_messages").insert({
+        organization_id: organizationId,
+        conversation_id: conversationId,
+        external_id: event.messageId,
+        author: "contact",
+        author_name: event.contactName,
+        kind: event.kind,
+        body: event.text,
+        attachment: event.attachment ? { name: event.attachment.name, mime: event.attachment.mime } : null,
+        reply_to_id: replyToId,
+        created_at: event.at,
+      });
+      if (error) {
+        if (error.code !== "23505") console.error("mensagem da Meta não gravou:", error.message);
+        continue;
+      }
+      recorded.push({ ...event, organizationId });
+      continue;
+    }
+
+    if (event.type === "status") {
+      const query = admin.from("inbox_messages").update(event.status === "failed" ? { status: "failed", error: event.error ?? "A Meta não entregou a mensagem." } : { status: event.status }).eq("organization_id", organizationId).eq("external_id", event.messageId);
+      await (event.status === "failed" ? query.in("status", ["sending", "sent"]) : query.in("status", lowerThan(event.status)));
+      continue;
+    }
+
+    const { data: conversation } = await admin.from("inbox_conversations").select("id").eq("organization_id", organizationId).eq("channel", event.channel).eq("contact_external_id", event.contactId).maybeSingle();
+    if (!conversation) continue;
+    await admin
+      .from("inbox_messages")
+      .update({ status: "read" })
+      .eq("conversation_id", conversation.id)
+      .eq("author", "agent")
+      .in("status", lowerThan("read"))
+      .lte("created_at", event.until);
+  }
+  return recorded;
+}
+
+/** Quem manda pela `api/v1`: o nome do perfil, como a action lê da sessão. */
+export async function inboxAuthor(client: InboxClient, userId: string): Promise<Author> {
+  const { data } = await client.from("profiles").select("full_name, email").eq("id", userId).maybeSingle();
+  return { userId, name: data?.full_name || data?.email || "Equipe" };
+}

@@ -1,136 +1,390 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { env } from "@/lib/env";
 
 /*
- * A conversa com a Meta (2026-12-06): o WhatsApp pela WhatsApp Cloud API (`graph.facebook.com`) e o Instagram pela
- * API do Instagram com login do Instagram (`graph.instagram.com`). Os dois endereços são fixos e da Meta, então a
- * chamada vai por `fetch` com teto de tempo, sem passar pelo filtro de endereço digitado. Nada daqui grava: quem
- * guarda a conexão é o serviço.
+ * A conversa com a Meta (2026-12-06, ampliada em 2026-12-07 com o Messenger e o login da Meta): o WhatsApp pela
+ * WhatsApp Cloud API e o Messenger pela página, os dois em `graph.facebook.com`, e o Instagram pela API do Instagram
+ * com login do Instagram, em `graph.instagram.com`. Os endereços são fixos e da Meta, então a chamada vai por `fetch`
+ * com teto de tempo, sem passar pelo filtro de endereço digitado. A versão da Graph API sai do ambiente
+ * (`META_GRAPH_VERSION`, v27.0 por padrão). Nada daqui grava: quem guarda é o serviço.
  */
 
-const GRAPH_VERSION = "v21.0";
 const TIMEOUT_MS = 10_000;
 
-export type ChannelKind = "whatsapp" | "instagram";
+export type ChannelKind = "whatsapp" | "instagram" | "messenger";
 
-type GraphResult = { ok: true; data: Record<string, unknown> } | { ok: false; error: string; status: number };
+export const channelLabels: Record<ChannelKind, string> = { whatsapp: "WhatsApp", instagram: "Instagram", messenger: "Messenger" };
 
-async function graph(url: string, init: { method: "GET" | "POST"; token: string; body?: unknown }): Promise<GraphResult> {
+const version = () => env.metaLogin().META_GRAPH_VERSION;
+export const facebookGraph = (path: string) => `https://graph.facebook.com/${version()}/${path}`;
+export const instagramGraph = (path: string) => `https://graph.instagram.com/${version()}/${path}`;
+
+export type GraphResult = { ok: true; data: Record<string, unknown> } | { ok: false; error: string; status: number; code: number | null };
+
+type GraphInit = { method: "GET" | "POST"; token?: string; body?: unknown; form?: Record<string, string> };
+
+/* Ids da Meta passam de 2^53 (o id da conta do Instagram, por exemplo): lidos como número, perderiam os últimos
+   dígitos. Antes do `JSON.parse`, todo id numérico longo vira texto. */
+const keepLongIds = (text: string) => text.replace(/"(id|user_id|recipient_id|page_id)"\s*:\s*(\d{15,})/g, '"$1":"$2"');
+
+export async function graph(url: string, init: GraphInit): Promise<GraphResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
-      method: init.method,
-      headers: { Authorization: `Bearer ${init.token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
-      body: init.body ? JSON.stringify(init.body) : undefined,
-      signal: controller.signal,
-      cache: "no-store",
-    });
-    const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    const headers: Record<string, string> = {};
+    if (init.token) headers.Authorization = `Bearer ${init.token}`;
+    let body: string | undefined;
+    if (init.form) {
+      headers["Content-Type"] = "application/x-www-form-urlencoded";
+      body = new URLSearchParams(init.form).toString();
+    } else if (init.body) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(init.body);
+    }
+    const response = await fetch(url, { method: init.method, headers, body, signal: controller.signal, cache: "no-store", redirect: "error" });
+    const text = await response.text();
+    let data: Record<string, unknown> = {};
+    try {
+      data = JSON.parse(keepLongIds(text)) as Record<string, unknown>;
+    } catch {
+      data = {};
+    }
     if (!response.ok) {
-      const error = (data.error as { message?: string } | undefined)?.message ?? `A Meta respondeu ${response.status}.`;
-      return { ok: false, error: error.slice(0, 300), status: response.status };
+      const error = data.error as { message?: string; code?: number; error_user_msg?: string } | string | undefined;
+      const message = typeof error === "string" ? error : (error?.error_user_msg ?? error?.message ?? (typeof data.error_message === "string" ? data.error_message : `A Meta respondeu ${response.status}.`));
+      const code = typeof error === "object" && typeof error?.code === "number" ? error.code : null;
+      return { ok: false, error: String(message).slice(0, 300), status: response.status, code };
     }
     return { ok: true, data };
   } catch (error) {
-    return { ok: false, error: error instanceof Error && error.name === "AbortError" ? "A Meta não respondeu em 10 segundos." : "Não deu para falar com a Meta.", status: 0 };
+    return { ok: false, error: error instanceof Error && error.name === "AbortError" ? "A Meta não respondeu em 10 segundos." : "Não deu para falar com a Meta.", status: 0, code: null };
   } finally {
     clearTimeout(timer);
   }
 }
 
+/** Token vencido, revogado ou de senha trocada: a Meta responde 190 (ou 401 no Instagram). */
+export const tokenRejected = (result: Extract<GraphResult, { ok: false }>) => result.code === 190 || result.status === 401;
+
+const text = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" ? String(value) : "");
+
+/* ---------- Conferência do token colado na tela ---------- */
+
+export type Verified = { ok: true; displayName: string } | { ok: false; error: string };
+
 /** Confere o número e o token do WhatsApp, devolvendo o número com o nome verificado para a tela mostrar. */
-export async function verifyWhatsApp(phoneNumberId: string, token: string) {
-  const result = await graph(`https://graph.facebook.com/${GRAPH_VERSION}/${phoneNumberId}?fields=display_phone_number,verified_name`, { method: "GET", token });
-  if (!result.ok) return { ok: false as const, error: result.status === 401 || result.status === 190 ? "O token não vale ou expirou." : result.error };
-  const phone = String(result.data.display_phone_number ?? "");
-  const name = String(result.data.verified_name ?? "");
-  return { ok: true as const, displayName: [phone, name].filter(Boolean).join(" · ").slice(0, 120) || phoneNumberId };
+export async function verifyWhatsApp(phoneNumberId: string, token: string): Promise<Verified> {
+  const result = await graph(facebookGraph(`${phoneNumberId}?fields=display_phone_number,verified_name`), { method: "GET", token });
+  if (!result.ok) return { ok: false, error: tokenRejected(result) ? "O token não vale ou expirou." : result.error };
+  return { ok: true, displayName: whatsappName(result.data, phoneNumberId) };
 }
+
+export const whatsappName = (data: Record<string, unknown>, fallback: string) =>
+  [text(data.display_phone_number), text(data.verified_name)].filter(Boolean).join(" · ").slice(0, 120) || fallback;
 
 /** Confere a conta e o token do Instagram: o token tem de ser da mesma conta informada. */
-export async function verifyInstagram(accountId: string, token: string) {
-  const result = await graph(`https://graph.instagram.com/${GRAPH_VERSION}/me?fields=user_id,username`, { method: "GET", token });
-  if (!result.ok) return { ok: false as const, error: result.status === 401 ? "O token não vale ou expirou." : result.error };
-  const userId = String(result.data.user_id ?? result.data.id ?? "");
-  if (userId && userId !== accountId) return { ok: false as const, error: "Esse token é de outra conta do Instagram." };
-  return { ok: true as const, displayName: result.data.username ? `@${String(result.data.username)}` : accountId };
+export async function verifyInstagram(accountId: string, token: string): Promise<Verified> {
+  const result = await graph(instagramGraph("me?fields=user_id,username"), { method: "GET", token });
+  if (!result.ok) return { ok: false, error: tokenRejected(result) ? "O token não vale ou expirou." : result.error };
+  const userId = text(result.data.user_id);
+  if (userId && userId !== accountId) return { ok: false, error: "Esse token é de outra conta do Instagram." };
+  return { ok: true, displayName: result.data.username ? `@${text(result.data.username)}` : accountId };
 }
 
-/** Uma mensagem de texto pelo WhatsApp. O número vai só com dígitos, com o DDI; sem DDI, entra o do Brasil. */
-export async function sendWhatsApp(phoneNumberId: string, token: string, to: string, text: string) {
+/** Confere a página e o token de página do Messenger. */
+export async function verifyMessenger(pageId: string, token: string): Promise<Verified> {
+  const result = await graph(facebookGraph(`${pageId}?fields=id,name`), { method: "GET", token });
+  if (!result.ok) return { ok: false, error: tokenRejected(result) ? "O token não vale ou expirou." : result.error };
+  if (text(result.data.id) !== pageId) return { ok: false, error: "Esse token é de outra página." };
+  return { ok: true, displayName: text(result.data.name).slice(0, 120) || pageId };
+}
+
+/* ---------- Envio ---------- */
+
+export type SendResult = { ok: true; messageId: string | null } | { ok: false; error: string; expired?: boolean };
+
+const failed = (label: string, result: Extract<GraphResult, { ok: false }>): SendResult => ({ ok: false, error: `O ${label} recusou: ${result.error}`, expired: tokenRejected(result) });
+
+/* O destinatário do WhatsApp: o telefone só com dígitos (sem DDI, entra o do Brasil) ou, quando a Meta não mandou
+   telefone, o id de usuário do contato no campo `recipient`. */
+function whatsappTarget(to: string) {
   const digits = to.replace(/\D/g, "");
-  const number = digits.length <= 11 ? `55${digits}` : digits;
-  const result = await graph(`https://graph.facebook.com/${GRAPH_VERSION}/${phoneNumberId}/messages`, {
+  if (/^\+?[0-9\s().-]{8,20}$/.test(to.trim())) return { to: digits.length <= 11 ? `55${digits}` : digits };
+  return { recipient: to };
+}
+
+const whatsappMessageId = (data: Record<string, unknown>) => {
+  const first = Array.isArray(data.messages) ? (data.messages[0] as { id?: unknown } | undefined) : undefined;
+  return text(first?.id) || null;
+};
+
+/** Uma mensagem de texto pelo WhatsApp, opcionalmente respondendo a uma mensagem anterior. */
+export async function sendWhatsApp(phoneNumberId: string, token: string, to: string, body: string, replyTo?: string | null): Promise<SendResult> {
+  const result = await graph(facebookGraph(`${phoneNumberId}/messages`), {
     method: "POST",
     token,
-    body: { messaging_product: "whatsapp", recipient_type: "individual", to: number, type: "text", text: { preview_url: false, body: text } },
+    body: {
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      ...whatsappTarget(to),
+      type: "text",
+      text: { preview_url: false, body: body.slice(0, 4096) },
+      ...(replyTo ? { context: { message_id: replyTo } } : {}),
+    },
   });
-  return result.ok ? { ok: true as const } : { ok: false as const, error: `O WhatsApp recusou: ${result.error}` };
+  return result.ok ? { ok: true, messageId: whatsappMessageId(result.data) } : failed("WhatsApp", result);
 }
 
-/** Uma resposta no direct do Instagram, para quem escreveu (o id da conversa vem do webhook). */
-export async function sendInstagram(accountId: string, token: string, to: string, text: string) {
-  const result = await graph(`https://graph.instagram.com/${GRAPH_VERSION}/${accountId}/messages`, {
+/** Um modelo aprovado pelo WhatsApp, com as variáveis do corpo na ordem ({{1}}, {{2}}…). */
+export async function sendWhatsAppTemplate(phoneNumberId: string, token: string, to: string, name: string, language: string, values: string[]): Promise<SendResult> {
+  const result = await graph(facebookGraph(`${phoneNumberId}/messages`), {
     method: "POST",
     token,
-    body: { recipient: { id: to }, message: { text } },
+    body: {
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      ...whatsappTarget(to),
+      type: "template",
+      template: {
+        name,
+        language: { code: language },
+        ...(values.length > 0 ? { components: [{ type: "body", parameters: values.map((value) => ({ type: "text", text: value })) }] } : {}),
+      },
+    },
   });
-  return result.ok ? { ok: true as const } : { ok: false as const, error: `O Instagram recusou: ${result.error}` };
+  return result.ok ? { ok: true, messageId: whatsappMessageId(result.data) } : failed("WhatsApp", result);
 }
 
-/** A assinatura do webhook: `sha256=<HMAC do corpo cru com o segredo do app>`, comparada em tempo constante. */
-export function validMetaSignature(rawBody: string, header: string | null, appSecret: string) {
-  if (!header?.startsWith("sha256=")) return false;
-  const expected = createHmac("sha256", appSecret).update(rawBody).digest();
-  const received = Buffer.from(header.slice("sha256=".length), "hex");
-  return received.length === expected.length && timingSafeEqual(received, expected);
+/** Uma resposta no direct do Instagram, para quem escreveu (o id do contato vem do webhook). */
+export async function sendInstagram(accountId: string, token: string, to: string, body: string, replyTo?: string | null): Promise<SendResult> {
+  const result = await graph(instagramGraph(`${accountId}/messages`), {
+    method: "POST",
+    token,
+    body: { recipient: { id: to }, message: { text: body.slice(0, 1000) }, ...(replyTo ? { reply_to: { mid: replyTo } } : {}) },
+  });
+  return result.ok ? { ok: true, messageId: text(result.data.message_id) || null } : failed("Instagram", result);
 }
 
-export type IncomingMessage = { channel: ChannelKind; externalId: string; from: string; name: string; text: string };
+/** Uma resposta pelo Messenger da página, dentro da janela de 24 horas da última mensagem do contato. */
+export async function sendMessenger(pageId: string, token: string, to: string, body: string): Promise<SendResult> {
+  const result = await graph(facebookGraph(`${pageId}/messages`), {
+    method: "POST",
+    token,
+    body: { recipient: { id: to }, messaging_type: "RESPONSE", message: { text: body.slice(0, 2000) } },
+  });
+  return result.ok ? { ok: true, messageId: text(result.data.message_id) || null } : failed("Messenger", result);
+}
 
-const asArray = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? (value.filter((entry) => entry && typeof entry === "object") as Record<string, unknown>[]) : []);
+/* ---------- Modelos aprovados do WhatsApp ---------- */
+
+export type WhatsAppTemplate = {
+  name: string;
+  language: string;
+  category: string;
+  header?: string;
+  body: string;
+  footer?: string;
+  buttons: string[];
+  variables: number;
+};
+
+/** Os modelos aprovados da conta do WhatsApp Business. Os de variável com nome ficam de fora: a tela só preenche por posição. */
+export async function listWhatsAppTemplates(wabaId: string, token: string): Promise<WhatsAppTemplate[]> {
+  const result = await graph(facebookGraph(`${wabaId}/message_templates?fields=name,language,status,category,components&status=APPROVED&limit=100`), { method: "GET", token });
+  if (!result.ok || !Array.isArray(result.data.data)) return [];
+  const templates: WhatsAppTemplate[] = [];
+  for (const raw of result.data.data as Record<string, unknown>[]) {
+    if (text(raw.status) && text(raw.status) !== "APPROVED") continue;
+    const components = Array.isArray(raw.components) ? (raw.components as Record<string, unknown>[]) : [];
+    const part = (type: string) => components.find((component) => text(component.type).toUpperCase() === type);
+    const body = text(part("BODY")?.text);
+    if (!body || /\{\{[^0-9}]/.test(body)) continue;
+    const header = part("HEADER");
+    const buttons = Array.isArray(part("BUTTONS")?.buttons) ? ((part("BUTTONS")?.buttons as Record<string, unknown>[]).map((button) => text(button.text)).filter(Boolean)) : [];
+    templates.push({
+      name: text(raw.name),
+      language: text(raw.language) || "pt_BR",
+      category: text(raw.category).toUpperCase(),
+      header: text(header?.format).toUpperCase() === "TEXT" ? text(header?.text) || undefined : undefined,
+      body,
+      footer: text(part("FOOTER")?.text) || undefined,
+      buttons,
+      variables: new Set(body.match(/\{\{\d+\}\}/g) ?? []).size,
+    });
+  }
+  return templates;
+}
+
+/* ---------- Webhook ---------- */
 
 /**
- * As mensagens de texto que chegaram num webhook da Meta, do WhatsApp (`whatsapp_business_account`) ou do
- * Instagram (`instagram`). O resto (status de entrega, eco das próprias mensagens, mídia sem texto) fica de fora.
+ * A assinatura do webhook: `sha256=<HMAC SHA256 do corpo cru com o segredo do app>`, comparada em tempo constante.
+ * Aceita mais de um segredo porque o Instagram com login do Instagram tem app próprio na Meta, com segredo próprio.
  */
-export function parseMetaWebhook(payload: unknown): IncomingMessage[] {
-  if (!payload || typeof payload !== "object") return [];
-  const body = payload as Record<string, unknown>;
-  const messages: IncomingMessage[] = [];
+export function validMetaSignature(rawBody: string, header: string | null, secrets: string[]) {
+  if (!header?.startsWith("sha256=")) return false;
+  const received = Buffer.from(header.slice("sha256=".length), "hex");
+  return secrets.some((secret) => {
+    const expected = createHmac("sha256", secret).update(rawBody).digest();
+    return received.length === expected.length && timingSafeEqual(received, expected);
+  });
+}
 
-  if (body.object === "whatsapp_business_account") {
-    for (const entry of asArray(body.entry)) {
-      for (const change of asArray(entry.changes)) {
-        const value = (change.value ?? {}) as Record<string, unknown>;
-        const phoneNumberId = String((value.metadata as { phone_number_id?: unknown } | undefined)?.phone_number_id ?? "");
-        const contacts = asArray(value.contacts);
-        for (const message of asArray(value.messages)) {
-          const text = String((message.text as { body?: unknown } | undefined)?.body ?? (message.button as { text?: unknown } | undefined)?.text ?? "").trim();
-          if (!phoneNumberId || !text) continue;
-          const from = String(message.from ?? "");
-          const contact = contacts.find((entry) => entry.wa_id === from);
-          const name = String((contact?.profile as { name?: unknown } | undefined)?.name ?? "");
-          messages.push({ channel: "whatsapp", externalId: phoneNumberId, from, name, text: text.slice(0, 4000) });
-        }
+export type InboundKind = "text" | "image" | "audio" | "document";
+
+export type InboundMessage = {
+  type: "message";
+  channel: ChannelKind;
+  /** O número (WhatsApp), a conta (Instagram) ou a página (Messenger) que recebeu: é por ele que se acha a equipe. */
+  accountId: string;
+  contactId: string;
+  contactPhone: string | null;
+  contactName: string;
+  messageId: string;
+  at: string;
+  kind: InboundKind;
+  text: string;
+  attachment: { name: string; mime: string | null } | null;
+  replyTo: string | null;
+};
+
+export type DeliveryUpdate = { type: "status"; channel: ChannelKind; accountId: string; messageId: string; status: "sent" | "delivered" | "read" | "failed"; error: string | null };
+
+/** O Messenger diz "leu tudo até aqui" por um instante, sem os ids das mensagens. */
+export type ReadUntil = { type: "read_until"; channel: ChannelKind; accountId: string; contactId: string; until: string };
+
+export type MetaEvent = InboundMessage | DeliveryUpdate | ReadUntil;
+
+const asArray = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? (value.filter((entry) => entry && typeof entry === "object") as Record<string, unknown>[]) : []);
+const record = (value: unknown) => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});
+
+/* O instante da Meta chega em segundos (WhatsApp) ou em milissegundos (Instagram e Messenger). */
+function instant(value: unknown) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return new Date().toISOString();
+  return new Date(number < 1e12 ? number * 1000 : number).toISOString();
+}
+
+const attachmentKind = (type: string): InboundKind => (type === "image" || type === "video" || type === "sticker" || type === "ig_reel" || type === "reel" || type === "story_mention" ? "image" : type === "audio" ? "audio" : "document");
+
+const attachmentLabels: Record<string, string> = { image: "Imagem", video: "Vídeo", sticker: "Figurinha", audio: "Áudio", document: "Documento", file: "Arquivo", story_mention: "Menção no story", share: "Compartilhamento", ig_reel: "Reel", reel: "Reel", location: "Localização", contacts: "Contato" };
+
+function whatsappEvents(body: Record<string, unknown>): MetaEvent[] {
+  const events: MetaEvent[] = [];
+  for (const entry of asArray(body.entry)) {
+    for (const change of asArray(entry.changes)) {
+      if (change.field !== "messages") continue;
+      const value = record(change.value);
+      const phoneNumberId = text(record(value.metadata).phone_number_id);
+      if (!phoneNumberId) continue;
+      const contacts = asArray(value.contacts);
+      for (const message of asArray(value.messages)) {
+        const from = text(message.from);
+        const userId = text(message.from_user_id);
+        const contactId = from || userId;
+        const id = text(message.id);
+        if (!contactId || !id) continue;
+        const contact = contacts.find((entry) => (from && entry.wa_id === from) || (userId && entry.user_id === userId));
+        const type = text(message.type);
+        const media = record(message[type]);
+        const isMedia = ["image", "video", "audio", "document", "sticker"].includes(type);
+        const body =
+          text(record(message.text).body) ||
+          text(record(message.button).text) ||
+          text(record(record(message.interactive).button_reply).title) ||
+          text(record(record(message.interactive).list_reply).title) ||
+          text(media.caption);
+        if (!body && !isMedia && type !== "location" && type !== "contacts") continue;
+        events.push({
+          type: "message",
+          channel: "whatsapp",
+          accountId: phoneNumberId,
+          contactId,
+          contactPhone: /^[0-9]{8,15}$/.test(from) ? from : null,
+          contactName: text(record(contact?.profile).name).slice(0, 120),
+          messageId: id,
+          at: instant(message.timestamp),
+          kind: isMedia ? attachmentKind(type) : "text",
+          text: (body || (isMedia ? "" : attachmentLabels[type] ?? "")).slice(0, 4096),
+          attachment: isMedia ? { name: text(media.filename) || attachmentLabels[type] || "Arquivo", mime: text(media.mime_type) || null } : null,
+          replyTo: text(record(message.context).id) || null,
+        });
+      }
+      for (const status of asArray(value.statuses)) {
+        const state = text(status.status);
+        const id = text(status.id);
+        if (!id || !["sent", "delivered", "read", "failed"].includes(state)) continue;
+        const error = asArray(status.errors)[0];
+        events.push({
+          type: "status",
+          channel: "whatsapp",
+          accountId: phoneNumberId,
+          messageId: id,
+          status: state as DeliveryUpdate["status"],
+          error: error ? (text(record(error.error_data).details) || text(error.message) || text(error.title)).slice(0, 300) || null : null,
+        });
       }
     }
   }
+  return events;
+}
 
-  if (body.object === "instagram") {
-    for (const entry of asArray(body.entry)) {
-      const accountId = String(entry.id ?? "");
-      for (const event of asArray(entry.messaging)) {
-        const message = (event.message ?? {}) as Record<string, unknown>;
-        if (message.is_echo === true) continue;
-        const text = String(message.text ?? "").trim();
-        const from = String((event.sender as { id?: unknown } | undefined)?.id ?? "");
-        if (!accountId || !from || !text || from === accountId) continue;
-        messages.push({ channel: "instagram", externalId: accountId, from, name: "", text: text.slice(0, 4000) });
+/* Instagram e Messenger mandam o mesmo formato de `messaging`: muda o canal e o que é a conta. */
+function messagingEvents(body: Record<string, unknown>, channel: "instagram" | "messenger"): MetaEvent[] {
+  const events: MetaEvent[] = [];
+  for (const entry of asArray(body.entry)) {
+    const accountId = text(entry.id);
+    if (!accountId) continue;
+    for (const event of asArray(entry.messaging)) {
+      const sender = text(record(event.sender).id);
+      const message = record(event.message);
+      if (event.message && message.is_echo !== true && message.is_deleted !== true && sender && sender !== accountId) {
+        const mid = text(message.mid);
+        const attachments = asArray(message.attachments);
+        const firstType = text(attachments[0]?.type);
+        const body = text(message.text) || text(record(event.postback).title);
+        if (!mid || (!body && attachments.length === 0)) continue;
+        events.push({
+          type: "message",
+          channel,
+          accountId,
+          contactId: sender,
+          contactPhone: null,
+          contactName: "",
+          messageId: mid,
+          at: instant(event.timestamp),
+          kind: attachments.length > 0 && !body ? attachmentKind(firstType) : "text",
+          text: (body || "").slice(0, 4096),
+          attachment: attachments.length > 0 && !body ? { name: attachmentLabels[firstType] ?? "Anexo", mime: null } : null,
+          replyTo: text(record(message.reply_to).mid) || null,
+        });
+        continue;
+      }
+      const read = record(event.read);
+      if (event.read && sender) {
+        if (text(read.mid)) events.push({ type: "status", channel, accountId, messageId: text(read.mid), status: "read", error: null });
+        else if (read.watermark) events.push({ type: "read_until", channel, accountId, contactId: sender, until: instant(read.watermark) });
+        continue;
+      }
+      const delivery = record(event.delivery);
+      for (const mid of Array.isArray(delivery.mids) ? delivery.mids : []) {
+        if (text(mid)) events.push({ type: "status", channel, accountId, messageId: text(mid), status: "delivered", error: null });
       }
     }
   }
+  return events;
+}
 
-  return messages;
+/**
+ * O que chegou num webhook da Meta: mensagens recebidas, situação de entrega das que saíram e leitura. Vale para o
+ * WhatsApp (`whatsapp_business_account`), o Instagram (`instagram`) e o Messenger (`page`). O eco das próprias
+ * mensagens e o que não é mensagem nem entrega ficam de fora.
+ */
+export function parseMetaEvents(payload: unknown): MetaEvent[] {
+  const body = record(payload);
+  if (body.object === "whatsapp_business_account") return whatsappEvents(body);
+  if (body.object === "instagram") return messagingEvents(body, "instagram");
+  if (body.object === "page") return messagingEvents(body, "messenger");
+  return [];
 }

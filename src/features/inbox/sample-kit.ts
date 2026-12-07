@@ -1,4 +1,4 @@
-import type { ContactStage, DeliveryStatus, InboxContact, InboxConversation, InboxMessage, QuickReply, TeamMember } from "./types";
+import type { ContactStage, DeliveryStatus, InboxContact, InboxConversation, InboxMessage, InboxSample, QuickReply, TeamMember } from "./types";
 
 /*
  * O que as amostras dos canais dividem enquanto as integrações não existem: a equipe, as etapas do funil, as respostas
@@ -68,3 +68,6 @@ export const fromTeam = (minutesAgo: number, text: string, authorName: string, s
   ...extra,
 });
 
+
+/** A caixa vazia de um canal sem amostra e ainda não conectado (o Messenger): a tela aparece sem conversa nenhuma. */
+export const emptyInbox = (now: Date): InboxSample => ({ now: now.toISOString(), me: "", team: [], conversations: [], templates: [], quickReplies: sampleQuickReplies, stages: sampleStages });

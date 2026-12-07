@@ -1,44 +1,125 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dbMessage } from "@/lib/db/message";
+import { hasMetaLogin } from "@/lib/env";
 import type { Database } from "@/types/database";
 import { openToken, sealToken } from "./crypto";
-import { sendInstagram, sendWhatsApp, verifyInstagram, verifyWhatsApp, type ChannelKind } from "./meta";
+import {
+  channelLabels,
+  facebookGraph,
+  graph,
+  instagramGraph,
+  listWhatsAppTemplates,
+  sendInstagram,
+  sendMessenger,
+  sendWhatsApp,
+  sendWhatsAppTemplate,
+  verifyInstagram,
+  verifyMessenger,
+  verifyWhatsApp,
+  type ChannelKind,
+  type SendResult,
+  type WhatsAppTemplate,
+} from "./meta";
+import { authorizeUrl, createState, discoverChannel, refreshInstagramToken, type DiscoveredChannel, type OAuthState } from "./oauth";
 import type { ConnectChannelInput } from "./schemas";
 
 /**
- * Os canais da equipe (2026-12-06): o WhatsApp e o Instagram conectados pela Meta, que as automações usam para
- * receber e mandar mensagens. Conectar confere o token na própria Meta antes de guardar; o token vai cifrado e a tela
- * nunca o lê de volta. Mandar e achar a equipe de uma mensagem que chegou rodam com a chave secreta, no servidor.
+ * Os canais da equipe (2026-12-06; Messenger e login da Meta em 2026-12-07): o WhatsApp, o Instagram e o Messenger
+ * conectados pela Meta, que a caixa de entrada e as automações usam para receber e mandar mensagens. Conectar confere
+ * o token na própria Meta antes de guardar, seja o colado na tela, seja o que voltou do login; o token vai cifrado e a
+ * tela nunca o lê de volta. Mandar e achar a equipe de uma mensagem que chegou rodam com a chave secreta, no servidor.
  */
 export type ChannelsClient = SupabaseClient<Database>;
 
-export type ChannelConnection = { channel: ChannelKind; externalId: string; displayName: string; connectedAt: string };
+export type ChannelConnection = {
+  channel: ChannelKind;
+  externalId: string;
+  displayName: string;
+  connectedAt: string;
+  authMethod: "manual" | "oauth";
+  tokenExpiresAt: string | null;
+};
+
+type ConnectionRow = { channel: ChannelKind; external_id: string; display_name: string; created_at: string; auth_method: string; token_expires_at: string | null };
+
+const toConnection = (row: ConnectionRow): ChannelConnection => ({
+  channel: row.channel,
+  externalId: row.external_id,
+  displayName: row.display_name,
+  connectedAt: row.created_at,
+  authMethod: row.auth_method === "oauth" ? "oauth" : "manual",
+  tokenExpiresAt: row.token_expires_at,
+});
+
+const CONNECTION_COLUMNS = "channel, external_id, display_name, created_at, auth_method, token_expires_at";
 
 export async function listChannels(client: ChannelsClient, organizationId: string): Promise<ChannelConnection[]> {
-  const { data } = await client.from("channel_connections").select("channel, external_id, display_name, created_at").eq("organization_id", organizationId);
-  return (data ?? []).map((row) => ({ channel: row.channel, externalId: row.external_id, displayName: row.display_name, connectedAt: row.created_at }));
+  const { data } = await client.from("channel_connections").select(CONNECTION_COLUMNS).eq("organization_id", organizationId);
+  return (data ?? []).map(toConnection);
 }
 
-export async function connectChannel(
-  client: ChannelsClient,
-  organizationId: string,
-  userId: string,
-  input: ConnectChannelInput,
-): Promise<{ ok: true; connection: ChannelConnection } | { ok: false; error: string; field?: string }> {
-  const checked = input.channel === "whatsapp" ? await verifyWhatsApp(input.externalId, input.token) : await verifyInstagram(input.externalId, input.token);
-  if (!checked.ok) return { ok: false, error: checked.error, field: "token" };
+type Saved = { ok: true; connection: ChannelConnection } | { ok: false; error: string; field?: string };
 
-  const values = { organization_id: organizationId, channel: input.channel, external_id: input.externalId, display_name: checked.displayName, token_cipher: sealToken(input.token), connected_by: userId };
-  const { data: existing } = await client.from("channel_connections").select("id").eq("organization_id", organizationId).eq("channel", input.channel).maybeSingle();
-  const { error } = existing
-    ? await client.from("channel_connections").update(values).eq("id", existing.id)
-    : await client.from("channel_connections").insert(values);
-  if (error) {
-    if (error.code === "23505") return { ok: false, error: "Esse número ou conta já está conectado em outra equipe.", field: "externalId" };
+/* Uma conexão por canal e equipe: a nova substitui a anterior, inclusive trocando de número, página ou conta. */
+async function saveConnection(client: ChannelsClient, organizationId: string, userId: string, channel: ChannelKind, values: { externalId: string; accountId: string | null; displayName: string; token: string; tokenExpiresAt: string | null; pin: string | null; authMethod: "manual" | "oauth" }): Promise<Saved> {
+  const row = {
+    organization_id: organizationId,
+    channel,
+    external_id: values.externalId,
+    account_id: values.accountId,
+    display_name: values.displayName,
+    token_cipher: sealToken(values.token),
+    token_expires_at: values.tokenExpiresAt,
+    ...(values.pin ? { pin_cipher: sealToken(values.pin) } : {}),
+    auth_method: values.authMethod,
+    connected_by: userId,
+  };
+  const { data: existing } = await client.from("channel_connections").select("id").eq("organization_id", organizationId).eq("channel", channel).maybeSingle();
+  const { data, error } = existing
+    ? await client.from("channel_connections").update(row).eq("id", existing.id).select(CONNECTION_COLUMNS).single()
+    : await client.from("channel_connections").insert(row).select(CONNECTION_COLUMNS).single();
+  if (error || !data) {
+    if (error?.code === "23505") return { ok: false, error: "Esse número, página ou conta já está conectado em outra equipe.", field: "externalId" };
     return { ok: false, error: dbMessage(error, "Não deu para guardar a conexão. Tente de novo em instantes.") };
   }
-  return { ok: true, connection: { channel: input.channel, externalId: input.externalId, displayName: checked.displayName, connectedAt: new Date().toISOString() } };
+  return { ok: true, connection: toConnection(data) };
+}
+
+/** Conecta com o id e o token colados na tela, conferidos na Meta antes de guardar. */
+export async function connectChannel(client: ChannelsClient, organizationId: string, userId: string, input: ConnectChannelInput): Promise<Saved> {
+  const checked = input.channel === "whatsapp" ? await verifyWhatsApp(input.externalId, input.token) : input.channel === "messenger" ? await verifyMessenger(input.externalId, input.token) : await verifyInstagram(input.externalId, input.token);
+  if (!checked.ok) return { ok: false, error: checked.error, field: "token" };
+  return saveConnection(client, organizationId, userId, input.channel, {
+    externalId: input.externalId,
+    accountId: input.channel === "whatsapp" ? (input.accountId ?? null) : null,
+    displayName: checked.displayName,
+    token: input.token,
+    tokenExpiresAt: null,
+    pin: null,
+    authMethod: "manual",
+  });
+}
+
+/** O endereço do login da Meta para conectar o canal, ou o motivo de não dar neste ambiente. */
+export function startChannelOAuth(organizationId: string, userId: string, channel: ChannelKind): { ok: true; url: string } | { ok: false; error: string } {
+  if (!hasMetaLogin(channel)) return { ok: false, error: `O login da Meta para o ${channelLabels[channel]} não está configurado neste ambiente.` };
+  return { ok: true, url: authorizeUrl(channel, createState({ organizationId, userId, channel })) };
+}
+
+/**
+ * A volta do login: troca o código, descobre o número, a página ou a conta e guarda. Roda com a chave secreta porque o
+ * aplicativo volta por um navegador sem a sessão da tela; por isso confere aqui que quem pediu (assinado no `state`)
+ * ainda é dono ou administrador da equipe.
+ */
+export async function completeChannelOAuth(admin: ChannelsClient, state: OAuthState, code: string): Promise<Saved> {
+  const { data: member } = await admin.from("organization_members").select("role").eq("organization_id", state.organizationId).eq("user_id", state.userId).maybeSingle();
+  if (!member || (member.role !== "owner" && member.role !== "admin")) return { ok: false, error: "Só o dono e os administradores conectam canais." };
+
+  const discovered = await discoverChannel(state.channel, code);
+  if (!discovered.ok) return discovered;
+  const channel: DiscoveredChannel = discovered.channel;
+  return saveConnection(admin, state.organizationId, state.userId, state.channel, { ...channel, authMethod: "oauth" });
 }
 
 export async function disconnectChannel(client: ChannelsClient, organizationId: string, channel: ChannelKind) {
@@ -52,21 +133,80 @@ export async function teamOfChannel(admin: ChannelsClient, channel: ChannelKind,
   return data?.organization_id ?? null;
 }
 
-/**
- * Manda uma mensagem pelo canal da equipe. Sem conexão (ou com a tabela ainda não criada neste ambiente), diz que o
- * canal não está conectado, e o motor marca o passo como pulado, sem fingir que mandou.
+const DAY = 24 * 60 * 60 * 1000;
+
+type OpenConnection = { ok: true; externalId: string; accountId: string | null; token: string } | { ok: false; error: string; unconnected?: boolean };
+
+/*
+ * A conexão aberta para mandar. O token do Instagram vale 60 dias e a casa não tem relógio: cada envio renova o que
+ * vence em menos de 30 dias (e já tem mais de um dia, como a Meta exige), e guarda o novo.
  */
-export async function sendThroughChannel(
-  admin: ChannelsClient,
-  organizationId: string,
-  channel: ChannelKind,
-  to: string,
-  text: string,
-): Promise<{ ok: true } | { ok: false; error: string; unconnected?: boolean }> {
-  const label = channel === "whatsapp" ? "WhatsApp" : "Instagram";
-  const { data, error } = await admin.from("channel_connections").select("external_id, token_cipher").eq("organization_id", organizationId).eq("channel", channel).maybeSingle();
+async function openConnection(admin: ChannelsClient, organizationId: string, channel: ChannelKind): Promise<OpenConnection> {
+  const label = channelLabels[channel];
+  const { data, error } = await admin
+    .from("channel_connections")
+    .select("id, external_id, account_id, token_cipher, token_expires_at, updated_at")
+    .eq("organization_id", organizationId)
+    .eq("channel", channel)
+    .maybeSingle();
   if (error || !data) return { ok: false, unconnected: true, error: `O ${label} não está conectado. Conecte em Configurações, Canais.` };
-  const token = openToken(data.token_cipher);
+  let token = openToken(data.token_cipher);
   if (!token) return { ok: false, error: `A conexão do ${label} precisa ser refeita: o token guardado não abre mais.` };
-  return channel === "whatsapp" ? sendWhatsApp(data.external_id, token, to, text) : sendInstagram(data.external_id, token, to, text);
+  if (data.token_expires_at && Date.parse(data.token_expires_at) < Date.now()) return { ok: false, error: `O token do ${label} venceu. Reconecte em Configurações, Canais.` };
+
+  if (channel === "instagram" && data.token_expires_at && Date.parse(data.token_expires_at) - Date.now() < 30 * DAY && Date.now() - Date.parse(data.updated_at) > DAY) {
+    const refreshed = await refreshInstagramToken(token);
+    if (refreshed) {
+      token = refreshed.token;
+      await admin.from("channel_connections").update({ token_cipher: sealToken(refreshed.token), token_expires_at: refreshed.expiresAt }).eq("id", data.id);
+    }
+  }
+  return { ok: true, externalId: data.external_id, accountId: data.account_id, token };
+}
+
+export type ChannelSendResult = SendResult & { unconnected?: boolean };
+
+/**
+ * Manda uma mensagem pelo canal da equipe e devolve o id que a Meta deu. Sem conexão (ou com a tabela ainda não
+ * criada neste ambiente), diz que o canal não está conectado, e quem chamou decide o que fazer, sem fingir que mandou.
+ */
+export async function sendThroughChannel(admin: ChannelsClient, organizationId: string, channel: ChannelKind, to: string, text: string, replyTo?: string | null): Promise<ChannelSendResult> {
+  const connection = await openConnection(admin, organizationId, channel);
+  if (!connection.ok) return connection;
+  if (channel === "whatsapp") return sendWhatsApp(connection.externalId, connection.token, to, text, replyTo);
+  if (channel === "instagram") return sendInstagram(connection.externalId, connection.token, to, text, replyTo);
+  return sendMessenger(connection.externalId, connection.token, to, text);
+}
+
+/** Um modelo aprovado pelo WhatsApp da equipe. */
+export async function sendTemplateThroughChannel(admin: ChannelsClient, organizationId: string, to: string, template: { name: string; language: string; values: string[] }): Promise<ChannelSendResult> {
+  const connection = await openConnection(admin, organizationId, "whatsapp");
+  if (!connection.ok) return connection;
+  return sendWhatsAppTemplate(connection.externalId, connection.token, to, template.name, template.language, template.values);
+}
+
+/** Os modelos aprovados do WhatsApp da equipe; vazio sem conexão ou sem a conta do WhatsApp Business guardada. */
+export async function whatsappTemplatesOf(admin: ChannelsClient, organizationId: string): Promise<WhatsAppTemplate[]> {
+  const connection = await openConnection(admin, organizationId, "whatsapp");
+  if (!connection.ok || !connection.accountId) return [];
+  return listWhatsAppTemplates(connection.accountId, connection.token);
+}
+
+/**
+ * O nome e o @ de quem escreveu no Instagram ou no Messenger, que o webhook não manda. Melhor esforço: a Meta só
+ * responde para quem já conversou com a conta, e sem resposta a conversa segue com o id.
+ */
+export async function contactProfileOf(admin: ChannelsClient, organizationId: string, channel: "instagram" | "messenger", contactId: string): Promise<{ name: string; username: string | null }> {
+  const connection = await openConnection(admin, organizationId, channel);
+  if (!connection.ok || !/^[0-9]{5,40}$/.test(contactId)) return { name: "", username: null };
+  if (channel === "instagram") {
+    const result = await graph(instagramGraph(`${contactId}?fields=name,username`), { method: "GET", token: connection.token });
+    if (!result.ok) return { name: "", username: null };
+    const username = typeof result.data.username === "string" ? result.data.username.slice(0, 60) : null;
+    return { name: (typeof result.data.name === "string" ? result.data.name : "").slice(0, 120), username };
+  }
+  const result = await graph(facebookGraph(`${contactId}?fields=first_name,last_name`), { method: "GET", token: connection.token });
+  if (!result.ok) return { name: "", username: null };
+  const name = [result.data.first_name, result.data.last_name].filter((part) => typeof part === "string" && part).join(" ");
+  return { name: name.slice(0, 120), username: null };
 }

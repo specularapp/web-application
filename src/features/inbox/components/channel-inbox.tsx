@@ -1,11 +1,14 @@
 "use client";
 
 import { ChatsCircleIcon, NotePencilIcon } from "@/components/ui/icon";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { usePresence } from "@/hooks/use-presence";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { callAction } from "@/lib/action";
+import { retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, updateInboxConversationAction } from "../actions";
 import { byLastMessage, fillTemplate, firstName, formatPhone, type InboxTab } from "../inbox";
 import type { DeliveryStatus, MessageKind, MessageQuote, MessageTemplate, InboxContact, InboxConversation, InboxMessage, InboxSample } from "../types";
 import { channels, InboxChannelProvider, type ChannelId } from "../channels";
@@ -27,7 +30,20 @@ const DELIVERED_AFTER = 1800;
 const kindOf = (file: File): MessageKind => (file.type.startsWith("image/") || file.type.startsWith("video/") ? "image" : file.type.startsWith("audio/") ? "audio" : "document");
 
 let sequence = 0;
-const localId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(sequence++).toString(36)}`;
+const LOCAL = "local";
+const localId = (prefix: string) => `${LOCAL}-${prefix}-${Date.now().toString(36)}-${(sequence++).toString(36)}`;
+const isLocal = (id: string) => id.startsWith(`${LOCAL}-`);
+
+/** De quanto em quanto tempo a caixa de verdade busca o que chegou pela Meta. */
+const LIVE_REFRESH = 15_000;
+
+/* O servidor manda a lista de verdade; as mensagens que ainda estão saindo desta tela ficam no fim da conversa delas. */
+function mergeLive(server: InboxConversation[], local: InboxConversation[]) {
+  return server.map((conversation) => {
+    const pending = local.find((entry) => entry.id === conversation.id)?.messages.filter((message) => isLocal(message.id)) ?? [];
+    return pending.length > 0 ? { ...conversation, messages: [...conversation.messages, ...pending] } : conversation;
+  });
+}
 
 const quoteOf = (message: InboxMessage): MessageQuote => ({ id: message.id, text: message.text, author: message.author, kind: message.kind });
 
@@ -35,15 +51,20 @@ export type ChannelInboxProps = {
   /** O canal pelo id, e não o objeto: a tela é Server Component e não passa função para o navegador. */
   channel: ChannelId;
   sample: InboxSample;
+  /** A caixa de verdade, com o canal conectado na Meta: mandar e mudar a conversa saem para o servidor. */
+  live?: boolean;
 };
 
 /**
- * A caixa de entrada de um canal: a lista, a conversa aberta e a ficha do contato. Tudo o que acontece aqui fica na
- * tela, sobre os dados de exemplo: enviar, mudar a situação, fixar ou trocar o responsável não sai para o canal nem para
- * o banco. O que muda de um canal para outro mora em `channels.tsx`.
+ * A caixa de entrada de um canal: a lista, a conversa aberta e a ficha do contato. Com o canal conectado na Meta
+ * (`live`, 2026-12-07), mandar, reenviar, o modelo aprovado, a conversa nova e o que é da equipe na conversa saem pelas
+ * actions de `features/inbox`, e a tela busca o que chegou a cada 15 segundos. Sem conexão, tudo fica na tela, sobre os
+ * dados de exemplo. A ficha do contato ainda não é guardada nos dois casos. O que muda de um canal para outro mora em
+ * `channels.tsx`.
  */
-export function ChannelInbox({ channel: channelId, sample }: ChannelInboxProps) {
+export function ChannelInbox({ channel: channelId, sample, live = false }: ChannelInboxProps) {
   const channel = channels[channelId];
+  const router = useRouter();
   const { toast } = useToast();
   const { now, me, team, stages, templates } = sample;
   const meName = team.find((member) => member.id === me)?.name ?? "Você";
@@ -61,11 +82,25 @@ export function ChannelInbox({ channel: channelId, sample }: ChannelInboxProps) 
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const timers = useRef<number[]>([]);
+  const [synced, setSynced] = useState(sample.conversations);
+
+  if (live && synced !== sample.conversations) {
+    setSynced(sample.conversations);
+    setConversations((list) => mergeLive(sample.conversations, list));
+  }
 
   useEffect(() => {
     const pending = timers.current;
     return () => pending.forEach((timer) => window.clearTimeout(timer));
   }, []);
+
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, LIVE_REFRESH);
+    return () => window.clearInterval(timer);
+  }, [live, router]);
 
   const sorted = useMemo(() => conversations.toSorted(byLastMessage), [conversations]);
   const current = conversations.find((conversation) => conversation.id === selectedId) ?? null;
@@ -94,14 +129,57 @@ export function ChannelInbox({ channel: channelId, sample }: ChannelInboxProps) 
       ...(messages.some((message) => message.kind !== "note") ? { status: "aberta" as const, waitingSince: null, assigneeId: conversation.assigneeId ?? me } : {}),
     }));
 
+  /* Na caixa de verdade, o que muda na conversa vai para o servidor; a tela já mostrou, e a falha só avisa. */
+  const persist = (id: string, change: { status?: InboxConversation["status"]; assigneeId?: string | null; pinned?: boolean; starred?: boolean; unread?: 0 | 1 }) => {
+    if (!live || Object.keys(change).length === 0) return;
+    void callAction(updateInboxConversationAction({ id, ...change })).then((result) => {
+      if (!result.ok) toast({ title: "Não deu para guardar a mudança", description: result.error, tone: "danger" });
+    });
+  };
+
   const select = (id: string) => {
     setSelectedId(id);
     setReplyTo(null);
     if (!panelChosen.current && window.matchMedia(WIDE_QUERY).matches) setPanelOpen(true);
+    if ((conversations.find((conversation) => conversation.id === id)?.unread ?? 0) > 0) persist(id, { unread: 0 });
     patch(id, (conversation) => (conversation.unread > 0 ? { ...conversation, unread: 0 } : conversation));
   };
 
+  /* A mensagem que saiu desta tela troca pela que o servidor gravou, com a situação que a Meta devolveu. */
+  const settle = (conversationId: string, localMessageId: string, message: InboxMessage, error: string | null) => {
+    patch(conversationId, (conversation) => ({
+      ...conversation,
+      messages: conversation.messages.filter((entry) => entry.id !== message.id || entry.id === localMessageId).map((entry) => (entry.id === localMessageId ? message : entry)),
+    }));
+    if (error) toast({ title: `O ${channel.name} não entregou`, description: error, tone: "danger" });
+  };
+
+  const drop = (conversationId: string, localMessageId: string, error: string) => {
+    patch(conversationId, (conversation) => ({ ...conversation, messages: conversation.messages.filter((entry) => entry.id !== localMessageId) }));
+    toast({ title: "A mensagem não saiu", description: error, tone: "danger" });
+  };
+
+  const sendLive = (text: string, mode: "text" | "note", files: File[]) => {
+    if (!current) return;
+    if (files.length > 0) toast({ title: "Anexos ainda não saem pelo canal", description: "Só o texto foi enviado.", tone: "warning" });
+    if (!text) return;
+    const conversationId = current.id;
+    const quote = replyTo && !isLocal(replyTo.id) ? replyTo : null;
+    const optimistic: InboxMessage = { id: localId(mode === "note" ? "nota" : "mensagem"), author: "agent", authorName: meName, at: new Date().toISOString(), kind: mode === "note" ? "note" : "text", text, ...(mode === "note" ? {} : { status: "sending" as const }), ...(quote ? { replyTo: quote } : {}) };
+    append(conversationId, [optimistic]);
+    setReplyTo(null);
+    setDrafts((list) => ({ ...list, [conversationId]: "" }));
+    void callAction(sendInboxMessageAction({ conversationId, text, mode, ...(quote ? { replyToId: quote.id } : {}) })).then((result) => {
+      if (result.ok) settle(conversationId, optimistic.id, result.data.message, result.data.error);
+      else {
+        drop(conversationId, optimistic.id, result.error);
+        setDrafts((list) => ({ ...list, [conversationId]: list[conversationId] || text }));
+      }
+    });
+  };
+
   const send = (text: string, mode: "text" | "note", files: File[]) => {
+    if (live) return sendLive(text, mode, files);
     if (!current) return;
     const at = new Date().toISOString();
     const base = { author: "agent" as const, authorName: meName, at };
@@ -119,6 +197,15 @@ export function ChannelInbox({ channel: channelId, sample }: ChannelInboxProps) 
   };
 
   const sendTemplate = (conversationId: string, template: MessageTemplate, values: string[]) => {
+    if (live) {
+      const optimistic: InboxMessage = { id: localId("modelo"), author: "agent", authorName: template.name, kind: "template", text: fillTemplate(template.body, values), at: new Date().toISOString(), status: "sending", template: { header: template.header, footer: template.footer, buttons: template.buttons } };
+      append(conversationId, [optimistic]);
+      void callAction(sendInboxTemplateAction({ conversationId, templateId: template.id, values })).then((result) => {
+        if (result.ok) settle(conversationId, optimistic.id, result.data.message, result.data.error);
+        else drop(conversationId, optimistic.id, result.error);
+      });
+      return;
+    }
     const message: InboxMessage = {
       id: localId("modelo"),
       author: "agent",
@@ -135,13 +222,45 @@ export function ChannelInbox({ channel: channelId, sample }: ChannelInboxProps) 
 
   const retry = (message: InboxMessage) => {
     if (!current) return;
+    if (live) {
+      const conversationId = current.id;
+      setStatus(conversationId, message.id, "sending");
+      void callAction(retryInboxMessageAction({ messageId: message.id })).then((result) => {
+        if (result.ok) settle(conversationId, message.id, result.data.message, result.data.error);
+        else {
+          setStatus(conversationId, message.id, "failed");
+          toast({ title: "A mensagem não saiu", description: result.error, tone: "danger" });
+        }
+      });
+      return;
+    }
     setStatus(current.id, message.id, "sending");
     deliver(current.id, [message.id]);
   };
 
-  const notify = (title: string) => toast({ title, description: "Alteração feita na tela, sobre os dados de exemplo.", tone: "info", feedback: false });
+  const notify = (title: string) =>
+    live ? toast({ title, description: "Mudança guardada para a equipe.", tone: "success", feedback: false }) : toast({ title, description: "Alteração feita na tela, sobre os dados de exemplo.", tone: "info", feedback: false });
 
-  const startConversation = ({ phone, name, template, values }: NewConversationInput) => {
+  const startLive = ({ phone, name, template, values }: NewConversationInput) => {
+    setNewOpen(false);
+    void callAction(startInboxConversationAction({ phone, name, templateId: template.id, values })).then((result) => {
+      if (!result.ok) {
+        toast({ title: "Não deu para abrir a conversa", description: result.error, tone: "danger" });
+        return;
+      }
+      const { conversation, error } = result.data;
+      setConversations((list) => [conversation, ...list.filter((entry) => entry.id !== conversation.id)]);
+      setTab("todas");
+      setQuery("");
+      setSelectedId(conversation.id);
+      if (error) toast({ title: "O WhatsApp não entregou o modelo", description: error, tone: "danger" });
+      else toast({ title: "Conversa aberta", description: "O modelo saiu. Quando o contato responder, a janela de 24 horas abre.", tone: "success", feedback: false });
+    });
+  };
+
+  const startConversation = (input: NewConversationInput) => {
+    if (live) return startLive(input);
+    const { phone, name, template, values } = input;
     const id = localId("conversa");
     const at = new Date().toISOString();
     const contact: InboxContact = { id: localId("contato"), name: name || formatPhone(phone), phone, tags: [], source: "organico", stage: "novo", createdAt: at };
@@ -226,9 +345,16 @@ export function ChannelInbox({ channel: channelId, sample }: ChannelInboxProps) 
             }}
             onPatch={(change, notice) => {
               patch(current.id, (conversation) => ({ ...conversation, ...change }));
+              persist(current.id, {
+                ...(change.status ? { status: change.status } : {}),
+                ...(change.assigneeId !== undefined ? { assigneeId: change.assigneeId } : {}),
+                ...(change.pinned !== undefined ? { pinned: change.pinned } : {}),
+                ...(change.starred !== undefined ? { starred: change.starred } : {}),
+              });
               if (notice) notify(notice);
             }}
             onMarkUnread={() => {
+              persist(current.id, { unread: 1 });
               patch(current.id, (conversation) => ({ ...conversation, unread: Math.max(1, conversation.unread) }));
               setSelectedId(null);
               notify("Conversa marcada como não lida");
@@ -276,7 +402,8 @@ export function ChannelInbox({ channel: channelId, sample }: ChannelInboxProps) 
             }}
             onContactChange={(change, notice) => {
               patch(current.id, (conversation) => ({ ...conversation, contact: { ...conversation.contact, ...change } }));
-              if (notice) notify(notice);
+              if (live) toast({ title: notice ?? "Ficha alterada", description: "A ficha do contato ainda não é guardada: a mudança vale só nesta tela.", tone: "info", feedback: false });
+              else if (notice) notify(notice);
             }}
           />
         </div>

@@ -1,11 +1,11 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import { InstagramLogoIcon, WhatsappLogoIcon, type Icon } from "@/components/ui/icon";
+import { InstagramLogoIcon, MessengerLogoIcon, WhatsappLogoIcon, type Icon } from "@/components/ui/icon";
 import { formatPhone } from "./inbox";
 import type { InboxContact } from "./types";
 
-export type ChannelId = "whatsapp" | "instagram";
+export type ChannelId = "whatsapp" | "instagram" | "messenger";
 
 /**
  * O que muda de um canal para outro na mesma caixa de entrada. O resto (lista, conversa, ficha, filtros, responsável,
@@ -70,7 +70,24 @@ export const instagramChannel: InboxChannel = {
   closedHint: (contactName) => `O Instagram só deixa responder até 24 horas depois da última mensagem de ${contactName}.`,
 };
 
-export const channels: Record<ChannelId, InboxChannel> = { whatsapp: whatsappChannel, instagram: instagramChannel };
+/* O Messenger (2026-12-07): o contato é a pessoa que escreveu para a página, sem telefone nem @ para mostrar; a
+   equipe só responde dentro de 24 horas da última mensagem dela, como no Instagram. */
+export const messengerChannel: InboxChannel = {
+  id: "messenger",
+  name: "Messenger",
+  icon: MessengerLogoIcon,
+  address: () => "",
+  addressLabel: "Perfil",
+  addressHref: () => null,
+  addressSearch: () => false,
+  templates: false,
+  startsConversation: false,
+  receipts: "seen",
+  formatting: false,
+  closedHint: (contactName) => `O Messenger só deixa responder até 24 horas depois da última mensagem de ${contactName}.`,
+};
+
+export const channels: Record<ChannelId, InboxChannel> = { whatsapp: whatsappChannel, instagram: instagramChannel, messenger: messengerChannel };
 
 const ChannelContext = createContext<InboxChannel>(whatsappChannel);
 

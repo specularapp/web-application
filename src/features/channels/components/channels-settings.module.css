@@ -8,6 +8,13 @@
   color: var(--color-label-secondary);
 }
 
+.account {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: var(--text-footnote);
+}
+
 .rowActions {
   display: inline-flex;
   gap: var(--space-1);

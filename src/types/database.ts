@@ -896,6 +896,8 @@ export type Database = {
       }
       channel_connections: {
         Row: {
+          account_id: string | null
+          auth_method: string
           channel: Database["public"]["Enums"]["channel_kind"]
           connected_by: string | null
           created_at: string
@@ -903,11 +905,15 @@ export type Database = {
           external_id: string
           id: string
           organization_id: string
+          pin_cipher: string | null
           token_cipher: string
+          token_expires_at: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          account_id?: string | null
+          auth_method?: string
           channel: Database["public"]["Enums"]["channel_kind"]
           connected_by?: string | null
           created_at?: string
@@ -915,10 +921,14 @@ export type Database = {
           external_id: string
           id?: string
           organization_id: string
+          pin_cipher?: string | null
           token_cipher: string
+          token_expires_at?: string | null
           updated_at?: string
         }
         Update: {
+          account_id?: string | null
+          auth_method?: string
           channel?: Database["public"]["Enums"]["channel_kind"]
           connected_by?: string | null
           created_at?: string
@@ -926,7 +936,9 @@ export type Database = {
           external_id?: string
           id?: string
           organization_id?: string
+          pin_cipher?: string | null
           token_cipher?: string
+          token_expires_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2130,6 +2142,152 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      inbox_conversations: {
+        Row: {
+          assignee_id: string | null
+          channel: Database["public"]["Enums"]["channel_kind"]
+          contact_external_id: string
+          contact_name: string
+          contact_phone: string | null
+          contact_username: string | null
+          created_at: string
+          id: string
+          last_message_at: string | null
+          organization_id: string
+          pinned: boolean
+          starred: boolean
+          status: string
+          unread: number
+          updated_at: string
+          waiting_since: string | null
+          window_expires_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assignee_id?: string | null
+          channel: Database["public"]["Enums"]["channel_kind"]
+          contact_external_id: string
+          contact_name?: string
+          contact_phone?: string | null
+          contact_username?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string | null
+          organization_id: string
+          pinned?: boolean
+          starred?: boolean
+          status?: string
+          unread?: number
+          updated_at?: string
+          waiting_since?: string | null
+          window_expires_at?: string | null
+        }
+        Update: {
+          assignee_id?: string | null
+          channel?: Database["public"]["Enums"]["channel_kind"]
+          contact_external_id?: string
+          contact_name?: string
+          contact_phone?: string | null
+          contact_username?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string | null
+          organization_id?: string
+          pinned?: boolean
+          starred?: boolean
+          status?: string
+          unread?: number
+          updated_at?: string
+          waiting_since?: string | null
+          window_expires_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_conversations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inbox_messages: {
+        Row: {
+          attachment: Json | null
+          author: string
+          author_id: string | null
+          author_name: string
+          body: string
+          conversation_id: string
+          created_at: string
+          error: string | null
+          external_id: string | null
+          id: string
+          kind: string
+          organization_id: string
+          reply_to_id: string | null
+          status: string | null
+          template: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          attachment?: Json | null
+          author: string
+          author_id?: string | null
+          author_name?: string
+          body?: string
+          conversation_id: string
+          created_at?: string
+          error?: string | null
+          external_id?: string | null
+          id?: string
+          kind?: string
+          organization_id: string
+          reply_to_id?: string | null
+          status?: string | null
+          template?: Json | null
+        }
+        Update: {
+          attachment?: Json | null
+          author?: string
+          author_id?: string | null
+          author_name?: string
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          error?: string | null
+          external_id?: string | null
+          id?: string
+          kind?: string
+          organization_id?: string
+          reply_to_id?: string | null
+          status?: string | null
+          template?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_messages_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inbox_messages_reply_to_id_fkey"
+            columns: ["reply_to_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_messages"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       intake_form_questions: {
         Row: {
@@ -4911,7 +5069,7 @@ export type Database = {
       billing_plan: "free" | "pro" | "alliance"
       catalog_kind: "product" | "service"
       catalog_unit: "project" | "hour" | "month" | "unit"
-      channel_kind: "whatsapp" | "instagram"
+      channel_kind: "whatsapp" | "instagram" | "messenger"
       charge_direction: "incoming" | "outgoing"
       charge_event_kind:
         | "created"
@@ -5304,7 +5462,7 @@ export const Constants = {
       billing_plan: ["free", "pro", "alliance"],
       catalog_kind: ["product", "service"],
       catalog_unit: ["project", "hour", "month", "unit"],
-      channel_kind: ["whatsapp", "instagram"],
+      channel_kind: ["whatsapp", "instagram", "messenger"],
       charge_direction: ["incoming", "outgoing"],
       charge_event_kind: [
         "created",

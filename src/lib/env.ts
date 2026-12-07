@@ -34,9 +34,16 @@ export function hasStripe() {
   return Boolean(process.env.STRIPE_SECRET_KEY && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
 }
 
-/** A Meta (WhatsApp e Instagram): sem as duas, a conexão de canal fica de pé, mas o webhook de chegada não confere. */
+/** A Meta (WhatsApp, Instagram e Messenger): sem as duas, a conexão de canal fica de pé, mas o webhook de chegada não confere. */
 export function hasMeta() {
   return Boolean(process.env.META_APP_SECRET && process.env.META_VERIFY_TOKEN);
+}
+
+/** O canal tem o que o login da Meta pede neste ambiente: o app (e a configuração) da Meta, ou o app do Instagram. */
+export function hasMetaLogin(channel: "whatsapp" | "instagram" | "messenger") {
+  if (channel === "instagram") return Boolean(process.env.META_INSTAGRAM_APP_ID && process.env.META_INSTAGRAM_APP_SECRET);
+  const config = channel === "whatsapp" ? process.env.META_WHATSAPP_CONFIG_ID : process.env.META_MESSENGER_CONFIG_ID;
+  return Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET && config);
 }
 
 export function hasAi() {
@@ -134,6 +141,31 @@ export const env = {
       META_VERIFY_TOKEN: z.string().min(16),
     }),
     () => ({ META_APP_SECRET: process.env.META_APP_SECRET, META_VERIFY_TOKEN: process.env.META_VERIFY_TOKEN }),
+  ),
+  /* Tudo opcional: cada canal confere o que precisa por `hasMetaLogin`, e a versão da Graph API tem padrão. */
+  metaLogin: define(
+    "Login da Meta",
+    z.object({
+      META_APP_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
+      META_APP_SECRET: z.string().min(16).optional(),
+      META_WHATSAPP_CONFIG_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
+      META_MESSENGER_CONFIG_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
+      META_INSTAGRAM_APP_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
+      META_INSTAGRAM_APP_SECRET: z.string().min(16).optional(),
+      META_GRAPH_VERSION: z.string().regex(/^v[0-9]{2}\.0$/).default("v27.0"),
+    }),
+    () => {
+      const read = (name: string) => process.env[name] || undefined;
+      return {
+        META_APP_ID: read("META_APP_ID"),
+        META_APP_SECRET: read("META_APP_SECRET"),
+        META_WHATSAPP_CONFIG_ID: read("META_WHATSAPP_CONFIG_ID"),
+        META_MESSENGER_CONFIG_ID: read("META_MESSENGER_CONFIG_ID"),
+        META_INSTAGRAM_APP_ID: read("META_INSTAGRAM_APP_ID"),
+        META_INSTAGRAM_APP_SECRET: read("META_INSTAGRAM_APP_SECRET"),
+        META_GRAPH_VERSION: read("META_GRAPH_VERSION"),
+      };
+    },
   ),
   ai: define(
     "OpenAI",

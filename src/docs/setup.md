@@ -56,6 +56,31 @@ Alternativa local: `docker run -p 6379:6379 redis` e `REDIS_URL=redis://localhos
 1. [n8n.cloud](https://n8n.cloud) ou instância própria > New workflow > nó Webhook > Production URL → `N8N_WEBHOOK_URL`
 2. Gerar `N8N_WEBHOOK_SECRET` com `openssl rand -hex 32` e configurar o mesmo valor no n8n (header `x-webhook-secret`) ao chamar `https://app.specular.com.br/api/webhooks/n8n`
 
+## 6.1 Meta (WhatsApp, Instagram e Messenger)
+
+Tudo no servidor (nenhuma variável `NEXT_PUBLIC_`). Sem elas, a tela de canais avisa o que falta.
+
+| Variável | Onde pegar | Para quê |
+| --- | --- | --- |
+| `META_APP_SECRET` | Painel da Meta, app, Configurações do app, Básico, Chave secreta do app | Assinatura `X-Hub-Signature-256` do webhook e troca do código do login |
+| `META_VERIFY_TOKEN` | Você escolhe (16 caracteres ou mais) e cola no painel, em Webhooks | Verificação do endereço (`hub.verify_token`) |
+| `META_APP_ID` | Mesmo lugar, ID do app | Login do Facebook para empresas |
+| `META_WHATSAPP_CONFIG_ID` | Login do Facebook para empresas, Configurações, a do WhatsApp | Botão "Conectar com a Meta" do WhatsApp |
+| `META_MESSENGER_CONFIG_ID` | Login do Facebook para empresas, Configurações, a do Messenger | Botão "Conectar com a Meta" do Messenger |
+| `META_INSTAGRAM_APP_ID` e `META_INSTAGRAM_APP_SECRET` | Instagram, Configuração da API com login do Instagram, Configurações de login comercial | Login do Instagram e assinatura dos webhooks do Instagram |
+| `META_GRAPH_VERSION` | Opcional, padrão `v27.0` | Versão da Graph API |
+
+No painel da Meta:
+
+1. URI de redirecionamento do OAuth válida (Login do Facebook para empresas e login do Instagram): `https://<domínio>/api/meta/conectar/retorno`.
+2. Webhooks com a URL `https://<domínio>/api/webhooks/meta` e o `META_VERIFY_TOKEN`, nos produtos WhatsApp
+   (campo `messages`), Instagram (`messages`, `messaging_seen`) e Messenger (`messages`, `message_deliveries`,
+   `message_reads`, `messaging_postbacks`).
+3. Permissões: `whatsapp_business_management`, `whatsapp_business_messaging`, `business_management`;
+   `instagram_business_basic`, `instagram_business_manage_messages`; `pages_show_list`, `pages_messaging`,
+   `pages_manage_metadata`, `pages_read_engagement`. Para atender outras empresas, cada uma pede Acesso Avançado
+   (análise do app) e a empresa verificada.
+
 ## DNS de `specular.com.br`
 
 - raiz (`specular.com.br`) e `www` → hospedagem do Next; o proxy serve só as páginas de divulgação e redireciona o resto para `app`

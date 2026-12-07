@@ -28,6 +28,9 @@ export const rateLimitRules = {
   automationWebhook: { limit: 60, windowSeconds: 60 },
   // A Meta manda em rajada quando a conversa esquenta; o teto existe para um corpo forjado em massa não rodar fluxo.
   metaWebhook: { limit: 600, windowSeconds: 60 },
+  // A volta do login da Meta é pública (o navegador chega sem passar pelo proxy): poucas por minuto bastam para
+  // quem conecta um canal, e o teto segura quem tenta adivinhar um `state`.
+  metaOAuth: { limit: 20, windowSeconds: 60 },
   // A chave de API traz o próprio teto por minuto (2026-10-29); este é só o padrão de quem não passa a regra.
   apiKey: { limit: 60, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitRule>;

@@ -86,6 +86,7 @@ import {
   DragDropVerticalIcon as HugeDragDropVerticalIcon,
   DribbbleIcon as HugeDribbbleIcon,
   Facebook01Icon as HugeFacebook01Icon,
+  MessengerIcon as HugeMessengerIcon,
   FavouriteIcon as HugeFavouriteIcon,
   FigmaIcon as HugeFigmaIcon,
   File01Icon as HugeFile01Icon,
@@ -419,6 +420,7 @@ export const ImageIcon = createIcon(HugeImage01Icon, "ImageIcon");
 export const ImageSquareIcon = createIcon(HugeImage02Icon, "ImageSquareIcon");
 export const InfoIcon = createIcon(HugeInformationCircleIcon, "InfoIcon");
 export const InstagramLogoIcon = createIcon(HugeInstagramIcon, "InstagramLogoIcon");
+export const MessengerLogoIcon = createIcon(HugeMessengerIcon, "MessengerLogoIcon");
 export const KanbanIcon = createIcon(HugeKanbanIcon, "KanbanIcon");
 export const KeyIcon = createIcon(HugeKey01Icon, "KeyIcon");
 export const LayoutIcon = createIcon(HugeDashboardSquare01Icon, "LayoutIcon");
