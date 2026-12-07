@@ -48,8 +48,10 @@ export type DetailsDialogProps = Pick<DialogProps, "open" | "onClose" | "label" 
 /** Controles de dentro da linha que têm a própria ação e não abrem a janela, a menos que se declarem. */
 const INTERACTIVE = "button, a, input, select, textarea, [role='button'], [role='menuitem']";
 
-/* Conteúdo próprio rola por dentro, sem recuo: quem entra traz o seu. */
+/* Conteúdo próprio rola por dentro, sem recuo: quem entra traz o seu. O isolamento prende as camadas de dentro
+   aqui: a capa do perfil ganhou `z-index` (2026-12-06) e, sem ele, passava por cima do X e engolia o clique. */
 const Custom = styled.div`
+  isolation: isolate;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;

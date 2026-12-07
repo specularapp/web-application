@@ -389,7 +389,6 @@ export function SidebarPanel({
           name={team.name}
           src={team.logoUrl ?? undefined}
           size={mobile ? "sm" : "xs"}
-          shape="rounded"
         />
         <Text
           variant={mobile ? "callout" : "subheadline"}

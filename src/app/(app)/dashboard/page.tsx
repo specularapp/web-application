@@ -2,7 +2,6 @@ import dynamic from "next/dynamic";
 import { cookies } from "next/headers";
 import { getClientsBlock } from "@/features/clients/queries";
 import { DashboardScreen } from "@/features/dashboard/components/dashboard-screen";
-import { greetingFor } from "@/features/dashboard/greetings";
 import { LAYOUT_COOKIE, parseDashboardLayout } from "@/features/dashboard/layout";
 import { parsePeriod, PERIOD_PARAM } from "@/features/dashboard/period";
 import { getFinanceBlock } from "@/features/finance/queries";
@@ -63,7 +62,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     <>
       <DashboardScreen
         user={{ name: viewer.name ?? viewer.email ?? "Você", email: viewer.email, avatarUrl: viewer.avatarUrl }}
-        greeting={greetingFor(viewer.userId)}
         period={period}
         finance={finance}
         clients={clients}

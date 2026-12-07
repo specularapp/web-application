@@ -305,14 +305,9 @@ export const navGroups: NavGroup[] = [
       /* O portfólio solto, sem a pasta "Perfil profissional" (a pedido, 2026-12-06: "deixe portfólio sozinho, já que
          só tem ele no grupo, e mude o ícone dele"): currículo e conquistas saíram, e a pasta ficou com um item só. */
       { label: "Portfólio", href: "/portfolio", icon: GalleryIcon },
-      {
-        label: "Equipe",
-        icon: UsersThreeIcon,
-        hue: "var(--sys-mint)",
-        items: [
-          { label: "Membros", href: "/configuracoes/equipe", icon: UsersThreeIcon },
-        ],
-      },
+      /* Membros solto, sem a pasta "Equipe" (a pedido, 2026-12-07: "deixe membros fora de equipe, não tem
+         necessidade"): a pasta só guardava ele. */
+      { label: "Membros", href: "/configuracoes/equipe", icon: UsersThreeIcon },
     ],
   },
   {

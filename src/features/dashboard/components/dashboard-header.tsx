@@ -15,7 +15,6 @@ export type DashboardUser = { name: string; email: string | null; avatarUrl: str
 
 export type DashboardHeaderProps = {
   user: DashboardUser;
-  greeting: string;
   period: DashboardPeriod;
   /** Ordem e visibilidade dos blocos, para a gaveta de personalizar. */
   layout: DashboardLayout;
@@ -23,11 +22,12 @@ export type DashboardHeaderProps = {
   demo?: boolean;
 };
 
-// Cabeçalho do painel: a pessoa à esquerda. O que ela faz todo dia sobe para o topo fixo, como nas
+// Cabeçalho do painel: a pessoa à esquerda, só a foto e o nome, centrados um no outro (a saudação saiu a pedido,
+// 2026-12-07: "faça ficar apenas a foto e o nome alinhado ao meio no header"). O que ela faz todo dia sobe para o topo fixo, como nas
 // listas: o período e a engrenagem no encaixe de visão, e criar orçamento como a ação principal. O período
 // abre o menu de opções da casa com o escolhido marcado e vai para a URL, que é de onde os blocos do painel
 // vão ler; a engrenagem abre a gaveta de personalizar a grade.
-export function DashboardHeader({ user, greeting, period, layout, demo = false }: DashboardHeaderProps) {
+export function DashboardHeader({ user, period, layout, demo = false }: DashboardHeaderProps) {
   const router = useRouter();
   const [local, setLocal] = useState(period);
   const current = demo ? local : period;
@@ -46,7 +46,6 @@ export function DashboardHeader({ user, greeting, period, layout, demo = false }
         compact
         leading={<Avatar name={user.name} src={user.avatarUrl ?? undefined} seed={user.email ?? user.name} size="md" />}
         title={user.name}
-        description={greeting}
       />
       <HeaderSlot position="view">
         <DropdownMenu

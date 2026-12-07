@@ -505,7 +505,7 @@ export function TeamSwitcher({ teams, currentId, owner, size = "sm" }: TeamSwitc
                 onPointerMove={() => setActive(index)}
                 onClick={() => void choose(team)}
               >
-                <Avatar name={team.name} src={team.logoUrl ?? undefined} size="xs" shape="rounded" />
+                <Avatar name={team.name} src={team.logoUrl ?? undefined} size="xs" />
                 <Name>{team.name}</Name>
                 <Badge tone="neutral" variant="soft" size="sm">
                   {team.plan}
