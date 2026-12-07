@@ -3,8 +3,11 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-/** `view` fica logo depois da busca (o jeito de ver a lista); `action` fecha a fila (criar, enviar). */
-export type HeaderSlotPosition = "view" | "action";
+/**
+ * `identity` abre o topo, logo depois das setas, e toma o lugar da trilha quando a página o preenche (a foto e o nome
+ * no painel); `view` fica logo depois da busca (o jeito de ver a lista); `action` fecha a fila (criar, enviar).
+ */
+export type HeaderSlotPosition = "identity" | "view" | "action";
 
 type Targets = Record<HeaderSlotPosition, HTMLElement | null>;
 
@@ -16,7 +19,7 @@ type HeaderSlotValue = {
 const HeaderSlotContext = createContext<HeaderSlotValue | null>(null);
 
 export function HeaderSlotProvider({ children }: { children: ReactNode }) {
-  const [targets, setTargets] = useState<Targets>({ view: null, action: null });
+  const [targets, setTargets] = useState<Targets>({ identity: null, view: null, action: null });
   const register = useCallback((position: HeaderSlotPosition, node: HTMLElement | null) => {
     setTargets((current) => (current[position] === node ? current : { ...current, [position]: node }));
   }, []);

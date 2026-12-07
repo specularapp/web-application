@@ -1,17 +1,25 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { GearSixIcon, XIcon } from "@/components/ui/icon";
+import { SlidersHorizontalIcon, XIcon } from "@/components/ui/icon";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
+import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
 import type { DashboardBlockId } from "../blocks";
 import { saveDashboardLayout, type DashboardLayout } from "../layout-cookie";
+import { dashboardPeriods, type DashboardPeriod } from "../period-options";
 
-export type DashboardCustomizerProps = { layout: DashboardLayout };
+export type DashboardCustomizerProps = {
+  layout: DashboardLayout;
+  /** O período dos blocos, que mora aqui desde que saiu do topo (2026-12-07). */
+  period: DashboardPeriod;
+  onPeriodChange: (period: DashboardPeriod) => void;
+};
 
 /* A lista que arrasta entra por importação dinâmica (varredura de peso de 2026-09-08): ela carrega o
    `@dnd-kit`, quatro pacotes que somam 56 KB comprimidos, e o registro dos blocos com os oito ícones.
@@ -42,7 +50,7 @@ const Scroll = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: var(--space-3);
+  gap: var(--space-5);
   flex: 1;
   min-height: 0;
   padding: var(--space-4) var(--space-5) var(--space-5);
@@ -50,11 +58,19 @@ const Scroll = styled.div`
   overscroll-behavior: contain;
 `;
 
-// A engrenagem do cabeçalho abre a gaveta de personalizar o painel, na moldura da casa: a lista dos
+const Section = styled.section`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+`;
+
+// O "Ajustar" do topo abre a gaveta de personalizar o painel, na moldura da casa (no lugar do período, da engrenagem
+// e do criar, a pedido em 2026-12-07: "tire criar e coloque ajustar para mudar a config, otimize espaço"): primeiro o
+// período dos blocos e depois a lista dos
 // blocos na ordem da grade, cada um com a alça de arrastar para reordenar (ponteiro ou teclado) e o
 // interruptor de mostrar. Cada mudança grava o cookie de preferência e refaz a árvore do servidor, que
 // é quem monta a grade a partir dele, então a tela atrás se ajusta enquanto a gaveta está aberta.
-export function DashboardCustomizer({ layout }: DashboardCustomizerProps) {
+export function DashboardCustomizer({ layout, period, onPeriodChange }: DashboardCustomizerProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState(layout);
@@ -73,14 +89,12 @@ export function DashboardCustomizer({ layout }: DashboardCustomizerProps) {
 
   return (
     <>
-      <IconButton label="Personalizar painel" variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(true)}>
-        <GearSixIcon />
-      </IconButton>
+      <HeaderAction label="Ajustar painel" icon={SlidersHorizontalIcon} onClick={() => setOpen(true)} />
 
-      <Drawer open={open} onClose={() => setOpen(false)} label="Personalizar painel" size="sm" placement="end" surface="glass" scrim={false}>
+      <Drawer open={open} onClose={() => setOpen(false)} label="Ajustar painel" size="sm" placement="end" surface="glass" scrim={false}>
         <Header>
           <Text as="h2" variant="headline" weight="semibold">
-            Personalizar painel
+            Ajustar painel
           </Text>
           <Close>
             <IconButton label="Fechar" variant="ghost" size="sm" onClick={() => setOpen(false)}>
@@ -90,15 +104,26 @@ export function DashboardCustomizer({ layout }: DashboardCustomizerProps) {
         </Header>
 
         <Scroll>
-          <Text variant="footnote" tone="secondary">
-            Arraste para mudar a ordem e desligue o que não quer ver. A grade se ajusta na hora.
-          </Text>
-          <DashboardBlocksList
-            order={current.order}
-            hidden={current.hidden}
-            onReorder={(order) => apply({ ...current, order })}
-            onToggle={toggle}
-          />
+          <Section>
+            <Text as="h3" variant="subheadline" weight="semibold">
+              Período
+            </Text>
+            <Select<DashboardPeriod> label="Período do painel" options={dashboardPeriods} value={period} onChange={onPeriodChange} />
+          </Section>
+          <Section>
+            <Text as="h3" variant="subheadline" weight="semibold">
+              Blocos
+            </Text>
+            <Text variant="footnote" tone="secondary">
+              Arraste para mudar a ordem e desligue o que não quer ver. A grade se ajusta na hora.
+            </Text>
+            <DashboardBlocksList
+              order={current.order}
+              hidden={current.hidden}
+              onReorder={(order) => apply({ ...current, order })}
+              onToggle={toggle}
+            />
+          </Section>
         </Scroll>
       </Drawer>
     </>

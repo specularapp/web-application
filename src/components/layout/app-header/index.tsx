@@ -109,6 +109,32 @@ const Bar = styled.header`
     min-width: 0;
   }
 
+  /* A identidade da página (a foto e o nome, no painel) no lugar da trilha: com ela preenchida a trilha sai, e o
+     nome encurta por reticências antes de empurrar a busca e as ações, que não cedem. */
+  & .header__start:has(> .header__identity:not(:empty)) {
+    flex: 1 1 0;
+
+    & > .header__nav {
+      display: none;
+    }
+
+    /* No celular o avançar dá a vez ao nome: quase ninguém avança no telefone, e o voltar fica. */
+    @media (max-width: 47.9375rem) {
+      & .header__arrows > button:last-of-type {
+        display: none;
+      }
+    }
+  }
+
+  & .header__identity {
+    display: flex;
+    min-width: 0;
+
+    &:empty {
+      display: none;
+    }
+  }
+
   & .header__trail {
     display: flex;
     gap: var(--space-2);
@@ -294,6 +320,7 @@ export function AppHeader() {
   const pathname = usePathname() ?? "";
   const commandKey = useCommandKey();
   const register = useHeaderSlotRegister();
+  const identitySlot = useCallback((node: HTMLElement | null) => register?.("identity", node), [register]);
   const viewSlot = useCallback((node: HTMLElement | null) => register?.("view", node), [register]);
   const actionSlot = useCallback((node: HTMLElement | null) => register?.("action", node), [register]);
   const history = useSyncExternalStore(subscribeHistory, readHistory, () => "11");
@@ -357,6 +384,7 @@ export function AppHeader() {
             })}
           </ol>
         </nav>
+        <div className="header__identity" ref={identitySlot} />
       </div>
 
       <div className="header__actions">

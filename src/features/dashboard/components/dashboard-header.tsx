@@ -1,14 +1,14 @@
 "use client";
 
-import { CalendarBlankIcon } from "@/components/ui/icon";
+import styled from "@emotion/styled";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
-import { PageHeader } from "@/components/layout/page-header";
+import { HeaderSlot } from "@/components/layout/app-header";
 import { Avatar } from "@/components/ui/avatar";
-import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { Text } from "@/components/ui/text";
+import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import type { DashboardLayout } from "../layout";
-import { dashboardPeriods, PERIOD_PARAM, type DashboardPeriod } from "../period-options";
+import { PERIOD_PARAM, type DashboardPeriod } from "../period-options";
 import { DashboardCustomizer } from "./dashboard-customizer";
 
 export type DashboardUser = { name: string; email: string | null; avatarUrl: string | null };
@@ -22,54 +22,53 @@ export type DashboardHeaderProps = {
   demo?: boolean;
 };
 
-// Cabeçalho do painel: a pessoa à esquerda, só a foto e o nome, centrados um no outro (a saudação saiu a pedido,
-// 2026-12-07: "faça ficar apenas a foto e o nome alinhado ao meio no header"). O que ela faz todo dia sobe para o topo fixo, como nas
-// listas: o período e a engrenagem no encaixe de visão, e criar orçamento como a ação principal. O período
-// abre o menu de opções da casa com o escolhido marcado e vai para a URL, que é de onde os blocos do painel
-// vão ler; a engrenagem abre a gaveta de personalizar a grade.
+/* A foto e o nome no começo do topo fixo, no lugar da trilha: o nome encurta por reticências antes de empurrar o
+   resto do topo, e a foto não encolhe. */
+const Identity = styled.span`
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding-inline-start: var(--space-1);
+
+  & > :first-of-type {
+    flex-shrink: 0;
+  }
+`;
+
+// Cabeçalho do painel, todo no topo fixo: a foto e o nome no lugar da trilha (a pedido, 2026-12-07: "faça essa parte
+// ficar no header lá em cima") e um só botão, o Ajustar, que abre a gaveta com o período e a grade (no lugar do
+// período, da engrenagem e do criar: "tire criar e coloque ajustar para mudar a config, otimize espaço"). O período
+// vai para a URL, que é de onde os blocos leem. O título da página fica para o leitor de tela.
 export function DashboardHeader({ user, period, layout, demo = false }: DashboardHeaderProps) {
   const router = useRouter();
-  const [local, setLocal] = useState(period);
-  const current = demo ? local : period;
+  /* O campo troca na hora, sem esperar o servidor refazer o painel; quando a URL muda por outro caminho (voltar,
+     avançar), o que vem dela vale. */
+  const [current, setCurrent] = useState(period);
+  const [fromUrl, setFromUrl] = useState(period);
+  if (fromUrl !== period) {
+    setFromUrl(period);
+    setCurrent(period);
+  }
 
   const changePeriod = (next: DashboardPeriod) => {
-    if (demo) {
-      setLocal(next);
-      return;
-    }
-    router.replace(`/dashboard?${PERIOD_PARAM}=${next}`, { scroll: false });
+    setCurrent(next);
+    if (!demo) router.replace(`/dashboard?${PERIOD_PARAM}=${next}`, { scroll: false });
   };
 
   return (
     <>
-      <PageHeader
-        compact
-        leading={<Avatar name={user.name} src={user.avatarUrl ?? undefined} seed={user.email ?? user.name} size="md" />}
-        title={user.name}
-      />
-      <HeaderSlot position="view">
-        <DropdownMenu
-          label="Período do painel"
-          triggerLabel={`Período: ${dashboardPeriods.find((option) => option.value === current)?.label ?? ""}`}
-          icon={<CalendarBlankIcon />}
-          size="sm"
-          sections={[
-            {
-              id: "periods",
-              label: "Período",
-              items: dashboardPeriods.map((option) => ({
-                id: option.value,
-                label: option.label,
-                selected: option.value === current,
-                onSelect: () => changePeriod(option.value),
-              })),
-            },
-          ]}
-        />
-        <DashboardCustomizer layout={layout} />
+      <VisuallyHidden as="h1">Painel</VisuallyHidden>
+      <HeaderSlot position="identity">
+        <Identity>
+          <Avatar name={user.name} src={user.avatarUrl ?? undefined} seed={user.email ?? user.name} size="xs" />
+          <Text as="span" variant="subheadline" weight="semibold" truncate>
+            {user.name}
+          </Text>
+        </Identity>
       </HeaderSlot>
       <HeaderSlot position="action">
-        <HeaderAction label="Criar orçamento" href="/orcamentos/novo" />
+        <DashboardCustomizer layout={layout} period={current} onPeriodChange={changePeriod} />
       </HeaderSlot>
     </>
   );
