@@ -1,13 +1,12 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { SlidersHorizontalIcon, XIcon } from "@/components/ui/icon";
+import { SlidersHorizontalIcon } from "@/components/ui/icon";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { HeaderAction } from "@/components/layout/app-header";
-import { Dialog } from "@/components/ui/dialog";
-import { IconButton } from "@/components/ui/icon-button";
+import { Dialog, DialogHeader } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
 import type { DashboardBlockId } from "../blocks";
@@ -25,26 +24,8 @@ export type DashboardCustomizerProps = {
    `@dnd-kit`, quatro pacotes que somam 56 KB comprimidos, e o registro dos blocos com os oito ícones.
    No topo deste arquivo tudo isso viajava em toda carga do painel por causa de uma gaveta que nasce
    fechada. A `Dialog` não renderiza o conteúdo enquanto está fechada, então o pedaço só é buscado
-   quando a engrenagem é apertada. */
+   quando o Ajustar é apertado. */
 const DashboardBlocksList = dynamic(() => import("./dashboard-blocks-list").then((module) => module.DashboardBlocksList), { loading: () => null });
-
-const Drawer = styled(Dialog)`
-  --panel-line: 0.0375rem;
-`;
-
-const Header = styled.header`
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  border-block-end: var(--panel-line) solid var(--color-border);
-`;
-
-const Close = styled.span`
-  flex-shrink: 0;
-  margin-inline-start: auto;
-`;
 
 const Scroll = styled.div`
   display: grid;
@@ -64,7 +45,8 @@ const Section = styled.section`
   gap: var(--space-2);
 `;
 
-// O "Ajustar" do topo abre a gaveta de personalizar o painel, na moldura da casa (no lugar do período, da engrenagem
+// O "Ajustar" do topo abre a janela central de ajustar o painel, igual às das configurações (a pedido, 2026-12-07:
+// "deixe o modal de ajustar painel central igual os outros modais que temos em configuracoes") (no lugar do período, da engrenagem
 // e do criar, a pedido em 2026-12-07: "tire criar e coloque ajustar para mudar a config, otimize espaço"): primeiro o
 // período dos blocos e depois a lista dos
 // blocos na ordem da grade, cada um com a alça de arrastar para reordenar (ponteiro ou teclado) e o
@@ -91,17 +73,8 @@ export function DashboardCustomizer({ layout, period, onPeriodChange }: Dashboar
     <>
       <HeaderAction label="Ajustar painel" icon={SlidersHorizontalIcon} onClick={() => setOpen(true)} />
 
-      <Drawer open={open} onClose={() => setOpen(false)} label="Ajustar painel" size="sm" placement="end" surface="glass" scrim={false}>
-        <Header>
-          <Text as="h2" variant="headline" weight="semibold">
-            Ajustar painel
-          </Text>
-          <Close>
-            <IconButton label="Fechar" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-              <XIcon />
-            </IconButton>
-          </Close>
-        </Header>
+      <Dialog open={open} onClose={() => setOpen(false)} label="Ajustar painel" size="sm" surface="solid">
+        <DialogHeader title="Ajustar painel" description="O período e os blocos que aparecem no painel" onClose={() => setOpen(false)} />
 
         <Scroll>
           <Section>
@@ -125,7 +98,7 @@ export function DashboardCustomizer({ layout, period, onPeriodChange }: Dashboar
             />
           </Section>
         </Scroll>
-      </Drawer>
+      </Dialog>
     </>
   );
 }

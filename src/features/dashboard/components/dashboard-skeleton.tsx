@@ -6,9 +6,8 @@ import screen from "./dashboard-screen.module.css";
 import styles from "./dashboard-skeleton.module.css";
 
 /**
- * O esqueleto do painel (2026-10-29, a pedido: "faça refletir o que será exibido certinho em cada página"): o
- * cabeçalho com o rosto, o nome e a saudação, o período, o personalizar e a ação, e a mesma grade de blocos do
- * painel, cada bloco na área dele (`data-block`), com o título e as linhas no lugar do conteúdo. Segue o arranjo
+ * O esqueleto do painel (2026-10-29, a pedido: "faça refletir o que será exibido certinho em cada página"): a mesma
+ * grade de blocos do painel (o cabeçalho mora no topo fixo desde 2026-12-07), cada bloco na área dele (`data-block`), com o título e as linhas no lugar do conteúdo. Segue o arranjo
  * padrão; quem mexeu no arranjo vê os blocos se acomodarem quando o painel chega.
  */
 export function DashboardSkeleton() {
@@ -17,17 +16,6 @@ export function DashboardSkeleton() {
       <span role="status" aria-live="polite" className={styles.status}>
         Carregando o painel
       </span>
-
-      <div className={styles.header}>
-        <Skeleton shape="circle" width="2.5rem" height="2.5rem" />
-        <div className={styles.copy}>
-          <Skeleton width="9rem" height="1rem" />
-          <Skeleton width="13rem" height="0.6875rem" />
-        </div>
-        <Skeleton shape="rect" className={styles.square} />
-        <Skeleton shape="rect" className={styles.square} />
-        <Skeleton shape="rect" className={styles.action} />
-      </div>
 
       <div className={grid.grid}>
         {dashboardBlocks.map((block, index) => (

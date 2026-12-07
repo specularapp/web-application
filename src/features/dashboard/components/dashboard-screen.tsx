@@ -4,9 +4,9 @@ import styles from "./dashboard-screen.module.css";
 
 export type DashboardScreenProps = DashboardHeaderProps & DashboardGridProps;
 
-// A tela do painel inteira: cabeçalho em cima, fixo no topo enquanto a página rola, com vidro atrás, e
-// a grade de blocos tomando o que sobra. É o que a
-// página monta com dados do banco e a prévia monta com dados de exemplo.
+// A tela do painel inteira: a grade de blocos ocupando a tela, e o cabeçalho, que mora todo no topo fixo da concha
+// (foto, nome e Ajustar), sem ocupar lugar aqui. É o que a página monta com dados do banco e a prévia monta com dados
+// de exemplo.
 export function DashboardScreen({
   finance,
   clients,
@@ -20,9 +20,7 @@ export function DashboardScreen({
 }: DashboardScreenProps) {
   return (
     <div className={styles.screen}>
-      <div className={styles.top}>
-        <DashboardHeader {...header} layout={layout} />
-      </div>
+      <DashboardHeader {...header} layout={layout} />
       <DashboardGrid
         finance={finance}
         clients={clients}
