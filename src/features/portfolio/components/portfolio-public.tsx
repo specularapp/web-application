@@ -225,7 +225,7 @@ export function PortfolioPublic({ owner, projects, basePath }: Portfolio & { bas
         </div>
 
         {projects.length === 0 ? (
-          <p className={styles.empty}>Os projetos desta equipe ainda não foram publicados.</p>
+          <p className={styles.empty}>Nenhum projeto publicado por aqui ainda.</p>
         ) : (
           <ul className={styles.grid} aria-label={`Projetos de ${name}`}>
             {shown.map((project) => (
