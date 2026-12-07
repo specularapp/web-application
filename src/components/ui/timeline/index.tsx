@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "../icon";
 import { differenceInCalendarDays, format, formatDistanceStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { CSSProperties, ReactNode } from "react";

@@ -1,4 +1,4 @@
-import { FlagIcon } from "@phosphor-icons/react";
+import { FlagIcon } from "@/components/ui/icon";
 import type { CSSProperties } from "react";
 import { priorityHues } from "../labels";
 import type { TaskPriority } from "../summary";

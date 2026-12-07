@@ -118,3 +118,8 @@
   font-size: var(--text-footnote);
   font-weight: var(--weight-medium);
 }
+
+/* Dentro da janela do passo: só o corpo, que rola. */
+.panel[data-bare] {
+  grid-template-rows: minmax(0, 1fr);
+}

@@ -7,7 +7,7 @@ import {
   ClockCounterClockwiseIcon,
   NotePencilIcon,
   XIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { navLocation } from "@/components/layout/nav";
@@ -153,7 +153,7 @@ function AiBody({ sheet, onClose }: { sheet: boolean; onClose: () => void }) {
           fica no meio, que é onde mora tela de abertura. */}
       <div className={styles.scroller}>
         {messages.length > 0 ? (
-          <AiThread messages={messages} onRetry={(question) => panel?.ask(question)} onFollowUp={(prompt) => panel?.ask(prompt)} />
+          <AiThread messages={messages} onRetry={(question) => panel?.ask(question)} />
         ) : (
           <div className={styles.empty}>
             <AiMark size={34} motion="idle" className={styles.greetingMark} />

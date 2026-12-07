@@ -14,10 +14,11 @@ import {
   PulseIcon,
   ReceiptIcon,
   TrashIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type CSSProperties } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +28,6 @@ import { DataTable, DataTableDate, DataTableEmptyValue, DataTableTitle, type Dat
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconButton } from "@/components/ui/icon-button";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
@@ -337,20 +337,7 @@ export function MovementsBoard({ movements, accounts, categories, today, view }:
         filters={filterSections}
         activeFilters={activeFilters}
         view={toolbar}
-        action={
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setCreating(true)}>
-                Nova movimentação
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label="Nova movimentação" size="sm" radius="md" onClick={() => setCreating(true)}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        action={<HeaderAction label="Nova movimentação" onClick={() => setCreating(true)} />}
       />
 
       {asTable ? (

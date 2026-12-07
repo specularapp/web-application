@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { PaperPlaneTiltIcon, TrashIcon } from "@phosphor-icons/react";
+import { PaperPlaneTiltIcon, TrashIcon } from "@/components/ui/icon";
 import { useState, type ReactNode } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";

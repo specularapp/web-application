@@ -25,7 +25,7 @@ import {
   TrashIcon,
   XIcon,
   type Icon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";

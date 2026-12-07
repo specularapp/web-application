@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowBendDownRightIcon,
   ArrowClockwiseIcon,
   CheckIcon,
   CopyIcon,
@@ -9,7 +8,7 @@ import {
   FileTextIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
@@ -21,32 +20,24 @@ import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import { rounded } from "@/lib/corners";
 import { AudioBubble } from "@/features/tasks/components/chat-audio";
 import { AI_STEP_MS, aiBlocks, aiWords, type AiMessage } from "../conversation";
-import { aiFollowUps } from "../starters";
 import { AiActionCards } from "./ai-action-cards";
 import { AiMark } from "./ai-mark";
 import styles from "./ai-thread.module.css";
 
 type Feedback = "up" | "down";
 
-/* Resposta com mais blocos que isto abre recolhida quando volta do histórico: a primeira parte responde, e o
-   resto fica a um toque. A que está sendo escrita agora sempre fica inteira. */
-const LONG_BLOCKS = 4;
-const PREVIEW_BLOCKS = 2;
-
 export type AiThreadProps = {
   messages: readonly AiMessage[];
   /** Perguntar de novo a mesma coisa. */
   onRetry: (question: string) => void;
-  /** Continuar a última resposta com um dos atalhos. Sem ele, os atalhos não aparecem. */
-  onFollowUp?: (prompt: string) => void;
 };
 
 /**
  * A conversa. A pergunta vai em balão, à direita; a resposta vem num cartão com a marca do SpeculAI no alto,
- * o que ele diz, os registros que leu, o que propõe fazer e as ferramentas: copiar, baixar, avaliar, refazer
- * e continuar.
+ * o que ele diz, os registros que leu, o que propõe fazer e as ferramentas: copiar, baixar, avaliar e refazer.
+ * A resposta sai sempre inteira e sem os atalhos de continuar (2026-12-06, a pedido).
  */
-export function AiThread({ messages, onRetry, onFollowUp }: AiThreadProps) {
+export function AiThread({ messages, onRetry }: AiThreadProps) {
   const end = useRef<HTMLLIElement>(null);
   const [feedback, setFeedback] = useState<Record<string, Feedback>>({});
 
@@ -57,9 +48,6 @@ export function AiThread({ messages, onRetry, onFollowUp }: AiThreadProps) {
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
     else end.current?.scrollIntoView({ block: "end" });
   }, [messages]);
-
-  const lastAnswer = messages.findLastIndex((message) => message.role === "assistant");
-  const busy = messages[lastAnswer]?.state === "thinking" || messages[lastAnswer]?.state === "writing";
 
   return (
     <ol className={styles.thread}>
@@ -80,7 +68,6 @@ export function AiThread({ messages, onRetry, onFollowUp }: AiThreadProps) {
               })
             }
             onRetry={() => onRetry(messages[index - 1]?.text ?? "")}
-            onFollowUp={index === lastAnswer && !busy ? onFollowUp : undefined}
           />
         ),
       )}
@@ -132,16 +119,11 @@ type AnswerProps = {
   feedback?: Feedback;
   onFeedback: (value: Feedback) => void;
   onRetry: () => void;
-  onFollowUp?: (prompt: string) => void;
 };
 
-function Answer({ message, feedback, onFeedback, onRetry, onFollowUp }: AnswerProps) {
+function Answer({ message, feedback, onFeedback, onRetry }: AnswerProps) {
   const { toast } = useToast();
   const blocks = aiBlocks(message.text);
-  const long = blocks.length > LONG_BLOCKS;
-  /* Medido ao montar: a resposta que nasce agora chega vazia e fica inteira; a que volta do histórico já chega
-     longa e abre recolhida. */
-  const [expanded, setExpanded] = useState(() => !(long && message.state === "done"));
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | null>(null);
 
@@ -155,7 +137,6 @@ function Answer({ message, feedback, onFeedback, onRetry, onFollowUp }: AnswerPr
   const thinking = message.state === "thinking";
   const working = thinking || message.state === "writing";
   const settled = message.state === "done" || message.state === "stopped";
-  const shown = expanded || !long ? blocks : blocks.slice(0, PREVIEW_BLOCKS);
 
   const copy = async () => {
     try {
@@ -179,10 +160,10 @@ function Answer({ message, feedback, onFeedback, onRetry, onFollowUp }: AnswerPr
 
   return (
     <li className={styles.answerRow}>
-      <article className={styles.answer} data-failed={message.failed || undefined} aria-label="Resposta do SpeculAI" {...rounded("xl")}>
+      <article className={styles.answer} data-failed={message.failed || undefined} aria-label="Resposta do SpeculAI">
         <header className={styles.identity}>
-          <span className={styles.seal} {...rounded("lg")}>
-            <AiMark size={18} motion={working ? "thinking" : "still"} />
+          <span className={styles.seal} aria-hidden="true">
+            <AiMark size={18} motion="still" tone="ink" />
           </span>
           <Text as="span" variant="subheadline" weight="semibold" className={styles.name}>
             SpeculAI
@@ -211,12 +192,21 @@ function Answer({ message, feedback, onFeedback, onRetry, onFollowUp }: AnswerPr
         {thinking ? (
           <Thinking steps={message.steps ?? []} />
         ) : message.failed ? (
-          <Text as="p" variant="subheadline" tone="danger">
-            {message.text}
-          </Text>
+          /* A falha diz o que houve e oferece o caminho com o nome dele, como na LeAInge, e não um glifo solto
+             na tira de ferramentas, que numa resposta que não veio não tem o que copiar nem avaliar. */
+          <div className={styles.failure}>
+            <Text as="p" variant="subheadline" tone="danger">
+              {message.text}
+            </Text>
+            {settled && (
+              <Button variant="outline" size="sm" radius="md" iconStart={<ArrowClockwiseIcon />} onClick={onRetry}>
+                Tentar de novo
+              </Button>
+            )}
+          </div>
         ) : (
-          <div className={styles.text} data-collapsed={!expanded && long ? true : undefined}>
-            {shown.map((block, blockIndex) =>
+          <div className={styles.text}>
+            {blocks.map((block, blockIndex) =>
               block.kind === "list" ? (
                 <ul key={blockIndex} className={styles.list}>
                   {block.items.map((item, itemIndex) => (
@@ -236,11 +226,6 @@ function Answer({ message, feedback, onFeedback, onRetry, onFollowUp }: AnswerPr
           </div>
         )}
 
-        {settled && long && !message.failed && (
-          <Button variant="secondary" size="sm" radius="md" className={styles.expand} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? "Recolher a resposta" : "Ver a resposta completa"}
-          </Button>
-        )}
 
         {settled && message.sources && message.sources.length > 0 && (
           <section className={styles.sources} aria-label="Registros consultados">
@@ -268,47 +253,43 @@ function Answer({ message, feedback, onFeedback, onRetry, onFollowUp }: AnswerPr
           </section>
         )}
 
-        {settled && (
+        {settled && !message.failed && (
           <div className={styles.tools}>
             <div className={styles.actions} role="group" aria-label="Ferramentas da resposta">
-              {!message.failed && (
-                <>
-                  <Tooltip content={copied ? "Copiada" : "Copiar a resposta"}>
-                    <IconButton label={copied ? "Resposta copiada" : "Copiar a resposta"} variant="ghost" size="sm" onClick={() => void copy()}>
-                      {copied ? <CheckIcon /> : <CopyIcon />}
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip content="Baixar em Markdown">
-                    <IconButton label="Baixar a resposta em Markdown" variant="ghost" size="sm" onClick={download}>
-                      <DownloadSimpleIcon />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip content={feedback === "up" ? "Marcada como útil" : "Resposta útil"}>
-                    <IconButton
-                      label="Marcar como resposta útil"
-                      variant="ghost"
-                      size="sm"
-                      foreground={feedback === "up" ? "var(--color-success)" : undefined}
-                      aria-pressed={feedback === "up"}
-                      onClick={() => onFeedback("up")}
-                    >
-                      <ThumbsUpIcon weight={feedback === "up" ? "fill" : "regular"} />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip content={feedback === "down" ? "Marcada para melhorar" : "Resposta precisa melhorar"}>
-                    <IconButton
-                      label="Marcar resposta que precisa melhorar"
-                      variant="ghost"
-                      size="sm"
-                      foreground={feedback === "down" ? "var(--color-warning)" : undefined}
-                      aria-pressed={feedback === "down"}
-                      onClick={() => onFeedback("down")}
-                    >
-                      <ThumbsDownIcon weight={feedback === "down" ? "fill" : "regular"} />
-                    </IconButton>
-                  </Tooltip>
-                </>
-              )}
+              <Tooltip content={copied ? "Copiada" : "Copiar a resposta"}>
+                <IconButton label={copied ? "Resposta copiada" : "Copiar a resposta"} variant="ghost" size="sm" onClick={() => void copy()}>
+                  {copied ? <CheckIcon /> : <CopyIcon />}
+                </IconButton>
+              </Tooltip>
+              <Tooltip content="Baixar em Markdown">
+                <IconButton label="Baixar a resposta em Markdown" variant="ghost" size="sm" onClick={download}>
+                  <DownloadSimpleIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip content={feedback === "up" ? "Marcada como útil" : "Resposta útil"}>
+                <IconButton
+                  label="Marcar como resposta útil"
+                  variant="ghost"
+                  size="sm"
+                  foreground={feedback === "up" ? "var(--color-success)" : undefined}
+                  aria-pressed={feedback === "up"}
+                  onClick={() => onFeedback("up")}
+                >
+                  <ThumbsUpIcon weight={feedback === "up" ? "fill" : "regular"} />
+                </IconButton>
+              </Tooltip>
+              <Tooltip content={feedback === "down" ? "Marcada para melhorar" : "Resposta precisa melhorar"}>
+                <IconButton
+                  label="Marcar resposta que precisa melhorar"
+                  variant="ghost"
+                  size="sm"
+                  foreground={feedback === "down" ? "var(--color-warning)" : undefined}
+                  aria-pressed={feedback === "down"}
+                  onClick={() => onFeedback("down")}
+                >
+                  <ThumbsDownIcon weight={feedback === "down" ? "fill" : "regular"} />
+                </IconButton>
+              </Tooltip>
               <Tooltip content="Gerar outra resposta">
                 <IconButton label="Gerar outra resposta" variant="ghost" size="sm" onClick={onRetry}>
                   <ArrowClockwiseIcon />
@@ -319,27 +300,6 @@ function Answer({ message, feedback, onFeedback, onRetry, onFollowUp }: AnswerPr
               </span>
             </div>
 
-            {onFollowUp && !message.failed && (
-              <div className={styles.followUp} role="group" aria-label="Continuar esta resposta">
-                <Text as="span" variant="caption1" weight="medium" tone="secondary">
-                  Continuar
-                </Text>
-                <div className={styles.followUpList}>
-                  {aiFollowUps.map((item) => (
-                    <Button
-                      key={item.id}
-                      variant="outline"
-                      size="sm"
-                      radius="full"
-                      iconStart={<ArrowBendDownRightIcon />}
-                      onClick={() => onFollowUp(item.prompt)}
-                    >
-                      {item.label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         )}
       </article>

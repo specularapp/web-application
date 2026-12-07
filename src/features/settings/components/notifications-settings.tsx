@@ -2,7 +2,7 @@
 
 import { callAction } from "@/lib/action";
 
-import { BellIcon, BellSlashIcon, ChecksIcon, GearSixIcon, WarningCircleIcon, type Icon } from "@phosphor-icons/react";
+import { BellIcon, BellSlashIcon, ChecksIcon, GearSixIcon, WarningCircleIcon, type Icon } from "@/components/ui/icon";
 import { formatDistanceToNowStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useState, type CSSProperties } from "react";

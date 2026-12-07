@@ -1,0 +1,5 @@
+/* Os campos do convite, um embaixo do outro, no respiro dos formulários da casa. */
+.fields {
+  display: grid;
+  gap: var(--space-4);
+}

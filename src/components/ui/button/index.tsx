@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import styled from "@emotion/styled";
-import { LockIcon } from "@phosphor-icons/react";
+import { LockIcon } from "../icon";
 import type { ComponentPropsWithoutRef, ComponentType, CSSProperties, HTMLAttributeAnchorTarget, ReactNode, Ref } from "react";
 import {
   concentric,

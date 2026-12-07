@@ -1,9 +1,10 @@
 "use client";
 
-import { ClipboardTextIcon, CopySimpleIcon, PencilSimpleIcon, PlusIcon, TrashIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import { ClipboardTextIcon, CopySimpleIcon, PencilSimpleIcon, PlusIcon, TrashIcon, UsersThreeIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +67,7 @@ export function FormsBoard({ forms }: { forms: IntakeFormListItem[]; projects: I
     <div className={styles.board}>
       <PageToolbar
         search={{ value: search, onChange: setSearch, label: "Buscar formulário", placeholder: "Buscar por formulário ou projeto" }}
-        action={<Button href="/formularios/novo" size="sm" radius="md" iconStart={<PlusIcon />}>Novo formulário</Button>}
+        action={<HeaderAction label="Novo formulário" href="/formularios/novo" />}
       />
       {items.length === 0 ? (
         <EmptyState icon={ClipboardTextIcon} title={search ? "Nenhum formulário encontrado" : "Nenhum formulário por aqui"} description={search ? "Tente outro nome de formulário ou projeto." : "Crie perguntas, publique o link e receba as respostas direto na base."}>

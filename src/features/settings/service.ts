@@ -2,6 +2,7 @@ import "server-only";
 import { dbMessage } from "@/lib/db/message";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
+import { AUTHENTICATOR_APPS_KEY, type AuthenticatorAppId } from "./authenticator-apps";
 import type { ResumeLink, SaveAccountInput, SaveResumeInput, UserImageKind } from "./schemas";
 
 /**
@@ -25,6 +26,8 @@ export type Account = {
   avatarUrl: string | null;
   /** A foto larga atrás do rosto, no topo da página da conta; nula enquanto a pessoa não subir uma. */
   coverUrl: string | null;
+  /** O telefone, só os dígitos com DDD; vazio quando não informado. */
+  phone: string;
 };
 
 /** O currículo, como a página edita e a pública desenha. */
@@ -40,12 +43,13 @@ export type Resume = {
   resumePublic: boolean;
 };
 
-const profileColumns = "id, full_name, email, avatar_url, cover_url, headline, bio, location, skills, links, resume_slug, resume_public";
+const profileColumns = "id, full_name, email, phone, avatar_url, cover_url, headline, bio, location, skills, links, resume_slug, resume_public";
 
 type ProfileRow = {
   id: string;
   full_name: string | null;
   email: string | null;
+  phone: string | null;
   avatar_url: string | null;
   cover_url: string | null;
   headline: string | null;
@@ -76,11 +80,11 @@ async function profileOf(client: SettingsClient, userId: string): Promise<Profil
 export async function getAccount(client: SettingsClient, userId: string): Promise<Account | null> {
   const row = await profileOf(client, userId);
   if (!row) return null;
-  return { id: row.id, fullName: row.full_name ?? "", email: row.email, avatarUrl: row.avatar_url, coverUrl: row.cover_url };
+  return { id: row.id, fullName: row.full_name ?? "", email: row.email, avatarUrl: row.avatar_url, coverUrl: row.cover_url, phone: row.phone ?? "" };
 }
 
 export async function saveAccount(client: SettingsClient, userId: string, input: SaveAccountInput): Promise<ServiceResult<Account>> {
-  const { error } = await client.from("profiles").update({ full_name: input.fullName }).eq("id", userId);
+  const { error } = await client.from("profiles").update({ full_name: input.fullName, phone: input.phone || null }).eq("id", userId);
   if (error) return { ok: false, error: dbMessage(error, SAVE_FAILED) };
 
   /* O nome também mora nos metadados da sessão, que é de onde a concha o lê sem ir ao banco. */
@@ -88,6 +92,22 @@ export async function saveAccount(client: SettingsClient, userId: string, input:
 
   const account = await getAccount(client, userId);
   return account ? { ok: true, data: account } : { ok: false, error: SAVE_FAILED };
+}
+
+/**
+ * A troca do e-mail de entrada (2026-12-06, a pedido: "preciso conseguir editar e-mail"). Quem troca é o Auth: ele
+ * guarda o endereço novo como pendente e manda o link de confirmação; só depois do clique o e-mail muda, e o gatilho
+ * `on_auth_user_identity_changed` copia o novo para `profiles`. O link volta pelo `/auth/callback`, para a conta.
+ */
+export async function changeEmail(client: SettingsClient, email: string, redirectTo: string): Promise<ServiceResult<{ pending: string }>> {
+  const { data } = await client.auth.getUser();
+  if (data.user?.email?.toLowerCase() === email) return { ok: false, error: "Esse já é o seu e-mail." };
+  const { error } = await client.auth.updateUser({ email }, { emailRedirectTo: redirectTo });
+  if (error) {
+    const taken = /already|registered|exists/i.test(error.message);
+    return { ok: false, error: taken ? "Esse e-mail já está em uso em outra conta." : "Não deu para trocar o e-mail agora. Tente de novo em instantes." };
+  }
+  return { ok: true, data: { pending: email } };
 }
 
 /** O trecho do endereço público depois do nome do balde, para apagar a foto anterior ao trocar. */
@@ -204,4 +224,19 @@ export async function saveResume(client: SettingsClient, userId: string, input: 
 
   const resume = await getResume(client, userId);
   return resume ? { ok: true, data: resume } : { ok: false, error: SAVE_FAILED };
+}
+
+/**
+ * Grava o app de um autenticador nos metadados do usuário no Supabase Auth (2026-12-06): o fator não tem como ser
+ * renomeado depois do cadastro, então o mapa de fator para app mora ali, junto do usuário, e o app do celular lê e
+ * grava pelo mesmo Supabase. Só vale para um fator que é do próprio usuário.
+ */
+export async function setAuthenticatorApp(client: SettingsClient, factorId: string, app: AuthenticatorAppId): Promise<ServiceResult<{ factorId: string; app: AuthenticatorAppId }>> {
+  const [{ data: factors }, { data: auth }] = await Promise.all([client.auth.mfa.listFactors(), client.auth.getUser()]);
+  if (!(factors?.totp ?? []).some((factor) => factor.id === factorId)) return { ok: false, error: "Esse autenticador não é seu ou já foi removido." };
+
+  const current = (auth.user?.user_metadata?.[AUTHENTICATOR_APPS_KEY] ?? {}) as Record<string, string>;
+  const { error } = await client.auth.updateUser({ data: { [AUTHENTICATOR_APPS_KEY]: { ...current, [factorId]: app } } });
+  if (error) return { ok: false, error: "Não foi possível salvar o aplicativo. Tente de novo em instantes." };
+  return { ok: true, data: { factorId, app } };
 }

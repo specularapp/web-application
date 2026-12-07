@@ -2,10 +2,9 @@
 
 import styled from "@emotion/styled";
 import {
+  CardsIcon,
   ArrowClockwiseIcon,
-  ChartBarIcon,
   ChatTextIcon,
-  ClockIcon,
   CopyIcon,
   CopySimpleIcon,
   EnvelopeSimpleIcon,
@@ -16,13 +15,15 @@ import {
   PencilSimpleIcon,
   PlusIcon,
   PowerIcon,
+  TableIcon,
   TrashIcon,
   WhatsappLogoIcon,
   XCircleIcon,
   type Icon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import { useMemo, useState, type CSSProperties } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar, type PageToolbarFilter } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
@@ -36,28 +37,19 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
 import { slugify } from "@/lib/utils/slug";
-import { DAY, HOUR, channelLabels, dateTimeLabel, eventLabels, fillSurveyText, formatCount, formatShare, plural, sendStatusLabels, serviceLabels } from "../labels";
+import { DAY, channelLabels, dateTimeLabel, eventLabels, fillSurveyText, formatCount, formatShare, sendStatusLabels, serviceLabels } from "../labels";
 import type { DispatchRule, NpsChannel, NpsData, NpsSend, SendStatus } from "../types";
 import styles from "./dispatch.module.css";
 import { NPS_BASE, surveyLink } from "./parts";
 import { blankRule, delayLabel, RuleDialog } from "./rule-dialog";
-import { Segmented } from "./segmented";
 import { SendDialog } from "./send-dialog";
 
-type View = "rules" | "sends" | "queue" | "metrics";
-type MetricsPeriod = "30" | "90" | "365";
+type View = "rules" | "sends";
 
 const PAGE_SIZE = 20;
 const channelGlyphs: Record<NpsChannel, Icon> = { email: EnvelopeSimpleIcon, whatsapp: WhatsappLogoIcon, link: LinkIcon };
 const channelHues: Record<NpsChannel, string> = { email: "var(--sys-blue)", whatsapp: "var(--color-whatsapp)", link: "var(--sys-gray)" };
-const filterableStatuses: SendStatus[] = ["sent", "delivered", "read", "answered", "failed", "cancelled"];
-const buckets = [
-  { label: "Até 1 hora", max: 1 },
-  { label: "De 1 a 6 horas", max: 6 },
-  { label: "De 6 a 24 horas", max: 24 },
-  { label: "De 1 a 3 dias", max: 72 },
-  { label: "Mais de 3 dias", max: Number.POSITIVE_INFINITY },
-];
+const filterableStatuses: SendStatus[] = ["scheduled", "sent", "delivered", "read", "answered", "failed", "cancelled"];
 
 const CardButton = styled.button`
   display: grid;
@@ -89,37 +81,22 @@ const CardButton = styled.button`
 
 const share = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);
 
-function ShareRow({ label, hue, value, base, extra, icon: Glyph }: { label: string; hue: string; value: number; base: number; extra?: string; icon?: Icon }) {
-  const percent = share(value, base);
-  return (
-    <li className={styles.shareRow} aria-label={`${label}: ${formatCount(value)} de ${formatCount(base)}, ${formatShare(percent)}`}>
-      <span className={styles.shareHead} aria-hidden="true">
-        {Glyph && <Glyph style={{ color: hue }} />}
-        <span className={styles.shareLabel}>{label}</span>
-        <strong>{formatShare(percent)}</strong>
-        <small>{extra ?? `${formatCount(value)} de ${formatCount(base)}`}</small>
-      </span>
-      <span className={styles.shareTrack} aria-hidden="true">
-        <i style={{ width: `${percent}%`, "--bar": hue } as CSSProperties} />
-      </span>
-    </li>
-  );
-}
 
 /**
- * Os disparos do NPS em quatro abas: as regras que mandam a pesquisa sozinhas, os envios que já saíram, a fila
- * do que vai sair e as métricas do caminho do envio à resposta. No topo, o envio avulso e a regra nova.
+ * Os disparos do NPS, uma parte por página (2026-12-06, a pedido: "otimize ao máximo, botões no topo, tire os
+ * seletores"): em Disparos, as regras que mandam a pesquisa sozinhas, em tabela ou cartões; em Envios, os que já
+ * saíram e os da fila numa lista só, com a situação no filtro. As métricas saíram, porque os números moram em
+ * Resultados, e a ação de cada parte fica no topo fixo.
  */
-export function DispatchBoard({ data }: { data: NpsData }) {
+export function DispatchBoard({ data, part: view }: { data: NpsData; part: View }) {
   const { toast } = useToast();
-  const [view, setView] = useState<View>("rules");
+  const [rulesView, setRulesView] = useState<"table" | "cards">("table");
   const [rules, setRules] = useState(data.rules);
   const [sends, setSends] = useState(data.sends);
   const [search, setSearch] = useState("");
   const [statuses, setStatuses] = useState<SendStatus[]>([]);
   const [channel, setChannel] = useState<NpsChannel | "all">("all");
   const [page, setPage] = useState(1);
-  const [period, setPeriod] = useState<MetricsPeriod>("90");
   const [editing, setEditing] = useState<DispatchRule | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [sending, setSending] = useState(false);
@@ -136,15 +113,14 @@ export function DispatchBoard({ data }: { data: NpsData }) {
 
   const rows = useMemo(() => {
     const term = slugify(search.trim(), 80);
-    const base = view === "queue" ? queue : sent;
-    return base.filter((send) => {
+    return [...queue, ...sent].filter((send) => {
       const client = clientsById.get(send.clientId);
       if (term && !slugify(`${client?.contact.name} ${client?.contact.company} ${client?.contact.email} ${client?.project.name}`, 300).includes(term)) return false;
-      if (view === "sends" && statuses.length > 0 && !statuses.includes(send.status)) return false;
+      if (statuses.length > 0 && !statuses.includes(send.status)) return false;
       if (channel !== "all" && send.channel !== channel) return false;
       return true;
     });
-  }, [view, queue, sent, search, statuses, channel, clientsById]);
+  }, [queue, sent, search, statuses, channel, clientsById]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const pageRows = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -159,11 +135,6 @@ export function DispatchBoard({ data }: { data: NpsData }) {
     return { sent: list.length, answered: list.filter((send) => send.status === "answered").length };
   };
 
-  const changeView = (next: View) => {
-    setView(next);
-    setPage(1);
-    setSearch("");
-  };
 
   const openEditor = (rule: DispatchRule) => {
     setEditorKey((key) => key + 1);
@@ -246,7 +217,7 @@ export function DispatchBoard({ data }: { data: NpsData }) {
       },
     },
     { id: "origin", header: "Origem", hideBelow: "lg", cell: (send) => <Text as="span" variant="footnote" tone="secondary">{ruleName(send.ruleId)}</Text> },
-    { id: "date", header: view === "queue" ? "Sai em" : "Enviado em", sortable: true, sortValue: (send) => send.sentAt ?? send.scheduledAt, cell: (send) => <Text as="span" variant="footnote" tone="secondary">{dateTimeLabel(send.sentAt ?? send.scheduledAt)}</Text> },
+    { id: "date", header: "Data", sortable: true, sortValue: (send) => send.sentAt ?? send.scheduledAt, cell: (send) => <Text as="span" variant="footnote" tone="secondary">{dateTimeLabel(send.sentAt ?? send.scheduledAt)}</Text> },
     {
       id: "status",
       header: "Situação",
@@ -265,33 +236,6 @@ export function DispatchBoard({ data }: { data: NpsData }) {
     },
   ];
 
-  const metrics = useMemo(() => {
-    const days = Number(period);
-    const list = sends.filter((send) => send.sentAt && send.status !== "scheduled" && send.status !== "cancelled" && now - Date.parse(send.sentAt) < days * DAY);
-    const counts = (items: NpsSend[]) => ({
-      sent: items.length,
-      delivered: items.filter((send) => send.status !== "sent" && send.status !== "failed").length,
-      read: items.filter((send) => send.status === "read" || send.status === "answered").length,
-      answered: items.filter((send) => send.status === "answered").length,
-      failed: items.filter((send) => send.status === "failed").length,
-    });
-    const responsesById = new Map(data.responses.map((response) => [response.id, response]));
-    const waits = list.flatMap((send) => {
-      const response = send.responseId ? responsesById.get(send.responseId) : null;
-      return response && send.sentAt ? [(Date.parse(response.answeredAt) - Date.parse(send.sentAt)) / HOUR] : [];
-    });
-    const reminded = list.filter((send) => send.reminded);
-    const notReminded = list.filter((send) => !send.reminded);
-    return {
-      total: counts(list),
-      channels: (["email", "whatsapp"] as NpsChannel[]).map((item) => ({ channel: item, ...counts(list.filter((send) => send.channel === item)) })),
-      perRule: [...rules.map((rule) => ({ id: rule.id, name: rule.name, ...counts(list.filter((send) => send.ruleId === rule.id)) })), { id: "manual", name: "Envio manual", ...counts(list.filter((send) => send.ruleId === null)) }].filter((row) => row.sent > 0),
-      waits: buckets.map((bucket, index) => ({ label: bucket.label, count: waits.filter((wait) => wait <= bucket.max && (index === 0 || wait > buckets[index - 1].max)).length })),
-      waitTotal: waits.length,
-      reminder: { with: counts(reminded), without: counts(notReminded) },
-      failures: list.filter((send) => send.status === "failed").reduce<Record<string, number>>((all, send) => ({ ...all, [send.error || "Sem motivo"]: (all[send.error || "Sem motivo"] ?? 0) + 1 }), {}),
-    };
-  }, [sends, rules, period, now, data.responses]);
 
   const activeFilters: PageToolbarFilter[] = [
     ...statuses.map((status) => ({ id: `status-${status}`, label: sendStatusLabels[status].label, icon: FlagIcon, onClear: () => setStatuses((list) => list.filter((item) => item !== status)) })),
@@ -321,35 +265,86 @@ export function DispatchBoard({ data }: { data: NpsData }) {
     },
   ];
 
-  const tabs = [
-    { value: "rules" as const, label: "Regras", icon: <LightningIcon aria-hidden="true" />, count: rules.length },
-    { value: "sends" as const, label: "Envios", icon: <PaperPlaneTiltIcon aria-hidden="true" />, count: sent.length },
-    { value: "queue" as const, label: "Fila", icon: <ClockIcon aria-hidden="true" />, count: queue.length },
-    { value: "metrics" as const, label: "Métricas", icon: <ChartBarIcon aria-hidden="true" /> },
+  const ruleColumns: DataTableColumn<DispatchRule>[] = [
+    {
+      id: "name",
+      header: "Regra",
+      sortable: true,
+      sortValue: (rule) => rule.name,
+      cell: (rule) => <DataTableTitle title={rule.name} caption={`${delayLabel(rule.delayHours)} ${eventLabels[rule.event].after}`} onClick={() => openEditor(rule)} />,
+    },
+    {
+      id: "channel",
+      header: "Canal",
+      cell: (rule) => {
+        const Glyph = channelGlyphs[rule.channel];
+        return (
+          <span className={styles.inline}>
+            <Glyph aria-hidden="true" style={{ color: channelHues[rule.channel] }} />
+            {channelLabels[rule.channel]}
+          </span>
+        );
+      },
+    },
+    { id: "survey", header: "Pesquisa", hideBelow: "md", cell: (rule) => <Text as="span" variant="footnote" tone="secondary">{surveyName(rule.surveyId)}</Text> },
+    {
+      id: "services",
+      header: "Projetos",
+      hideBelow: "lg",
+      cell: (rule) => <Text as="span" variant="footnote" tone="secondary">{rule.services.length >= 4 ? "Todos" : rule.services.map((service) => serviceLabels[service].label).join(", ")}</Text>,
+    },
+    { id: "sent", header: "Envios em 30 dias", align: "end", sortable: true, sortValue: (rule) => ruleStats(rule.id).sent, cell: (rule) => formatCount(ruleStats(rule.id).sent) },
+    {
+      id: "answered",
+      header: "Responderam",
+      align: "end",
+      hideBelow: "md",
+      sortable: true,
+      sortValue: (rule) => share(ruleStats(rule.id).answered, ruleStats(rule.id).sent),
+      cell: (rule) => {
+        const stats = ruleStats(rule.id);
+        return stats.sent > 0 ? formatShare(share(stats.answered, stats.sent)) : <Text as="span" variant="footnote" tone="tertiary">Sem envios</Text>;
+      },
+    },
+    {
+      id: "active",
+      header: "Situação",
+      cell: (rule) => (
+        <Badge tone={rule.active ? "success" : "neutral"} size="sm">
+          {rule.active ? "Ligada" : "Desligada"}
+        </Badge>
+      ),
+    },
   ];
 
   return (
     <div className={styles.board}>
-      <div className={styles.top}>
-        <Segmented label="Partes dos disparos" value={view} onChange={changeView} options={tabs} controls="nps-disparos" />
-        <span className={styles.topActions}>
-          <Button size="sm" radius="md" variant="outline" iconStart={<PaperPlaneTiltIcon />} onClick={() => setSending(true)}>
-            Enviar pesquisa
-          </Button>
-          <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => openEditor(blankRule(data.surveys, rules.length + 1))}>
-            Nova regra
-          </Button>
-        </span>
-      </div>
-
-      <div className={styles.panel} id="nps-disparos" role="tabpanel" aria-label={tabs.find((tab) => tab.value === view)?.label}>
-        {view !== "metrics" && (
-          <PageToolbar
-            search={{ value: search, onChange: (value) => { setSearch(value); setPage(1); }, placeholder: view === "rules" ? "Buscar regra, mensagem ou pesquisa" : "Buscar cliente, empresa ou projeto", label: view === "rules" ? "Buscar regras" : "Buscar envios" }}
-            filters={view === "rules" ? undefined : filterSections}
-            activeFilters={view === "rules" ? undefined : activeFilters}
-          />
-        )}
+      <div className={styles.panel}>
+        <PageToolbar
+          search={{ value: search, onChange: (value) => { setSearch(value); setPage(1); }, placeholder: view === "rules" ? "Buscar regra, mensagem ou pesquisa" : "Buscar cliente, empresa ou projeto", label: view === "rules" ? "Buscar regras" : "Buscar envios" }}
+          filters={view === "rules" ? undefined : filterSections}
+          activeFilters={view === "rules" ? undefined : activeFilters}
+          view={
+            view === "rules"
+              ? {
+                  value: rulesView,
+                  onChange: (next) => setRulesView(next === "cards" ? "cards" : "table"),
+                  label: "Jeito de ver as regras",
+                  options: [
+                    { value: "table", label: "Tabela", icon: <TableIcon /> },
+                    { value: "cards", label: "Cartões", icon: <CardsIcon /> },
+                  ],
+                }
+              : undefined
+          }
+          action={
+            view === "rules" ? (
+              <HeaderAction label="Nova regra" onClick={() => openEditor(blankRule(data.surveys, rules.length + 1))} />
+            ) : (
+              <HeaderAction label="Enviar pesquisa" onClick={() => setSending(true)} />
+            )
+          }
+        />
 
         {view === "rules" &&
           (visibleRules.length === 0 ? (
@@ -363,6 +358,15 @@ export function DispatchBoard({ data }: { data: NpsData }) {
                 Criar regra
               </Button>
             </EmptyState>
+          ) : rulesView === "table" ? (
+            <DataTable
+              label="Regras de disparo"
+              rows={visibleRules}
+              rowKey={(rule) => rule.id}
+              columns={ruleColumns}
+              onRowClick={openEditor}
+              actions={(rule) => <DropdownMenu label={`Ações de ${rule.name}`} triggerLabel={`Abrir ações de ${rule.name}`} sections={ruleMenu(rule)} />}
+            />
           ) : (
             <ul className={styles.grid}>
               {visibleRules.map((rule) => {
@@ -414,9 +418,9 @@ export function DispatchBoard({ data }: { data: NpsData }) {
             </ul>
           ))}
 
-        {(view === "sends" || view === "queue") && (
+        {view === "sends" && (
           <DataTable
-            label={view === "queue" ? "Envios agendados" : "Envios"}
+            label="Envios"
             rows={pageRows}
             rowKey={(send) => send.id}
             columns={columns}
@@ -424,7 +428,7 @@ export function DispatchBoard({ data }: { data: NpsData }) {
             range={{ page: current, pageSize: PAGE_SIZE, total: rows.length }}
             footer={pages > 1 ? <Pagination page={current} pageSize={PAGE_SIZE} total={rows.length} onPageChange={setPage} label="Páginas dos envios" /> : undefined}
             empty={
-              <EmptyState icon={view === "queue" ? ClockIcon : PaperPlaneTiltIcon} size="sm" title={filtering ? "Nenhum envio neste filtro" : view === "queue" ? "Nada na fila" : "Nenhum envio ainda"} description={filtering ? "Tire um filtro ou mude a busca." : view === "queue" ? "Os próximos projetos concluídos entram aqui quando as regras os pegarem." : "Ligue uma regra ou envie uma pesquisa à mão."}>
+              <EmptyState icon={PaperPlaneTiltIcon} size="sm" title={filtering ? "Nenhum envio neste filtro" : "Nenhum envio ainda"} description={filtering ? "Tire um filtro ou mude a busca." : "Ligue uma regra ou envie uma pesquisa à mão."}>
                 {filtering ? (
                   <Button variant="outline" size="sm" radius="md" onClick={clear}>
                     Limpar filtros
@@ -439,115 +443,6 @@ export function DispatchBoard({ data }: { data: NpsData }) {
           />
         )}
 
-        {view === "metrics" && (
-          <div className={styles.metrics}>
-            <div className={styles.metricsHead}>
-              <Segmented
-                as="radio"
-                label="Período das métricas"
-                value={period}
-                onChange={setPeriod}
-                options={[
-                  { value: "30", label: "30 dias" },
-                  { value: "90", label: "90 dias" },
-                  { value: "365", label: "12 meses" },
-                ]}
-              />
-            </div>
-            {metrics.total.sent === 0 ? (
-              <EmptyState icon={ChartBarIcon} title="Nenhum envio no período" description="Amplie o período ou ligue uma regra para começar a medir." />
-            ) : (
-              <>
-                <dl className={styles.stats}>
-                  {[
-                    { label: "Enviados", value: metrics.total.sent, note: "no período" },
-                    { label: "Entregues", value: metrics.total.delivered, note: formatShare(share(metrics.total.delivered, metrics.total.sent)) },
-                    { label: "Lidos", value: metrics.total.read, note: formatShare(share(metrics.total.read, metrics.total.sent)) },
-                    { label: "Respondidos", value: metrics.total.answered, note: formatShare(share(metrics.total.answered, metrics.total.sent)) },
-                    { label: "Falhas", value: metrics.total.failed, note: formatShare(share(metrics.total.failed, metrics.total.sent)), tone: metrics.total.failed > 0 ? "danger" : undefined },
-                  ].map((stat) => (
-                    <div key={stat.label} data-tone={stat.tone}>
-                      <dt>{stat.label}</dt>
-                      <dd>
-                        <strong>{formatCount(stat.value)}</strong>
-                        <span>{stat.note}</span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className={styles.metricsGrid}>
-                  <Card title="Do envio à resposta" icon={<PaperPlaneTiltIcon />}>
-                    <ul className={styles.shareList}>
-                      <ShareRow label="Entregues" hue="var(--sys-blue)" value={metrics.total.delivered} base={metrics.total.sent} />
-                      <ShareRow label="Lidos" hue="var(--sys-purple)" value={metrics.total.read} base={metrics.total.delivered} extra={`${formatCount(metrics.total.read)} dos entregues`} />
-                      <ShareRow label="Respondidos" hue="var(--sys-green)" value={metrics.total.answered} base={metrics.total.read} extra={`${formatCount(metrics.total.answered)} dos lidos`} />
-                    </ul>
-                  </Card>
-                  <Card title="Por canal" icon={<EnvelopeSimpleIcon />}>
-                    <ul className={styles.shareList}>
-                      {metrics.channels.map((item) => (
-                        <ShareRow key={item.channel} icon={channelGlyphs[item.channel]} label={channelLabels[item.channel]} hue={channelHues[item.channel]} value={item.answered} base={item.sent} extra={`${plural(item.answered, "resposta", "respostas")} de ${formatCount(item.sent)}`} />
-                      ))}
-                    </ul>
-                  </Card>
-                  <Card title="Tempo até responder" icon={<ClockIcon />} action={<Text as="span" variant="caption1" tone="secondary">{plural(metrics.waitTotal, "resposta", "respostas")}</Text>}>
-                    <ul className={styles.shareList}>
-                      {metrics.waits.map((bucket) => (
-                        <ShareRow key={bucket.label} label={bucket.label} hue="var(--sys-teal)" value={bucket.count} base={metrics.waitTotal} extra={formatCount(bucket.count)} />
-                      ))}
-                    </ul>
-                  </Card>
-                  <Card title="Lembrete" icon={<ArrowClockwiseIcon />}>
-                    <ul className={styles.shareList}>
-                      <ShareRow label="Com lembrete" hue="var(--sys-orange)" value={metrics.reminder.with.answered} base={metrics.reminder.with.sent} />
-                      <ShareRow label="Sem lembrete" hue="var(--sys-gray)" value={metrics.reminder.without.answered} base={metrics.reminder.without.sent} />
-                    </ul>
-                    {Object.keys(metrics.failures).length > 0 && (
-                      <div className={styles.failures}>
-                        <Text as="h3" variant="caption1" weight="semibold" tone="secondary">
-                          Por que não chegou
-                        </Text>
-                        <ul>
-                          {Object.entries(metrics.failures).map(([reason, count]) => (
-                            <li key={reason}>
-                              <span>{reason}</span>
-                              <strong>{formatCount(count)}</strong>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </Card>
-                </div>
-                <Card title="Por regra" icon={<LightningIcon />}>
-                  <ul className={styles.ruleTable}>
-                    {metrics.perRule.map((row) => (
-                      <li key={row.id}>
-                        <span className={styles.ruleTableName}>{row.name}</span>
-                        <span>
-                          <small>Enviados</small>
-                          {formatCount(row.sent)}
-                        </span>
-                        <span>
-                          <small>Lidos</small>
-                          {formatShare(share(row.read, row.sent))}
-                        </span>
-                        <span>
-                          <small>Respondidos</small>
-                          {formatShare(share(row.answered, row.sent))}
-                        </span>
-                        <span>
-                          <small>Falhas</small>
-                          {formatCount(row.failed)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
-              </>
-            )}
-          </div>
-        )}
       </div>
 
       {editing && <RuleDialog key={editorKey} open rule={editing} surveys={data.surveys} onClose={() => setEditing(null)} onSave={saveRule} />}

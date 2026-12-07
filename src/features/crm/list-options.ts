@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { CalendarBlankIcon, CurrencyCircleDollarIcon, HourglassIcon, TextAaIcon, ThermometerIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { CalendarBlankIcon, CurrencyCircleDollarIcon, HourglassIcon, TextAaIcon, ThermometerIcon } from "@/components/ui/icon";
 import type { ListboxOption } from "@/components/ui/listbox";
 import { temperatureLabels } from "./labels";
 import type { CrmStage } from "./stages";

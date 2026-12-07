@@ -40,6 +40,38 @@
     linear-gradient(to bottom, color-mix(in oklab, var(--cover-hue) 38%, transparent), transparent);
 }
 
+/*
+ * O cabeçalho que encolhe com o scroll (2026-12-06, para a conta): quem monta o cartão escreve `--p` (de 0 a 1) e as
+ * medidas de onde cada peça termina; aqui as peças só andam na proporção de `--p`. Sem essas variáveis tudo vale
+ * zero e nada se move, então os outros perfis seguem como estão. A capa sobe com o cartão e some aos poucos; a foto
+ * encolhe e desce até a faixa, levando o recorte junto (na mesma escala e na mesma altura dela) enquanto a capa ainda
+ * aparece; o nome encolhe e para ao lado da foto.
+ */
+.cover {
+  z-index: 1;
+  opacity: calc(1 - var(--p, 0) * 1.5);
+}
+
+.photo,
+.titleText {
+  z-index: 2;
+  transform-origin: 0 0;
+}
+
+.photo {
+  transform: translate(calc(var(--p, 0) * var(--photo-tx, 0px)), calc(var(--p, 0) * var(--photo-ty, 0px))) scale(calc(1 - var(--p, 0) * var(--photo-shrink, 0)));
+}
+
+.titleText {
+  position: relative;
+  transform: translate(calc(var(--p, 0) * var(--title-tx, 0px)), calc(var(--p, 0) * var(--title-ty, 0px))) scale(calc(1 - var(--p, 0) * var(--title-shrink, 0)));
+}
+
+/* O que não vai para a faixa some na primeira metade do caminho. */
+.fade {
+  opacity: calc(1 - var(--p, 0) * 2.5);
+}
+
 /* A foto da capa, quando há uma, cobre o matiz de ponta a ponta e é cortada pelo centro. */
 .coverImage {
   object-fit: cover;
@@ -48,11 +80,37 @@
 /* Trocar e tirar a capa, na quina de baixo, longe da foto, que sai pela esquerda. */
 .coverAction {
   position: absolute;
+  z-index: 1;
   inset-block-end: var(--space-3);
   inset-inline-end: var(--space-3);
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;
+}
+
+/* Só aparecem quando o ponteiro passa pela capa ou o foco do teclado chega nelas (a pedido, 2026-12-06: "trocar capa
+   e lixeira, tire isso e faça aparecer no hover apenas"); no toque, onde não há hover, ficam sempre à vista. */
+@media (hover: hover) {
+  .coverAction {
+    opacity: 0;
+    transform: translateY(var(--space-1));
+    transition:
+      opacity var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
+  }
+
+  .cover:hover .coverAction,
+  .coverAction:focus-within {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  .coverAction {
+    transform: none;
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
 }
 
 .head {
@@ -67,6 +125,9 @@
    ter onde se prender. */
 .photo {
   position: relative;
+  /* Flex, e não em linha: em linha a caixa ganhava a folga da linha de texto embaixo da foto (6px), e o que mora na
+     quina caía abaixo do círculo (acerto de 2026-12-06). */
+  display: flex;
   width: fit-content;
   margin-block-end: var(--space-2);
 }
@@ -80,11 +141,71 @@
   box-shadow: 0 0 0 4px var(--color-bg);
 }
 
+/* Com `photoBorder`: o anel na cor do fundo e, por fora dele, o fio de borda da casa. */
+.profile .head .photo[data-border] .photoFace {
+  box-shadow:
+    0 0 0 4px var(--color-bg),
+    0 0 0 calc(4px + 0.0375rem) var(--color-border);
+}
+
+/* O trocar foto por cima da foto (`photoEdit`): invisível até o ponteiro passar ou o foco chegar, no mesmo contorno
+   da foto; no toque ele está lá, só que transparente, e o toque na foto já abre. */
+.photoEdit {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-half);
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--color-on-accent);
+  cursor: pointer;
+  background-color: var(--color-scrim);
+  border: 0;
+  border-radius: var(--avatar-radius, var(--radius-xl));
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.photoEdit[data-shape="circle"] {
+  border-radius: var(--radius-full);
+}
+
+.photoEdit svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.photo:hover .photoEdit,
+.photoEdit:focus-visible,
+.photoEdit[data-loading] {
+  opacity: 1;
+}
+
+.photoEdit:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.photoEdit:disabled {
+  cursor: progress;
+}
+
 .photoAction {
   position: absolute;
   inset-block-end: calc(var(--space-1) * -1);
   inset-inline-end: calc(var(--space-1) * -1);
   display: inline-flex;
+}
+
+/* Na foto redonda o que mora na quina senta sobre a borda do círculo, a 45 graus, e não no canto da caixa, que fica
+   fora do círculo: com o selo de 26px numa foto de 88, o centro dele cai na borda com a quina rente à caixa. */
+.photo[data-shape="circle"] .photoAction {
+  inset-block-end: 0;
+  inset-inline-end: 0;
 }
 
 /* Nome e etiquetas de um lado e o menu de opções na outra ponta; o X da janela fica acima, à direita. */
@@ -102,6 +223,66 @@
   gap: var(--space-1) var(--space-3);
   align-items: center;
   min-width: 0;
+}
+
+/* O nome na serifada de vitrine (`titleFont="serif"`), sempre em itálico (a pedido): o peso único da família, um degrau maior que o título do
+   cartão, porque a serifada desenha menor que a Inter no mesmo corpo, e sem o espaçamento fechado da casa, que
+   nesta fonte embola as letras (a pedido). Duas classes, para vencer o tamanho e o peso do `Text`. */
+.profile .serifTitle {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+/* O nome com brilho (`titleEffect="shine"`, 2026-12-06, a pedido: "por padrão ele é branco padrão, e com o efeito
+   shine que passa ele fica colorido"): parado, o nome tem a cor do texto; de tempos em tempos uma faixa atravessa da
+   esquerda para a direita e, por onde passa, o nome ganha as cores do print de referência, do azul claro ao roxo.
+   É um gradiente só, recortado pelo texto: a cor do texto nas pontas e as cores no meio, três vezes mais largo que o
+   nome, deslizando. Quem pede menos movimento fica com o nome na cor do texto. */
+.shine {
+  color: transparent;
+  background-image: linear-gradient(
+    100deg,
+    var(--color-label) 0%,
+    var(--color-label) 36%,
+    color-mix(in oklab, var(--sys-blue) 55%, var(--color-label)) 40%,
+    color-mix(in oklab, var(--sys-indigo) 35%, var(--color-label)) 43%,
+    color-mix(in oklab, var(--sys-yellow) 70%, var(--sys-orange)) 46%,
+    var(--sys-orange) 49%,
+    var(--sys-red) 52%,
+    var(--sys-pink) 55%,
+    var(--sys-purple) 58%,
+    var(--color-label) 62%,
+    var(--color-label) 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: profile-shine 7s var(--ease-standard) 1.2s infinite;
+}
+
+@keyframes profile-shine {
+  0% {
+    background-position: 100% 0;
+  }
+
+  40%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shine {
+    animation: none;
+    color: var(--color-label);
+    background: none;
+  }
 }
 
 .badges {
@@ -128,6 +309,219 @@
 
 .stat > dd {
   margin: 0;
+}
+
+/* O que acompanha a identidade: um respiro a mais depois do que a pessoa faz, e as peças empilhadas. */
+.meta {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+}
+
+/* A identidade e os números, e o texto ao lado da foto: sem caixa própria, a não ser no `aside`. */
+.top,
+.heading {
+  display: contents;
+}
+
+/* Os números em fila (`statsLayout="inline"`): cada um na largura do conteúdo, um fio entre eles. */
+@media (width >= 48rem) {
+  .stats[data-layout="inline"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) 0;
+  }
+
+  .stats[data-layout="inline"] .stat {
+    padding-inline: var(--space-6);
+    border-inline-start: 0.0375rem solid var(--color-separator);
+  }
+
+  .stats[data-layout="inline"] .stat:first-child {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}
+
+/*
+ * Com `aside` (2026-12-06, a pedido: "nome e cargo do lado da foto", "a capa contornando o círculo da foto de forma
+ * perfeita e suave", "suba mais para ficar mais fluido", "informações na parte da direita para aproveitar o espaço
+ * total"). Quem decide é a largura do próprio cartão, por consulta de contêiner.
+ *
+ * A capa ganha um recorte em volta da foto: um círculo 6px maior que a foto com o anel, com os dois cantos onde ele
+ * encontra a borda da capa arredondados por arcos de 12px tangentes, para a curva entrar e sair sem quina. O desenho é
+ * um SVG de 127 por 46 calculado para a foto de 5,5rem que sobe 2rem sobre a capa (o centro fica 12px abaixo da
+ * borda); ele é subtraído da máscara da capa (`mask-composite: exclude`), então o que aparece no recorte é o fundo da
+ * página. Mudou o tamanho da foto ou o quanto ela sobe, o desenho precisa ser refeito.
+ *
+ * O texto ao lado da foto (nome, cargo e `meta`) começa logo abaixo da linha da capa, com folga da foto. A direita fica
+ * só com os números (a pedido: "o lado direito deixe apenas os KPIs").
+ */
+.profile[data-stats="aside"] {
+  --lift: 2rem;
+  /* O texto ao lado da foto começa com folga da linha da capa (a pedido: "mais distante das informações do topo"). */
+  --beside: calc(var(--lift) + var(--space-4));
+  container: profile / inline-size;
+  gap: var(--space-5);
+}
+
+.profile[data-stats="aside"] > .cover {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='127' height='46' viewBox='0 0 127 46'%3E%3Cpath d='M2.02 46 A12 12 0 0 0 13.2 38.36 A54 54 0 0 1 113.8 38.36 A12 12 0 0 0 124.98 46 Z'/%3E%3C/svg%3E"), linear-gradient(#000 0 0);
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='127' height='46' viewBox='0 0 127 46'%3E%3Cpath d='M2.02 46 A12 12 0 0 0 13.2 38.36 A54 54 0 0 1 113.8 38.36 A12 12 0 0 0 124.98 46 Z'/%3E%3C/svg%3E"), linear-gradient(#000 0 0);
+  -webkit-mask-size: calc(127px * var(--k)) calc(46px * var(--k)), 100% 100%;
+  mask-size: calc(127px * var(--k)) calc(46px * var(--k)), 100% 100%;
+  /* Recolhendo, o recorte encolhe na mesma escala da foto (`--k`) e segue contornando-a. */
+  --k: calc(1 - var(--p, 0) * var(--photo-shrink, 0));
+  /* O desenho segue a foto (`--photo-x0`/`--photo-y0` mais o quanto ela andou): 19,5px à esquerda e 14px acima da
+     quina dela, na escala dela; sem as medidas, a conta dá o desenho rente ao pé da capa, sob a foto parada. */
+  --notch-y: calc(var(--photo-y0, calc(var(--profile-cover-height, 7.5rem) - var(--lift))) + var(--p, 0) * var(--photo-ty, 0px) - 14px * var(--k));
+  --notch-x: calc(var(--photo-x0, var(--inset)) + var(--p, 0) * var(--photo-tx, 0px) - 19.5px * var(--k));
+  -webkit-mask-position: var(--notch-x) var(--notch-y), 0 0;
+  mask-position: var(--notch-x) var(--notch-y), 0 0;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* O bloco de baixo sobe o respiro do cartão e mais o quanto a foto passa por cima da capa. */
+.profile[data-stats="aside"] > .top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-block-start: calc(-1 * (var(--space-5) + var(--lift)));
+}
+
+/* A faixa que sobe sobre a capa não pega clique (o trocar capa mora ali embaixo); só o que é desenhado pega. */
+.profile[data-stats="aside"] > .top,
+.profile[data-stats="aside"] .head {
+  pointer-events: none;
+}
+
+.profile[data-stats="aside"] > .top > *,
+.profile[data-stats="aside"] .head > * {
+  pointer-events: auto;
+}
+
+.profile[data-stats="aside"] > .top > .head {
+  pointer-events: none;
+}
+
+.profile[data-stats="aside"] .head {
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-6);
+  align-items: start;
+  margin-block-start: 0;
+}
+
+.profile[data-stats="aside"] .photo {
+  margin-block-end: 0;
+}
+
+/* O nome, o cargo e o `meta` começam logo abaixo da linha da capa, ao lado da foto, com folga dela. */
+.profile[data-stats="aside"] .heading {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-block-start: var(--beside);
+}
+
+/* Muito estreito, o nome desce para baixo da foto. */
+@container profile (width < 26rem) {
+  .profile[data-stats="aside"] .head {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-2);
+  }
+
+  .profile[data-stats="aside"] .heading {
+    margin-block-start: 0;
+  }
+}
+
+@container profile (width >= 30rem) {
+  .stats[data-layout="aside"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) 0;
+  }
+
+  .stats[data-layout="aside"] .stat {
+    padding-inline: var(--space-6);
+    border-inline-start: 0.0375rem solid var(--color-separator);
+  }
+
+  .stats[data-layout="aside"] .stat:first-child {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}
+
+/* A partir de 44rem os números sobem para a direita, sozinhos, na altura do nome: em grade de dois por dois com fios
+   enquanto o espaço é disputado, e numa fila só a partir de 64rem. */
+@container profile (width >= 44rem) {
+  .profile[data-stats="aside"] > .top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-6);
+  }
+
+  .stats[data-layout="aside"] {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 0;
+    align-self: start;
+    margin-block-start: var(--beside);
+    padding-inline: 0 var(--inset);
+  }
+
+  .stats[data-layout="aside"] .stat,
+  .stats[data-layout="aside"] .stat:first-child {
+    padding: var(--space-2) var(--space-4);
+    border: 0;
+  }
+
+  .stats[data-layout="aside"] .stat:nth-child(odd) {
+    padding-inline-start: 0;
+  }
+
+  .stats[data-layout="aside"] .stat:nth-child(even) {
+    padding-inline-end: 0;
+    border-inline-start: 0.0375rem solid var(--color-separator);
+  }
+
+  .stats[data-layout="aside"] .stat:nth-child(n + 3) {
+    border-block-start: 0.0375rem solid var(--color-separator);
+  }
+
+  .stats[data-layout="aside"] .stat:nth-child(-n + 2) {
+    padding-block-start: 0;
+  }
+
+  .stats[data-layout="aside"] .stat:nth-last-child(-n + 2) {
+    padding-block-end: 0;
+  }
+}
+
+@container profile (width >= 64rem) {
+  .stats[data-layout="aside"] {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .stats[data-layout="aside"] .stat,
+  .stats[data-layout="aside"] .stat:nth-child(n) {
+    padding: 0 var(--space-6);
+    border: 0;
+    border-inline-start: 0.0375rem solid var(--color-separator);
+  }
+
+  .stats[data-layout="aside"] .stat:first-child {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .stats[data-layout="aside"] .stat:last-child {
+    padding-inline-end: 0;
+  }
 }
 
 /* Os botões de contato lado a lado. Cada ação vem em duas peças, o botão com texto e o só de ícone, e a

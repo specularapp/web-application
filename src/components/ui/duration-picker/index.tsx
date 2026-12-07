@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CaretDownIcon, CaretUpIcon, TimerIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CaretUpIcon, TimerIcon } from "../icon";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { isTopLayer, useLayer } from "@/hooks/use-layer";

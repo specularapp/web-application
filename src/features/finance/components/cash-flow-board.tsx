@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeftIcon, ArrowUpRightIcon, DownloadSimpleIcon, PlusIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, DownloadSimpleIcon, PlusIcon, WarningCircleIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

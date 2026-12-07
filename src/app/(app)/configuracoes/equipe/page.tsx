@@ -1,6 +1,8 @@
+import { cookies } from "next/headers";
 import { getAiUsageData } from "@/features/ai/queries";
 import { TeamSettings } from "@/features/settings/components/team-settings";
 import { getTeamSettings } from "@/features/settings/queries";
+import { readTeamView, TEAM_VIEW_COOKIE } from "@/features/settings/team-view-cookie";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -11,6 +13,6 @@ export const metadata = createMetadata({
 });
 
 export default async function TeamPage() {
-  const [state, ai] = await Promise.all([getTeamSettings(), getAiUsageData()]);
-  return <TeamSettings {...state} ai={ai} />;
+  const [state, ai, cookieStore] = await Promise.all([getTeamSettings(), getAiUsageData(), cookies()]);
+  return <TeamSettings {...state} ai={ai} now={new Date().toISOString()} view={readTeamView(cookieStore.get(TEAM_VIEW_COOKIE)?.value)} />;
 }

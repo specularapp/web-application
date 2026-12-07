@@ -1,19 +1,15 @@
 "use client";
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { ArrowsInLineHorizontalIcon, ArrowsOutLineHorizontalIcon, EyeSlashIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
-import { memo, type CSSProperties } from "react";
+import { ArrowsInLineHorizontalIcon, ArrowsOutLineHorizontalIcon, EyeSlashIcon, PencilSimpleIcon, TrashIcon } from "@/components/ui/icon";
+import { memo } from "react";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
-import { Text } from "@/components/ui/text";
-import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import { useEventCallback } from "@/hooks/use-event-callback";
-import { rounded } from "@/lib/corners";
 import { columnSortIcons, columnSortLabels, columnSortValues, type TasksColumnSort } from "../list-options";
 import { stageHue, stageGlyphs, type TaskStage } from "../stages";
 import type { Task } from "../summary";
 import { TaskCard } from "./task-card";
-import styles from "./task-column.module.css";
+import { KanbanColumn } from "@/components/ui/kanban";
 
 export type TaskColumnProps = {
   /** A tarefa que acabou de chegar arrastada numa etapa que conclui, para o cartão dela mostrar o check. */
@@ -127,7 +123,6 @@ export function TaskColumn({
 }: TaskColumnProps) {
   const Glyph = stageGlyphs[stage.glyph];
   const count = tasks.length;
-  const hue = { "--stage-hue": stageHue(stage) } as CSSProperties;
   /* A coluna inteira é o alvo de soltar, cabeçalho incluído: mirar a pilha de uma etapa vazia, que é uma
      frase de cinco linhas de altura, seria pedir precisão que ninguém tem com o cartão na mão. */
   const { setNodeRef, isOver } = useDroppable({ id: stage.id, data: { stage: stage.id } });
@@ -186,92 +181,38 @@ export function TaskColumn({
   ];
 
   return (
-    <section
+    <KanbanColumn
       ref={setNodeRef}
-      className={styles.column}
-      style={hue}
-      data-collapsed={collapsed || undefined}
-      data-landing={landing || undefined}
-      data-over={isOver || undefined}
-      aria-label={`${stage.name}, ${count} tarefas`}
+      title={stage.name}
+      glyph={Glyph}
+      hue={stageHue(stage)}
+      count={count}
+      noun={["tarefa", "tarefas"]}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      landing={landing}
+      over={isOver}
+      menu={<DropdownMenu label={`Opções da etapa ${stage.name}`} triggerLabel={`Opções da etapa ${stage.name}`} sections={sections} size="sm" />}
+      onAdd={onAdd}
+      addLabel="Adicionar tarefa"
     >
-      <header className={styles.head}>
-        {/* A etiqueta **é o botão** que abre e fecha a etapa (2026-09-10, a pedido): com a coluna vazia
-            nascendo fechada, tocar o cabeçalho é o caminho curto para abri-la, e o menu ficou sendo o longo.
-            Ela é montada aqui, e não com o `Badge` da casa: o primitivo não tem lugar para um chip no fim, e
-            a contagem precisa ficar dentro. As contas de tinta e de véu são as dele, e o canto sai do sistema
-            de cantos: `md` na etiqueta e o concêntrico `sm` na contagem. */}
-        <h2 className={styles.heading}>
-          <button
-            type="button"
-            className={styles.stage}
-            style={hue}
-            aria-expanded={!collapsed}
-            onClick={() => onCollapsedChange(!collapsed)}
-            {...rounded("md", { clip: true })}
-          >
-            <Glyph aria-hidden="true" className={styles.glyph} weight="bold" />
-            <span className={styles.name}>{stage.name}</span>
-            <span className={styles.count} aria-hidden="true" {...rounded("sm", { clip: true })}>
-              {count}
-            </span>
-            <VisuallyHidden>
-              {count === 1 ? "1 tarefa" : `${count} tarefas`}. {collapsed ? "Abrir etapa" : "Recolher etapa"}
-            </VisuallyHidden>
-          </button>
-        </h2>
-
-        {/* As ações só existem com a etapa aberta: recolhida, quem abre é o próprio cabeçalho. */}
-        {!collapsed && (
-          <div className={styles.tools}>
-            <DropdownMenu label={`Opções da etapa ${stage.name}`} triggerLabel={`Opções da etapa ${stage.name}`} sections={sections} size="sm" />
-            <IconButton label={`Nova tarefa em ${stage.name}`} variant="ghost" size="sm" onClick={onAdd}>
-              <PlusIcon />
-            </IconButton>
-          </div>
-        )}
-      </header>
-
-      {!collapsed && (
-          <div className={styles.body}>
-            <ul className={styles.list}>
-              {/* O lugar do cartão que vem: tracejado no matiz da etapa, **no topo** da pilha, que é a parte
-                  da coluna que está à vista quando o cartão chega; no fim ele ficava fora da tela numa
-                  coluna cheia, e o aviso não avisava nada. A ordem de dentro segue sendo a da coluna, então
-                  o lugar aqui é o do anúncio, e não o da fila. */}
-              {landing && (
-                <li className={styles.landing} aria-hidden="true" {...rounded("xl")}>
-                  <Text as="span" variant="caption1" weight="medium" tone="inherit">
-                    Soltar em {stage.name}
-                  </Text>
-                </li>
-              )}
-              {tasks.map((task) =>
-                draggable ? (
-                  <DraggableCard
-                    key={task.id}
-                    celebrating={celebrating === task.id}
-                    onCelebrated={onCelebrated}
-                    task={task}
-                    stage={stage}
-                    onOpen={open}
-                    stages={stages}
-                    onMove={onMove && move}
-                    onDelete={onDelete && remove}
-                  />
-                ) : (
-                  <TaskCard key={task.id} task={task} onOpen={open} stages={stages} onMove={onMove && move} onDelete={onDelete && remove} />
-                ),
-              )}
-            </ul>
-            {/* Sem cartão nenhum, é ele que ocupa a etapa; com cartões, fica no pé da pilha. */}
-            <button type="button" className={styles.add} onClick={onAdd}>
-              <PlusIcon aria-hidden="true" weight="bold" />
-              Adicionar tarefa
-              <VisuallyHidden>em {stage.name}</VisuallyHidden>
-            </button>
-          </div>
-        )}
-    </section>
+      {tasks.map((task) =>
+        draggable ? (
+          <DraggableCard
+            key={task.id}
+            celebrating={celebrating === task.id}
+            onCelebrated={onCelebrated}
+            task={task}
+            stage={stage}
+            onOpen={open}
+            stages={stages}
+            onMove={onMove && move}
+            onDelete={onDelete && remove}
+          />
+        ) : (
+          <TaskCard key={task.id} task={task} onOpen={open} stages={stages} onMove={onMove && move} onDelete={onDelete && remove} />
+        ),
+      )}
+    </KanbanColumn>
   );
 }

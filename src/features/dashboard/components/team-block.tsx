@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { BriefcaseIcon, CaretRightIcon, CurrencyCircleDollarIcon, UserPlusIcon, UsersThreeIcon, type Icon } from "@phosphor-icons/react";
+import { BriefcaseIcon, CaretRightIcon, CurrencyCircleDollarIcon, UserPlusIcon, UsersThreeIcon, type Icon } from "@/components/ui/icon";
 import dynamic from "next/dynamic";
 import { useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";

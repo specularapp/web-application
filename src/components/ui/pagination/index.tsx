@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon } from "../icon";
 import type { CSSProperties } from "react";
 import { IconButton } from "../icon-button";
 import { Select } from "../select";

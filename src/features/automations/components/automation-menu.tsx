@@ -1,6 +1,6 @@
 "use client";
 
-import { ClockCounterClockwiseIcon, CopySimpleIcon, PauseCircleIcon, PencilSimpleIcon, PlayCircleIcon, PlayIcon, TrashIcon } from "@phosphor-icons/react";
+import { ClockCounterClockwiseIcon, CopySimpleIcon, PauseCircleIcon, PencilSimpleIcon, PlayCircleIcon, PlayIcon, TrashIcon } from "@/components/ui/icon";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import type { Automation } from "../summary";
 

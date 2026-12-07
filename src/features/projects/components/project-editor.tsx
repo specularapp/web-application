@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, CheckIcon, EyeIcon, PencilSimpleIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CheckIcon, EyeIcon, PencilSimpleIcon } from "@/components/ui/icon";
 import { format } from "date-fns";
 import { useCallback, useId, useRef, useState } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";

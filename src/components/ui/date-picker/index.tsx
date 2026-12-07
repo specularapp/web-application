@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CalendarBlankIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon } from "../icon";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import {

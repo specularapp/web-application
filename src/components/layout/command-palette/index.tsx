@@ -2,6 +2,7 @@
 
 import styled from "@emotion/styled";
 import {
+  ChatCircleDotsIcon,
   AddressBookIcon,
   ArrowRightIcon,
   BriefcaseIcon,
@@ -22,9 +23,9 @@ import {
   WalletIcon,
   XCircleIcon,
   type Icon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Fragment,
   useEffect,
@@ -44,6 +45,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Kbd } from "@/components/ui/kbd";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
+import { useAiPanel } from "@/features/ai/components/ai-panel-context";
 import { searchAction, type SearchResult } from "@/features/search/actions";
 import { searchable, type SearchGroupKey } from "@/features/search/summary";
 import { slugify } from "@/lib/utils/slug";
@@ -68,6 +70,8 @@ export type CommandPaletteProps = { open: boolean; onClose: () => void; restrict
 const SUGGESTION_LIMIT = 5;
 /** Quantas páginas aparecem antes dos registros: os grupos do banco já chegam com até cinco cada. */
 const PAGES_SHOWN = 5;
+/** Quantas conversas do SpeculAI aparecem, buscando ou na abertura da busca na página dele. */
+const AI_SHOWN = 5;
 /** A pausa depois da última tecla antes de perguntar ao banco. */
 const DEBOUNCE_MS = 220;
 
@@ -436,6 +440,8 @@ type Item = {
   status?: { label: string; tone: BadgeTone };
   /** Só página entra nos recentes: o cookie guarda rota pública do menu, nunca registro nem o que foi digitado. */
   remember?: boolean;
+  /** O que acontece antes de ir para o endereço, como retomar a conversa do SpeculAI escolhida. */
+  onSelect?: () => void;
 };
 
 type Section = { key: string; title: string; total?: number; items: Item[] };
@@ -489,6 +495,8 @@ const pageItem = (page: NavResult, recent = false): Item => ({
 // por rota, então a paleta nunca oferece uma página que não existe.
 export function CommandPalette({ open, onClose, restricted = false }: CommandPaletteProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const ai = useAiPanel();
   const sheet = useMediaQuery(MOBILE_QUERY);
   const listId = useId();
   const fieldRef = useRef<HTMLInputElement>(null);
@@ -545,6 +553,20 @@ export function CommandPalette({ open, onClose, restricted = false }: CommandPal
     [pages],
   );
 
+  /* As conversas do SpeculAI entram na busca da casa (2026-12-06, a pedido: o Buscar da página do SpeculAI abre esta
+     busca, e ela precisa achar as conversas): escolher uma retoma a conversa e leva para a página dele. Ficam de fora
+     do cargo só de tarefas, que não tem o assistente. */
+  const aiConversations = restricted ? [] : (ai?.conversations ?? []).toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const aiItem = (conversation: (typeof aiConversations)[number]): Item => ({
+    key: `ai:${conversation.id}`,
+    title: conversation.title,
+    detail: "Conversa do SpeculAI",
+    href: "/ia",
+    icon: ChatCircleDotsIcon,
+    hue: "var(--color-ai)",
+    onSelect: () => ai?.resume(conversation.id),
+  });
+
   /* Sem memorização à mão: são algumas dezenas de linhas, recalculadas por tecla sem custo que se note. */
   const sections = ((): Section[] => {
     if (!needle) {
@@ -557,6 +579,8 @@ export function CommandPalette({ open, onClose, restricted = false }: CommandPal
         .slice(0, SUGGESTION_LIMIT);
 
       const list: Section[] = [];
+      /* Na página do SpeculAI a busca abre pelas conversas dele, como a busca de conversas dos apps de IA. */
+      if (pathname === "/ia" && aiConversations.length > 0) list.push({ key: "ai", title: "Conversas do SpeculAI", items: aiConversations.slice(0, AI_SHOWN).map(aiItem) });
       if (visited.length > 0) list.push({ key: "recent", title: "Recentes", items: visited.slice(0, RECENT_LIMIT).map((page) => pageItem(page, true)) });
       list.push({ key: "suggestions", title: "Sugestões", items: suggestions.map((page) => pageItem(page)) });
       list.push({ key: "create", title: "Criar", items: commands });
@@ -574,6 +598,9 @@ export function CommandPalette({ open, onClose, restricted = false }: CommandPal
     const list: Section[] = [];
     if (matchedPages.length > 0) list.push({ key: "pages", title: "Páginas", total: matchedPages.length, items: matchedPages.slice(0, PAGES_SHOWN) });
     if (matchedCommands.length > 0) list.push({ key: "create", title: "Criar", items: matchedCommands });
+
+    const matchedConversations = aiConversations.filter((conversation) => fold(conversation.title).includes(needle));
+    if (matchedConversations.length > 0) list.push({ key: "ai", title: "Conversas do SpeculAI", total: matchedConversations.length, items: matchedConversations.slice(0, AI_SHOWN).map(aiItem) });
 
     if (result?.ok) {
       for (const group of result.groups) {
@@ -610,6 +637,7 @@ export function CommandPalette({ open, onClose, restricted = false }: CommandPal
   }, [selected, result, query]);
 
   const go = (item: Item) => {
+    item.onSelect?.();
     if (item.remember) {
       const next = rememberRoute(recent, item.href);
       saveRecent(next);

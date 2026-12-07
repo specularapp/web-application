@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircleIcon, CopyIcon, HandCoinsIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, CopyIcon, HandCoinsIcon } from "@/components/ui/icon";
 import { useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";

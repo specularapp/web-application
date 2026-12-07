@@ -1,0 +1,248 @@
+"use client";
+
+import { CheckIcon, KeyIcon, PencilSimpleIcon, TrashIcon, XIcon } from "@/components/ui/icon";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import { useToast } from "@/components/providers/toast-provider";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog } from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
+import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Select } from "@/components/ui/select";
+import { Text } from "@/components/ui/text";
+import { callAction } from "@/lib/action";
+import { cx } from "@/lib/utils/cx";
+import { deleteCredentialAction, saveCredentialAction } from "@/features/credentials/actions";
+import { credentialKinds, type Credential, type CredentialKind } from "@/features/credentials/summary";
+import { useCredentials } from "./credentials-context";
+import styles from "./automation-editor.module.css";
+
+export type CredentialFieldProps = {
+  value: string;
+  onChange: (id: string) => void;
+  label: string;
+  /** O método escolhido em Autenticação: a lista só mostra credenciais dele, e a nova nasce dele. */
+  kind: CredentialKind;
+};
+
+/** O valor da opção "Criar credencial" no fim da lista, que abre a janela em vez de escolher. */
+const CREATE = "__criar__";
+
+// O campo Credencial dos passos que chamam outro sistema, no jeito do n8n (2026-12-06, a pedido: "autenticação lista
+// os métodos, e depois as credenciais; quando não houver nenhuma, no próprio dropdown aparece a opção para criar, e
+// não um container gigante"). A lista só tem as credenciais do método escolhido em Autenticação, e a última opção é
+// "+ Criar credencial", que abre a janela no meio da tela e já liga a nova ao passo; sem nenhuma, é a única opção. O
+// lápis ao lado edita a escolhida. Os segredos nunca voltam para a tela.
+export function CredentialField({ value, onChange, label, kind }: CredentialFieldProps) {
+  const { credentials } = useCredentials();
+  const [editing, setEditing] = useState<Credential | "new" | null>(null);
+  const options = credentials.filter((credential) => credential.kind === kind);
+  const current = options.find((credential) => credential.id === value) ?? null;
+  const stale = Boolean(value) && !current;
+
+  return (
+    <>
+      <div className={styles.credentialRow}>
+        <Select<string>
+          label={label}
+          size="sm"
+          placeholder={options.length === 0 ? "Nenhuma credencial deste tipo" : "Escolha a credencial"}
+          options={[...options.map((credential) => ({ value: credential.id, label: credential.name })), { value: CREATE, label: `+ Criar credencial (${credentialKinds[kind].label})` }]}
+          value={current ? current.id : undefined}
+          onChange={(next) => (next === CREATE ? setEditing("new") : onChange(next))}
+        />
+        <IconButton label="Editar a credencial" variant="outline" size="sm" radius="md" disabled={!current} onClick={() => current && setEditing(current)}>
+          <PencilSimpleIcon />
+        </IconButton>
+      </div>
+      {current && <span className={styles.credentialHint}>{current.hint}</span>}
+      {stale && (
+        <Text as="p" variant="caption1" tone="danger">
+          A credencial escolhida não existe mais ou é de outro tipo. Escolha outra ou crie uma.
+        </Text>
+      )}
+
+      {editing && (
+        <CredentialDialog
+          credential={editing === "new" ? null : editing}
+          kind={editing === "new" ? kind : editing.kind}
+          onClose={() => setEditing(null)}
+          onSaved={(credential) => {
+            setEditing(null);
+            onChange(credential.id);
+          }}
+          onDeleted={(id) => {
+            setEditing(null);
+            if (id === value) onChange("");
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+type DialogProps = { credential: Credential | null; kind: CredentialKind; onClose: () => void; onSaved: (credential: Credential) => void; onDeleted: (id: string) => void };
+
+function CredentialDialog(props: DialogProps) {
+  const title = props.credential ? "Editar credencial" : "Nova credencial";
+  return (
+    <Dialog open onClose={props.onClose} label={title} size="md" surface="solid" focusOnOpen={false} className={cx(formWindow.window, styles.credentialWindow)}>
+      <CredentialForm {...props} title={title} />
+    </Dialog>
+  );
+}
+
+/* A janela da credencial no padrão das janelas de formulário da casa, numa coluna só e no meio da tela: o nome e o
+   segredo do método do passo. Na edição o segredo vem vazio e o guardado continua valendo até a pessoa digitar outro,
+   como o valor mascarado do n8n. */
+function CredentialForm({ credential, kind, title, onClose, onSaved, onDeleted }: DialogProps & { title: string }) {
+  const { saved, removed } = useCredentials();
+  const { toast } = useToast();
+  const titleId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const [name, setName] = useState(credential?.name ?? "");
+  const [token, setToken] = useState("");
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
+  const [keyName, setKeyName] = useState(kind === "query" ? "api_key" : "X-API-Key");
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<{ message: string; field?: string } | null>(null);
+  const keeping = credential ? "Guardado. Deixe vazio para manter." : undefined;
+
+  const payload = () => {
+    const base = { ...(credential ? { id: credential.id } : {}), name };
+    if (kind === "bearer") return { ...base, kind, token };
+    if (kind === "basic") return { ...base, kind, user, password };
+    if (kind === "header") return { ...base, kind, headerName: keyName, value };
+    return { ...base, kind, paramName: keyName, value };
+  };
+
+  const save = async (event?: FormEvent) => {
+    event?.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    const result = await callAction(saveCredentialAction(payload()));
+    setSaving(false);
+    if (!result.ok) return setError({ message: result.error, field: result.field });
+    saved(result.credential);
+    toast({ title: credential ? "Credencial salva" : "Credencial criada", description: `${result.credential.name} já está ligada ao passo.`, tone: "success", feedback: false });
+    onSaved(result.credential);
+  };
+
+  const remove = async () => {
+    if (!credential) return;
+    setDeleting(true);
+    const result = await callAction(deleteCredentialAction({ id: credential.id }));
+    setDeleting(false);
+    setConfirming(false);
+    if (!result.ok) return setError({ message: result.error });
+    removed(credential.id);
+    onDeleted(credential.id);
+  };
+
+  useFloatingActionsRegistration({
+    primary: { label: saving ? "Salvando" : "Salvar", loading: saving, onClick: () => form.current?.requestSubmit() },
+    cancel: { label: "Cancelar", onClick: onClose },
+  });
+
+  const fieldError = (field: string) => (error?.field === field ? error.message : undefined);
+
+  return (
+    <form ref={form} className={formWindow.formCard} aria-labelledby={titleId} noValidate onSubmit={(event) => void save(event)}>
+      <div className={formWindow.head}>
+        <header className={formWindow.cardHead}>
+          <KeyIcon className={styles.credentialGlyph} aria-hidden="true" />
+          <Text as="h2" id={titleId} variant="callout" weight="semibold" truncate className={formWindow.cardTitle}>
+            {title}
+          </Text>
+          <IconButton label="Fechar" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
+            <XIcon />
+          </IconButton>
+        </header>
+      </div>
+
+      <div className={formWindow.body}>
+        <Part number={1} title={credentialKinds[kind].label} hint={credentialKinds[kind].description}>
+          <Field label="Nome" required error={fieldError("name")}>
+            <Input size="sm" value={name} maxLength={60} placeholder="Ex.: API do ERP" autoComplete="off" disabled={saving} invalid={Boolean(fieldError("name"))} onChange={(event) => setName(event.target.value)} />
+          </Field>
+        </Part>
+
+        <Part number={2} title="Segredo" hint="Guardado cifrado; não aparece de novo">
+          {kind === "bearer" && (
+            <Field label="Token" required={!credential} error={fieldError("token")}>
+              <PasswordInput size="sm" value={token} autoComplete="off" placeholder={keeping ?? "Cole o token"} disabled={saving} onChange={(event) => setToken(event.target.value)} />
+            </Field>
+          )}
+          {kind === "basic" && (
+            <>
+              <Field label="Usuário" required={!credential} error={fieldError("user")}>
+                <Input size="sm" value={user} autoComplete="off" placeholder={keeping ?? "usuário"} disabled={saving} onChange={(event) => setUser(event.target.value)} />
+              </Field>
+              <Field label="Senha">
+                <PasswordInput size="sm" value={password} autoComplete="new-password" placeholder={keeping ?? "senha"} disabled={saving} onChange={(event) => setPassword(event.target.value)} />
+              </Field>
+            </>
+          )}
+          {(kind === "header" || kind === "query") && (
+            <>
+              <Field label={kind === "header" ? "Nome do cabeçalho" : "Nome do parâmetro"} required error={fieldError(kind === "header" ? "headerName" : "paramName")}>
+                <Input size="sm" value={keyName} autoComplete="off" spellCheck={false} disabled={saving} onChange={(event) => setKeyName(event.target.value)} />
+              </Field>
+              <Field label="Valor" required={!credential} error={fieldError("value")}>
+                <PasswordInput size="sm" value={value} autoComplete="off" placeholder={keeping ?? "Cole o valor"} disabled={saving} onChange={(event) => setValue(event.target.value)} />
+              </Field>
+            </>
+          )}
+          {credential && (
+            <Text variant="caption1" tone="tertiary">
+              Guardado agora: {credential.hint}
+            </Text>
+          )}
+        </Part>
+
+        {error && !error.field && (
+          <Text variant="footnote" tone="danger" role="alert" className={formWindow.alert}>
+            {error.message}
+          </Text>
+        )}
+      </div>
+
+      <footer className={formWindow.cardFoot}>
+        {credential && (
+          <Button type="button" variant="ghost" size="sm" radius="md" iconStart={<TrashIcon />} disabled={saving} className={styles.credentialDelete} onClick={() => setConfirming(true)}>
+            Apagar
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="sm" radius="md" disabled={saving} onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />} loading={saving} disabled={!name.trim()}>
+          {saving ? "Salvando" : "Salvar"}
+        </Button>
+      </footer>
+
+      {credential && (
+        <ConfirmDialog
+          open={confirming}
+          title={`Apagar ${credential.name}?`}
+          description="Os passos que usam esta credencial deixam de se autenticar até você escolher outra. Não dá para desfazer."
+          tone="danger"
+          confirmLabel="Apagar"
+          pendingLabel="Apagando"
+          pending={deleting}
+          onClose={() => setConfirming(false)}
+          onConfirm={() => void remove()}
+        />
+      )}
+    </form>
+  );
+}

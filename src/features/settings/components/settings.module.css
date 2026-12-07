@@ -285,3 +285,88 @@
   gap: var(--space-half);
   min-width: 0;
 }
+
+/* ---------- O tópico solto (2026-12-06) ---------- */
+
+/* Sem cartão: o título, o conteúdo e o fio fino embaixo, que o último tópico não leva. */
+.topic {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-block: var(--space-6);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.topic:last-child {
+  border-block-end: 0;
+}
+
+.topicHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topicHead h2 {
+  margin: 0;
+}
+
+/* Os campos em duas colunas, o rótulo em cima, como no print; uma só no celular. */
+.topicGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-8);
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .topicGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .topicGrid[data-columns="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.topicFull {
+  grid-column: 1 / -1;
+}
+
+/* ---------- A verificação em duas etapas ---------- */
+
+/* O título da parte e o cadastrar na mesma linha, nas duas pontas. */
+.twoStepHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* A logo do app autenticador num ladrilho branco de fio fino, do tamanho do glifo das outras linhas. */
+/* A logo do app na linha da tabela de autenticadores: a ficha pequena, no tamanho da linha de 40px. */
+.appLogo {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--sys-green);
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.appLogo img,
+.appLogo svg {
+  width: 1rem;
+  height: 1rem;
+  object-fit: contain;
+}
+
+.muted {
+  color: var(--color-label-secondary);
+}

@@ -1,25 +1,13 @@
 "use client";
 
-import {
-  ArrowUpRightIcon,
-  CurrencyCircleDollarIcon,
-  FunnelIcon,
-  ListChecksIcon,
-  NotePencilIcon,
-  ReceiptIcon,
-  SidebarSimpleIcon,
-  type Icon,
-} from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { CaretRightIcon, NotePencilIcon } from "@/components/ui/icon";
+import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";
 import { Tooltip } from "@/components/ui/tooltip";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { rounded } from "@/lib/corners";
-import { aiStarters, type AiStarterId } from "../starters";
-import { firstName } from "../summary";
 import { AiComposer } from "./ai-composer";
 import { AiHistory } from "./ai-history";
 import { AiMark } from "./ai-mark";
@@ -30,13 +18,6 @@ import styles from "./ai-workspace.module.css";
 /* Abaixo disto o histórico sai do fluxo e vira gaveta: com o menu de 16rem e a coluna de 16.5, sobraria pouco
    para a conversa. */
 const RAIL_QUERY = "(max-width: 63.9375rem)";
-
-const starterLook: Record<AiStarterId, { icon: Icon; hue: string }> = {
-  funil: { icon: FunnelIcon, hue: "var(--sys-blue)" },
-  orcamentos: { icon: ReceiptIcon, hue: "var(--sys-teal)" },
-  cobrancas: { icon: CurrencyCircleDollarIcon, hue: "var(--sys-green)" },
-  prazos: { icon: ListChecksIcon, hue: "var(--sys-orange)" },
-};
 
 /**
  * O SpeculAI em tela cheia. À esquerda o histórico, numa coluna que recolhe (ou numa gaveta em tela estreita);
@@ -50,7 +31,8 @@ const starterLook: Record<AiStarterId, { icon: Icon; hue: string }> = {
 export function AiWorkspace() {
   const panel = useAiPanel();
   const compact = useMediaQuery(RAIL_QUERY);
-  const [railOpen, setRailOpen] = useState(true);
+  /* A coluna do histórico começa recolhida (2026-12-06, a pedido): a conversa toma a tela, e a seta a abre. */
+  const [railOpen, setRailOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   /* As fixadas valem nesta sessão: o banco ainda não guarda a marca, e a casa não guarda conteúdo no navegador. */
   const [pinned, setPinned] = useState<readonly string[]>([]);
@@ -74,7 +56,6 @@ export function AiWorkspace() {
   const messages = panel.messages;
   const empty = messages.length === 0;
   const current = panel.conversations.find((conversation) => conversation.id === panel.currentId);
-  const greetingName = data ? firstName(data.viewer) : "";
   const showRail = !compact && railOpen;
 
   const togglePin = (id: string) =>
@@ -84,11 +65,6 @@ export function AiWorkspace() {
 
   const startNew = () => {
     panel.reset();
-    field.current?.focus();
-  };
-
-  const suggest = (prompt: string) => {
-    panel.setDraft(prompt);
     field.current?.focus();
   };
 
@@ -109,14 +85,12 @@ export function AiWorkspace() {
       )}
 
       <div className={styles.main} data-view={empty ? "empty" : "chat"}>
-        <div className={styles.glow} aria-hidden="true" />
-
-        <div className={styles.top}>
+                <div className={styles.top}>
           {!showRail && (
             <span className={styles.topTools}>
               <Tooltip content="Mostrar o histórico" align="start">
                 <IconButton label="Mostrar o histórico" variant="ghost" size="sm" radius="md" onClick={showHistory}>
-                  <SidebarSimpleIcon />
+                  <CaretRightIcon />
                 </IconButton>
               </Tooltip>
               <Tooltip content="Nova conversa">
@@ -137,20 +111,18 @@ export function AiWorkspace() {
           <div className={styles.stage}>
             {empty ? (
               <div className={styles.hero}>
-                <span className={styles.aura} aria-hidden="true">
-                  <AiMark size={56} motion="idle" />
+                {/* A marca em preto e branco e o nome, no lugar da saudação (2026-12-06, a pedido). */}
+                <span className={styles.heroMark} aria-hidden="true">
+                  <AiMark size={40} motion="still" tone="ink" />
                 </span>
-                <Text as="h1" variant="largeTitle" weight="regular" font="display" align="center" className={styles.greeting}>
-                  Em que posso ajudar{greetingName ? `, ${greetingName}` : ""}?
-                </Text>
-                <Text as="p" variant="callout" tone="secondary" align="center" className={styles.lead}>
-                  Eu leio a sua conta para responder: funil, orçamentos, contratos, clientes, projetos e tarefas.
+                <Text as="h1" variant="largeTitle" weight="regular" className={styles.greeting}>
+                  SpeculAI
                 </Text>
               </div>
             ) : (
               <>
                 <VisuallyHidden as="h1">{current?.title ?? "Conversa com o SpeculAI"}</VisuallyHidden>
-                <AiThread messages={messages} onRetry={(question) => panel.ask(question)} onFollowUp={(prompt) => panel.ask(prompt)} />
+                <AiThread messages={messages} onRetry={(question) => panel.ask(question)} />
               </>
             )}
           </div>
@@ -163,37 +135,13 @@ export function AiWorkspace() {
               onStop={panel.stop}
               answering={panel.answering}
               sheet={false}
+              layout="page"
               onClose={panel.close}
               scope={{ chosen: panel.scope, onChange: panel.setScope }}
               usage={data?.usage}
               fieldRef={field}
             />
 
-            {empty && (
-              <ul className={styles.starters} aria-label="Ideias para começar">
-                {aiStarters.map((starter) => {
-                  const { icon: Glyph, hue } = starterLook[starter.id];
-                  return (
-                    <li key={starter.id}>
-                      <button type="button" className={styles.starter} onClick={() => suggest(starter.prompt)} {...rounded("xl")}>
-                        <span className={styles.starterGlyph} style={{ "--starter-hue": hue } as CSSProperties} {...rounded("md")}>
-                          <Glyph weight="duotone" aria-hidden="true" />
-                        </span>
-                        <span className={styles.starterText}>
-                          <Text as="span" variant="footnote" weight="medium">
-                            {starter.label}
-                          </Text>
-                          <Text as="span" variant="caption1" tone="secondary">
-                            {starter.description}
-                          </Text>
-                        </span>
-                        <ArrowUpRightIcon aria-hidden="true" className={styles.starterArrow} />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
           </div>
         </div>
       </div>

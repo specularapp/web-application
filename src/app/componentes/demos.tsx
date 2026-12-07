@@ -2,11 +2,15 @@
 
 import {
   BellIcon,
+  CalendarBlankIcon,
   CopyIcon,
   DotsThreeIcon,
+  InfoIcon,
+  KeyIcon,
   PencilSimpleIcon,
+  ShieldCheckIcon,
   TrashIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
@@ -15,6 +19,7 @@ import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { Listbox, type ListboxPlacement } from "@/components/ui/listbox";
 import { Pagination } from "@/components/ui/pagination";
+import { SegmentedWindow, WindowFields, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Select } from "@/components/ui/select";
 import { Inline, Stack } from "@/components/ui/stack";
 import { RichTextView } from "@/components/ui/rich-text";
@@ -75,6 +80,57 @@ export function SelectActionsDemo() {
         },
       ]}
     />
+  );
+}
+
+/** A janela de detalhe em segmentos, com a identidade, a grade de campos e as ações no pé da coluna. */
+export function SegmentedWindowDemo() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        Abrir detalhe
+      </Button>
+      <SegmentedWindow
+        open={open}
+        onClose={() => setOpen(false)}
+        eyebrow="Chave de API"
+        title="Planilha financeira"
+        identity={
+          <WindowIdentity
+            media={<KeyIcon />}
+            title="Planilha financeira"
+            pills={<WindowPill>spk_live_7Hq2…</WindowPill>}
+            lines={[{ icon: CalendarBlankIcon, label: "Criada em 06/12/2026" }]}
+          />
+        }
+        segments={[
+          {
+            id: "info",
+            label: "Informações",
+            icon: InfoIcon,
+            content: (
+              <WindowFields
+                sections={[
+                  {
+                    fields: [
+                      { label: "Validade", value: "90 dias", span: 2 },
+                      { label: "Limite", value: "60 por minuto", span: 2 },
+                    ],
+                  },
+                ]}
+              />
+            ),
+          },
+          { id: "scopes", label: "Permissões", icon: ShieldCheckIcon, count: 3, content: <Text variant="footnote">Clientes, orçamentos e contratos.</Text> },
+        ]}
+        actions={[
+          { label: "Editar", icon: PencilSimpleIcon, onClick: () => setOpen(false) },
+          { label: "Excluir", icon: TrashIcon, onClick: () => setOpen(false), tone: "danger" },
+        ]}
+      />
+    </>
   );
 }
 

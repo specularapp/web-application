@@ -2,7 +2,7 @@
 
 import { firstIssue, guardAction, revalidateDomain } from "@/features/organizations/context";
 import { cacheTags } from "@/lib/cache/tags";
-import { automationIdSchema, automationStatusSchema, createAutomationSchema, saveAutomationSchema } from "./schemas";
+import { automationIdSchema, automationStatusSchema, automationStepSchema, createAutomationSchema, saveAutomationSchema } from "./schemas";
 import {
   createAutomation,
   deleteAutomation,
@@ -11,7 +11,9 @@ import {
   saveAutomation,
   setAutomationStatus,
   testAutomation,
+  testAutomationStep,
 } from "./service";
+import type { StepOutcome } from "./engine";
 import type { Automation, AutomationRun } from "./summary";
 
 /**
@@ -117,4 +119,16 @@ export async function testAutomationAction(input: unknown): Promise<{ ok: true; 
 
   await revalidateDomain(guard.context.organizationId, [cacheTags.automations], ["/automacoes"]);
   return { ok: true, automation: result.automation, run: result.run };
+}
+
+/** Testa um passo só, como o "testar passo" do n8n: os efeitos de teste (e-mail e WhatsApp para quem testa), sem registro. */
+export async function testAutomationStepAction(input: unknown): Promise<{ ok: true; outcome: StepOutcome } | ActionError> {
+  const guard = await guardAction("automation-step-test");
+  if (!guard.ok) return { ok: false, error: guard.error };
+
+  const parsed = automationStepSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+
+  const { supabase, organizationId, user } = guard.context;
+  return testAutomationStep(supabase, organizationId, user.id, parsed.data.id, parsed.data.nodeId);
 }

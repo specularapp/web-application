@@ -1,6 +1,6 @@
 "use client";
 
-import { LockSimpleIcon } from "@phosphor-icons/react";
+import { LockSimpleIcon } from "@/components/ui/icon";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

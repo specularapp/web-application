@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, CurrencyCircleDollarIcon, ListBulletsIcon, PlusIcon, SquaresFourIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CurrencyCircleDollarIcon, ListBulletsIcon, PlusIcon, SquaresFourIcon, XCircleIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useFloatingActionsRegistration, useFloatingPagerRegistration } from "@/components/layout/floating-actions";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Dialog } from "@/components/ui/dialog";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
@@ -388,20 +388,7 @@ export function ChargesBoard({ page, query, view: saved, lookups, direction, vie
         filters={filterSections}
         activeFilters={active.map((filter) => ({ id: filter.id, label: filter.label, icon: filter.icon, onClear: () => go({ ...filter.clear, page: 1 }) }))}
         view={{ value: view, options: viewOptions, onChange: (next) => changeView(next === "grade" ? "grade" : "tabela"), label: "Jeito de ver a lista" }}
-        action={
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => show(viewing, true)}>
-                {createLabel}
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label={createLabel} size="sm" radius="md" onClick={() => show(viewing, true)}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        action={<HeaderAction label={createLabel} onClick={() => show(viewing, true)} />}
       />
 
       {asTable ? (

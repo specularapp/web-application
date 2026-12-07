@@ -11,7 +11,7 @@ import {
   ReceiptIcon,
   TrashIcon,
   TrophyIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";

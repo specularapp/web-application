@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import { automationStatuses } from "./labels";
 import type { Automation, AutomationStatus } from "./summary";
 

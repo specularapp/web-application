@@ -1,6 +1,6 @@
 "use client";
 
-import { ClockCounterClockwiseIcon, DownloadSimpleIcon, EyeIcon, PaperPlaneTiltIcon, PencilSimpleIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ClockCounterClockwiseIcon, DownloadSimpleIcon, EyeIcon, PaperPlaneTiltIcon, PencilSimpleIcon, XCircleIcon } from "@/components/ui/icon";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import type { Contract } from "../summary";
 

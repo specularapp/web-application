@@ -1,3 +1,5 @@
+import { CrownIcon, ListChecksIcon, ShieldCheckIcon, UserIcon, type Icon } from "@/components/ui/icon";
+import type { BadgeTone } from "@/components/ui/badge";
 import type { MemberRole, OrganizationIndustry } from "@/features/organizations/schemas";
 
 export const roleLabels: Record<MemberRole, string> = {
@@ -5,6 +7,14 @@ export const roleLabels: Record<MemberRole, string> = {
   admin: "Administrador",
   member: "Membro",
   tasks: "Só tarefas",
+};
+
+/** O glifo e a cor da etiqueta de cada papel, iguais na conta e na tabela de membros. */
+export const roleBadges: Record<MemberRole, { icon: Icon; tone: BadgeTone }> = {
+  owner: { icon: CrownIcon, tone: "yellow" },
+  admin: { icon: ShieldCheckIcon, tone: "info" },
+  member: { icon: UserIcon, tone: "neutral" },
+  tasks: { icon: ListChecksIcon, tone: "teal" },
 };
 
 export const roleHints: Record<MemberRole, string> = {

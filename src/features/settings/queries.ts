@@ -1,4 +1,5 @@
 import "server-only";
+import { AUTHENTICATOR_APPS_KEY, authenticatorAppOf, type AuthenticatorAppId } from "./authenticator-apps";
 import type { AppNotification } from "@/components/layout/notifications";
 import { listTotpFactors } from "@/features/auth/actions";
 import { getBillingState, type BillingState } from "@/features/billing/service";
@@ -7,7 +8,6 @@ import type { PointsSummary } from "@/features/gamification/summary";
 import { requireOrganization } from "@/features/organizations/context";
 import { getTeamState, getTeamSummary, type Team, type TeamMember, type TeamState } from "@/features/organizations/service";
 import type { TeamMember as MemberSummary } from "@/features/organizations/summary";
-import { siteConfig } from "@/lib/metadata";
 import type { DomainsOverview } from "./domains";
 import { listPortfolioDomains } from "./domains-service";
 import { getAccount, getResume, type Account, type Resume } from "./service";
@@ -30,20 +30,23 @@ export type AccountSettings = {
   team: Team | null;
   /** A pessoa no resumo da equipe; nula enquanto ela não estiver na lista de membros. */
   member: MemberSummary | null;
-  /** Os pontos e a sequência de dias, as mesmas leituras de Conquistas, sem registrar a entrada do dia. */
+  /** Os pontos e a sequência de dias, as mesmas leituras do painel, sem registrar a entrada do dia. */
   points: PointsSummary;
   streak: { days: number; since: string };
+  /** Como a pessoa entra, a senha e os autenticadores: a antiga página de segurança, agora dentro da conta. */
+  security: SecuritySettings;
 };
 
 export async function getAccountSettings(): Promise<AccountSettings | null> {
   const { supabase, user, organizationId } = await requireOrganization("/configuracoes");
-  const [account, resume, state, summary, points, challenge] = await Promise.all([
+  const [account, resume, state, summary, points, challenge, security] = await Promise.all([
     getAccount(supabase, user.id),
     getResume(supabase, user.id),
     getTeamState(supabase, user.id),
     getTeamSummary(supabase, organizationId),
     getPointsSummary(supabase),
     getWeeklyChallenge(supabase),
+    readSecurity(supabase),
   ]);
   if (!account) return null;
   return {
@@ -54,6 +57,7 @@ export async function getAccountSettings(): Promise<AccountSettings | null> {
     member: summary.members.find((member) => member.id === user.id) ?? null,
     points,
     streak: { days: challenge.streakDays, since: challenge.since },
+    security,
   };
 }
 
@@ -62,24 +66,28 @@ export async function getTeamSettings(): Promise<TeamState> {
   return getTeamState(supabase, user.id);
 }
 
-export type Authenticator = { id: string; name: string; verified: boolean; createdAt: string };
+export type Authenticator = { id: string; name: string; verified: boolean; createdAt: string; /** O app escolhido pela pessoa, para a logo; nulo enquanto ela não escolher. */ app: AuthenticatorAppId | null };
 
 export type SecuritySettings = {
   email: string | null;
+  /** O e-mail novo esperando a confirmação pelo link, quando a pessoa pediu a troca. */
+  pendingEmail: string | null;
   /** Como a pessoa entra: por senha, ou só por provedor (Google, GitHub, Apple), em que não há senha para trocar. */
   hasPassword: boolean;
   providers: string[];
   authenticators: Authenticator[];
 };
 
-export async function getSecuritySettings(): Promise<SecuritySettings> {
-  const { supabase } = await requireOrganization("/configuracoes/seguranca");
+/** Como a pessoa entra e os autenticadores dela: a parte de segurança da página da conta. */
+async function readSecurity(supabase: Awaited<ReturnType<typeof requireOrganization>>["supabase"]): Promise<SecuritySettings> {
   const [{ data }, factors] = await Promise.all([supabase.auth.getUser(), listTotpFactors()]);
   const user = data.user;
   const providers = (user?.app_metadata?.providers as string[] | undefined) ?? [];
+  const apps = (user?.user_metadata?.[AUTHENTICATOR_APPS_KEY] ?? {}) as Record<string, string>;
 
   return {
     email: user?.email ?? null,
+    pendingEmail: user?.new_email ?? null,
     hasPassword: providers.includes("email"),
     providers: providers.filter((provider) => provider !== "email"),
     authenticators: factors.map((factor) => ({
@@ -87,6 +95,7 @@ export async function getSecuritySettings(): Promise<SecuritySettings> {
       name: factor.friendly_name ?? "Autenticador",
       verified: factor.status === "verified",
       createdAt: factor.created_at,
+      app: authenticatorAppOf(apps[factor.id])?.id ?? null,
     })),
   };
 }
@@ -126,13 +135,4 @@ export async function getDomainSettings(): Promise<DomainSettings | null> {
   const [overview, billing] = await Promise.all([listPortfolioDomains(supabase, organizationId), getBillingState(supabase, organizationId).catch(() => null)]);
   if (!overview) return null;
   return { overview, billing, canManage: role === "owner" || role === "admin" };
-}
-
-export type ResumeSettings = { resume: Resume; publicUrl: string | null };
-
-export async function getResumeSettings(): Promise<ResumeSettings | null> {
-  const { supabase, user } = await requireOrganization("/curriculo");
-  const resume = await getResume(supabase, user.id);
-  if (!resume) return null;
-  return { resume, publicUrl: resume.resumeSlug ? `${siteConfig.url}/cv/${resume.resumeSlug}` : null };
 }

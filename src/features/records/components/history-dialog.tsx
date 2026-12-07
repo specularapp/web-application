@@ -8,7 +8,7 @@ import {
   PlusCircleIcon,
   TrashIcon,
   type Icon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { useEffect, useState, type ReactNode } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { Avatar } from "@/components/ui/avatar";

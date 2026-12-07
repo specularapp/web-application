@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudArrowUpIcon } from "@phosphor-icons/react";
+import { CloudArrowUpIcon } from "@/components/ui/icon";
 import { useDropzone } from "react-dropzone";
 import type { ReactNode } from "react";
 import { StoredImage } from "@/components/ui/stored-image";

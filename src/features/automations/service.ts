@@ -4,11 +4,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getIssuer } from "@/features/organizations/service";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
-import { nodeCatalog } from "./catalog";
-import { emptyContext, runAutomation, sampleContext, teamOf, type RunContext, type Runner, type SampleClient } from "./engine";
+import { nodeCatalog, nodeIssues, nodeTitle, sanitizeConfig } from "./catalog";
+import { randomBytes } from "node:crypto";
+import { addDays, format } from "date-fns";
+import { sendThroughChannel } from "@/features/channels/service";
+import { listTaskStages, saveTask } from "@/features/tasks/service";
+import { emptyContext, performStep, runAutomation, sampleContext, teamOf, type RunContext, type RunEffects, type Runner, type SampleClient, type StepOutcome } from "./engine";
 import type { SaveAutomationInput } from "./schemas";
 import type { Automation, AutomationEdge, AutomationNode, AutomationRun, AutomationStatus, RunStep, TriggerKind } from "./summary";
 import { findAutomationTemplate, orderedNodes, triggerOf } from "./templates";
+import { resolveCredential } from "@/features/credentials/service";
 
 /**
  * A regra das automações contra o banco. O fluxo é dado, e não código: nós e arestas vivem em `jsonb`, e
@@ -138,7 +143,14 @@ export async function saveAutomation(
   const current = await getAutomation(client, organizationId, input.id);
   if (!current) return { ok: false, error: "Essa automação não existe mais." };
 
-  const nodes = input.nodes.map((node) => ({ ...node, config: { ...nodeCatalog[node.kind].defaults, ...node.config } }));
+  /* O endereço do gatilho de webhook é do servidor, e não da tela: o código guardado do mesmo passo continua, e o
+     passo novo ganha um código aleatório. Assim ninguém escolhe o código de outra automação para receber por ela. */
+  const storedTokens = new Map(current.nodes.filter((node) => node.kind === "trigger.webhook").map((node) => [node.id, String(node.config.token ?? "")]));
+  const nodes = input.nodes.map((node) => {
+    const config = sanitizeConfig(node.kind, node.config);
+    if (node.kind === "trigger.webhook") config.token = storedTokens.get(node.id) || randomBytes(24).toString("base64url");
+    return { ...node, config };
+  });
   // Uma ativa que perdeu o gatilho ou as ações não tem como rodar: volta a pausada em vez de falhar calada.
   const status = current.status === "active" && !complete({ nodes, edges: input.edges }) ? "paused" : current.status;
 
@@ -164,6 +176,11 @@ export async function setAutomationStatus(
   if (!current) return { ok: false, error: "Essa automação não existe mais." };
   if (status === "active" && !complete(current)) {
     return { ok: false, error: "Adicione um gatilho e pelo menos uma ação ligada a ele antes de ativar." };
+  }
+  /* Como o aviso do n8n: um passo ligado com o que falta preencher não deixa a automação ativar, e diz qual. */
+  if (status === "active") {
+    const pending = current.nodes.filter((node) => !node.config.disabled).map((node) => ({ node, issues: nodeIssues(node.kind, node.config) })).find((entry) => entry.issues.length > 0);
+    if (pending) return { ok: false, error: `${nodeTitle(pending.node)}: ${pending.issues[0]}` };
   }
 
   const { error } = await client.from("automations").update({ status }).eq("id", id).eq("organization_id", organizationId);
@@ -230,7 +247,7 @@ async function record(automationId: string, run: AutomationRun) {
 /** Quem está testando, e com quem o teste conversa: a equipe em vigor e o primeiro cadastro da base. */
 async function runnerOf(client: AutomationsClient, organizationId: string, userId: string) {
   const [{ data: profile }, issuer, { data: contact }] = await Promise.all([
-    client.from("profiles").select("full_name, email").eq("id", userId).maybeSingle(),
+    client.from("profiles").select("full_name, email, phone").eq("id", userId).maybeSingle(),
     getIssuer(client, organizationId),
     client.from("clients").select("name, email, company").eq("organization_id", organizationId).order("created_at").limit(1).maybeSingle(),
   ]);
@@ -242,7 +259,51 @@ async function runnerOf(client: AutomationsClient, organizationId: string, userI
     company: contact?.company ?? contact?.name ?? "Cliente de teste",
   };
 
-  return { runner, team: teamOf(issuer, runner), sample };
+  return { runner, team: teamOf(issuer, runner), sample, phone: profile?.phone ?? "" };
+}
+
+/**
+ * O que o fluxo faz dentro da casa e nos canais, com a chave secreta presa à equipe da automação (2026-12-06): criar
+ * a tarefa na primeira etapa do quadro, avisar no sino quem é da equipe e mandar pelo WhatsApp ou pelo Instagram
+ * conectados. Toda escrita leva o `organization_id` da automação, então um fluxo não toca em outra equipe.
+ */
+export function effectsFor(organizationId: string): RunEffects {
+  const admin = createAdminClient();
+  return {
+    credential: (id, kind) => resolveCredential(admin, organizationId, id, kind),
+    createTask: async ({ title, notes, dueInDays, priority }) => {
+      const stages = await listTaskStages(admin, organizationId);
+      const stage = stages[0];
+      if (!stage) return { ok: false, error: "A equipe ainda não tem etapas no quadro de tarefas." };
+      const paragraphs = notes.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+      const saved = await saveTask(admin, organizationId, {
+        projectId: null,
+        title,
+        description: paragraphs.length ? { type: "doc", content: paragraphs.map((line) => ({ type: "paragraph", content: [{ type: "text", text: line }] })) } : null,
+        dueDate: format(addDays(new Date(), dueInDays), "yyyy-MM-dd"),
+        startDate: "",
+        estimate: null,
+        stageId: stage.id,
+        priority: (["low", "normal", "high", "urgent"] as const).find((value) => value === priority) ?? "normal",
+        ownerId: null,
+        tags: [],
+        alert: "",
+      });
+      if (!saved.ok) return saved;
+      const { data } = await admin.from("tasks").select("reference").eq("id", saved.data.id).maybeSingle();
+      return { ok: true, reference: data?.reference ?? "nova" };
+    },
+    notifyTeam: async ({ audience, title, message }) => {
+      const { data: members } = await admin.from("organization_members").select("user_id, role").eq("organization_id", organizationId);
+      const targets = (members ?? []).filter((member) => audience === "everyone" || member.role === "owner" || member.role === "admin");
+      if (targets.length === 0) return { ok: false, error: "Ninguém na equipe para avisar." };
+      const { error } = await admin.from("notifications").insert(
+        targets.map((member) => ({ organization_id: organizationId, user_id: member.user_id, kind: "sistema" as const, title, description: message, action_label: "Ver automações", action_href: "/automacoes" })),
+      );
+      return error ? { ok: false, error: "Não deu para criar o aviso." } : { ok: true, count: targets.length };
+    },
+    sendChannel: ({ channel, to, text }) => sendThroughChannel(admin, organizationId, channel, to, text),
+  };
 }
 
 /** Roda o fluxo agora, em teste: dados da conta, esperas puladas e os e-mails para quem testa. */
@@ -255,12 +316,14 @@ export async function testAutomation(
   const automation = await getAutomation(client, organizationId, id);
   if (!automation) return { ok: false, error: "Essa automação não existe mais." };
 
-  const { runner, team, sample } = await runnerOf(client, organizationId, userId);
+  const { runner, team, sample, phone } = await runnerOf(client, organizationId, userId);
   const run = await runAutomation(automation, {
     mode: "test",
     trigger: "Teste manual",
     context: sampleContext(team, sample),
     runner,
+    runnerPhone: phone,
+    effects: effectsFor(organizationId),
   });
 
   await record(id, run);
@@ -268,6 +331,36 @@ export async function testAutomation(
   const refreshed = await getAutomation(client, organizationId, id);
   return { ok: true, automation: refreshed ?? automation, run };
 }
+
+/** Roda um passo só, em teste, como o "testar passo" do n8n: os mesmos efeitos do teste do fluxo, sem registrar. */
+export async function testAutomationStep(
+  client: AutomationsClient,
+  organizationId: string,
+  userId: string,
+  id: string,
+  nodeId: string,
+): Promise<{ ok: true; outcome: StepOutcome } | { ok: false; error: string }> {
+  const automation = await getAutomation(client, organizationId, id);
+  if (!automation) return { ok: false, error: "Essa automação não existe mais." };
+  const node = automation.nodes.find((entry) => entry.id === nodeId);
+  if (!node) return { ok: false, error: "Esse passo ainda não foi salvo. Espere um instante e tente de novo." };
+  const { runner, team, sample, phone } = await runnerOf(client, organizationId, userId);
+  const outcome = await performStep(automation, node, {
+    mode: "test",
+    trigger: "Teste do passo",
+    context: sampleContext(team, sample),
+    runner,
+    runnerPhone: phone,
+    effects: effectsFor(organizationId),
+  });
+  return { ok: true, outcome };
+}
+
+/** A mensagem passa no filtro do gatilho: sem filtro, qualquer uma; com filtro, quando o texto o contém. */
+const passesFilter = (automation: Automation, text: string) => {
+  const filter = String(triggerOf(automation.nodes)?.config.contains ?? "").trim().toLocaleLowerCase("pt-BR");
+  return !filter || text.toLocaleLowerCase("pt-BR").includes(filter);
+};
 
 /**
  * Um evento da aplicação aconteceu (o contrato foi enviado, foi assinado): toda automação ativa que começa
@@ -292,9 +385,11 @@ export async function dispatchAutomationEvent(
 
   const runner: Runner = { name: issuer.name, email: issuer.email ?? "" };
   const context: RunContext = { ...emptyContext(teamOf(issuer, runner)), ...data };
+  const message = context.mensagem.texto;
   const targets = automations.filter(
-    (automation) => automation.status === "active" && triggerOf(automation.nodes)?.kind === `trigger.${kind}`,
+    (automation) => automation.status === "active" && triggerOf(automation.nodes)?.kind === `trigger.${kind}` && (!message || passesFilter(automation, message)),
   );
+  const effects = effectsFor(organizationId);
 
   await Promise.all(
     targets.map(async (automation) => {
@@ -304,6 +399,7 @@ export async function dispatchAutomationEvent(
           trigger: nodeCatalog[`trigger.${kind}`].label,
           context,
           runner,
+          effects,
         });
         await record(automation.id, run);
       } catch (error) {
@@ -313,4 +409,35 @@ export async function dispatchAutomationEvent(
   );
 
   return targets.length;
+}
+
+/**
+ * Alguém chamou o endereço de webhook de uma automação (2026-12-06): acha a automação pelo código do gatilho, com a
+ * chave secreta (a chamada vem de fora, sem sessão), e roda o fluxo com o corpo recebido em `{{entrada}}`. Só roda
+ * a ativa; a pausada responde que está pausada, para quem integra saber por que nada aconteceu.
+ */
+export async function runWebhookAutomation(token: string, body: Record<string, unknown>): Promise<{ ok: true; runId: string; status: AutomationRun["status"] } | { ok: false; status: 404 | 409; error: string }> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("automations")
+    .select("id, organization_id")
+    .contains("nodes", JSON.stringify([{ kind: "trigger.webhook", config: { token } }]))
+    .limit(1)
+    .maybeSingle();
+  if (!data) return { ok: false, status: 404, error: "Nenhuma automação com este endereço." };
+  const automation = await getAutomation(admin, data.organization_id, data.id);
+  if (!automation) return { ok: false, status: 404, error: "Nenhuma automação com este endereço." };
+  if (automation.status !== "active") return { ok: false, status: 409, error: "A automação está pausada." };
+
+  const issuer = await getIssuer(admin, data.organization_id);
+  const runner: Runner = { name: issuer.name, email: issuer.email ?? "" };
+  const run = await runAutomation(automation, {
+    mode: "event",
+    trigger: nodeCatalog["trigger.webhook"].label,
+    context: { ...emptyContext(teamOf(issuer, runner)), entrada: body },
+    runner,
+    effects: effectsFor(data.organization_id),
+  });
+  await record(automation.id, run);
+  return { ok: true, runId: run.id, status: run.status };
 }

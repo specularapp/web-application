@@ -66,7 +66,7 @@
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  color: var(--color-ai);
+  color: var(--color-label-secondary);
   background-color: var(--color-bg);
   border-radius: var(--radius-md);
 }
@@ -91,24 +91,14 @@
   margin-block-start: calc(var(--space-6) * -1);
 }
 
-/* A resposta num cartão: a mesma superfície do compositor, com a marca no alto dizendo de quem é a fala. */
+/* A resposta solta na coluna, sem cartão (2026-12-06, a pedido: "tire esse background da mensagem da IA"): só a
+   marca e o nome no alto dizem de quem é a fala. */
 .answer {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4);
-  background-color: var(--color-bg-tertiary);
-  border: 0.0375rem solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
   animation: rise var(--duration-slow) var(--ease-settle) both;
-}
-
-@container (max-width: 30rem) {
-  .answer {
-    padding: var(--space-3);
-  }
 }
 
 .identity {
@@ -118,16 +108,10 @@
   min-width: 0;
 }
 
-/* O selo da marca: um azulejo calmo com o símbolo vivo dentro, o lugar em que outras IAs põem o rosto. */
+/* A marca preta, solta, ao lado do nome. */
 .seal {
-  display: grid;
+  display: inline-flex;
   flex-shrink: 0;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  background-color: color-mix(in oklab, var(--color-ai) 12%, var(--color-bg));
-  border: 0.0375rem solid color-mix(in oklab, var(--color-ai) 24%, transparent);
-  border-radius: var(--radius-lg);
 }
 
 .name {
@@ -148,11 +132,6 @@
   gap: var(--space-3);
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/* Recolhida, a última linha à vista se dissolve no cartão, para ler como continuação e não como fim. */
-.text[data-collapsed] {
-  mask-image: linear-gradient(to bottom, var(--color-label) 60%, transparent);
 }
 
 .text strong {
@@ -180,13 +159,8 @@
   inset-inline-start: var(--space-2);
   width: 0.3125rem;
   height: 0.3125rem;
-  background-image: var(--gradient-ai);
+  background-color: var(--color-label-tertiary);
   border-radius: var(--radius-full);
-}
-
-.expand {
-  justify-self: start;
-  align-self: flex-start;
 }
 
 /* A palavra que chega surge do borrão; as que já estão na tela não se mexem. */
@@ -221,7 +195,7 @@
     100deg,
     var(--color-label-secondary) 0%,
     var(--color-label-secondary) 40%,
-    color-mix(in oklab, var(--color-ai) 75%, var(--color-label)) 50%,
+    var(--color-label) 50%,
     var(--color-label-secondary) 60%,
     var(--color-label-secondary) 100%
   );
@@ -310,20 +284,10 @@
   white-space: nowrap;
 }
 
-.followUp {
+.failure {
   display: grid;
-  gap: var(--space-2);
-  padding-block-start: var(--space-1);
-}
-
-.followUpList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.answer[data-failed] {
-  border-color: color-mix(in oklab, var(--color-danger) 30%, var(--color-border));
+  gap: var(--space-3);
+  justify-items: start;
 }
 
 @media (prefers-reduced-motion: reduce) {

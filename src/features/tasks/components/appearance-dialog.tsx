@@ -9,7 +9,7 @@ import {
   StorefrontIcon,
   TrayIcon,
   type Icon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import {
   AppearanceDialog,
   AppearancePopover,

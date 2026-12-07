@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import {
   ChatCircleTextIcon,
   HandshakeIcon,
@@ -7,7 +7,7 @@ import {
   SealCheckIcon,
   TrophyIcon,
   UserPlusIcon,
-} from "@phosphor-icons/react/ssr";
+} from "@/components/ui/icon";
 
 export const crmStageValues = ["lead", "contact", "qualified", "proposal", "negotiation", "won", "lost"] as const;
 

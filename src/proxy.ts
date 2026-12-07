@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isHouseHost, PORTFOLIO_DOMAIN_HEADER } from "@/features/portfolio/domain";
 import { CONFIRM_EMAIL_PATH, MFA_PATH, publicAuthPaths, RESET_PASSWORD_PATH } from "@/lib/auth-paths";
 import { isHomologation } from "@/lib/env";
-import { siteConfig } from "@/lib/metadata";
 import { hasSkippedMfa, MFA_SKIP_COOKIE } from "@/lib/mfa";
 import { applyContentSecurityPolicy, buildContentSecurityPolicy, createNonce } from "@/lib/security/csp";
 import { updateSession } from "@/lib/supabase/proxy";
@@ -9,7 +9,7 @@ import { updateSession } from "@/lib/supabase/proxy";
 // A vitrine monta as telas de MFA de verdade, que chamam as actions: fora de homologação ela fica atrás do login.
 const openPaths = isHomologation() ? new Set(["/componentes"]) : new Set<string>();
 const authPaths = new Set<string>(publicAuthPaths);
-const sharedPrefixes = ["/p/", "/cv/", "/orcamento/", "/contrato/", "/cobranca/", "/acompanhar/", "/formulario/", "/avaliacao/", "/aprovacao/"];
+const sharedPrefixes = ["/p/", "/orcamento/", "/contrato/", "/cobranca/", "/acompanhar/", "/formulario/", "/avaliacao/", "/aprovacao/"];
 const openPrefixes = ["/auth/"];
 
 function isPublic(pathname: string) {
@@ -20,14 +20,10 @@ function isPublic(pathname: string) {
   );
 }
 
-/* Os endereços da própria casa: o do aplicativo, o configurado, o da máquina de quem desenvolve e os da Vercel
-   (produção e preview). Qualquer outro nome que chegue aqui é o domínio próprio de uma equipe. */
-const houseHosts = new Set([siteConfig.hosts.app, new URL(siteConfig.url).hostname, "localhost", "127.0.0.1", "0.0.0.0"]);
-
+/* Qualquer nome que não seja da casa é o domínio próprio de uma equipe. */
 function portfolioHost(request: NextRequest) {
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(":")[0].toLowerCase();
-  if (!host || houseHosts.has(host) || host.endsWith(".vercel.app") || host === "specular.com.br" || host.endsWith(".specular.com.br")) return null;
-  if (/^[0-9.]+$/.test(host)) return null;
+  if (!host || isHouseHost(host)) return null;
   return host;
 }
 
@@ -67,11 +63,14 @@ export async function proxy(request: NextRequest) {
     const nonce = createNonce();
     const csp = buildContentSecurityPolicy(nonce);
     const headers = new Headers(request.headers);
+    // O caminho segue junto, para a página de cada projeto (`/<id>`) existir também no domínio próprio.
+    const path = `/p/${portfolio}${pathname === "/" ? "" : pathname}`;
     headers.set("x-nonce", nonce);
-    headers.set("x-pathname", `/p/${portfolio}`);
+    headers.set("x-pathname", path);
+    headers.set(PORTFOLIO_DOMAIN_HEADER, "1");
     headers.set("Content-Security-Policy", csp);
     const target = request.nextUrl.clone();
-    target.pathname = `/p/${portfolio}`;
+    target.pathname = path;
     return applyContentSecurityPolicy(NextResponse.rewrite(target, { request: { headers } }), csp);
   }
 
@@ -95,6 +94,7 @@ export async function proxy(request: NextRequest) {
   const csp = buildContentSecurityPolicy(nonce);
   request.headers.set("x-nonce", nonce);
   request.headers.set("x-pathname", pathname);
+  request.headers.delete(PORTFOLIO_DOMAIN_HEADER);
   request.headers.set("Content-Security-Policy", csp);
 
   const { response, claims, mfaPending, mfaMissing } = await updateSession(request);

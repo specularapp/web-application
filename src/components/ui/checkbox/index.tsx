@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CheckIcon, MinusIcon } from "@phosphor-icons/react";
+import { CheckIcon, MinusIcon } from "../icon";
 import { useEffect, useRef, type ComponentPropsWithoutRef, type ReactNode, type Ref } from "react";
 
 export type CheckboxProps = Omit<ComponentPropsWithoutRef<"input">, "type" | "size" | "children"> & {

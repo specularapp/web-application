@@ -1,6 +1,8 @@
+import { cookies } from "next/headers";
 import { getAiUsageData } from "@/features/ai/queries";
 import { FlowsScreen } from "@/features/marketing/components/flows-screen";
-import { sampleEmailData, sampleFlows } from "@/features/marketing/sample";
+import { FLOWS_VIEW_COOKIE, parseFlowsView } from "@/features/marketing/flows-view-cookie";
+import { getFlows } from "@/features/marketing/flow-queries";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -11,7 +13,8 @@ export const metadata = createMetadata({
 });
 
 export default async function FlowsPage() {
-  const ai = await getAiUsageData();
+  const [ai, cookieStore, flows] = await Promise.all([getAiUsageData(), cookies(), getFlows()]);
+  const view = parseFlowsView(cookieStore.get(FLOWS_VIEW_COOKIE)?.value);
 
-  return <FlowsScreen flows={sampleFlows} author={sampleEmailData.author} ai={ai} />;
+  return <FlowsScreen flows={flows} ai={ai} view={view} />;
 }

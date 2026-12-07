@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { EmotionRegistry } from "@/components/providers/emotion-registry";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -9,7 +9,7 @@ import { FloatingActionsProvider } from "@/components/layout/floating-actions";
 import { isAuthPath } from "@/lib/auth-paths";
 import { isHomologation } from "@/lib/env";
 import { siteConfig } from "@/lib/metadata";
-import { readThemeCookie, themeAttribute } from "@/lib/theme";
+import { isLightOnlyPath, readThemeCookie, themeAttribute } from "@/lib/theme";
 import "@/styles/globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -19,6 +19,10 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swa
    a Inter cada linha começava num lugar. Vale também para a tecla do atalho e para o `code` no meio do
    texto, que são os outros lugares que já pediam `--font-code`. Só o latino e com `swap`, como a de texto. */
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
+
+/* A serifada de vitrine (2026-12-06, a pedido, para o nome do usuário no perfil, sobre um print de referência): só o
+   peso 400, que é o único da família, e com `swap`. Fica como variável e só pinta quem pede `--font-serif`. */
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif-face", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
@@ -71,15 +75,16 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [headerStore, cookieStore] = await Promise.all([headers(), cookies()]);
   const nonce = headerStore.get("x-nonce") ?? undefined;
   const preference = readThemeCookie(cookieStore.get("theme")?.value);
-  const authScreen = isAuthPath(headerStore.get("x-pathname"));
+  const pathname = headerStore.get("x-pathname");
+  const authScreen = isAuthPath(pathname);
   // Escuro é o padrão do produto: sem preferência salva, nada de seguir o sistema. Quem escolheu
   // "Sistema" tem isso gravado, e aí o html fica sem atributo e o color-scheme segue o aparelho.
-  const theme = authScreen ? "dark" : themeAttribute(preference);
+  const theme = authScreen ? "dark" : isLightOnlyPath(pathname) ? "light" : themeAttribute(preference);
 
   return (
     <html
       lang="pt-BR"
-      className={`${inter.variable} ${mono.variable}`}
+      className={`${inter.variable} ${mono.variable} ${serif.variable}`}
       data-theme={theme}
       data-scroll={authScreen ? "locked" : undefined}
     >

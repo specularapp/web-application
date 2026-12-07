@@ -1,0 +1,412 @@
+/*
+ * A página de um projeto da vitrine, no desenho da página de site da galeria da Framer (2026-12-06), medida e
+ * trazida para o tema claro: o nome em 28px com a equipe embaixo e o botão do site à direita, a capa de 1200px com o
+ * canto largo, e as duas colunas de 820 e 320px com 60px entre elas. Cartões brancos de fio fino, letra de 12px nos
+ * dados e controles de 30px, como na vitrine.
+ */
+.root {
+  --ink: var(--color-label);
+  --ink-soft: color-mix(in oklab, var(--color-label) 80%, transparent);
+  --ink-faint: var(--color-label-secondary);
+  --paper: var(--color-bg-tertiary);
+  --control: var(--color-fill-quaternary);
+  --hair: var(--color-border);
+  --frame: min(100% - 2 * var(--space-5), 75rem);
+  --control-height-sm: 1.875rem;
+  --control-radius-sm: var(--radius-md);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-height: 100dvh;
+  padding-block: var(--space-16) var(--space-10);
+  color: var(--ink);
+  background-color: var(--color-bg);
+}
+
+.head,
+.media,
+.body,
+.foot {
+  width: var(--frame);
+  margin-inline: auto;
+}
+
+/* O botão da casa tem respiro vertical de --space-2; aqui ele fica no controle de 30px da referência. */
+.control {
+  --space-2: var(--space-1);
+
+  display: flex;
+  flex-shrink: 0;
+}
+
+/* ---------- O alto ---------- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.headText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-title-1);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  letter-spacing: var(--tracking-tighter);
+  overflow-wrap: anywhere;
+}
+
+.byline {
+  margin: 0;
+  font-size: var(--text-subheadline);
+  line-height: 1.35;
+  color: var(--ink-faint);
+}
+
+.bylineLink {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .bylineLink:hover {
+    color: var(--ink);
+  }
+}
+
+/* A capa grande, em 4 por 3 como a imagem da referência, com o canto largo e o fio por dentro. */
+.media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background-color: color-mix(in oklab, var(--project-hue) 9%, var(--paper));
+  border-radius: var(--radius-3xl);
+}
+
+.media::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  border: 1px solid var(--hair);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.mediaImage {
+  object-fit: cover;
+}
+
+.art {
+  width: 11rem;
+  height: 11rem;
+  opacity: 0.9;
+}
+
+/* ---------- As duas colunas ---------- */
+
+.body {
+  display: grid;
+  gap: var(--space-12);
+  margin-block-start: var(--space-5);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.aboutTitle {
+  margin: 0;
+  font-size: var(--text-title-1);
+  font-weight: var(--weight-medium);
+  line-height: 1.1;
+  letter-spacing: var(--tracking-tighter);
+}
+
+.aboutText {
+  max-width: 37.5rem;
+  margin: 0;
+  font-size: var(--text-subheadline);
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.related {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  letter-spacing: var(--tracking-tighter);
+}
+
+.relatedGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-10) var(--space-5);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  background-color: var(--paper);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-3xl);
+}
+
+/* Etiquetas e ferramentas: o título à esquerda e as pílulas à direita, na mesma linha enquanto couberem. */
+.card[data-inline] {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.creator {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.creatorAvatar {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-bg);
+  background-color: var(--color-brand);
+  /* Redonda, como a foto da vitrine e da conta. */
+  border-radius: var(--radius-full);
+  outline: 1px solid var(--hair);
+  outline-offset: -1px;
+}
+
+.creatorImage {
+  object-fit: cover;
+}
+
+.creatorText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.creatorName,
+.creatorHandle {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.creatorName {
+  color: var(--ink);
+}
+
+.creatorHandle {
+  color: var(--ink-faint);
+}
+
+@media (hover: hover) {
+  .creator:hover .creatorName {
+    opacity: 0.8;
+  }
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--text-caption-1);
+  line-height: 1.3;
+}
+
+.fact dt {
+  color: var(--ink-faint);
+}
+
+.fact dd {
+  margin: 0;
+  color: var(--ink-soft);
+  text-align: end;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-regular);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  height: 1.25rem;
+  padding-inline: var(--space-1);
+  font-size: var(--text-caption-1);
+  line-height: 1;
+  color: var(--ink-faint);
+  background-color: var(--control);
+  border-radius: var(--radius-xs);
+}
+
+.chip .chipTool {
+  --tile-ring: transparent;
+
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.siteLink {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  align-self: flex-start;
+  font-size: var(--text-caption-1);
+  color: var(--ink-faint);
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.siteLink svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+@media (hover: hover) {
+  .siteLink:hover {
+    color: var(--ink);
+  }
+}
+
+.bylineLink:focus-visible,
+.creator:focus-visible,
+.siteLink:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* ---------- O pé ---------- */
+
+.foot {
+  display: flex;
+  justify-content: center;
+  margin-block-start: auto;
+  padding-block-start: var(--space-6);
+}
+
+.foot p {
+  margin: 0;
+  font-size: var(--text-caption-1);
+  color: var(--ink-faint);
+}
+
+.brand {
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .brand:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* ---------- A partir de 800px, como na referência ---------- */
+
+@media (min-width: 50rem) {
+  .relatedGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .body {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: var(--space-16);
+    align-items: start;
+  }
+}
+
+@media (max-width: 49.9375rem) {
+  .root {
+    gap: var(--space-6);
+    padding-block-start: var(--space-8);
+  }
+
+  .media {
+    border-radius: var(--radius-xl);
+  }
+}

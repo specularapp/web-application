@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarBlankIcon, CheckIcon, FolderSimpleIcon, GlobeSimpleIcon, PlusIcon, StackIcon, UploadSimpleIcon, XIcon, type Icon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CheckIcon, FolderSimpleIcon, GlobeSimpleIcon, PlusIcon, StackIcon, UploadSimpleIcon, XIcon, type Icon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from "react";
 import { StoredImage } from "@/components/ui/stored-image";

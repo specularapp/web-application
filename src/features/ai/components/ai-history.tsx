@@ -1,28 +1,27 @@
 "use client";
 
 import {
-  ChatCircleDotsIcon,
+  CaretDownIcon,
+  CaretLeftIcon,
+  GaugeIcon,
   MagnifyingGlassIcon,
-  NotePencilIcon,
   PencilSimpleIcon,
+  PlusIcon,
   PushPinIcon,
   PushPinSlashIcon,
-  SidebarSimpleIcon,
   TrashIcon,
-} from "@phosphor-icons/react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+} from "@/components/ui/icon";
+import { useState, type ReactNode } from "react";
+import { requestCommandPalette } from "@/components/layout/command-palette/trigger";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { Input } from "@/components/ui/input";
 import { NameDialog } from "@/components/ui/name-dialog";
-import { Progress } from "@/components/ui/progress";
 import { Text } from "@/components/ui/text";
 import { Tooltip } from "@/components/ui/tooltip";
 import { rounded } from "@/lib/corners";
 import { aiHistory, type AiConversation } from "../conversation";
-import { aiRemaining, aiTone } from "../summary";
+import { aiRemaining } from "../summary";
 import { useAiPanel } from "./ai-panel-context";
 import { AiUsageDialog } from "./ai-usage-dialog";
 import styles from "./ai-history.module.css";
@@ -39,13 +38,31 @@ export type AiHistoryProps = {
   onTogglePin: (id: string) => void;
 };
 
+/** Uma seção que recolhe pelo título, como "Fixados" e "Recentes" na lateral do Claude. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <section className={styles.section}>
+      <button type="button" className={styles.sectionHead} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Text as="span" variant="footnote" weight="medium" tone="secondary">
+          {title}
+        </Text>
+        <CaretDownIcon aria-hidden="true" className={styles.sectionCaret} />
+      </button>
+      {open && children}
+    </section>
+  );
+}
+
 /**
- * O histórico de conversas do SpeculAI: no alto, começar uma nova e recolher; a busca, que varre o nome e o que
- * foi dito; as conversas em faixas de tempo, com as fixadas primeiro e a aberta marcada; e o uso do ciclo no pé.
+ * O histórico de conversas do SpeculAI no desenho da lateral do Claude, que o print pediu (2026-12-06, a pedido: "seja
+ * fiel, de forma que faça sentido"): no alto o recolher e o nome; as ações em linhas com glifo (Nova
+ * conversa em destaque, Buscar, que abre a busca grande da casa, e Uso da IA com o saldo num selo); e as seções Fixadas e
+ * Recentes, que recolhem pelo título, com as conversas em texto solto que esmaece na ponta. A conta não entra no pé,
+ * porque a concha já tem o menu dela.
  */
 export function AiHistory({ onPick, onHide, hideLabel, pinned, onTogglePin }: AiHistoryProps) {
   const panel = useAiPanel();
-  const [search, setSearch] = useState("");
   const [renaming, setRenaming] = useState<AiConversation | null>(null);
   const [removing, setRemoving] = useState<AiConversation | null>(null);
   const [usageOpen, setUsageOpen] = useState(false);
@@ -53,13 +70,9 @@ export function AiHistory({ onPick, onHide, hideLabel, pinned, onTogglePin }: Ai
   if (!panel) return null;
 
   const conversations = panel.conversations;
-  const fixed = conversations.filter((conversation) => pinned.includes(conversation.id));
-  const loose = conversations.filter((conversation) => !pinned.includes(conversation.id));
-  const fixedFound = aiHistory(fixed, search).flatMap((group) => group.conversations);
-  const groups = [
-    ...(fixedFound.length > 0 ? [{ id: "fixadas", label: "Fixadas", conversations: fixedFound }] : []),
-    ...aiHistory(loose, search),
-  ];
+  const flat = (list: readonly AiConversation[]) => aiHistory(list).flatMap((group) => group.conversations);
+  const fixedFound = flat(conversations.filter((conversation) => pinned.includes(conversation.id)));
+  const recent = flat(conversations.filter((conversation) => !pinned.includes(conversation.id)));
   const usage = panel.data?.usage;
 
   const menuOf = (conversation: AiConversation): DropdownSection[] => {
@@ -84,112 +97,125 @@ export function AiHistory({ onPick, onHide, hideLabel, pinned, onTogglePin }: Ai
     ];
   };
 
+  const row = (conversation: AiConversation) => {
+    const current = conversation.id === panel.currentId;
+    return (
+      <li key={conversation.id} className={styles.item} data-current={current || undefined} {...rounded("md")}>
+        <button
+          type="button"
+          className={styles.open}
+          aria-current={current ? "page" : undefined}
+          title={conversation.title}
+          onClick={() => {
+            panel.resume(conversation.id);
+            onPick?.();
+          }}
+        >
+          {pinned.includes(conversation.id) && <PushPinIcon aria-hidden="true" className={styles.pin} />}
+          <Text as="span" variant="subheadline" weight={current ? "medium" : "regular"} className={styles.title}>
+            {conversation.title}
+          </Text>
+        </button>
+        <span className={styles.menu}>
+          <DropdownMenu label={"Ações de " + conversation.title} triggerLabel={"Abrir ações de " + conversation.title} sections={menuOf(conversation)} size="sm" searchable={false} />
+        </span>
+      </li>
+    );
+  };
+
   return (
     <div className={styles.history}>
-      <div className={styles.head}>
-        <Button
-          variant="secondary"
-          size="sm"
-          radius="md"
-          iconStart={<NotePencilIcon />}
-          className={styles.new}
+      <div className={styles.brand}>
+        <Tooltip content={hideLabel} align="start">
+          <IconButton label={hideLabel} variant="ghost" size="sm" radius="md" onClick={onHide}>
+            <CaretLeftIcon />
+          </IconButton>
+        </Tooltip>
+        <Text as="span" variant="headline" weight="semibold" className={styles.brandName}>
+          SpeculAI
+        </Text>
+      </div>
+
+      <nav className={styles.actions} aria-label="Ações do SpeculAI">
+        <button
+          type="button"
+          className={styles.action}
           onClick={() => {
             panel.reset();
             onPick?.();
           }}
+          {...rounded("lg")}
         >
-          Nova conversa
-        </Button>
-        <Tooltip content={hideLabel} align="end">
-          <IconButton label={hideLabel} variant="ghost" size="sm" radius="md" onClick={onHide}>
-            <SidebarSimpleIcon />
-          </IconButton>
-        </Tooltip>
-      </div>
-
-      <Input
-        size="sm"
-        value={search}
-        placeholder="Buscar conversa"
-        aria-label="Buscar nas conversas"
-        iconStart={<MagnifyingGlassIcon />}
-        onChange={(event) => setSearch(event.target.value)}
-      />
-
-      <nav className={styles.list} aria-label="Conversas">
-        {groups.length === 0 ? (
-          <p className={styles.empty}>
-            <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
-            <Text as="span" variant="footnote" tone="secondary">
-              {search.trim() ? "Nenhuma conversa com esse termo." : "Suas conversas aparecem aqui."}
+          <PlusIcon aria-hidden="true" />
+          <Text as="span" variant="subheadline">
+            Nova conversa
+          </Text>
+        </button>
+        {/* O Buscar abre a busca grande da casa, a mesma do topo, que acha as conversas do SpeculAI junto com
+            páginas e registros. */}
+        <button
+          type="button"
+          className={styles.action}
+          onClick={() => {
+            onPick?.();
+            requestCommandPalette();
+          }}
+          {...rounded("lg")}
+        >
+          <MagnifyingGlassIcon aria-hidden="true" />
+          <Text as="span" variant="subheadline">
+            Buscar
+          </Text>
+        </button>
+        {usage && (
+          <button type="button" className={styles.action} onClick={() => setUsageOpen(true)} title={`${aiRemaining(usage)} de ${usage.limit} ações de IA disponíveis neste ciclo`} {...rounded("lg")}>
+            <GaugeIcon aria-hidden="true" />
+            <Text as="span" variant="subheadline">
+              Uso da IA
             </Text>
-          </p>
-        ) : (
-          groups.map((group) => (
-            <section key={group.id} className={styles.group}>
-              <Text as="h2" variant="caption1" weight="medium" tone="secondary" className={styles.groupName}>
-                {group.label}
-              </Text>
-              <ul className={styles.items}>
-                {group.conversations.map((conversation) => {
-                  const current = conversation.id === panel.currentId;
-                  return (
-                    <li key={conversation.id} className={styles.item} data-current={current || undefined} {...rounded("md")}>
-                      <button
-                        type="button"
-                        className={styles.open}
-                        aria-current={current ? "page" : undefined}
-                        onClick={() => {
-                          panel.resume(conversation.id);
-                          onPick?.();
-                        }}
-                      >
-                        {pinned.includes(conversation.id) && <PushPinIcon weight="fill" aria-hidden="true" className={styles.pin} />}
-                        <Text as="span" variant="footnote" weight={current ? "medium" : "regular"} truncate className={styles.title}>
-                          {conversation.title}
-                        </Text>
-                      </button>
-                      <span className={styles.menu}>
-                        <DropdownMenu
-                          label={"Ações de " + conversation.title}
-                          triggerLabel={"Abrir ações de " + conversation.title}
-                          sections={menuOf(conversation)}
-                          size="sm"
-                          searchable={false}
-                        />
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))
+            <Text as="span" variant="caption1" weight="medium" tone="secondary" numeric className={styles.actionBadge} {...rounded("sm")}>
+              {aiRemaining(usage)} restantes
+            </Text>
+          </button>
         )}
       </nav>
 
-      {usage && (
-        <footer className={styles.foot}>
-          <button type="button" className={styles.usage} onClick={() => setUsageOpen(true)} {...rounded("md")}>
-            <span className={styles.usageLine}>
-              <Text as="span" variant="caption2" tone="secondary">
-                Uso da IA
-              </Text>
-              <Text as="span" variant="caption2" tone="secondary" numeric>
-                {aiRemaining(usage)} restantes
-              </Text>
-            </span>
-            <Progress
-              value={usage.used}
-              max={usage.limit}
-              tone={aiTone(usage)}
-              size="xs"
-              segments={10}
-              aria-label={`${usage.used} de ${usage.limit} ações de IA usadas neste ciclo`}
-            />
-          </button>
-          <AiUsageDialog usage={usage} open={usageOpen} onClose={() => setUsageOpen(false)} />
-        </footer>
-      )}
+      <div className={styles.list}>
+        {fixedFound.length > 0 && (
+          <Section title="Fixadas">
+            <ul className={styles.items}>{fixedFound.map(row)}</ul>
+          </Section>
+        )}
+        {recent.length > 0 && (
+          <Section title="Recentes">
+            <ul className={styles.items}>{recent.map(row)}</ul>
+          </Section>
+        )}
+        {/* Sem conversa nenhuma, Recentes não fica vazio (2026-12-06, a pedido): a primeira linha é o convite para
+            conversar, no desenho de uma conversa, marcada enquanto a tela está na abertura. */}
+        {fixedFound.length === 0 && recent.length === 0 && (
+          <Section title="Recentes">
+            <ul className={styles.items}>
+              <li className={styles.item} data-current={panel.messages.length === 0 || undefined} {...rounded("md")}>
+                <button
+                  type="button"
+                  className={styles.open}
+                  onClick={() => {
+                    panel.reset();
+                    onPick?.();
+                  }}
+                >
+                  <Text as="span" variant="subheadline" weight={panel.messages.length === 0 ? "medium" : "regular"} className={styles.title}>
+                    Conversar agora
+                  </Text>
+                </button>
+              </li>
+            </ul>
+          </Section>
+        )}
+      </div>
+
+      {usage && <AiUsageDialog usage={usage} open={usageOpen} onClose={() => setUsageOpen(false)} />}
 
       <NameDialog
         open={renaming !== null}

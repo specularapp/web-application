@@ -1,6 +1,6 @@
 "use client";
 
-import { StopCircleIcon, TimerIcon } from "@phosphor-icons/react";
+import { StopCircleIcon, TimerIcon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { originOf, useTimeTracker } from "./time-tracker-provider";
 

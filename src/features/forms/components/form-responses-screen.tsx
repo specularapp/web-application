@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, CheckCircleIcon, PencilSimpleIcon, UsersThreeIcon } from "@phosphor-icons/react/ssr";
+import { ArrowLeftIcon, CheckCircleIcon, PencilSimpleIcon, UsersThreeIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { Route } from "next";

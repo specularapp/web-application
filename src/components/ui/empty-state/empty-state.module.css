@@ -1,88 +1,156 @@
-/* O vazio ocupa o lugar que o conteúdo ocuparia e centra o desenho nele, na vertical e na horizontal: ele é
-   o que a pessoa vê em vez da lista, e não um aviso pendurado no topo da área vazia. */
+/* O vazio ocupa o lugar que o conteúdo ocuparia e centra o desenho nele, na vertical e na horizontal: ele é o que a
+   pessoa vê em vez da lista, e não um aviso pendurado no topo da área vazia. */
 .empty {
-  /* O fio da malha sai da tinta do texto, e não de `--color-border`: no escuro a borda é quase o fundo e a
-     malha sumia. */
-  --grid-ink: color-mix(in oklab, var(--color-label) 11%, transparent);
+  /* O fio dos anéis e das peças sai da tinta do texto, e não de `--color-border`: no escuro a borda é quase o fundo
+     e o desenho sumia. */
+  --art-ink: color-mix(in oklab, var(--color-label) 15%, transparent);
 
-  position: relative;
   display: grid;
-  gap: var(--space-1);
+  gap: calc(var(--space-1) + var(--space-half));
   place-content: center;
   justify-items: center;
   width: 100%;
   min-width: 0;
   min-height: 16rem;
-  padding: var(--space-8) var(--space-5);
+  padding: var(--space-6) var(--space-5) var(--space-8);
   overflow: hidden;
   text-align: center;
+  animation: emptyIn var(--duration-slow) var(--ease-settle) both;
 }
 
-/**
- * O papel quadriculado atrás do desenho, que se dissolve para fora: ele dá chão ao glifo sem pintar caixa
- * nenhuma em volta, que é o que a referência faz. Duas listras cruzadas no fio da casa, e a máscara radial
- * apagando tudo a partir do meio, então não há borda nenhuma para o quadriculado terminar.
- *
- * Preso ao quadrado do desenho e não ao container inteiro, porque numa lista larga a malha de ponta a ponta
- * lia como fundo de página em vez de fundo de um bloco.
- */
-.empty::before {
-  content: "";
+@keyframes emptyIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
+/* ---------- A arte da página ---------- */
+
+.art {
+  position: relative;
+  flex-shrink: 0;
+  width: 18.75rem;
+  max-width: 100%;
+  height: 9.25rem;
+  margin-block-end: var(--space-half);
+}
+
+/* Os anéis em volta da ficha, que se apagam para fora: dão chão ao desenho sem pintar caixa nenhuma. */
+.rings {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: radial-gradient(ellipse 50% 50% at center, #000 42%, transparent 100%);
+}
+
+.rings > span {
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 50%;
-  width: 28rem;
-  height: 20rem;
-  pointer-events: none;
+  width: var(--ring);
+  height: var(--ring);
+  border: 1px solid var(--art-ink);
+  border-radius: var(--radius-full);
   translate: -50% -50%;
-  background-image:
-    repeating-linear-gradient(to right, var(--grid-ink) 0 0.0375rem, transparent 0.0375rem 2.25rem),
-    repeating-linear-gradient(to bottom, var(--grid-ink) 0 0.0375rem, transparent 0.0375rem 2.25rem);
-  mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.5), transparent 78%);
 }
 
-.empty > * {
-  position: relative;
-  z-index: 1;
-}
+.rings > span:nth-child(1) { --ring: 5.25rem; }
+.rings > span:nth-child(2) { --ring: 9.75rem; }
+.rings > span:nth-child(3) { --ring: 14.25rem; }
+.rings > span:nth-child(4) { --ring: 18.75rem; }
 
-/* O glifo e o título: empilhados em página cheia, lado a lado em cartão. */
-.head {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: center;
-  min-width: 0;
-}
-
-/* O glifo do que falta no azulejo da casa, em tinta neutra: a cor aqui seria decoração, e o que precisa
-   chamar atenção no vazio é o botão que sai dele. É também o que a referência faz, com o glifo monocromático
-   e a ação em preenchimento cheio logo abaixo. */
+/* A ficha do meio: o glifo da página em tinta invertida, o que a tela seria se tivesse conteúdo. */
 .tile {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  color: var(--color-label-secondary);
-  background-color: var(--color-fill-quaternary);
-  border-radius: var(--radius-lg);
+  width: 2.875rem;
+  height: 2.875rem;
+  color: var(--color-bg);
+  background: var(--color-label);
+  border-radius: var(--radius-md);
+  translate: -50% -50%;
 }
 
 .tile svg {
-  width: 1.625rem;
-  height: 1.625rem;
+  width: 1.375rem;
+  height: 1.375rem;
 }
+
+/* Os glifos de apoio pousam em volta, um depois do outro, e flutuam devagar, cada um no seu tempo. */
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes float {
+  from {
+    translate: 0 -0.125rem;
+  }
+
+  to {
+    translate: 0 0.1875rem;
+  }
+}
+
+.satellite {
+  position: absolute;
+  inset-block-start: calc(50% + var(--y));
+  inset-inline-start: calc(50% + var(--x));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  color: color-mix(in oklab, var(--color-label) 70%, transparent);
+  background: var(--color-bg);
+  border: 1px solid var(--art-ink);
+  border-radius: var(--radius-md);
+  opacity: var(--alpha);
+  animation:
+    land 0.42s var(--ease-settle) both,
+    float 4.6s ease-in-out infinite alternate;
+  animation-delay:
+    calc(var(--order) * 60ms + 120ms),
+    calc(var(--order) * -700ms);
+}
+
+.satellite svg {
+  width: calc(var(--size) * 0.52);
+  height: calc(var(--size) * 0.52);
+}
+
+.satellite:nth-child(2) { --x: 3.75rem; --y: -1.875rem; --size: 1.875rem; --alpha: 1; --order: 0; }
+.satellite:nth-child(3) { --x: -3.125rem; --y: 2.125rem; --size: 1.875rem; --alpha: 1; --order: 1; }
+.satellite:nth-child(4) { --x: -3.625rem; --y: -2.25rem; --size: 1.625rem; --alpha: 0.9; --order: 2; }
+.satellite:nth-child(5) { --x: 4.25rem; --y: 2.375rem; --size: 1.5rem; --alpha: 0.85; --order: 3; }
+.satellite:nth-child(6) { --x: -7.125rem; --y: -0.25rem; --size: 1.375rem; --alpha: 0.6; --order: 4; }
+.satellite:nth-child(7) { --x: 7.125rem; --y: -0.75rem; --size: 1.375rem; --alpha: 0.6; --order: 5; }
 
 .title {
   min-width: 0;
+  margin: 0;
+  letter-spacing: -0.01em;
 }
 
-/* A frase cabe em duas linhas curtas: esticada na largura de uma lista, ela viraria uma faixa de texto que
-   ninguém lê inteira. */
+/* A frase cabe em duas linhas curtas: esticada na largura de uma lista, ela viraria uma faixa que ninguém lê. */
 .line {
-  max-width: 26rem;
+  max-width: 22.5rem;
   min-width: 0;
+  margin: 0;
   text-wrap: balance;
+}
+
+.line strong {
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
 }
 
 /* O caminho de saída. Quebra a linha no celular, onde dois botões lado a lado não cabem. */
@@ -93,48 +161,44 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  margin-block-start: var(--space-4);
+  margin-block-start: var(--space-3);
 }
 
-/**
- * Dentro de cartão o desenho muda de composição, e não de escala (2026-09-16, depois de o painel quebrar):
- * o azulejo sai, o glifo vem para a frente do título numa linha só e o papel quadriculado não é desenhado.
- * A conta é direta: um bloco de uma linha da grade do painel tem 200px, e o cabeçalho e o recuo do cartão
- * comem 86 deles, então sobram 114 de conteúdo. O azulejo de 56px mais o botão de 36 já passam disso antes
- * de existir texto; sem o azulejo, a soma fecha em 103 e ainda sobra folga. Sem altura mínima, porque quem
- * manda na altura aqui é o cartão em volta, e a frase cabe numa linha só nesses blocos.
- */
+@media (prefers-reduced-motion: reduce) {
+  .empty,
+  .satellite {
+    animation: none;
+  }
+}
+
+/* ---------- Dentro de cartão ---------- */
+
+/* Dentro de cartão o desenho muda de composição, e não de escala: a arte sai e o glifo vem para a frente do título
+   numa linha só. Um bloco de uma linha da grade do painel dá cerca de 114px de conteúdo, e a arte sozinha já passa
+   disso. Sem altura mínima, porque quem manda na altura é o cartão em volta. */
 .empty[data-size="sm"] {
+  gap: var(--space-1);
   min-height: 0;
   height: 100%;
   padding: var(--space-1);
+  animation: none;
 }
 
-.empty[data-size="sm"]::before {
-  content: none;
-}
-
-.empty[data-size="sm"] .head {
+.head {
   display: flex;
   gap: var(--space-2);
   align-items: center;
+  min-width: 0;
 }
 
-.empty[data-size="sm"] .tile {
-  width: auto;
-  height: auto;
+.sign {
+  display: inline-flex;
   color: var(--color-label-tertiary);
-  background-color: transparent;
-  border-radius: 0;
 }
 
-.empty[data-size="sm"] .tile svg {
+.sign svg {
   width: 1.125rem;
   height: 1.125rem;
-}
-
-.empty[data-size="sm"] .line {
-  max-width: 22rem;
 }
 
 .empty[data-size="sm"] .actions {

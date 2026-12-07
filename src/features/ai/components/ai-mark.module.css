@@ -52,6 +52,14 @@
   }
 }
 
+/* Numa cor só, a do texto: preto no claro e branco no escuro, sem halo e sem reflexo. */
+.glyph[data-tone="ink"] {
+  background-color: var(--color-label);
+  background-image: none;
+  filter: none;
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .glyph[data-motion="idle"],
   .glyph[data-motion="thinking"] {

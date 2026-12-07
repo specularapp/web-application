@@ -1,6 +1,6 @@
 "use client";
 
-import { BuildingsIcon, FunnelIcon, HandshakeIcon, MegaphoneIcon, StorefrontIcon, TargetIcon, TrayIcon } from "@phosphor-icons/react";
+import { BuildingsIcon, FunnelIcon, HandshakeIcon, MegaphoneIcon, StorefrontIcon, TargetIcon, TrayIcon } from "@/components/ui/icon";
 import {
   AppearanceDialog,
   AppearancePopover,

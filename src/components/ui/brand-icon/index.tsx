@@ -1,4 +1,4 @@
-import type { IconWeight } from "@phosphor-icons/react";
+import type { IconWeight } from "../icon";
 import Image from "next/image";
 import type { ComponentPropsWithoutRef, CSSProperties } from "react";
 import { cx } from "@/lib/utils/cx";

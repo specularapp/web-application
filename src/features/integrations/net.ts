@@ -92,6 +92,16 @@ export type PostResult = { status: number | null; excerpt: string | null; durati
 
 /** Um POST com o corpo em JSON, preso ao IP conferido, com teto de tempo e só o começo da resposta guardado. */
 export async function postJson(raw: string, headers: Record<string, string>, body: string): Promise<PostResult> {
+  return sendRequest("POST", raw, headers, body);
+}
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/**
+ * A mesma chamada protegida para qualquer método (2026-12-06, para a "Requisição HTTP" das automações): GET vai sem
+ * corpo; os outros levam o corpo em JSON. O resto é o do POST: https, IP público conferido, sem redirecionamento.
+ */
+export async function sendRequest(method: HttpMethod, raw: string, headers: Record<string, string>, body: string | null): Promise<PostResult> {
   const began = performance.now();
   const elapsed = () => Math.round(performance.now() - began);
   const problem = urlProblem(raw);
@@ -104,11 +114,11 @@ export async function postJson(raw: string, headers: Record<string, string>, bod
       const request = httpsRequest(
         url,
         {
-          method: "POST",
+          method,
           agent: false,
           family: pinned.family,
           lookup: (_host, _options, callback) => callback(null, pinned.address, pinned.family),
-          headers: { ...headers, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body).toString() },
+          headers: body === null ? headers : { ...headers, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body).toString() },
         },
         (response) => {
           const chunks: Buffer[] = [];
@@ -128,7 +138,7 @@ export async function postJson(raw: string, headers: Record<string, string>, bod
       const timer = setTimeout(() => request.destroy(new Error("O destino não respondeu em 8 segundos.")), TIMEOUT_MS);
       request.on("close", () => clearTimeout(timer));
       request.on("error", reject);
-      request.end(body);
+      request.end(body ?? undefined);
     });
     const ok = status >= 200 && status < 300;
     return {

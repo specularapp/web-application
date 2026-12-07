@@ -1,6 +1,6 @@
 "use client";
 
-import { EnvelopeSimpleIcon, LightningIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { EnvelopeSimpleIcon, LightningIcon, WhatsappLogoIcon } from "@/components/ui/icon";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

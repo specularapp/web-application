@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CalendarBlankIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon } from "../icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { Route } from "next";
@@ -14,6 +14,7 @@ import { ListTable, type ListTableColumn, type ListTableSort } from "../list-tab
 import { Skeleton } from "../skeleton";
 import { Text } from "../text";
 import styles from "./data-table.module.css";
+import { TableEmpty } from "./table-empty";
 
 export type DataTableAlign = "start" | "center" | "end";
 
@@ -163,11 +164,7 @@ export function DataTable<Row>({
       ))}
     </span>
   ) : (
-    (empty ?? (
-      <Text variant="footnote" tone="secondary">
-        Nada por aqui
-      </Text>
-    ))
+    (empty ?? <TableEmpty page={Boolean(fill)} />)
   );
 
   return (

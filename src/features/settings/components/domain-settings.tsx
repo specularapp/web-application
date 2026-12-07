@@ -3,19 +3,22 @@
 import {
   ArrowClockwiseIcon,
   ArrowSquareOutIcon,
+  BriefcaseIcon,
   CheckIcon,
   ClockIcon,
   CopySimpleIcon,
   GlobeHemisphereWestIcon,
   GlobeIcon,
+  InfoIcon,
   ListMagnifyingGlassIcon,
   PlusIcon,
   TrashIcon,
   WarningCircleIcon,
-} from "@phosphor-icons/react";
-import { formatDistanceStrict, parseISO } from "date-fns";
+} from "@/components/ui/icon";
+import { format, formatDistanceStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useMemo, useState, type FormEvent } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -25,6 +28,7 @@ import { DataTable, DataTableDate, type DataTableColumn } from "@/components/ui/
 import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SegmentedWindow, WindowFields, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Field } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +51,8 @@ const statuses: Record<DomainStatus, { label: string; tone: BadgeTone; icon: typ
 const ago = (iso: string) => formatDistanceStrict(parseISO(iso), new Date(), { locale: ptBR, addSuffix: true });
 
 const normalize = (text: string) => text.toLocaleLowerCase("pt-BR");
+
+const dateTimeLabel = (iso: string) => format(parseISO(iso), "dd/MM/yyyy, HH:mm", { locale: ptBR });
 
 /**
  * Os domínios do portfólio (2026-10-29, a pedido: "uma interface semelhante à da Cloudflare, para o cliente colocar
@@ -202,8 +208,8 @@ export function DomainSettings({ overview, canManage, ai }: { overview: DomainsO
 
   return (
     <SettingsPage ai={ai}>
-      {/* O alto da página, como no painel de domínios da Cloudflare: o nome com o plano, o endereço que sempre
-          funciona e as duas ações na ponta */}
+      {/* O alto da página, como no painel de domínios da Cloudflare: o nome com o plano e o endereço que sempre
+          funciona */}
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
           <div className={styles.heroTitle}>
@@ -227,17 +233,14 @@ export function DomainSettings({ overview, canManage, ai }: { overview: DomainsO
             </IconButton>
           </span>
         </div>
-        <div className={styles.heroActions}>
-          <Button variant="outline" size="sm" radius="md" iconStart={<ArrowSquareOutIcon />} href={overview.fallbackUrl} target="_blank" rel="noreferrer">
-            Ver portfólio
-          </Button>
-          {canManage && (
-            <Button size="sm" radius="md" iconStart={<PlusIcon />} disabled={full} onClick={startAdding}>
-              Adicionar domínio
-            </Button>
-          )}
-        </div>
       </header>
+
+      {/* As duas ações no topo fixo, no padrão do site (2026-12-06, a pedido, com estes nomes): "Portfólio" na variante
+          secundária, que leva à página do portfólio, e "Adicionar", a principal, para quem administra. */}
+      <HeaderSlot position="action">
+        <HeaderAction variant="secondary" label="Portfólio" icon={BriefcaseIcon} href="/portfolio" />
+        {canManage && <HeaderAction label="Adicionar" icon={PlusIcon} disabled={full} onClick={startAdding} />}
+      </HeaderSlot>
 
       {domains.length === 0 ? (
         <div className={styles.empty}>
@@ -378,8 +381,11 @@ function AddDomainDialog({ onClose, onAdded, onPlan }: { onClose: () => void; on
 }
 
 /**
- * A configuração de um domínio: a situação, o registro de DNS para criar no provedor (tipo, nome e valor, cada um
- * com copiar), o que a última conferência achou e as ações de conferir e tirar.
+ * A configuração de um domínio na janela em segmentos (2026-12-06, a pedido: "deixe domínio também na mesma pegada"),
+ * a mesma da chave de API e do webhook: a identidade no alto do quadro (o globo, o domínio, o tipo do registro, raiz ou
+ * subdomínio, a última conferência e a situação) e dois segmentos: **Registro de DNS**, com o que criar no provedor e o
+ * copiar de cada parte, e **Informações**, em grade. O domínio que ainda não confere abre direto no DNS. Conferir,
+ * abrir e tirar moram no pé da coluna.
  */
 function DomainDialog({
   domain,
@@ -398,94 +404,97 @@ function DomainDialog({
   onRemove: () => void;
   onCopy: (text: string) => void;
 }) {
-  const state = domain ? domainStatusOf(domain) : "pending";
+  if (!domain) return null;
+  const state = domainStatusOf(domain);
   const status = statuses[state];
+  const since =
+    state === "active" ? `Abre o portfólio desde ${ago(domain.verifiedAt ?? domain.createdAt)}` : domain.checkedAt ? `Conferido ${ago(domain.checkedAt)}` : "Ainda não conferido";
+
+  const dns = (
+    <section className={styles.dns} aria-label="Registro de DNS">
+      {state === "failing" && domain.checkError && (
+        <Text variant="footnote" className={styles.problem}>
+          {domain.checkError}
+        </Text>
+      )}
+      <Text variant="footnote" tone="secondary">
+        No painel do seu provedor de domínio (Registro.br, Cloudflare, GoDaddy, Hostinger), crie o registro abaixo. A propagação leva de minutos a 24 horas;
+        depois é só conferir.
+      </Text>
+      <dl className={styles.dnsTable}>
+        {(
+          [
+            ["Tipo", domain.record.type],
+            ["Nome", domain.record.name],
+            ["Valor", domain.record.value],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <code>{value}</code>
+              <IconButton label={`Copiar ${label.toLocaleLowerCase("pt-BR")}`} variant="ghost" size="sm" onClick={() => onCopy(value)}>
+                <CopySimpleIcon />
+              </IconButton>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <Text variant="caption1" tone="tertiary">
+        Na Cloudflare, deixe a nuvem cinza (só DNS) até o domínio ficar ativo.
+      </Text>
+    </section>
+  );
+
+  const information = (
+    <WindowFields
+      sections={[
+        {
+          fields: [
+            { label: "Situação", value: status.label, span: 2 },
+            { label: "Tipo", value: domain.record.type === "A" ? "Domínio raiz" : "Subdomínio", span: 2 },
+            { label: "Adicionado", value: dateTimeLabel(domain.createdAt), span: 2 },
+            { label: "Última conferência", value: domain.checkedAt ? dateTimeLabel(domain.checkedAt) : "Ainda não conferido", span: 2 },
+            ...(domain.verifiedAt ? [{ label: "Ativo desde", value: dateTimeLabel(domain.verifiedAt), span: 2 as const }] : []),
+            { label: "Endereço", value: <code>https://{domain.domain}</code>, span: "total" },
+          ],
+        },
+      ]}
+    />
+  );
 
   return (
-    <Dialog open={domain !== null} onClose={onClose} label={domain ? `Configuração de ${domain.domain}` : "Configuração do domínio"} size="md" surface="solid" focusOnOpen={false}>
-      {domain && (
-        <>
-          <DialogHeader
-            title={domain.domain}
-            description={domain.record.type === "A" ? "Domínio raiz" : "Subdomínio"}
-            before={
-              <span className={styles.dialogMark} aria-hidden="true">
-                <GlobeIcon />
-              </span>
-            }
-            onClose={onClose}
-          />
-          <div className={styles.dialogBody}>
-            <div className={styles.dialogStatus} data-status={state}>
-              <Badge tone={status.tone} size="sm" icon={<status.icon />}>
-                {status.label}
-              </Badge>
-              <Text as="span" variant="footnote" tone="secondary">
-                {state === "active"
-                  ? `Abre o portfólio desde ${ago(domain.verifiedAt ?? domain.createdAt)}`
-                  : domain.checkedAt
-                    ? `Conferido ${ago(domain.checkedAt)}`
-                    : "Ainda não conferido"}
-              </Text>
-            </div>
-
-            {state === "failing" && domain.checkError && (
-              <Text variant="footnote" className={styles.problem}>
-                {domain.checkError}
-              </Text>
-            )}
-
-            <section className={styles.dns} aria-label="Registro de DNS">
-              <Text as="h3" variant="subheadline" weight="semibold">
-                Registro de DNS
-              </Text>
-              <Text variant="footnote" tone="secondary">
-                No painel do seu provedor de domínio (Registro.br, Cloudflare, GoDaddy, Hostinger), crie o registro abaixo.
-                A propagação leva de minutos a 24 horas; depois é só conferir.
-              </Text>
-              <dl className={styles.dnsTable}>
-                {(
-                  [
-                    ["Tipo", domain.record.type],
-                    ["Nome", domain.record.name],
-                    ["Valor", domain.record.value],
-                  ] as const
-                ).map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>
-                      <code>{value}</code>
-                      <IconButton label={`Copiar ${label.toLocaleLowerCase("pt-BR")}`} variant="ghost" size="sm" onClick={() => onCopy(value)}>
-                        <CopySimpleIcon />
-                      </IconButton>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <Text variant="caption1" tone="tertiary">
-                Na Cloudflare, deixe a nuvem cinza (só DNS) até o domínio ficar ativo.
-              </Text>
-            </section>
-          </div>
-          <DialogFooter mobile="always">
-            {canManage && (
-              <Button variant="ghost" size="sm" radius="md" iconStart={<TrashIcon />} onClick={onRemove} className={styles.removeButton}>
-                Tirar domínio
-              </Button>
-            )}
-            {state === "active" && (
-              <Button variant="outline" size="sm" radius="md" iconStart={<ArrowSquareOutIcon />} href={`https://${domain.domain}`} target="_blank" rel="noreferrer">
-                Abrir
-              </Button>
-            )}
-            {canManage && (
-              <Button size="sm" radius="md" variant={state === "active" ? "outline" : "primary"} iconStart={<ArrowClockwiseIcon />} loading={checking} onClick={onVerify}>
-                Conferir agora
-              </Button>
-            )}
-          </DialogFooter>
-        </>
-      )}
-    </Dialog>
+    <SegmentedWindow
+      open
+      onClose={onClose}
+      eyebrow="Domínio"
+      title={domain.domain}
+      initialSegment={state === "active" ? "info" : "dns"}
+      identity={
+        <WindowIdentity
+          media={<GlobeIcon />}
+          title={domain.domain}
+          pills={<WindowPill icon={ListMagnifyingGlassIcon}>{domain.record.type}</WindowPill>}
+          lines={[
+            { icon: GlobeHemisphereWestIcon, label: domain.record.type === "A" ? "Domínio raiz" : "Subdomínio" },
+            { icon: ClockIcon, label: since },
+          ]}
+          badges={
+            <Badge tone={status.tone} size="sm" icon={<status.icon />}>
+              {status.label}
+            </Badge>
+          }
+        />
+      }
+      segments={[
+        { id: "dns", label: "Registro de DNS", icon: ListMagnifyingGlassIcon, content: dns },
+        { id: "info", label: "Informações", icon: InfoIcon, content: information },
+      ]}
+      actions={[
+        ...(canManage ? [{ label: checking ? "Conferindo" : "Conferir agora", icon: ArrowClockwiseIcon, onClick: onVerify, disabled: checking }] : []),
+        ...(state === "active" ? [{ label: "Abrir no navegador", icon: ArrowSquareOutIcon, onClick: () => window.open(`https://${domain.domain}`, "_blank", "noopener") }] : []),
+        ...(canManage ? [{ label: "Tirar domínio", icon: TrashIcon, onClick: onRemove, tone: "danger" as const }] : []),
+      ]}
+    />
   );
 }

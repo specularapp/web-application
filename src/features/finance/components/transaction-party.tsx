@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { ArrowDownLeftIcon, ArrowUpRightIcon, CalendarCheckIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, CalendarCheckIcon } from "@/components/ui/icon";
 import { Avatar } from "@/components/ui/avatar";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { iconButtonCornerRadius, roundedPx } from "@/lib/corners";

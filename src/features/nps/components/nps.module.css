@@ -7,7 +7,7 @@
 }
 
 @media (max-width: 47.9375rem) {
-  .screen {
+  .screen:not([data-fill]) {
     grid-template-rows: auto auto;
     height: auto;
     min-height: 100%;

@@ -89,20 +89,19 @@ export function PageSkeleton({ shape = "table", columns, card = "record", count,
   );
 }
 
-/** A barra da tela: as mesmas peças da `PageToolbar`, com as mesmas alturas e cantos. */
-export function SkeletonToolbar({ search = true, selects = 0, filter = false, view = false, outlines = 0, action = false }: SkeletonToolbarShape) {
+/** A barra da tela: as mesmas peças da `PageToolbar`, com as mesmas alturas e cantos. Os filtros moram dentro
+ *  do campo, e o jeito de ver e a ação principal sobem para o topo fixo, então a barra é o campo e o que age
+ *  sobre a lista. `filter`, `view` e `action` seguem aceitos para as telas que ainda os passam. */
+export function SkeletonToolbar({ search = true, selects = 0, outlines = 0 }: SkeletonToolbarShape) {
   return (
     <div className={styles.toolbar}>
       {Array.from({ length: selects }, (_, index) => (
         <Skeleton key={`select-${index}`} shape="rect" className={styles.select} />
       ))}
       {search ? <Skeleton shape="rect" className={styles.search} /> : <span className={styles.spacer} />}
-      {filter && <Skeleton shape="rect" className={styles.square} />}
-      {view && <Skeleton shape="rect" className={styles.view} />}
       {Array.from({ length: outlines }, (_, index) => (
         <span key={`outline-${index}`} className={styles.outline} />
       ))}
-      {action && <Skeleton shape="rect" className={styles.action} />}
     </div>
   );
 }

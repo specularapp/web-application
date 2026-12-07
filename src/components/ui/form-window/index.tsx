@@ -1,6 +1,6 @@
 "use client";
 
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "../icon";
 import { useId, type ReactNode } from "react";
 import { useTabList } from "@/hooks/use-tab-list";
 import { Text } from "../text";

@@ -2,36 +2,54 @@
 
 import styled from "@emotion/styled";
 import {
+  ArrowLeftIcon,
   ArrowUpIcon,
-  CaretUpDownIcon,
+  CaretDownIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
   ChatTextIcon,
   CheckCircleIcon,
+  ClockCounterClockwiseIcon,
+  CopyIcon,
+  DotsThreeIcon,
   HandshakeIcon,
+  IdentificationCardIcon,
   LightningIcon,
+  ListChecksIcon,
   LockSimpleIcon,
   PhoneIcon,
   StarIcon,
+  TagSimpleIcon,
   UserIcon,
   WhatsappLogoIcon,
   XCircleIcon,
-} from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+} from "@/components/ui/icon";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader } from "@/components/ui/dialog";
-import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
+import { Kbd } from "@/components/ui/kbd";
+import { Listbox, type ListboxOption } from "@/components/ui/listbox";
+import { TagDot } from "@/components/ui/tag-picker";
 import { Text } from "@/components/ui/text";
-import { Textarea } from "@/components/ui/textarea";
 import { Tooltip } from "@/components/ui/tooltip";
+/* A ficha segue a do contato do WhatsApp, que segue a do lead: as classes vêm de lá para as três andarem juntas. */
+import profile from "@/features/crm/components/opportunity-profile.module.css";
+import composer from "@/features/inbox/components/composer.module.css";
+import panel from "@/features/inbox/components/contact-panel.module.css";
+import inbox from "@/features/inbox/components/inbox.module.css";
+import thread from "@/features/inbox/components/thread.module.css";
+import { useTabList } from "@/hooks/use-tab-list";
+import { cx } from "@/lib/utils/cx";
 import { channelLabels, dateLabel, dateTimeLabel, groupLabels, groupOf, serviceLabels, themeLabel, timeLabel, treatmentIsOpen, treatmentLabels, treatmentOrder } from "../labels";
 import { addTreatmentEvent, setTreatmentOwner, setTreatmentStatus, slaOf } from "../treatments";
 import type { Answer, NpsClient, NpsGroup, NpsMember, NpsResponse, Question, Survey, Treatment, TreatmentStatus } from "../types";
 import { ScoreBubble } from "./parts";
 import styles from "./responses.module.css";
-import { Segmented } from "./segmented";
 
 const firstName = (name: string) => name.split(" ")[0];
 
@@ -122,7 +140,6 @@ export function ResolveDialog({ open, name, onClose, onResolve }: { open: boolea
     </Dialog>
   );
 }
-
 export type ResponseThreadProps = {
   response: NpsResponse;
   client: NpsClient | undefined;
@@ -130,23 +147,32 @@ export type ResponseThreadProps = {
   treatment: Treatment | null;
   team: NpsMember[];
   now: string;
-  /** Antes do nome: o voltar do celular. */
-  leading?: ReactNode;
-  /** Depois das ações: o botão da ficha, quando ela não cabe ao lado. */
+  /** Na caixa de respostas, o recolher da lista, como na conversa do WhatsApp. Sem ele, o botão não aparece. */
+  listClosed?: boolean;
+  onToggleList?: () => void;
+  /** O voltar para a lista, só onde a lista e o atendimento não cabem lado a lado. */
+  onBack?: () => void;
+  /** O abrir e fechar da ficha, no canto do topo. */
+  panelOpen?: boolean;
+  onTogglePanel?: () => void;
+  /** Depois das ações: o que quem abre o atendimento numa janela precisa (a ficha, o fechar). */
   trailing?: ReactNode;
   /** Sem ele, a resposta sem tratativa não oferece começar uma. */
   onStart?: () => void;
   onTreatment: (treatment: Treatment) => void;
 };
 
+type Line = { key: string; node: ReactNode; team: boolean };
+
 /**
- * O atendimento de uma resposta, no desenho de conversa da casa: a resposta do cliente abre, os contatos e as
- * notas da equipe vêm em balões e as mudanças de situação em avisos no meio. Embaixo, o campo de registrar,
- * com o modo contato ou nota interna, as respostas prontas e o atalho do WhatsApp.
+ * O atendimento de uma resposta no desenho da conversa do WhatsApp (2026-12-06, a pedido: "na mesma pegada"): o topo
+ * com quem é, a situação e as ações, a resposta do cliente num balão sobre o fundo pontilhado, os contatos e as notas
+ * da equipe do outro lado e as mudanças de situação em avisos no meio. No pé, a barra de registrar, com a nota interna,
+ * as respostas prontas e o atalho do WhatsApp. Os tons, o fio e os balões são os da caixa de entrada.
  */
-export function ResponseThread({ response, client, survey, treatment, team, now, leading, trailing, onStart, onTreatment }: ResponseThreadProps) {
+export function ResponseThread({ response, client, survey, treatment, team, now, listClosed = false, onToggleList, onBack, panelOpen = false, onTogglePanel, trailing, onStart, onTreatment }: ResponseThreadProps) {
   const { toast } = useToast();
-  const [mode, setMode] = useState<"contact" | "note">("contact");
+  const [note, setNote] = useState(false);
   const [text, setText] = useState("");
   const [resolving, setResolving] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -160,17 +186,20 @@ export function ResponseThread({ response, client, survey, treatment, team, now,
   const sla = treatment ? slaOf(treatment, now) : null;
   const eventCount = treatment?.events.length ?? 0;
 
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
+  /* O atendimento abre no fim e desce junto quando entra um registro novo. */
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element) element.scrollTop = element.scrollHeight;
   }, [eventCount, response.id]);
 
   const stamp = () => new Date().toISOString();
+  const focusField = () => window.setTimeout(() => field.current?.focus(), 0);
 
   const send = () => {
     if (!treatment || text.trim().length < 3) return;
-    onTreatment(addTreatmentEvent(treatment, mode, text, stamp()));
+    onTreatment(addTreatmentEvent(treatment, note ? "note" : "contact", text, stamp()));
     setText("");
-    toast({ title: mode === "contact" ? "Contato registrado" : "Nota registrada", description: "Já está na linha do tempo da tratativa.", tone: "success", feedback: false });
+    toast({ title: note ? "Nota registrada" : "Contato registrado", description: "Já está na linha do tempo da tratativa.", tone: "success", feedback: false });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -186,185 +215,261 @@ export function ResponseThread({ response, client, survey, treatment, team, now,
     onTreatment(setTreatmentStatus(treatment, status, stamp()));
   };
 
-  const days: { key: string; items: ReactNode[] }[] = [];
-  const push = (at: string, node: ReactNode) => {
+  /* A linha do tempo em dias. O rabinho do balão vai só no primeiro de cada bloco do mesmo lado, como na conversa. */
+  const days: { key: string; lines: Line[] }[] = [];
+  const push = (at: string, line: Line) => {
     const key = dateLabel(at);
     const last = days.at(-1);
-    if (last?.key === key) last.items.push(node);
-    else days.push({ key, items: [node] });
+    if (last?.key === key) last.lines.push(line);
+    else days.push({ key, lines: [line] });
   };
-  push(response.answeredAt, (
-    <p key="survey" className={styles.system}>
-      {survey?.name ?? "Pesquisa"} respondida {{ email: "por e-mail", whatsapp: "pelo WhatsApp", link: "pelo link aberto" }[response.channel]} às {timeLabel(response.answeredAt)}
-    </p>
-  ));
-  push(response.answeredAt, (
-    <div key="answer" className={styles.row}>
-      <Avatar name={name} seed={response.clientId} size="xs" />
-      <div className={styles.bubble} data-side="client">
-        <span className={styles.bubbleScore}>
-          <ScoreBubble score={response.score} size="sm" />
-          Nota {response.score}, {groupLabels[group].label.toLowerCase()}
-        </span>
-        <p>{response.comment || <em className={styles.muted}>Não deixou comentário.</em>}</p>
-        {response.themes.length > 0 && (
-          <span className={styles.themes}>
-            {response.themes.map((theme) => (
-              <Badge key={theme} size="sm" variant="outline" tone={group === "promoter" ? "success" : "danger"}>
-                {themeLabel(theme)}
-              </Badge>
-            ))}
-          </span>
-        )}
-        <span className={styles.meta}>{timeLabel(response.answeredAt)}</span>
-      </div>
+  const system = (key: string, content: ReactNode) => (
+    <div key={key} className={thread.system}>
+      <span>{content}</span>
     </div>
-  ));
+  );
+
+  push(response.answeredAt, {
+    key: "survey",
+    team: false,
+    node: system("survey", `${survey?.name ?? "Pesquisa"} respondida ${{ email: "por e-mail", whatsapp: "pelo WhatsApp", link: "pelo link aberto" }[response.channel]} às ${timeLabel(response.answeredAt)}`),
+  });
+  push(response.answeredAt, {
+    key: "answer",
+    team: false,
+    node: (
+      <div key="answer" className={thread.row} data-first="">
+        <div className={thread.bubble} data-first="">
+          <span className={styles.bubbleScore}>
+            <ScoreBubble score={response.score} size="sm" />
+            Nota {response.score}, {groupLabels[group].label.toLowerCase()}
+          </span>
+          <p className={thread.text}>
+            {response.comment || <em className={styles.muted}>Não deixou comentário.</em>}
+            {response.themes.length === 0 && <span className={thread.spacer} aria-hidden="true" />}
+          </p>
+          {response.themes.length > 0 && (
+            <span className={styles.themes}>
+              {response.themes.map((theme) => (
+                <Badge key={theme} size="sm" variant="outline" tone={group === "promoter" ? "success" : "danger"}>
+                  {themeLabel(theme)}
+                </Badge>
+              ))}
+              <time className={styles.themeTime} dateTime={response.answeredAt}>
+                {timeLabel(response.answeredAt)}
+              </time>
+            </span>
+          )}
+          {response.themes.length === 0 && <span className={thread.meta}>{timeLabel(response.answeredAt)}</span>}
+        </div>
+      </div>
+    ),
+  });
   for (const item of treatment?.events ?? []) {
     if (item.kind === "contact" || item.kind === "note") {
-      push(item.at, (
-        <div key={item.id} className={styles.row} data-side="team">
-          <div className={styles.bubble} data-side="team" data-note={item.kind === "note" || undefined}>
-            <span className={styles.bubbleAuthor}>
-              {item.kind === "note" ? <LockSimpleIcon aria-hidden="true" /> : <PhoneIcon aria-hidden="true" />}
-              {item.by} {item.kind === "note" ? "anotou para a equipe" : "registrou um contato"}
-            </span>
-            <p>{item.text}</p>
-            <span className={styles.meta}>{timeLabel(item.at)}</span>
-          </div>
-        </div>
-      ));
+      push(item.at, { key: item.id, team: true, node: null });
     } else {
-      push(item.at, (
-        <p key={item.id} className={styles.system}>
-          {item.text} <time dateTime={item.at}>{timeLabel(item.at)}</time>
-        </p>
-      ));
+      push(item.at, { key: item.id, team: false, node: system(item.id, <>{item.text} <time dateTime={item.at}>{timeLabel(item.at)}</time></>) });
     }
   }
 
-  return (
-    <section className={styles.thread} aria-label={`Atendimento de ${name}`}>
-      <header className={styles.threadHead}>
-        {leading}
-        <Avatar name={name} seed={response.clientId} size="sm" />
-        <span className={styles.threadTitle}>
-          <Text as="h2" variant="subheadline" weight="semibold" truncate>
-            {name}
-          </Text>
-          <Text as="span" variant="caption1" tone="secondary" truncate>
-            {[client?.contact.company, project].filter(Boolean).join(", ")}
-          </Text>
+  const events = new Map((treatment?.events ?? []).map((item) => [item.id, item]));
+  const teamBubble = (id: string, first: boolean) => {
+    const item = events.get(id);
+    if (!item) return null;
+    const isNote = item.kind === "note";
+    return (
+      <div key={id} className={thread.row} data-out="" data-first={first || undefined}>
+        <div className={thread.bubble} data-tone={isNote ? "note" : "agent"} data-first={first || undefined}>
+          <span className={thread.bubbleAuthor}>
+            {isNote ? <LockSimpleIcon weight="fill" aria-hidden="true" /> : <PhoneIcon aria-hidden="true" />}
+            {item.by} {isNote ? "anotou para a equipe" : "registrou um contato"}
+          </span>
+          <p className={thread.text}>
+            {item.text}
+            <span className={thread.spacer} aria-hidden="true" />
+          </p>
+          <span className={thread.meta}>{timeLabel(item.at)}</span>
+        </div>
+      </div>
+    );
+  };
+
+  const ownerOptions: ListboxOption<string>[] = [
+    {
+      value: "",
+      label: "Sem responsável",
+      media: (
+        <span className={thread.noAssignee} aria-hidden="true">
+          <UserIcon />
         </span>
-        {treatment && (
-          <span className={styles.threadActions}>
-            <DropdownMenu
-              label="Situação da tratativa"
-              triggerLabel={`Situação: ${treatmentLabels[treatment.status].label}`}
-              searchable={false}
-              triggerContent={
-                <span className={styles.statusPill} style={{ "--tone": treatmentLabels[treatment.status].color } as CSSProperties}>
-                  {treatmentLabels[treatment.status].label}
-                  <CaretUpDownIcon aria-hidden="true" />
-                </span>
-              }
-              sections={[
-                {
-                  id: "status",
-                  label: "Mover para",
-                  items: treatmentOrder.map((status) => ({ id: status, label: treatmentLabels[status].label, selected: status === treatment.status, media: <span className={styles.dot} style={{ "--tone": treatmentLabels[status].color } as CSSProperties} />, onSelect: () => move(status) })),
-                },
-              ]}
-            />
-            <DropdownMenu
-              label="Responsável"
-              triggerLabel={owner ? `Responsável: ${owner.name}` : "Sem responsável"}
-              searchable={false}
-              icon={owner ? <Avatar name={owner.name} seed={owner.id} size="xs" /> : <UserIcon />}
-              sections={[
-                {
-                  id: "owner",
-                  label: "Quem cuida",
-                  items: [
-                    ...team.map((member) => ({ id: member.id, label: member.name, media: <Avatar name={member.name} seed={member.id} size="xs" />, selected: member.id === treatment.ownerId, onSelect: () => onTreatment(setTreatmentOwner(treatment, member, stamp())) })),
-                    { id: "none", label: "Sem responsável", icon: UserIcon, selected: treatment.ownerId === null, onSelect: () => onTreatment(setTreatmentOwner(treatment, null, stamp())) },
-                  ],
-                },
-              ]}
-            />
+      ),
+    },
+    ...team.map((member) => ({ value: member.id, label: member.name, media: <Avatar name={member.name} seed={member.id} size="xs" /> })),
+  ];
+
+  const moreSections: DropdownSection[] = [
+    ...(treatment
+      ? [
+          {
+            id: "status",
+            label: "Mover para",
+            items: treatmentOrder.map((status) => ({
+              id: status,
+              label: treatmentLabels[status].label,
+              selected: status === treatment.status,
+              media: <span className={styles.dot} style={{ "--tone": treatmentLabels[status].color } as CSSProperties} />,
+              onSelect: () => move(status),
+            })),
+          },
+        ]
+      : onStart
+        ? [{ id: "start", items: [{ id: "start", label: "Iniciar atendimento", icon: HandshakeIcon, onSelect: onStart }] }]
+        : []),
+    ...(phone ? [{ id: "channel", items: [{ id: "whatsapp", label: "Conversar no WhatsApp", icon: WhatsappLogoIcon, href: `https://wa.me/55${phone}` as const }] }] : []),
+  ];
+
+  const badge = treatment ? (
+    <Badge size="sm" tone={sla && (sla.tone === "danger" || sla.tone === "warning") ? sla.tone : "neutral"} title={sla ? `${treatmentLabels[treatment.status].description} ${sla.label}.` : undefined}>
+      {treatmentLabels[treatment.status].label}
+    </Badge>
+  ) : (
+    <Badge size="sm" tone={groupLabels[group].tone}>
+      {groupLabels[group].label}
+    </Badge>
+  );
+
+  return (
+    <section className={cx(inbox.palette, inbox.thread)} aria-label={`Atendimento de ${name}`}>
+      <header className={thread.head}>
+        {onToggleList && (
+          <span className={thread.listToggle}>
+            <IconButton label={listClosed ? "Mostrar a lista de respostas" : "Recolher a lista de respostas"} variant="ghost" size="sm" aria-pressed={listClosed} onClick={onToggleList}>
+              {listClosed ? <CaretRightIcon /> : <CaretLeftIcon />}
+            </IconButton>
           </span>
         )}
-        {trailing}
+        {onBack && (
+          <span className={thread.back}>
+            <IconButton label="Voltar para a lista" variant="ghost" size="sm" onClick={onBack}>
+              <ArrowLeftIcon />
+            </IconButton>
+          </span>
+        )}
+        <Avatar name={name} seed={response.clientId} size="sm" />
+        <span className={thread.name}>
+          <span className={thread.title}>
+            <strong>{name}</strong>
+            {badge}
+          </span>
+          <span className={thread.subline}>{[client?.contact.company, project].filter(Boolean).join(", ")}</span>
+        </span>
+
+        <div className={thread.actions}>
+          {treatment && (
+            <span className={cx(thread.assignee, thread.optional)} title={owner ? `Responsável: ${owner.name}` : "Sem responsável"}>
+              <Listbox
+                label="Responsável pela tratativa"
+                value={treatment.ownerId ?? ""}
+                options={ownerOptions}
+                iconOnly
+                icon={owner ? <Avatar name={owner.name} seed={owner.id} size="xs" /> : <UserIcon />}
+                searchable
+                searchPlaceholder="Buscar pessoa da equipe"
+                emptyLabel="Ninguém da equipe com esse nome."
+                onChange={(id) => onTreatment(setTreatmentOwner(treatment, team.find((member) => member.id === id) ?? null, stamp()))}
+              />
+            </span>
+          )}
+          {moreSections.length > 0 && <DropdownMenu label="Mais ações" triggerLabel="Mais ações do atendimento" icon={<DotsThreeIcon />} size="sm" searchable={false} sections={moreSections} />}
+          {onTogglePanel && (
+            <IconButton label={panelOpen ? "Esconder a ficha da resposta" : "Mostrar a ficha da resposta"} variant="ghost" size="sm" aria-pressed={panelOpen} onClick={onTogglePanel}>
+              {panelOpen ? <CaretRightIcon /> : <CaretLeftIcon />}
+            </IconButton>
+          )}
+          {trailing}
+        </div>
       </header>
 
-      {treatment && sla && (
-        <div className={styles.slaBar} data-tone={sla.tone}>
-          <span>{treatmentLabels[treatment.status].description}</span>
-          <strong>{sla.label}</strong>
+      <div className={thread.body}>
+        <div className={thread.messages} ref={scroller}>
+          {days.map((day) => (
+            <section key={day.key} className={thread.dayGroup} aria-label={day.key}>
+              <div className={thread.day}>
+                <span>{day.key}</span>
+              </div>
+              {day.lines.map((line, index) => (line.team ? teamBubble(line.key, !day.lines[index - 1]?.team) : line.node))}
+            </section>
+          ))}
         </div>
-      )}
-
-      <div className={styles.chat} ref={scroller}>
-        {days.map((day) => (
-          <section key={day.key} className={styles.day} aria-label={day.key}>
-            <span className={styles.dayLabel}>{day.key}</span>
-            {day.items}
-          </section>
-        ))}
       </div>
 
-      <div className={styles.dock}>
-        {!treatment ? (
-          <div className={styles.closedBlock}>
+      <div className={composer.composer}>
+        {!treatment || closed ? (
+          <div className={composer.closedStrip}>
+            {treatment ? <CheckCircleIcon weight="fill" aria-hidden="true" /> : <HandshakeIcon weight="fill" aria-hidden="true" />}
             <span>
-              <HandshakeIcon aria-hidden="true" />
-              {group === "detractor" ? `Detrator sem atendimento: vale falar com ${firstName(name)} logo.` : group === "passive" ? "Neutro: um contato pode virar a próxima nota em promotor." : "Promotor: agradeça e convide para um depoimento."}
+              {!treatment
+                ? group === "detractor"
+                  ? `Detrator sem atendimento: vale falar com ${firstName(name)} logo.`
+                  : group === "passive"
+                    ? "Neutro: um contato pode virar a próxima nota em promotor."
+                    : "Promotor: agradeça e convide para um depoimento."
+                : treatment.status === "resolved"
+                  ? treatment.recovered
+                    ? "Encerrada: cliente recuperado."
+                    : "Encerrada: o cliente segue insatisfeito."
+                  : "Encerrada sem retorno do cliente."}
             </span>
-            {onStart && (
-              <Button size="sm" radius="md" onClick={onStart}>
-                Iniciar atendimento
-              </Button>
-            )}
-          </div>
-        ) : closed ? (
-          <div className={styles.closedBlock}>
-            <span>
-              <CheckCircleIcon aria-hidden="true" />
-              {treatment.status === "resolved" ? (treatment.recovered ? "Encerrada: cliente recuperado." : "Encerrada: o cliente segue insatisfeito.") : "Encerrada sem retorno do cliente."}
-            </span>
-            <Button size="sm" radius="md" variant="outline" onClick={() => move("contacted")}>
-              Reabrir
-            </Button>
+            {!treatment
+              ? onStart && (
+                  <Button size="sm" variant="secondary" radius="md" onClick={onStart}>
+                    Iniciar atendimento
+                  </Button>
+                )
+              : (
+                  <Button size="sm" variant="secondary" radius="md" onClick={() => move("contacted")}>
+                    Reabrir
+                  </Button>
+                )}
           </div>
         ) : (
-          <div className={styles.composer} data-note={mode === "note" || undefined}>
-            <Textarea
+          <div className={composer.box} data-note={note || undefined}>
+            <textarea
               ref={field}
               rows={2}
               value={text}
               maxLength={600}
-              className={styles.field}
-              placeholder={mode === "contact" ? `O que foi falado com ${firstName(name)}` : "Nota para a equipe: o que verificar, quem avisar"}
-              aria-label={mode === "contact" ? "Registro do contato" : "Nota interna"}
+              className={composer.field}
+              placeholder={note ? "Nota interna: só a equipe vê" : `O que foi falado com ${firstName(name)}`}
+              aria-label={note ? "Nota interna" : "Registro do contato"}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={onKeyDown}
             />
-            <div className={styles.tools}>
-              <span className={styles.toolGroup}>
-                <Segmented
-                  as="radio"
-                  label="Tipo do registro"
-                  value={mode}
-                  onChange={setMode}
-                  options={[
-                    { value: "contact", label: "Contato", icon: <PhoneIcon aria-hidden="true" /> },
-                    { value: "note", label: "Nota interna", icon: <LockSimpleIcon aria-hidden="true" /> },
-                  ]}
-                />
+            <div className={composer.tools}>
+              <div className={composer.toolGroup}>
+                <Tooltip content={note ? "Voltar para registro de contato" : "Nota interna: só a equipe vê"}>
+                  <IconButton
+                    label={note ? "Nota interna ligada" : "Escrever nota interna"}
+                    variant="ghost"
+                    size="sm"
+                    className={composer.tool}
+                    data-on={note || undefined}
+                    aria-pressed={note}
+                    onClick={() => {
+                      setNote((value) => !value);
+                      focusField();
+                    }}
+                  >
+                    <LockSimpleIcon weight={note ? "fill" : "regular"} />
+                  </IconButton>
+                </Tooltip>
+                <span className={composer.toolDivider} aria-hidden="true" />
                 <DropdownMenu
                   label="Respostas prontas"
                   triggerLabel="Respostas prontas"
                   icon={<LightningIcon />}
+                  size="sm"
                   searchable={false}
                   sections={[
                     {
@@ -375,9 +480,9 @@ export function ResponseThread({ response, client, survey, treatment, team, now,
                         label: reply.label,
                         icon: ChatTextIcon,
                         onSelect: () => {
-                          setMode("contact");
+                          setNote(false);
                           setText(reply.text);
-                          window.setTimeout(() => field.current?.focus(), 0);
+                          focusField();
                         },
                       })),
                     },
@@ -385,15 +490,25 @@ export function ResponseThread({ response, client, survey, treatment, team, now,
                 />
                 {phone && (
                   <Tooltip content="Abrir no WhatsApp com este texto">
-                    <IconButton label="Abrir no WhatsApp com este texto" variant="ghost" size="sm" href={`https://wa.me/55${phone}?text=${encodeURIComponent(text.trim() || `Oi, ${firstName(name)}! Aqui é do estúdio.`)}`} target="_blank" rel="noreferrer">
+                    <IconButton label="Abrir no WhatsApp com este texto" variant="ghost" size="sm" className={composer.tool} href={`https://wa.me/55${phone}?text=${encodeURIComponent(text.trim() || `Oi, ${firstName(name)}! Aqui é do estúdio.`)}`} target="_blank" rel="noreferrer">
                       <WhatsappLogoIcon />
                     </IconButton>
                   </Tooltip>
                 )}
-              </span>
-              <IconButton label={mode === "contact" ? "Registrar o contato" : "Registrar a nota"} size="sm" disabled={text.trim().length < 3} onClick={send}>
-                <ArrowUpIcon />
-              </IconButton>
+              </div>
+              <div className={composer.toolGroup}>
+                <span className={composer.hints} aria-hidden="true">
+                  <span>
+                    <Kbd>Enter</Kbd> {note ? "salva a nota" : "registra"}
+                  </span>
+                  <span>
+                    <Kbd>Shift</Kbd> + <Kbd>Enter</Kbd> quebra linha
+                  </span>
+                </span>
+                <IconButton label={note ? "Salvar a nota" : "Registrar o contato"} variant="primary" size="sm" radius="md" disabled={text.trim().length < 3} onClick={send}>
+                  <ArrowUpIcon />
+                </IconButton>
+              </div>
             </div>
           </div>
         )}
@@ -414,78 +529,237 @@ export function ResponseThread({ response, client, survey, treatment, team, now,
   );
 }
 
-/** A ficha da resposta: quem respondeu, o projeto, as respostas de cada pergunta e as outras avaliações dele. */
-export function ResponseProfile({ response, client, survey, history, onSelect }: { response: NpsResponse; client: NpsClient | undefined; survey: Survey | undefined; history: NpsResponse[]; onSelect?: (id: string) => void }) {
-  const group = groupOf(response.score);
+type ProfileTab = "main" | "answers" | "history";
+
+const PROFILE_TABS: { value: ProfileTab; label: string; icon: typeof IdentificationCardIcon }[] = [
+  { value: "main", label: "Principal", icon: IdentificationCardIcon },
+  { value: "answers", label: "Respostas", icon: ListChecksIcon },
+  { value: "history", label: "Avaliações", icon: ClockCounterClockwiseIcon },
+];
+
+const PROFILE_TAB_VALUES = PROFILE_TABS.map((tab) => tab.value);
+
+/** Uma linha da ficha, na receita da ficha do contato: o rótulo apagado à esquerda e o valor à direita. */
+function Fact({ label, children }: { label: string; children?: ReactNode }) {
   return (
-    <div className={styles.profile}>
-      <header className={styles.profileHead}>
-        <ScoreBubble score={response.score} size="lg" />
-        <span className={styles.profileTitle}>
-          <Text as="h2" variant="headline" weight="semibold" truncate>
-            {client?.contact.name ?? "Cliente"}
-          </Text>
-          <Text as="span" variant="caption1" tone="secondary" truncate>
-            {client?.contact.company}
-          </Text>
+    <div className={profile.field}>
+      <dt title={label}>{label}</dt>
+      <dd>
+        <span className={profile.static} data-empty={!children || undefined}>
+          {children || "Sem dado"}
         </span>
-        <Badge tone={groupLabels[group].tone} size="sm">
-          {groupLabels[group].label}
-        </Badge>
+      </dd>
+    </div>
+  );
+}
+
+export type ResponseProfileProps = {
+  response: NpsResponse;
+  client: NpsClient | undefined;
+  survey: Survey | undefined;
+  history: NpsResponse[];
+  treatment?: Treatment | null;
+  team?: NpsMember[];
+  now?: string;
+  /** Sem ele, a etapa da tratativa só se lê. */
+  onTreatment?: (treatment: Treatment) => void;
+  onSelect?: (id: string) => void;
+  /** Sem ele, o fechar não aparece: quem abre a ficha numa janela já tem o fechar dela. */
+  onClose?: () => void;
+};
+
+/**
+ * A ficha da resposta no mesmo modelo da ficha do contato do WhatsApp e do Instagram (2026-12-06, a pedido: "precisa
+ * seguir o mesmo modelo, padrão"), com as classes da ficha do lead: o topo escuro com o nome e as ações, a referência
+ * do projeto copiável com o grupo e os temas em etiquetas, a tratativa no lugar do funil (a etapa e a barra que move)
+ * e, em abas de pasta, a ficha, as respostas da pesquisa e as outras avaliações do cliente.
+ */
+export function ResponseProfile({ response, client, survey, history, treatment = null, team = [], now, onTreatment, onSelect, onClose }: ResponseProfileProps) {
+  const { toast } = useToast();
+  const [tab, setTab] = useState<ProfileTab>("main");
+  const [hoverStep, setHoverStep] = useState<number | null>(null);
+  const [resolving, setResolving] = useState(false);
+  const tabs = useTabList(PROFILE_TAB_VALUES, tab, setTab);
+  const group = groupOf(response.score);
+  const name = client?.contact.name ?? "Cliente";
+  const phone = client?.contact.phone.replace(/\D/g, "") ?? "";
+  const owner = team.find((member) => member.id === treatment?.ownerId) ?? null;
+  const sla = treatment && now ? slaOf(treatment, now) : null;
+  const stepIndex = treatment ? treatmentOrder.indexOf(treatment.status) : -1;
+  const reference = client?.project.reference;
+
+  const copy = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast({ title: `${label} copiado`, description: value, tone: "success", feedback: false });
+    } catch {
+      toast({ title: "Não deu para copiar", description: value, tone: "warning" });
+    }
+  };
+
+  const move = (status: TreatmentStatus) => {
+    if (!treatment || !onTreatment || status === treatment.status) return;
+    if (status === "resolved") return setResolving(true);
+    onTreatment(setTreatmentStatus(treatment, status, new Date().toISOString()));
+  };
+
+  const actions = [
+    ...(reference ? [{ id: "reference", label: "Copiar o código do projeto", icon: CopyIcon, onSelect: () => void copy(reference, "Código") }] : []),
+    ...(client?.contact.email ? [{ id: "email", label: "Copiar e-mail", icon: CopyIcon, onSelect: () => void copy(client.contact.email, "E-mail") }] : []),
+    ...(client?.contact.phone ? [{ id: "phone", label: "Copiar telefone", icon: CopyIcon, onSelect: () => void copy(client.contact.phone, "Telefone") }] : []),
+    ...(phone ? [{ id: "whatsapp", label: "Conversar no WhatsApp", icon: WhatsappLogoIcon, href: `https://wa.me/55${phone}` as const }] : []),
+  ];
+
+  return (
+    <aside className={cx(panel.panel, profile.profile, profile.compact)} aria-label={`Ficha da resposta de ${name}`}>
+      <header className={profile.head}>
+        <div className={profile.titleRow}>
+          {onClose && (
+            <IconButton label="Fechar a ficha" variant="ghost" size="sm" className={profile.headButton} onClick={onClose}>
+              <CaretLeftIcon />
+            </IconButton>
+          )}
+          <span className={profile.name}>
+            <Text as="h2" variant="title3" weight="semibold">
+              {name}
+            </Text>
+          </span>
+          {actions.length > 0 && <DropdownMenu label="Ações da resposta" triggerLabel={`Mais ações de ${name}`} icon={<DotsThreeIcon />} size="sm" searchable={false} sections={[{ id: "actions", items: actions }]} />}
+        </div>
+
+        {/* O código do projeto no lugar do código do lead, copiável, e o grupo da nota e os temas em etiquetas. */}
+        <div className={profile.tagRow}>
+          {reference && (
+            <button type="button" className={profile.number} title="Copiar o código do projeto" onClick={() => void copy(reference, "Código")}>
+              {reference}
+            </button>
+          )}
+          {[{ id: "group", label: `Nota ${response.score}, ${groupLabels[group].label.toLowerCase()}`, hue: groupLabels[group].color }, ...response.themes.map((theme) => ({ id: theme, label: themeLabel(theme), hue: group === "promoter" ? "var(--sys-green)" : "var(--sys-red)" }))].map((tag) => (
+            <span key={tag.id} className={profile.tag} style={{ "--tag": tag.hue } as CSSProperties}>
+              <span className={profile.tagIcon} aria-hidden="true">
+                <TagSimpleIcon weight="fill" />
+              </span>
+              {tag.label}
+            </span>
+          ))}
+        </div>
+
+        <div className={profile.funnel}>
+          <span className={profile.funnelName}>Tratativa</span>
+          {treatment && onTreatment ? (
+            <DropdownMenu
+              label="Mover de etapa"
+              triggerLabel={`Etapa: ${treatmentLabels[treatment.status].label}. Mover de etapa`}
+              searchable={false}
+              triggerContent={
+                <span className={profile.stage}>
+                  <strong>{treatmentLabels[treatment.status].label}</strong>
+                  <CaretDownIcon aria-hidden="true" />
+                </span>
+              }
+              sections={[
+                {
+                  id: "steps",
+                  label: "Tratativa",
+                  items: treatmentOrder.map((status, index) => ({
+                    id: status,
+                    label: treatmentLabels[status].label,
+                    suffix: status === treatment.status ? "Atual" : `${index + 1} de ${treatmentOrder.length}`,
+                    selected: status === treatment.status,
+                    media: <TagDot hue={treatmentLabels[status].color} />,
+                    onSelect: () => move(status),
+                  })),
+                },
+              ]}
+            />
+          ) : (
+            <span className={profile.stage}>
+              <strong>{treatment ? treatmentLabels[treatment.status].label : "Sem atendimento"}</strong>
+            </span>
+          )}
+          {/* A barra das etapas também move, como a do funil: passar o mouse mostra o nome e o clique leva para lá. */}
+          <div className={profile.progress} role="group" aria-label={treatment ? `Etapa ${stepIndex + 1} de ${treatmentOrder.length}. Mover para outra etapa` : "Sem atendimento"} onPointerLeave={() => setHoverStep(null)}>
+            {treatmentOrder.map((status, index) => (
+              <button
+                key={status}
+                type="button"
+                className={profile.step}
+                disabled={!treatment || !onTreatment}
+                data-on={index <= (hoverStep ?? stepIndex) || undefined}
+                data-current={index === stepIndex || undefined}
+                style={{ "--tone": treatmentLabels[status].color } as CSSProperties}
+                aria-label={index === stepIndex ? `${treatmentLabels[status].label}, etapa atual` : `Mover para ${treatmentLabels[status].label}`}
+                aria-current={index === stepIndex ? "step" : undefined}
+                onPointerEnter={() => setHoverStep(index)}
+                onFocus={() => setHoverStep(index)}
+                onBlur={() => setHoverStep(null)}
+                onClick={() => move(status)}
+              />
+            ))}
+          </div>
+          <span className={profile.stepHint} aria-hidden="true" data-visible={(treatment && hoverStep !== null && hoverStep !== stepIndex) || undefined}>
+            {treatment && hoverStep !== null && hoverStep !== stepIndex ? `Mover para ${treatmentLabels[treatmentOrder[hoverStep]].label}` : " "}
+          </span>
+        </div>
+
+        <div className={profile.sections} aria-label="Seções da ficha" {...tabs.listProps}>
+          {PROFILE_TABS.map(({ value, label, icon: Glyph }) => (
+            <button key={value} type="button" id={`resposta-aba-${value}`} aria-controls={`resposta-painel-${value}`} className={profile.section} {...tabs.tabProps(value)} onClick={() => setTab(value)}>
+              <Glyph weight={tab === value ? "duotone" : "regular"} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
       </header>
 
-      <dl className={styles.facts}>
-        <div>
-          <dt>Projeto</dt>
-          <dd>
-            {client?.project.name}
-            <small>{client ? `${client.project.reference}, ${serviceLabels[client.project.service].label}` : ""}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Pesquisa</dt>
-          <dd>{survey?.name ?? "Pesquisa"}</dd>
-        </div>
-        <div>
-          <dt>Canal</dt>
-          <dd>{channelLabels[response.channel]}</dd>
-        </div>
-        <div>
-          <dt>Enviada em</dt>
-          <dd>{response.sentAt ? dateTimeLabel(response.sentAt) : "Link aberto"}</dd>
-        </div>
-        <div>
-          <dt>Respondida em</dt>
-          <dd>{dateTimeLabel(response.answeredAt)}</dd>
-        </div>
-        <div>
-          <dt>Contato</dt>
-          <dd>
-            {client?.contact.email}
-            <small>{client?.contact.phone}</small>
-          </dd>
-        </div>
-      </dl>
+      <div key={tab} className={profile.body} role="tabpanel" id={`resposta-painel-${tab}`} aria-labelledby={`resposta-aba-${tab}`}>
+        {tab === "main" && (
+          <dl className={profile.fields}>
+            <Fact label="Responsável">
+              {owner && (
+                <span className={panel.person}>
+                  <Avatar name={owner.name} seed={owner.id} size="xs" />
+                  {owner.name}
+                </span>
+              )}
+            </Fact>
+            <Fact label="Prazo">{sla?.label}</Fact>
+            <Fact label="Pesquisa">{survey?.name}</Fact>
+            <Fact label="Canal">{channelLabels[response.channel]}</Fact>
+            <Fact label="Enviada em">{response.sentAt ? dateTimeLabel(response.sentAt) : "Link aberto"}</Fact>
+            <Fact label="Respondida em">{dateTimeLabel(response.answeredAt)}</Fact>
+            <Fact label="Projeto">{client?.project.name}</Fact>
+            <Fact label="Serviço">{client ? serviceLabels[client.project.service].label : undefined}</Fact>
+            <Fact label="Empresa">{client?.contact.company}</Fact>
+            <Fact label="E-mail">
+              {client?.contact.email && (
+                <a className={profile.link} href={`mailto:${client.contact.email}`}>
+                  {client.contact.email}
+                </a>
+              )}
+            </Fact>
+            <Fact label="Telefone">
+              {phone && (
+                <a className={profile.link} href={`https://wa.me/55${phone}`} target="_blank" rel="noreferrer">
+                  {client?.contact.phone}
+                </a>
+              )}
+            </Fact>
+          </dl>
+        )}
 
-      <section className={styles.profileSection} aria-label="Respostas">
-        <Text as="h3" variant="caption1" weight="semibold" tone="secondary">
-          Respostas
-        </Text>
-        <ol className={styles.answers}>
-          {(survey?.questions ?? []).map((question) => (
-            <li key={question.id}>
-              <span>{question.kind === "stars" ? question.aspect : question.title}</span>
-              <AnswerValue question={question} value={response.answers[question.id]} />
-            </li>
-          ))}
-        </ol>
-      </section>
+        {tab === "answers" && (
+          <ol className={styles.answers}>
+            {(survey?.questions ?? []).map((question) => (
+              <li key={question.id}>
+                <span>{question.kind === "stars" ? question.aspect : question.title}</span>
+                <AnswerValue question={question} value={response.answers[question.id]} />
+              </li>
+            ))}
+          </ol>
+        )}
 
-      {history.length > 1 && (
-        <section className={styles.profileSection} aria-label="Outras avaliações">
-          <Text as="h3" variant="caption1" weight="semibold" tone="secondary">
-            Avaliações de {firstName(client?.contact.name ?? "Cliente")}
-          </Text>
+        {tab === "history" && (
           <ul className={styles.history}>
             {history.map((item) => (
               <li key={item.id}>
@@ -497,8 +771,20 @@ export function ResponseProfile({ response, client, survey, history, onSelect }:
               </li>
             ))}
           </ul>
-        </section>
+        )}
+      </div>
+
+      {treatment && onTreatment && (
+        <ResolveDialog
+          open={resolving}
+          name={name}
+          onClose={() => setResolving(false)}
+          onResolve={(recovered) => {
+            setResolving(false);
+            onTreatment(setTreatmentStatus(treatment, "resolved", new Date().toISOString(), recovered));
+          }}
+        />
       )}
-    </div>
+    </aside>
   );
 }

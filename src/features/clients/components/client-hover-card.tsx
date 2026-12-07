@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarBlankIcon, CoinsIcon, EnvelopeSimpleIcon, MapPinIcon, PhoneIcon, ReceiptIcon, StarIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CoinsIcon, EnvelopeSimpleIcon, MapPinIcon, PhoneIcon, ReceiptIcon, StarIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { ReactNode } from "react";

@@ -1,6 +1,6 @@
 "use client";
 
-import { BracketsCurlyIcon, CopyIcon, PlusIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+import { BracketsCurlyIcon, CopyIcon, PlusIcon, TrashIcon, XIcon } from "@/components/ui/icon";
 import type { CSSProperties, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
@@ -34,6 +34,8 @@ export type FlowStepPanelProps = {
   onClose?: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  /** Sem o cabeçalho e o pé: dentro da janela do passo, que tem a barra dela (2026-12-06). */
+  bare?: boolean;
 };
 
 const LIMITS = { title: 60, text: 1000, short: 120, button: 24 };
@@ -64,14 +66,15 @@ const replace = <T,>(list: T[], index: number, value: T) => list.map((item, posi
 // O painel do passo escolhido: o nome, os campos do tipo (gatilhos, balões e botões, regras, variantes,
 // espera) e, no pé, duplicar e excluir. Cada mexida devolve o passo inteiro para o quadro, que guarda o
 // desfazer. As variáveis entram pelo leque `{ }`, no fim do último balão.
-export function FlowStepPanel({ step, flows, onChange, onClose, onDuplicate, onDelete }: FlowStepPanelProps) {
+export function FlowStepPanel({ step, flows, onChange, onClose, onDuplicate, onDelete, bare = false }: FlowStepPanelProps) {
   const spec = flowSteps[step.data.kind];
   const Glyph = step.data.kind === "message" ? channelIcons[step.data.message.channel] : stepIcons[step.data.kind];
   const hue = step.data.kind === "message" ? flowChannels[step.data.message.channel].hue : spec.hue;
   const set = (data: FlowStepData) => onChange({ ...step, data });
 
   return (
-    <div className={styles.panel} style={{ "--hue": hue } as CSSProperties}>
+    <div className={styles.panel} data-bare={bare || undefined} style={{ "--hue": hue } as CSSProperties}>
+      {!bare && (
       <header className={styles.head}>
         <span className={styles.glyph} aria-hidden="true">
           <Glyph weight="fill" />
@@ -90,6 +93,7 @@ export function FlowStepPanel({ step, flows, onChange, onClose, onDuplicate, onD
           </IconButton>
         )}
       </header>
+      )}
 
       <div className={styles.body}>
         {step.data.kind !== "trigger" && (
@@ -100,7 +104,7 @@ export function FlowStepPanel({ step, flows, onChange, onClose, onDuplicate, onD
         <KindFields step={step} flows={flows} set={set} />
       </div>
 
-      {step.data.kind !== "trigger" && (
+      {step.data.kind !== "trigger" && !bare && (
         <footer className={styles.foot}>
           <Button variant="ghost" size="sm" radius="md" iconStart={<CopyIcon />} onClick={onDuplicate}>
             Duplicar

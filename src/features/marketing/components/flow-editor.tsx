@@ -1,49 +1,61 @@
 "use client";
 
 import "@xyflow/react/dist/style.css";
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, CaretDownIcon, CornersOutIcon, EyeIcon, MinusIcon, PauseIcon, PlayIcon, PlusIcon, RocketLaunchIcon } from "@phosphor-icons/react";
-import { applyEdgeChanges, applyNodeChanges, Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Connection, type Edge, type EdgeChange, type NodeChange, type OnConnectEnd } from "@xyflow/react";
+import { ArrowLeftIcon, CornersOutIcon, FlaskIcon, MagnifyingGlassIcon, MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon, PlusIcon, RocketLaunchIcon, TreeStructureIcon } from "@/components/ui/icon";
+import { applyEdgeChanges, applyNodeChanges, Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow, type Connection, type Edge, type EdgeChange, type NodeChange, type OnConnectEnd } from "@xyflow/react";
+import { format } from "date-fns";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Dialog } from "@/components/ui/dialog";
-import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
+import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
-import { Tooltip } from "@/components/ui/tooltip";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
-import { formatWhen } from "../email-catalog";
+import { callAction } from "@/lib/action";
+import { publishFlowAction, recordFlowRunAction, saveFlowAction, setFlowStatusAction } from "../flow-actions";
 import { flowStatuses, newFlowId, newFlowStep, portsOf } from "../flow-catalog";
-import type { Flow, FlowEdge, FlowStatus, FlowStep } from "../types";
+import type { FlowEdge, FlowRecord, FlowRun, FlowStatus, FlowStep } from "../types";
 import { FlowPreview } from "./flow-preview";
-import { FlowStepPanel } from "./flow-step-panel";
-import { FlowStepPicker, type FlowStepChoice } from "./flow-step-picker";
+import { FlowLogs, FlowRunsList } from "./flow-runs";
+import { FlowStepCreator, type FlowStepChoice } from "./flow-step-creator";
+import { FlowStepDialog } from "./flow-step-dialog";
 import { FlowCanvasContext, FlowEdgeView, FlowStepNode, type FlowNodeType } from "./flow-step-node";
 import styles from "./flow-editor.module.css";
+import ws from "./flow-workspace.module.css";
 
 const BASE = "/marketing/fluxos";
-
-/** O painel do passo cabe ao lado do quadro a partir daqui; abaixo ele vira gaveta. */
-const PANEL_QUERY = "(min-width: 64rem)";
 
 /** O menor zoom em que o cartão ainda se lê; abaixo disso o quadro abre no começo do fluxo. */
 const READABLE_ZOOM = 0.7;
 
 const NODE_SIZE = { width: 288, height: 220 };
 
+/** O espaço entre as colunas e as linhas quando o construtor organiza o fluxo. */
+const COLUMN_GAP = 380;
+const ROW_GAP = 280;
+
 const HISTORY_LIMIT = 50;
 
 /** Digitação no mesmo passo dentro deste intervalo vira um passo só de desfazer. */
 const TYPING_WINDOW = 1200;
 
+/** Quanto o construtor espera a pessoa parar de mexer antes de salvar. */
+const SAVE_PAUSE = 900;
+
+/** A classe que o quadro põe no cartão por onde a execução passou: só a borda muda, o cartão fica como é. */
+const RAN_CLASS = "flow-ran";
+
 type Snapshot = { nodes: FlowNodeType[]; edges: Edge[] };
 type Picker = { at: { x: number; y: number }; from?: { source: string; port: string } };
+type View = "editor" | "executions";
+type SaveState = "idle" | "saving" | "saved" | "error";
 
 const nodeTypes = { step: FlowStepNode };
 const edgeTypes = { flow: FlowEdgeView };
@@ -54,9 +66,35 @@ const toSteps = (nodes: FlowNodeType[]): FlowStep[] => nodes.map((node) => ({ ..
 const toFlowEdges = (edges: Edge[]): FlowEdge[] => edges.map((edge) => ({ id: edge.id, from: edge.source, port: edge.sourceHandle ?? "next", to: edge.target }));
 const clean = (nodes: FlowNodeType[]) => nodes.map((node) => ({ ...node, selected: false }));
 
+/* A arrumação do "organizar", no mesmo jeito do da Automação: colunas pela distância até o gatilho, cada coluna
+   centrada na altura; o que não está no caminho do gatilho vai para uma fila embaixo. */
+function tidyLayout(nodes: FlowNodeType[], edges: Edge[]) {
+  const depth = new Map<string, number>();
+  const trigger = nodes.find((node) => node.data.step.data.kind === "trigger");
+  const queue = trigger ? [trigger.id] : [];
+  if (trigger) depth.set(trigger.id, 0);
+  const order: string[] = [];
+  while (queue.length > 0) {
+    const id = queue.shift() as string;
+    order.push(id);
+    for (const edge of edges.filter((entry) => entry.source === id)) {
+      if (depth.has(edge.target)) continue;
+      depth.set(edge.target, (depth.get(id) ?? 0) + 1);
+      queue.push(edge.target);
+    }
+  }
+  const columns = new Map<number, string[]>();
+  for (const id of order) columns.set(depth.get(id) ?? 0, [...(columns.get(depth.get(id) ?? 0) ?? []), id]);
+  const target: Record<string, { x: number; y: number }> = {};
+  for (const [column, ids] of columns) ids.forEach((id, index) => (target[id] = { x: column * COLUMN_GAP, y: (index - (ids.length - 1) / 2) * ROW_GAP }));
+  const bottom = Math.max(0, ...Object.values(target).map((point) => point.y)) + ROW_GAP * 1.4;
+  nodes.filter((node) => !depth.has(node.id)).forEach((node, index) => (target[node.id] = { x: index * COLUMN_GAP, y: bottom }));
+  return target;
+}
+
 export type FlowEditorProps = {
-  flow: Flow;
-  /** Os outros fluxos da conta, para o passo de ir para outro fluxo. */
+  flow: FlowRecord;
+  /** Os fluxos da conta, para o passo de ir para outro fluxo. */
   flows: { id: string; name: string }[];
 };
 
@@ -68,24 +106,26 @@ export function FlowEditor(props: FlowEditorProps) {
   );
 }
 
-// O construtor de fluxos, no desenho do ManyChat adaptado à casa: a barra com o voltar, o nome editável, a
-// situação, a prévia e o publicar; o quadro pontilhado com os passos ligados por curvas; o painel do passo à
-// direita ao clicar num cartão (gaveta abaixo de 64rem); o "escolha o próximo passo" ao soltar uma ligação no
-// vazio ou pelo dock; e o dock de adicionar, zoom, enquadrar, desfazer e refazer. Nada é gravado: publicar e
-// pausar só mudam esta tela até o domínio existir no banco.
+// O construtor de fluxos no desenho do editor da Automação (2026-12-06, a pedido: "dentro do fluxo, deixe igual temos
+// na automação, a única coisa que não vai mudar é o estilo do card; quero que o fluxo seja funcional"). Na barra, voltar,
+// o nome editável e a situação; no meio, as abas Editor e Execuções; na ponta, o salvamento, Publicar e o interruptor
+// de no ar. "Testar fluxo" fica no topo fixo da casa, ao lado do Buscar, e abre o simulador, que grava cada conversa
+// como execução de teste. No Editor, o quadro com os cartões de sempre, as ferramentas de passos na coluna do canto de
+// cima (que abrem o painel de passos dentro do quadro), zoom e organizar no canto de baixo e os Registros no pé; clicar
+// num cartão abre a janela do passo. Em Execuções, a lista à esquerda e o quadro só de leitura com os passos por onde
+// a conversa passou. Tudo salva sozinho no banco depois de uma pausa; o que está no ar só muda no Publicar.
 function Editor({ flow, flows }: FlowEditorProps) {
   const router = useRouter();
   const { toast } = useToast();
   const reactFlow = useReactFlow<FlowNodeType, Edge>();
   const mobile = useMediaQuery(MOBILE_QUERY);
-  const panelInline = useMediaQuery(PANEL_QUERY);
   const canvasRef = useRef<HTMLDivElement>(null);
   const lastRecord = useRef({ key: "", at: 0 });
 
   const [name, setName] = useState(flow.name);
   const [status, setStatus] = useState<FlowStatus>(flow.status);
   const [publishedAt, setPublishedAt] = useState(flow.publishedAt);
-  const [unpublished, setUnpublished] = useState(flow.publishedAt === null);
+  const [unpublished, setUnpublished] = useState(flow.unpublished);
   const [nodes, setNodes] = useState<FlowNodeType[]>(() => flow.steps.map(toNode));
   const [edges, setEdges] = useState<Edge[]>(() => flow.edges.map(toEdge));
   const [history, setHistory] = useState<{ past: Snapshot[]; future: Snapshot[] }>({ past: [], future: [] });
@@ -93,8 +133,51 @@ function Editor({ flow, flows }: FlowEditorProps) {
   const [picker, setPicker] = useState<Picker | null>(null);
   const [preview, setPreview] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [view, setView] = useState<View>("editor");
+  const [runs, setRuns] = useState<FlowRun[]>(flow.runs);
+  const [lastRun, setLastRun] = useState<FlowRun | null>(null);
+  const [executionId, setExecutionId] = useState<string | null>(null);
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [logStep, setLogStep] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const readOnly = view === "executions";
 
-  const dirty = () => setUnpublished(true);
+  /* O salvamento sozinho: cada mexida soma um, e o efeito espera a pausa para gravar a cópia de trabalho no banco. */
+  const [version, setVersion] = useState(0);
+  const pending = useRef(false);
+  const dirty = () => {
+    pending.current = true;
+    setVersion((current) => current + 1);
+  };
+  const latest = useRef({ name, nodes, edges });
+  useLayoutEffect(() => {
+    latest.current = { name, nodes, edges };
+  });
+
+  const save = useCallback(async () => {
+    const current = latest.current;
+    if (!current.name.trim()) return false;
+    setSaveState("saving");
+    const result = await callAction(saveFlowAction({ id: flow.id, name: current.name.trim(), steps: toSteps(current.nodes), edges: toFlowEdges(current.edges) }));
+    if (!result.ok) {
+      setSaveState("error");
+      toast({ title: "Não deu para salvar o fluxo", description: result.error, tone: "danger" });
+      return false;
+    }
+    pending.current = false;
+    setUnpublished(result.unpublished);
+    setSaveState("saved");
+    setSavedAt(format(new Date(), "HH:mm"));
+    return true;
+  }, [flow.id, toast]);
+
+  useEffect(() => {
+    if (version === 0) return;
+    const timer = window.setTimeout(() => void save(), SAVE_PAUSE);
+    return () => window.clearTimeout(timer);
+  }, [version, save]);
 
   /** Guarda o estado de antes para o desfazer. */
   const record = (key = "") => {
@@ -121,21 +204,40 @@ function Editor({ flow, flows }: FlowEditorProps) {
     dirty();
   };
 
-  const onShortcut = useEffectEvent((direction: "undo" | "redo") => travel(direction));
+  const centerSpot = () => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    const center = reactFlow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    return { x: center.x - NODE_SIZE.width / 2, y: center.y - NODE_SIZE.height / 2 };
+  };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest("input, textarea, [contenteditable]") || !(event.ctrlKey || event.metaKey)) return;
-      const key = event.key.toLowerCase();
+  const openPicker = () => setPicker({ at: centerSpot() });
+
+  /* Os atalhos: Ctrl+Z desfaz, Ctrl+Shift+Z e Ctrl+Y refazem, Tab abre o painel de passos, 1 enquadra. */
+  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("input, textarea, select, [contenteditable], [role='dialog']") || editing || readOnly) return;
+    const key = event.key.toLowerCase();
+    if (event.ctrlKey || event.metaKey) {
       if (key === "z") {
         event.preventDefault();
-        onShortcut(event.shiftKey ? "redo" : "undo");
+        travel(event.shiftKey ? "redo" : "undo");
       } else if (key === "y") {
         event.preventDefault();
-        onShortcut("redo");
+        travel("redo");
       }
-    };
+      return;
+    }
+    if (key === "tab") {
+      event.preventDefault();
+      openPicker();
+    } else if (key === "1") {
+      void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 300 });
+    }
+  });
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => onShortcut(event);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -169,17 +271,23 @@ function Editor({ flow, flows }: FlowEditorProps) {
     dirty();
   };
 
+  /* Soltar a ligação em cima de outro cartão liga nele; soltar no vazio abre o painel de passos já ligado à saída. */
   const onConnectEnd: OnConnectEnd = (event, state) => {
     if (state.isValid || !state.fromNode || !state.fromHandle?.id || state.fromHandle.type !== "source") return;
     const point = "changedTouches" in event ? event.changedTouches[0] : event;
+    if (!point) return;
+    const element = document.elementFromPoint(point.clientX, point.clientY);
+    const dropId = element?.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+    if (dropId && dropId !== state.fromNode.id) {
+      const dropped = nodes.find((node) => node.id === dropId);
+      if (dropped && dropped.data.step.data.kind !== "trigger") {
+        record();
+        link(state.fromNode.id, state.fromHandle.id, dropId);
+        dirty();
+      }
+      return;
+    }
     setPicker({ at: reactFlow.screenToFlowPosition({ x: point.clientX + 40, y: point.clientY - 30 }), from: { source: state.fromNode.id, port: state.fromHandle.id } });
-  };
-
-  const centerSpot = () => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return { x: 0, y: 0 };
-    const center = reactFlow.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-    return { x: center.x - NODE_SIZE.width / 2, y: center.y - NODE_SIZE.height / 2 };
   };
 
   const addStep = (choice: FlowStepChoice) => {
@@ -221,30 +329,62 @@ function Editor({ flow, flows }: FlowEditorProps) {
     dirty();
   };
 
-  const triggerNode = nodes.find((node) => node.data.step.data.kind === "trigger");
-  const triggerReady = Boolean(triggerNode && triggerNode.data.step.data.kind === "trigger" && triggerNode.data.step.data.triggers.length > 0);
-  const triggerLinked = Boolean(triggerNode && edges.some((edge) => edge.source === triggerNode.id));
-  const unchanged = publishedAt !== null && !unpublished;
+  const tidy = () => {
+    if (nodes.length < 2) return;
+    record();
+    const target = tidyLayout(nodes, edges);
+    setNodes((current) => current.map((node) => (target[node.id] ? { ...node, position: target[node.id] } : node)));
+    dirty();
+    requestAnimationFrame(() => void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 320 }));
+  };
 
-  const publish = () => {
-    if (!triggerReady || !triggerLinked) {
-      toast({ title: "Ainda não dá para publicar", description: triggerReady ? "Ligue o gatilho ao primeiro passo do fluxo." : "Escolha no gatilho o que faz o contato entrar.", tone: "warning" });
+  const triggerNode = nodes.find((node) => node.data.step.data.kind === "trigger");
+  const triggerLinked = Boolean(triggerNode && edges.some((edge) => edge.source === triggerNode.id));
+
+  /* Publicar: salva o que estiver esperando e copia a cópia de trabalho para a publicada, no ar. */
+  const publish = async () => {
+    setPublishing(true);
+    if (pending.current && !(await save())) {
+      setPublishing(false);
+      return;
+    }
+    const result = await callAction(publishFlowAction({ id: flow.id }));
+    setPublishing(false);
+    if (!result.ok) {
+      toast({ title: "Ainda não dá para publicar", description: result.error, tone: "warning" });
       return;
     }
     const first = publishedAt === null;
-    setStatus("live");
-    setPublishedAt(new Date().toISOString());
+    setStatus(result.flow.status);
+    setPublishedAt(result.flow.publishedAt);
     setUnpublished(false);
-    toast({ title: first ? "Fluxo no ar" : "Mudanças publicadas", description: "Os próximos contatos já seguem esta versão.", tone: "success" });
+    toast({ title: first ? "Fluxo publicado" : "Mudanças publicadas", description: "Os próximos contatos seguem esta versão quando o motor estiver ligado.", tone: "success" });
+    router.refresh();
   };
 
-  const toggleLive = (on: boolean) => {
+  const toggleLive = async (on: boolean) => {
+    const previous = status;
     setStatus(on ? "live" : "paused");
+    const result = await callAction(setFlowStatusAction({ id: flow.id, status: on ? "live" : "paused" }));
+    if (!result.ok) {
+      setStatus(previous);
+      toast({ title: "Não deu para mudar a situação", description: result.error, tone: "danger" });
+      return;
+    }
     toast({ title: on ? "Fluxo no ar" : "Fluxo pausado", description: on ? "Novos contatos voltam a entrar." : "Ninguém novo entra; quem está no meio para onde está.", tone: on ? "success" : "neutral", feedback: false });
   };
 
-  /* O enquadramento inicial: o fluxo inteiro quando cabe legível; quando não cabe, o começo dele em zoom de
-     leitura, alinhado à esquerda, porque um fluxo encolhido até caber vira miniatura. */
+  /* Cada conversa do simulador vira execução de teste no banco e aparece nos Registros e em Execuções. */
+  const recordRun = async (run: Pick<FlowRun, "status" | "steps">) => {
+    const result = await callAction(recordFlowRunAction({ flowId: flow.id, status: run.status, steps: run.steps }));
+    if (!result.ok) return;
+    setRuns((current) => [result.run, ...current].slice(0, 30));
+    setLastRun(result.run);
+    setLogStep(null);
+    setLogsOpen(true);
+  };
+
+  /* O enquadramento: o fluxo inteiro quando cabe legível; quando não cabe, o começo dele em zoom de leitura. */
   const frame = () => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect || nodes.length === 0) return;
@@ -259,46 +399,47 @@ function Editor({ flow, flows }: FlowEditorProps) {
     void reactFlow.setViewport({ x: 48 - bounds.x * READABLE_ZOOM, y: 64 - bounds.y * READABLE_ZOOM, zoom: READABLE_ZOOM });
   };
 
-  const connected = useMemo(() => new Set(edges.map((edge) => `${edge.source}:${edge.sourceHandle}`)), [edges]);
-  const others = useMemo(() => flows.filter((item) => item.id !== flow.id), [flows, flow.id]);
-  const context = useMemo(() => ({ stats: flow.stats, connected, flowName: (id: string) => flows.find((item) => item.id === id)?.name ?? "Fluxo removido" }), [flow.stats, connected, flows]);
-  const editingStep = nodes.find((node) => node.id === editing)?.data.step;
-  const statusMeta = flowStatuses[status];
+  /* Trocar de aba muda a largura do quadro (a lista de execuções entra à esquerda): reenquadra depois de medir. */
+  useEffect(() => {
+    const id = requestAnimationFrame(() => void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 240 }));
+    return () => cancelAnimationFrame(id);
+  }, [view, reactFlow]);
 
-  const openPicker = () => setPicker({ at: centerSpot() });
+  const execution = readOnly ? (runs.find((run) => run.id === executionId) ?? runs[0] ?? null) : null;
+  const shownRun = readOnly ? execution : lastRun;
+  const ranIds = useMemo(() => new Set(shownRun?.steps.map((step) => step.stepId) ?? []), [shownRun]);
+  const shownNodes = useMemo(
+    () => (ranIds.size === 0 && !readOnly ? nodes : nodes.map((node) => ({ ...node, className: ranIds.has(node.id) ? RAN_CLASS : undefined, ...(readOnly ? { draggable: false, selected: node.id === logStep } : {}) }))),
+    [nodes, ranIds, readOnly, logStep],
+  );
+
+  const connected = useMemo(() => new Set(edges.map((edge) => `${edge.source}:${edge.sourceHandle}`)), [edges]);
+  const context = useMemo(() => ({ stats: flow.stats, connected, flowName: (id: string) => flows.find((item) => item.id === id)?.name ?? "Fluxo removido" }), [flow.stats, connected, flows]);
+  const editingStep = nodes.find((node) => node.id === editing)?.data.step ?? null;
+  const statusMeta = flowStatuses[status];
+  const saveLabel = saveState === "saving" ? "Salvando" : saveState === "error" ? "Não salvou" : saveState === "saved" && savedAt ? `Salvo às ${savedAt}` : "Salvo";
 
   useFloatingActionsRegistration(
     mobile && !picker && !preview && !removing && !editingStep
       ? {
-          primary: { label: unchanged ? "Publicado" : "Publicar", icon: <RocketLaunchIcon weight="bold" />, disabled: unchanged, onClick: publish },
+          primary: { label: publishing ? "Publicando" : unpublished ? "Publicar" : "Publicado", icon: <RocketLaunchIcon weight="bold" />, loading: publishing, disabled: !unpublished, onClick: () => void publish() },
           extras: [
             { label: "Adicionar passo", icon: <PlusIcon weight="bold" />, onClick: openPicker },
-            { label: "Prévia", icon: <EyeIcon weight="bold" />, onClick: () => setPreview(true) },
+            { label: "Testar fluxo", icon: <FlaskIcon />, onClick: () => setPreview(true) },
           ],
           cancel: { label: "Voltar aos fluxos", onClick: () => router.push(BASE as Route) },
         }
       : null,
   );
 
-  const publishSections: DropdownSection[] = [
-    { id: "ver", items: [{ id: "previa", label: "Prévia no celular", icon: EyeIcon, onSelect: () => setPreview(true) }] },
-    ...(publishedAt ? [{ id: "situacao", items: [status === "live" ? { id: "pausar", label: "Pausar", icon: PauseIcon, onSelect: () => toggleLive(false) } : { id: "ativar", label: "Pôr no ar", icon: PlayIcon, onSelect: () => toggleLive(true) }] }] : []),
-  ];
-
-  const panel = editingStep ? (
-    <FlowStepPanel
-      key={editingStep.id}
-      step={editingStep}
-      flows={others}
-      onChange={updateStep}
-      onClose={() => setEditing(null)}
-      onDuplicate={() => duplicateStep(editingStep.id)}
-      onDelete={() => setRemoving(editingStep.id)}
-    />
-  ) : null;
-
   return (
     <FlowCanvasContext.Provider value={context}>
+      {/* "Testar fluxo" no topo fixo da casa, ao lado do Buscar, como na Automação. Só no Editor. */}
+      {!readOnly && !mobile && (
+        <HeaderSlot position="action">
+          <HeaderAction label="Testar fluxo" icon={FlaskIcon} disabled={!triggerLinked} onClick={() => setPreview(true)} />
+        </HeaderSlot>
+      )}
       <div className={styles.editor}>
         <header className={styles.bar}>
           <IconButton label="Voltar aos fluxos" variant="ghost" size="sm" href={BASE}>
@@ -329,105 +470,137 @@ function Editor({ flow, flows }: FlowEditorProps) {
               </Badge>
             </span>
           </nav>
-          <Text as="span" variant="caption1" tone="secondary" className={styles.saveState} role="status">
-            {unchanged ? (publishedAt ? `Publicado em ${formatWhen(publishedAt)}` : "") : publishedAt ? "Mudanças não publicadas" : "Rascunho, ainda fora do ar"}
+          <div className={ws.viewTabs} role="tablist" aria-label="Partes do fluxo">
+            <button type="button" role="tab" className={ws.viewTab} aria-selected={view === "editor"} onClick={() => setView("editor")}>
+              Editor
+            </button>
+            <button type="button" role="tab" className={ws.viewTab} aria-selected={view === "executions"} onClick={() => setView("executions")}>
+              Execuções
+            </button>
+          </div>
+          <Text as="span" variant="caption1" tone={saveState === "error" ? "danger" : "secondary"} className={ws.saveState} role="status">
+            {saveLabel}
+            {publishedAt && unpublished ? " · mudanças não publicadas" : !publishedAt ? " · rascunho" : ""}
           </Text>
           <div className={styles.barActions}>
-            <Button variant="outline" size="sm" radius="md" iconStart={<EyeIcon />} onClick={() => setPreview(true)}>
-              Prévia
+            <Button size="sm" radius="md" iconStart={<RocketLaunchIcon />} loading={publishing} disabled={!unpublished} onClick={() => void publish()}>
+              {!unpublished ? "Publicado" : publishedAt ? "Publicar mudanças" : "Publicar"}
             </Button>
-            <span className={styles.publish}>
-              <Button size="sm" radius="md" iconStart={<RocketLaunchIcon />} disabled={unchanged} onClick={publish}>
-                {unchanged ? "Publicado" : publishedAt ? "Publicar mudanças" : "Publicar"}
-              </Button>
-              <DropdownMenu label="Publicação" triggerLabel="Mais opções de publicação" searchable={false} icon={<CaretDownIcon />} size="sm" trigger={{ variant: "outline", radius: "md" }} sections={publishSections} />
-            </span>
+            {publishedAt && (
+              <Switch size="sm" checked={status === "live"} onChange={(event) => void toggleLive(event.target.checked)}>
+                <span className={ws.switchLabel}>{status === "live" ? "No ar" : "Pausado"}</span>
+              </Switch>
+            )}
           </div>
         </header>
 
-        <div className={styles.work} data-panel={(panelInline && editingStep) || undefined}>
-          <section ref={canvasRef} className={styles.canvas} aria-label="Quadro do fluxo">
-            <ReactFlow<FlowNodeType, Edge>
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              edgeTypes={edgeTypes}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
-              onConnectEnd={onConnectEnd}
-              onNodeDragStart={() => record()}
-              onNodeClick={(_, node) => {
-                setEditing(node.id);
-                setPicker(null);
+        <div className={ws.workspace} data-view={view}>
+          {readOnly && (
+            <FlowRunsList
+              runs={runs}
+              selected={execution?.id ?? null}
+              onSelect={(id) => {
+                setExecutionId(id);
+                setLogStep(null);
               }}
-              onPaneClick={() => setEditing(null)}
-              isValidConnection={(connection) => connection.source !== connection.target}
-              onInit={frame}
-              deleteKeyCode={["Backspace", "Delete"]}
-              minZoom={0.2}
-              maxZoom={1.5}
-              panOnScroll
-              zoomOnScroll={false}
-              zoomOnDoubleClick={false}
-              snapToGrid
-              snapGrid={[10, 10]}
-              connectionRadius={28}
-            >
-              <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} />
-            </ReactFlow>
+            />
+          )}
 
-            {!triggerLinked && (
-              <p className={styles.hint}>
-                Arraste da bolinha de <strong>Então</strong>, no gatilho, para criar o primeiro passo.
-              </p>
-            )}
+          <div className={ws.stage}>
+            <section ref={canvasRef} className={styles.canvas} aria-label={readOnly ? "Quadro da execução" : "Quadro do fluxo"}>
+              <ReactFlow<FlowNodeType, Edge>
+                nodes={shownNodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onNodesChange={readOnly ? undefined : onNodesChange}
+                onEdgesChange={readOnly ? undefined : onEdgesChange}
+                onConnect={onConnect}
+                onConnectEnd={onConnectEnd}
+                onNodeDragStart={() => record()}
+                onNodeClick={(_, node) => {
+                  if (readOnly) {
+                    setLogStep(node.id);
+                    setLogsOpen(true);
+                    return;
+                  }
+                  setEditing(node.id);
+                  setPicker(null);
+                }}
+                onPaneClick={() => setPicker(null)}
+                nodesDraggable={!readOnly}
+                nodesConnectable={!readOnly}
+                elementsSelectable={!readOnly}
+                isValidConnection={(connection) => connection.source !== connection.target}
+                onInit={frame}
+                deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
+                minZoom={0.2}
+                maxZoom={1.5}
+                panOnScroll
+                zoomOnScroll={false}
+                zoomOnDoubleClick={false}
+                snapToGrid
+                snapGrid={[10, 10]}
+                connectionRadius={44}
+                proOptions={{ hideAttribution: true }}
+              >
+                <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} />
+              </ReactFlow>
 
-            <div className={styles.dock} role="toolbar" aria-label="Ferramentas do quadro">
-              <Button size="sm" radius="full" iconStart={<PlusIcon />} onClick={openPicker}>
-                Adicionar passo
-              </Button>
-              <span className={styles.dockGroup}>
-                <IconButton label="Diminuir o zoom" variant="ghost" size="sm" radius="md" onClick={() => void reactFlow.zoomOut({ duration: 200 })}>
-                  <MinusIcon />
-                </IconButton>
-                <ZoomValue onReset={() => void reactFlow.zoomTo(1, { duration: 200 })} />
-                <IconButton label="Aumentar o zoom" variant="ghost" size="sm" radius="md" onClick={() => void reactFlow.zoomIn({ duration: 200 })}>
-                  <PlusIcon />
-                </IconButton>
-                <IconButton label="Enquadrar tudo" variant="ghost" size="sm" radius="md" onClick={() => void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 300 })}>
+              {!triggerLinked && !readOnly && (
+                <p className={styles.hint}>
+                  Arraste da bolinha de <strong>Então</strong>, no gatilho, para criar o primeiro passo.
+                </p>
+              )}
+
+              {!readOnly && (
+                <div className={ws.tools} role="toolbar" aria-orientation="vertical" aria-label="Passos">
+                  <IconButton label="Adicionar passo (Tab)" variant="outline" size="sm" radius="md" onClick={openPicker}>
+                    <PlusIcon />
+                  </IconButton>
+                  <IconButton label="Buscar passos" variant="outline" size="sm" radius="md" onClick={openPicker}>
+                    <MagnifyingGlassIcon />
+                  </IconButton>
+                </div>
+              )}
+
+              <div className={ws.controls} role="toolbar" aria-label="Ferramentas do quadro">
+                <IconButton label="Enquadrar o fluxo (1)" variant="outline" size="sm" radius="md" onClick={() => void reactFlow.fitView({ padding: 0.2, maxZoom: 1, duration: 300 })}>
                   <CornersOutIcon />
                 </IconButton>
-              </span>
-              <span className={styles.dockGroup}>
-                <Tooltip content="Desfazer (Ctrl+Z)">
-                  <IconButton label="Desfazer" variant="ghost" size="sm" radius="md" disabled={history.past.length === 0} onClick={() => travel("undo")}>
-                    <ArrowCounterClockwiseIcon />
+                <IconButton label="Aproximar" variant="outline" size="sm" radius="md" onClick={() => void reactFlow.zoomIn({ duration: 200 })}>
+                  <MagnifyingGlassPlusIcon />
+                </IconButton>
+                <IconButton label="Afastar" variant="outline" size="sm" radius="md" onClick={() => void reactFlow.zoomOut({ duration: 200 })}>
+                  <MagnifyingGlassMinusIcon />
+                </IconButton>
+                {!readOnly && (
+                  <IconButton label="Organizar o fluxo" variant="outline" size="sm" radius="md" disabled={nodes.length < 2} onClick={tidy}>
+                    <TreeStructureIcon />
                   </IconButton>
-                </Tooltip>
-                <Tooltip content="Refazer (Ctrl+Shift+Z)">
-                  <IconButton label="Refazer" variant="ghost" size="sm" radius="md" disabled={history.future.length === 0} onClick={() => travel("redo")}>
-                    <ArrowClockwiseIcon />
-                  </IconButton>
-                </Tooltip>
-              </span>
-            </div>
-          </section>
+                )}
+              </div>
+            </section>
 
-          {panelInline && panel && (
-            <aside className={styles.side} aria-label="Passo escolhido">
-              {panel}
-            </aside>
-          )}
+            <FlowLogs run={shownRun} open={logsOpen} onToggle={() => setLogsOpen((current) => !current)} selected={logStep} onSelect={setLogStep} />
+
+            <FlowStepCreator open={picker !== null && !readOnly} linked={Boolean(picker?.from)} onPick={addStep} onClose={() => setPicker(null)} />
+          </div>
         </div>
 
-        <Dialog open={!panelInline && Boolean(editingStep)} onClose={() => setEditing(null)} label="Passo escolhido" size="md" placement="end" scrim={mobile} focusOnOpen={false}>
-          {!panelInline && panel}
-        </Dialog>
+        <FlowStepDialog
+          step={editingStep}
+          steps={toSteps(nodes)}
+          edges={toFlowEdges(edges)}
+          flows={flows.filter((item) => item.id !== flow.id)}
+          onChange={updateStep}
+          onClose={() => setEditing(null)}
+          onNavigate={(id) => setEditing(id)}
+          onDuplicate={duplicateStep}
+          onDelete={(id) => setRemoving(id)}
+        />
 
-        <FlowStepPicker open={picker !== null} linked={Boolean(picker?.from)} onPick={addStep} onClose={() => setPicker(null)} />
-
-        <FlowPreview open={preview} steps={toSteps(nodes)} edges={toFlowEdges(edges)} flowName={context.flowName} onClose={() => setPreview(false)} />
+        <FlowPreview open={preview} steps={toSteps(nodes)} edges={toFlowEdges(edges)} flowName={context.flowName} onClose={() => setPreview(false)} onRecord={(run) => void recordRun(run)} />
 
         <ConfirmDialog
           open={removing !== null}
@@ -438,16 +611,5 @@ function Editor({ flow, flows }: FlowEditorProps) {
         />
       </div>
     </FlowCanvasContext.Provider>
-  );
-}
-
-/* O zoom em vigor mora num componente próprio: assim só ele redesenha a cada movimento do quadro, e não o
-   construtor inteiro. */
-function ZoomValue({ onReset }: { onReset: () => void }) {
-  const { zoom } = useViewport();
-  return (
-    <button type="button" className={styles.zoomValue} aria-label={`Zoom em ${Math.round(zoom * 100)}%, voltar para 100%`} onClick={onReset}>
-      {Math.round(zoom * 100)}%
-    </button>
   );
 }

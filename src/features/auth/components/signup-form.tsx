@@ -1,6 +1,6 @@
 "use client";
 
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
+import { EnvelopeSimpleIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import Image from "next/image";
 import { useActionState, useEffect, useState } from "react";

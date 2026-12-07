@@ -1,4 +1,4 @@
-import { CalendarBlankIcon, EnvelopeSimpleIcon, GlobeSimpleIcon, MapPinIcon, PhoneIcon, SealCheckIcon } from "@phosphor-icons/react/ssr";
+import { CalendarBlankIcon, EnvelopeSimpleIcon, GlobeSimpleIcon, MapPinIcon, PhoneIcon, SealCheckIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { ReactNode } from "react";

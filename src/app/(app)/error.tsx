@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowClockwiseIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon } from "@/components/ui/icon";
 import Image from "next/image";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";

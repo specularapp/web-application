@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "../icon";
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPosition } from "@/hooks/use-anchored-position";
@@ -30,6 +30,15 @@ export type HoverCardProps = {
    * de 2026-09-09). Dizendo o tema, ela é vidro claro sobre papel claro, como em toda a casa.
    */
   scheme?: "light" | "dark";
+  /**
+   * `plain`: a caixa sólida, sem vidro, com recuo curto e cantos de 14px, para quem desenha uma prévia com cartões
+   * por dentro (a prévia do anexo no compositor do SpeculAI, 2026-12-06). O padrão é o vidro dos menus.
+   */
+  variant?: "glass" | "plain";
+  /** O vão entre o gatilho e a caixa, em pixels. */
+  gap?: number;
+  /** Desloca a caixa para o lado, em pixels, quando ela alinha com uma borda que não é a do gatilho. */
+  offsetX?: number;
 };
 
 const WIDTH = 320;
@@ -48,7 +57,7 @@ const CLOSE_DELAY = 120;
 // mesma receita do menu e anima com o gênio das camadas. O conteúdo é de quem chama, montado com as peças
 // deste módulo: cabeça, nomes, etiquetas, fatos com ícone, fio e o texto em duas linhas. Com `openOnClick`
 // ela troca o apontar pelo clique e fecha no toque fora, que é o que faz dela um botão de informação.
-export function HoverCard({ content, children, width = WIDTH, height = HEIGHT, openOnClick = false, inline = false, scheme }: HoverCardProps) {
+export function HoverCard({ content, children, width = WIDTH, height = HEIGHT, openOnClick = false, inline = false, scheme, variant = "glass", gap = GAP, offsetX = 0 }: HoverCardProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | null>(null);
@@ -56,7 +65,7 @@ export function HoverCard({ content, children, width = WIDTH, height = HEIGHT, o
   const { present, state, onAnimationEnd } = usePresence(open);
   /* Sem travar a rolagem: esta caixa abre com o ponteiro parado em cima, e prender a página por causa de
      um hover seria prender a página o tempo todo. */
-  const position = useAnchoredPosition(open, triggerRef, { width, height, edge: EDGE, gap: GAP, lock: false });
+  const position = useAnchoredPosition(open, triggerRef, { width, height, edge: EDGE, gap, lock: false });
 
   const clear = () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -116,9 +125,10 @@ export function HoverCard({ content, children, width = WIDTH, height = HEIGHT, o
             ref={cardRef}
             role="tooltip"
             data-scheme={scheme}
+            data-variant={variant}
             data-state={state}
             data-placement={position?.placement ?? "below"}
-            style={position ? { top: position.top, left: position.left, width: `min(${width}px, calc(100vw - ${EDGE * 2}px))` } : { visibility: "hidden" }}
+            style={position ? { top: position.top, left: Math.max(EDGE, position.left + offsetX), width: `min(${width}px, calc(100vw - ${EDGE * 2}px))` } : { visibility: "hidden" }}
             onAnimationEnd={onAnimationEnd}
             onPointerEnter={clear}
             onPointerLeave={onLeave}
@@ -175,6 +185,19 @@ const Card = styled.div`
     --genie-y: var(--space-2);
     transform-origin: bottom left;
     translate: 0 -100%;
+  }
+
+  &[data-variant="plain"] {
+    gap: 0;
+    padding: 0.8125rem 0.625rem 0.75rem;
+    background-color: light-dark(var(--color-bg), var(--color-bg-tertiary));
+    border: 0.0625rem solid light-dark(color-mix(in oklab, var(--color-label) 9%, transparent), var(--color-border));
+    border-radius: 0.875rem;
+    box-shadow:
+      0 0.75rem 2rem light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5)),
+      0 0.0625rem 0.1875rem light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.4));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 `;
 

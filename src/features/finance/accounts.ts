@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { ArrowsLeftRightIcon, BankIcon, CreditCardIcon, FlagIcon, HandCoinsIcon, PiggyBankIcon, ReceiptIcon, ScalesIcon, WalletIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { ArrowsLeftRightIcon, BankIcon, CreditCardIcon, FlagIcon, HandCoinsIcon, PiggyBankIcon, ReceiptIcon, ScalesIcon, WalletIcon } from "@/components/ui/icon";
 import type { BadgeTone } from "@/components/ui/badge";
 import type { Database } from "@/types/database";
 

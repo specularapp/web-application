@@ -1,5 +1,5 @@
-/* O construtor toma a área de conteúdo: a barra em cima e, embaixo, o quadro (com o painel do passo ao lado a
-   partir de 64rem). O quadro precisa de altura própria, porque o React Flow mede o pai. */
+/* O construtor toma a área de conteúdo: a barra em cima e, embaixo, a área de trabalho com o quadro. O quadro
+   precisa de altura própria, porque o React Flow mede o pai. */
 .editor {
   --line: 0.0375rem solid var(--color-border);
 
@@ -18,6 +18,7 @@
 }
 
 .bar {
+  position: relative;
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -101,28 +102,11 @@
   flex-shrink: 0;
 }
 
-.saveState {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
 .barActions {
   display: inline-flex;
   flex-shrink: 0;
   gap: var(--space-2);
   align-items: center;
-}
-
-.publish {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-}
-
-@media (max-width: 63.9375rem) {
-  .saveState {
-    display: none;
-  }
 }
 
 @media (max-width: 47.9375rem) {
@@ -133,26 +117,8 @@
   }
 }
 
-.work {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-}
-
-.work[data-panel] {
-  grid-template-columns: minmax(0, 1fr) 22rem;
-}
-
-.side {
-  min-height: 0;
-  overflow: hidden;
-  background-color: var(--color-bg);
-  border-inline-start: var(--line);
-}
-
 /* O quadro: o React Flow com os tokens da casa nas variáveis dele, a dica por cima enquanto o gatilho não leva
-   a lugar nenhum, e o dock flutuante no pé. */
+   a lugar nenhum. As ferramentas e os Registros moram em `flow-workspace.module.css` (2026-12-06). */
 .canvas {
   --xy-background-color: var(--color-bg-grouped);
   --xy-background-pattern-color: var(--color-fill);
@@ -263,83 +229,6 @@
 .hint strong {
   font-weight: var(--weight-semibold);
   color: var(--color-label);
-}
-
-.dock {
-  position: absolute;
-  inset-block-end: var(--space-4);
-  inset-inline-start: 50%;
-  z-index: 4;
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  max-width: calc(100% - var(--space-8));
-  padding: var(--space-1);
-  overflow-x: auto;
-  white-space: nowrap;
-  background-color: var(--glass-sheet-bg);
-  border: var(--line);
-  border-radius: var(--radius-full);
-  box-shadow: var(--shadow-lg);
-  translate: -50% 0;
-  -webkit-backdrop-filter: var(--glass-layer-blur);
-  backdrop-filter: var(--glass-layer-blur);
-}
-
-.dock > * {
-  flex-shrink: 0;
-}
-
-.dockGroup {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: var(--space-half);
-  align-items: center;
-  padding-inline-start: var(--space-1);
-  border-inline-start: var(--line);
-}
-
-.zoomValue {
-  min-width: 3rem;
-  height: var(--control-height-sm);
-  padding: 0 var(--space-1);
-  font: inherit;
-  font-size: var(--text-caption-1);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-label-secondary);
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--radius-sm);
-}
-
-@media (hover: hover) {
-  .zoomValue:hover {
-    color: var(--color-label);
-    background-color: var(--color-fill-quaternary);
-  }
-}
-
-.zoomValue:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 1px;
-}
-
-@media (max-width: 47.9375rem) {
-  .dock {
-    inset-block-end: var(--floating-bar-inset);
-  }
-
-  .dock > :first-child,
-  .dockGroup:last-child {
-    display: none;
-  }
-
-  .dockGroup {
-    padding-inline-start: 0;
-    border-inline-start: 0;
-  }
 }
 
 /* O cartão do passo, no desenho do ManyChat: os números em cima, o cabeçalho com o glifo no tom do tipo, o
@@ -818,92 +707,8 @@
   border-radius: var(--radius-md);
 }
 
-/* O "escolha o próximo passo": os grupos com título e as opções em linha, com o glifo no tom do tipo. */
-.picker {
-  display: grid;
-  flex: 1;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-height: 0;
-}
-
-.pickerBody {
-  display: grid;
-  align-content: start;
-  gap: var(--space-4);
-  min-height: 0;
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-@media (max-width: 47.9375rem) {
-  .pickerBody {
-    padding-block-end: var(--floating-bar-inset);
-  }
-}
-
-.pickerGroup {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.pickerTitle {
-  padding-inline: var(--space-2);
-  margin: 0;
-  font-size: var(--text-caption-1);
-  font-weight: var(--weight-semibold);
-  color: var(--color-label-secondary);
-  letter-spacing: var(--tracking-normal);
-  text-transform: uppercase;
-}
-
-.pickerList {
-  display: grid;
-  gap: var(--space-half);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.pickerOption {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  width: 100%;
-  min-height: var(--touch-target);
-  padding: var(--space-2);
-  font: inherit;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--radius-md);
-  transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-@media (hover: hover) {
-  .pickerOption:hover {
-    background-color: var(--color-fill-quaternary);
-  }
-}
-
-.pickerOption:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-}
-
-.pickerCopy {
-  display: grid;
-  min-width: 0;
-}
-
-.pickerCopy strong {
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-semibold);
-}
-
-.pickerCopy small {
-  font-size: var(--text-caption-1);
-  color: var(--color-label-secondary);
+/* O cartão por onde a execução passou (o teste do simulador ou a execução escolhida): só o contorno verde em volta,
+   o cartão fica como é (2026-12-06). */
+.canvas :global(.react-flow__node.flow-ran) .node {
+  box-shadow: 0 0 0 2px var(--color-success);
 }

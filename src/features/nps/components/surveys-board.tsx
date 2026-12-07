@@ -1,10 +1,11 @@
 "use client";
 
-import { ArchiveIcon, CardsIcon, ChatCircleTextIcon, ChatTextIcon, CopyIcon, FlagIcon, LinkIcon, ListChecksIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusIcon, QuotesIcon, TableIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, CardsIcon, ChatCircleTextIcon, ChatTextIcon, CopyIcon, FlagIcon, LinkIcon, ListChecksIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusIcon, QuotesIcon, TableIcon, TrashIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type CSSProperties } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
@@ -201,11 +202,7 @@ export function SurveysBoard({ data }: { data: NpsData }) {
             { value: "table", label: "Tabela", icon: <TableIcon /> },
           ],
         }}
-        action={
-          <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setCreating(true)}>
-            Nova pesquisa
-          </Button>
-        }
+        action={<HeaderAction label="Nova pesquisa" onClick={() => setCreating(true)} />}
       />
 
       <div className={styles.content}>

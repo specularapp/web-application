@@ -1,5 +1,5 @@
-import { WhatsappSkeleton } from "@/features/whatsapp/components/inbox-skeleton";
+import { InboxSkeleton } from "@/features/inbox/components/inbox-skeleton";
 
 export default function Loading() {
-  return <WhatsappSkeleton />;
+  return <InboxSkeleton />;
 }

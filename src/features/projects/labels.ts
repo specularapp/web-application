@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { CheckCircleIcon, PauseCircleIcon, PlayCircleIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { CheckCircleIcon, PauseCircleIcon, PlayCircleIcon, XCircleIcon } from "@/components/ui/icon";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { BadgeTone } from "@/components/ui/badge";

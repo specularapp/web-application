@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyIcon, CursorClickIcon, EnvelopeOpenIcon, EnvelopeSimpleIcon, PaperPlaneTiltIcon, PercentIcon, ProhibitIcon, ArrowUUpLeftIcon, WarningIcon, type Icon } from "@phosphor-icons/react";
+import { CopyIcon, CursorClickIcon, EnvelopeOpenIcon, EnvelopeSimpleIcon, PaperPlaneTiltIcon, PercentIcon, ProhibitIcon, ArrowUUpLeftIcon, WarningIcon, type Icon } from "@/components/ui/icon";
 import type { CSSProperties } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { Button } from "@/components/ui/button";

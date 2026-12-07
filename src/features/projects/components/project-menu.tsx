@@ -11,7 +11,7 @@ import {
   PencilSimpleIcon,
   PlayCircleIcon,
   TrashIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import dynamic from "next/dynamic";
 import { useState } from "react";

@@ -81,3 +81,18 @@
     display: none;
   }
 }
+
+/* As células da tabela: o gatilho com o glifo, e a última execução com o resultado e quando. */
+.tableTrigger,
+.tableRun {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.tableGlyph.tableGlyph {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}

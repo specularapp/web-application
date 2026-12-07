@@ -1,4 +1,4 @@
-import { CheckIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon } from "@/components/ui/icon";
 import { format, getDaysInMonth, getISODay, isAfter, isSameDay, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import Image from "next/image";

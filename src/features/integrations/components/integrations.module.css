@@ -112,83 +112,6 @@
   }
 }
 
-.hint {
-  margin-block-start: calc(var(--space-2) * -1);
-}
-
-/* A lista de marcar (eventos, permissões): o título do grupo, os atalhos na ponta e as opções em grade. */
-.choices {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
-
-.choicesHead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-}
-
-.choicesHead legend {
-  float: left;
-  padding: 0;
-  font-size: var(--text-subheadline);
-  font-weight: var(--weight-semibold);
-  color: var(--color-label);
-}
-
-.choicesShortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.choiceGrid {
-  display: grid;
-  gap: var(--space-2);
-}
-
-@media (min-width: 40rem) {
-  .choiceGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.choice {
-  display: flex;
-  align-items: flex-start;
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-3);
-  border: 0.0375rem solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.choice[data-checked] {
-  border-color: color-mix(in oklab, var(--color-accent) 45%, var(--color-border));
-  background-color: color-mix(in oklab, var(--color-accent) 6%, transparent);
-}
-
-.choiceCopy {
-  display: grid;
-  gap: 0.0625rem;
-}
-
-.choiceCopy code {
-  font-family: var(--font-code);
-  font-size: var(--text-caption-2);
-  color: var(--color-label-tertiary);
-}
-
-.error {
-  font-size: var(--text-footnote);
-  color: var(--color-danger);
-}
-
 .dialogMark {
   display: grid;
   flex-shrink: 0;
@@ -205,8 +128,12 @@
   height: 1.125rem;
 }
 
+/* As linhas têm a altura do que levam e o corpo rola: sem `max-content`, a grade de altura limitada espremia a lista
+   de dados, que tem `overflow: hidden` e por isso mínimo zero, até sumir (acerto de 2026-12-06). */
 .dialogBody {
   display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: var(--space-5);
   padding: var(--space-5);
   overflow-y: auto;
@@ -228,55 +155,6 @@
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
-}
-
-/* Rótulo e valor em linhas com o fio da casa, como a tabela de DNS dos domínios. */
-.facts {
-  display: grid;
-  margin: 0;
-  overflow: hidden;
-  border: 0.0375rem solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-.facts > div {
-  display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: center;
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-4);
-}
-
-.facts > div + div {
-  border-block-start: 0.0375rem solid var(--color-border);
-}
-
-.facts dt {
-  font-size: var(--text-footnote);
-  color: var(--color-label-secondary);
-}
-
-.facts dd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  align-items: center;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-footnote);
-  color: var(--color-label);
-  overflow-wrap: anywhere;
-}
-
-.facts code {
-  font-family: var(--font-code);
-}
-
-.pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
 }
 
 /* O segredo mostrado uma vez: o valor em código, selecionável de uma vez, e o copiar na ponta. */
@@ -340,18 +218,7 @@
   justify-content: space-between;
 }
 
-.removeButton {
-  margin-inline-end: auto;
-  color: var(--color-danger);
-}
-
 /* ---------- A documentação ---------- */
-
-.docs {
-  display: grid;
-  gap: var(--space-5);
-  min-width: 0;
-}
 
 .docBlock {
   display: grid;
@@ -415,18 +282,139 @@
   color: var(--color-label-secondary);
 }
 
-.codes {
+/* ---------- A escolha de vários (`ChoicePicker`): os eventos do webhook e as permissões da chave ---------- */
+
+/* O campo e, embaixo, as fichas das escolhidas. */
+.picker {
   display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* O gatilho do leque vestido de campo, com o fio e a medida do `FieldShell`. A grade estica o gatilho do
+   `DropdownMenu`, que é inline, até a largura da seção. */
+.pickerField {
+  display: grid;
+  min-width: 0;
+}
+
+.pickerField > *,
+.pickerField > * > button {
+  width: 100%;
+}
+
+.pickerTrigger {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height-sm);
+  padding-inline: var(--control-padding-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--control-radius-sm);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .pickerField:not([data-disabled]) .pickerTrigger:hover {
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+@media (pointer: coarse) {
+  .pickerTrigger {
+    min-height: var(--touch-target);
+  }
+}
+
+.pickerField[data-invalid] .pickerTrigger {
+  border-color: var(--color-danger);
+}
+
+.pickerField[data-disabled] {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.pickerCount {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pickerCount svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* As escolhidas em fichas, no desenho das de ferramenta do projeto: o glifo da área, o nome e o ×. */
+.pickerChips {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
   padding: 0;
   margin: 0;
   list-style: none;
-  font-size: var(--text-footnote);
+}
+
+.pickerChip {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  max-width: 100%;
+  height: 2rem;
+  padding-inline: var(--space-2) var(--space-1);
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-md);
+}
+
+.pickerChip > svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
   color: var(--color-label-secondary);
 }
 
-.codes code {
-  font-family: var(--font-code);
-  font-weight: var(--weight-semibold);
-  color: var(--color-label);
+.pickerChipRemove {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.pickerChipRemove svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+@media (hover: hover) {
+  .pickerChipRemove:hover {
+    color: var(--color-label);
+    background-color: var(--color-fill);
+  }
+}
+
+.pickerChipRemove:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pickerTrigger {
+    transition: none;
+  }
 }

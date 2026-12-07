@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { XIcon } from "@phosphor-icons/react";
+import { XIcon } from "../icon";
 import { useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
 export type TagInputProps = {

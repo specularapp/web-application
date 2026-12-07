@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowsClockwiseIcon, CheckCircleIcon, CheckIcon, CoinsIcon, PackageIcon, PercentIcon, ShieldCheckIcon, TagIcon, TimerIcon, TrendUpIcon, UploadSimpleIcon, XIcon, type Icon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, CheckCircleIcon, CheckIcon, CoinsIcon, PackageIcon, PercentIcon, ShieldCheckIcon, TagIcon, TimerIcon, TrendUpIcon, UploadSimpleIcon, XIcon, type Icon } from "@/components/ui/icon";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { Badge, type BadgeTone } from "@/components/ui/badge";

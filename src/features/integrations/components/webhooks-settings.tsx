@@ -2,36 +2,52 @@
 
 import {
   ArrowClockwiseIcon,
+  InfoIcon,
+  CalendarBlankIcon,
+  GlobeSimpleIcon,
+  LightningIcon,
   ArrowCounterClockwiseIcon,
   CheckIcon,
+  ChecksIcon,
   ClockIcon,
+  CurrencyCircleDollarIcon,
   EyeIcon,
+  FileTextIcon,
   KeyIcon,
   PaperPlaneRightIcon,
   PauseIcon,
   PencilSimpleIcon,
   PlayIcon,
   PlusIcon,
+  SignatureIcon,
   TrashIcon,
+  UsersIcon,
   WarningCircleIcon,
   WebhooksLogoIcon,
-} from "@phosphor-icons/react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+  XCircleIcon,
+  XIcon,
+} from "@/components/ui/icon";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
+import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
+import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { SegmentedWindow, WindowFields, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
-import { SettingsPage, SettingsSection } from "@/features/settings/components/settings-page";
+import { SettingsPage } from "@/features/settings/components/settings-page";
 import { callAction } from "@/lib/action";
 import {
   createWebhookAction,
@@ -44,7 +60,7 @@ import {
   updateWebhookAction,
 } from "../actions";
 import { MAX_WEBHOOKS, eventLabel, webhookEvents, webhookName, type WebhookDeliveryView, type WebhookView } from "../catalog";
-import { ago, Choices, CodeBlock, dateTime, normalize, SecretDialog, useCopy, type SecretReveal } from "./shared";
+import { ago, ChoicePicker, dateTime, normalize, SecretDialog, useCopy, type ChoiceGroup, type ChoiceShortcut, type SecretReveal } from "./shared";
 import styles from "./integrations.module.css";
 
 type StatusFilter = "all" | "active" | "paused";
@@ -69,45 +85,12 @@ function DeliveryResult({ delivery }: { delivery: WebhookDeliveryView | null }) 
   );
 }
 
-const verifyExample = `import { createHmac, timingSafeEqual } from "node:crypto";
-
-// secret: o valor "whsec_..." mostrado ao criar ou girar o segredo
-// body: o corpo da requisição exatamente como chegou, em texto
-export function verify(secret, headers, body) {
-  const id = headers["webhook-id"];
-  const timestamp = headers["webhook-timestamp"];
-  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
-
-  const key = Buffer.from(secret.slice("whsec_".length), "base64");
-  const expected = createHmac("sha256", key).update(\`\${id}.\${timestamp}.\${body}\`).digest();
-
-  return headers["webhook-signature"].split(" ").some((signature) => {
-    const received = Buffer.from(signature.replace(/^v1,/, ""), "base64");
-    return received.length === expected.length && timingSafeEqual(received, expected);
-  });
-}`;
-
-const payloadExample = `POST https://seu-sistema.com/webhooks/specular
-Content-Type: application/json
-User-Agent: Specular-Webhooks/1.0
-X-Specular-Event: cliente.criado
-X-Specular-Delivery: 1f0c7a52-...
-webhook-id: 9b2e4c10-...
-webhook-timestamp: 1793280000
-webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
-
-{
-  "id": "9b2e4c10-...",
-  "event": "cliente.criado",
-  "createdAt": "2026-10-29T18:00:00.000Z",
-  "data": { "id": "...", "nome": "Ana Souza", "email": "ana@exemplo.com" }
-}`;
-
 /**
  * Os webhooks da equipe (2026-10-29, a pedido: "integração deixe completo tudo igual temos na Le Ange, crie uma
- * página dedicada para cada"). No alto o nome e a ação; a busca com o filtro de situação; a tabela com o destino, os
- * eventos, a situação e a última entrega; e embaixo como conferir a assinatura. A linha abre o detalhe, com as
- * entregas, o reenvio e o teste; o leque testa, edita, pausa, gira o segredo e apaga.
+ * página dedicada para cada"; enxugada em 2026-12-06, a pedido: "tire esse título, descrição e botão, já cai direto na
+ * tabela"). A página abre na busca com o filtro de situação e na tabela com o destino, os eventos, a situação e a
+ * última entrega; "Novo webhook" mora no topo fixo. A linha abre o detalhe, com as entregas, o reenvio e o teste; o
+ * leque testa, edita, pausa, gira o segredo e apaga. O bloco "Como conferir a assinatura" saiu no mesmo pedido.
  */
 export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhooks: WebhookView[]; canManage: boolean; ai: AiUsage }) {
   const { toast } = useToast();
@@ -286,25 +269,13 @@ export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhook
     },
   ];
 
-  const createButton = canManage && (
-    <Button size="sm" radius="md" iconStart={<PlusIcon />} disabled={full} onClick={() => setEditing("new")}>
-      Novo webhook
-    </Button>
-  );
-
   return (
     <SettingsPage ai={ai}>
-      <header className={styles.hero}>
-        <div className={styles.heroCopy}>
-          <Text as="h2" variant="title2" weight="semibold">
-            Webhooks
-          </Text>
-          <Text variant="footnote" tone="secondary">
-            Um aviso assinado para o seu sistema a cada evento da casa: cliente criado, orçamento respondido, contrato enviado e assinado, pagamento recebido.
-          </Text>
-        </div>
-        <div className={styles.heroActions}>{createButton}</div>
-      </header>
+      {canManage && (
+        <HeaderSlot position="action">
+          <HeaderAction label="Novo webhook" full icon={PlusIcon} disabled={full} onClick={() => setEditing("new")} />
+        </HeaderSlot>
+      )}
 
       {webhooks.length === 0 ? (
         <div className={styles.empty}>
@@ -351,17 +322,6 @@ export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhook
           Só o dono e os administradores do time cadastram, testam e apagam webhooks.
         </Text>
       )}
-
-      <SettingsSection title="Como conferir a assinatura">
-        <div className={styles.docs}>
-          <Text variant="footnote" tone="secondary">
-            Toda entrega é um POST em JSON assinado no padrão Standard Webhooks com HMAC SHA256. Responda com qualquer 2xx em até 8 segundos;
-            redirecionamentos não são seguidos. O <code>webhook-id</code> é o mesmo em um reenvio, então use para descartar repetição.
-          </Text>
-          <CodeBlock title="O que chega" code={payloadExample} />
-          <CodeBlock title="Conferir em Node.js" code={verifyExample} />
-        </div>
-      </SettingsSection>
 
       {editing && (
         <WebhookDialog
@@ -424,8 +384,25 @@ export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhook
   );
 }
 
-/** Cadastrar e editar: descrição, endereço, situação e os eventos, com atalhos para todos e para limpar. */
+/**
+ * Cadastrar e editar (refeita em 2026-12-06, a pedido: "melhore o modal para adicionar, seguindo os padrões da
+ * aplicação"), na janela dupla de criar e editar da casa, a mesma do contato, do item e da transferência: à esquerda
+ * o formulário em três seções numeradas (o destino, os eventos com os atalhos de todos e limpar, e a situação), com o
+ * cabeçalho e o rodapé fixos; à direita a prévia do webhook como ele vai ficar. No celular a prévia sai e salvar e
+ * cancelar sobem para a barra flutuante.
+ */
 function WebhookDialog({ webhook, onClose, onSaved }: { webhook: WebhookView | null; onClose: () => void; onSaved: (webhook: WebhookView, secret?: string) => void }) {
+  const title = webhook ? "Editar webhook" : "Novo webhook";
+  return (
+    <Dialog open onClose={onClose} label={title} size="xl" surface="solid" focusOnOpen={false} className={formWindow.window}>
+      <WebhookForm webhook={webhook} title={title} onClose={onClose} onSaved={onSaved} />
+    </Dialog>
+  );
+}
+
+function WebhookForm({ webhook, title, onClose, onSaved }: { webhook: WebhookView | null; title: string; onClose: () => void; onSaved: (webhook: WebhookView, secret?: string) => void }) {
+  const titleId = useId();
+  const form = useRef<HTMLFormElement>(null);
   const [description, setDescription] = useState(webhook?.description ?? "");
   const [url, setUrl] = useState(webhook?.url ?? "");
   const [active, setActive] = useState(webhook?.active ?? true);
@@ -433,8 +410,8 @@ function WebhookDialog({ webhook, onClose, onSaved }: { webhook: WebhookView | n
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async (event?: FormEvent) => {
+    event?.preventDefault();
     if (saving) return;
     setSaving(true);
     setError(null);
@@ -452,70 +429,195 @@ function WebhookDialog({ webhook, onClose, onSaved }: { webhook: WebhookView | n
     }
   };
 
+  const action = webhook ? "Salvar" : "Criar webhook";
+
+  useFloatingActionsRegistration({
+    primary: { label: saving ? "Salvando" : action, loading: saving, onClick: () => form.current?.requestSubmit() },
+    cancel: { label: "Cancelar", onClick: onClose },
+  });
+
   const fieldError = (field: string) => (error && (error.field === field || (field === "url" && !error.field)) ? error.message : undefined);
+  const host = hostOf(url);
 
   return (
-    <Dialog open onClose={onClose} label={webhook ? "Editar webhook" : "Novo webhook"} size="lg" surface="solid" focusOnOpen={false}>
-      <DialogHeader title={webhook ? "Editar webhook" : "Novo webhook"} description="Para onde vão os avisos e quais eventos" onClose={onClose} />
-      <form onSubmit={(event) => void save(event)} noValidate className={styles.form}>
-        <div className={styles.row}>
-          <Field label="Descrição" error={fieldError("description")}>
-            <Input value={description} maxLength={80} placeholder="Planilha de vendas" disabled={saving} onChange={(event) => setDescription(event.target.value)} />
-          </Field>
-          <Field label="Endereço" required error={fieldError("url")}>
-            <Input
-              type="url"
-              inputMode="url"
-              value={url}
-              maxLength={500}
-              placeholder="https://seu-sistema.com/webhooks"
-              autoComplete="off"
-              spellCheck={false}
-              disabled={saving}
-              invalid={Boolean(fieldError("url"))}
-              onChange={(event) => setUrl(event.target.value)}
-            />
-          </Field>
+    <>
+      <form ref={form} className={formWindow.formCard} aria-labelledby={titleId} noValidate onSubmit={(event) => void save(event)}>
+        <div className={formWindow.head}>
+          <header className={formWindow.cardHead}>
+            <Text as="h2" id={titleId} variant="callout" weight="semibold" truncate className={formWindow.cardTitle}>
+              {title}
+            </Text>
+            <IconButton label="Fechar" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
+              <XIcon />
+            </IconButton>
+          </header>
         </div>
-        <Text variant="caption1" tone="secondary" className={styles.hint}>
-          Só https e endereço público, sem usuário e senha na URL.
-        </Text>
-        <Switch checked={active} disabled={saving} onChange={(event) => setActive(event.target.checked)}>
-          Webhook ativo
-        </Switch>
-        {!active && (
-          <Text variant="caption1" tone="secondary" className={styles.hint}>
-            Pausado, o webhook não recebe nada, e o que acontecer nesse tempo não fica guardado para depois.
-          </Text>
-        )}
-        <Choices
-          legend="Eventos"
-          options={webhookEvents}
-          value={events}
-          onChange={setEvents}
-          disabled={saving}
-          error={error?.field === "events" ? error.message : undefined}
-          shortcuts={[
-            { label: "Todos", ids: allEvents },
-            { label: "Limpar", ids: [] },
-          ]}
-        />
-        <DialogFooter mobile="always">
-          <Button type="button" variant="ghost" size="sm" radius="md" onClick={onClose}>
+
+        <div className={formWindow.body}>
+          <Part number={1} title="Destino" hint="Para onde vão os avisos">
+            <Field label="Endereço" required error={fieldError("url")}>
+              <Input
+                size="sm"
+                type="url"
+                inputMode="url"
+                value={url}
+                maxLength={500}
+                placeholder="https://seu-sistema.com/webhooks"
+                autoComplete="off"
+                spellCheck={false}
+                disabled={saving}
+                invalid={Boolean(fieldError("url"))}
+                onChange={(event) => setUrl(event.target.value)}
+              />
+            </Field>
+            <Text variant="caption1" tone="secondary">
+              Só https e endereço público, sem usuário e senha na URL.
+            </Text>
+            <Field label="Descrição" error={fieldError("description")}>
+              <Input size="sm" value={description} maxLength={80} placeholder="Ex.: planilha de vendas" disabled={saving} onChange={(event) => setDescription(event.target.value)} />
+            </Field>
+          </Part>
+
+          <Part number={2} title="Eventos" hint="O que dispara um aviso">
+            <ChoicePicker
+              label="Avisar quando"
+              menuLabel="Eventos do webhook"
+              options={webhookEvents}
+              groups={eventGroups}
+              shortcuts={eventShortcuts}
+              words={{ all: "Todos os eventos", empty: "Escolha os eventos" }}
+              value={events}
+              onChange={setEvents}
+              disabled={saving}
+              error={error?.field === "events" ? error.message : undefined}
+            />
+          </Part>
+
+          <Part number={3} title="Situação" hint="Pausado, nada é enviado">
+            <Switch checked={active} disabled={saving} onChange={(event) => setActive(event.target.checked)}>
+              Webhook ativo
+            </Switch>
+            {!active && (
+              <Text variant="caption1" tone="secondary">
+                Pausado, o webhook não recebe nada, e o que acontecer nesse tempo não fica guardado para depois.
+              </Text>
+            )}
+          </Part>
+
+          {error && !["url", "description", "events"].includes(error.field ?? "url") && (
+            <Text variant="footnote" tone="danger" role="alert" className={formWindow.alert}>
+              {error.message}
+            </Text>
+          )}
+        </div>
+
+        <footer className={formWindow.cardFoot}>
+          <Button type="button" variant="ghost" size="sm" radius="md" disabled={saving} onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" size="sm" radius="md" loading={saving}>
-            {webhook ? "Salvar alterações" : "Criar webhook"}
+          <Button type="submit" size="sm" radius="md" iconStart={webhook ? <CheckIcon /> : <PlusIcon />} loading={saving} disabled={!url.trim() || events.length === 0}>
+            {saving ? "Salvando" : action}
           </Button>
-        </DialogFooter>
+        </footer>
       </form>
-    </Dialog>
+
+      {/* A prévia: o webhook como ele vai ficar, tirado do rascunho */}
+      <aside className={formWindow.preview} aria-label="Prévia do webhook">
+        <div className={formWindow.block}>
+          <p className={formWindow.sheetEyebrow}>
+            <Text as="span" variant="caption2" tone="secondary" weight="semibold">
+              Webhook
+            </Text>
+          </p>
+          <div className={formWindow.sheetNaming}>
+            <Text as="p" variant="headline" weight="semibold" className={formWindow.sheetName}>
+              {description.trim() || host || "Sem descrição"}
+            </Text>
+            <Text as="p" variant="footnote" tone="secondary" className={formWindow.sheetName}>
+              {url.trim() || "https://seu-sistema.com/webhooks"}
+            </Text>
+          </div>
+          <div className={formWindow.sheetBadges}>
+            <DataTableStatus tone={active ? "success" : "neutral"}>{active ? "Ativo" : "Pausado"}</DataTableStatus>
+          </div>
+        </div>
+
+        <div className={formWindow.block}>
+          <Text as="p" variant="footnote" weight="semibold">
+            Eventos, {events.length} de {allEvents.length}
+          </Text>
+          {events.length === 0 ? (
+            <Text variant="footnote" tone="secondary">
+              Nenhum evento escolhido: sem eles o webhook não recebe nada.
+            </Text>
+          ) : (
+            <dl className={formWindow.rows}>
+              {webhookEvents
+                .filter((item) => events.includes(item.id))
+                .map((item) => (
+                  <div key={item.id}>
+                    <dt>{item.label}</dt>
+                    <dd>
+                      <code>{item.id}</code>
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+          )}
+        </div>
+
+        <div className={formWindow.block}>
+          <Text as="p" variant="footnote" weight="semibold">
+            Cada entrega
+          </Text>
+          <dl className={formWindow.rows}>
+            <div>
+              <dt>Método</dt>
+              <dd>POST, em JSON</dd>
+            </div>
+            <div>
+              <dt>Resposta esperada</dt>
+              <dd>2xx em até 8 s</dd>
+            </div>
+            <div>
+              <dt>Repetição</dt>
+              <dd>Reenvio pelo detalhe</dd>
+            </div>
+          </dl>
+        </div>
+      </aside>
+    </>
   );
 }
 
+/* Os eventos por área, para a lista ler em grupos e cada um ter o glifo do domínio de onde sai. */
+const eventGroups: ChoiceGroup[] = [
+  { label: "Clientes", icon: UsersIcon, match: (id) => id.startsWith("cliente.") },
+  { label: "Orçamentos", icon: FileTextIcon, match: (id) => id.startsWith("orcamento.") },
+  { label: "Contratos", icon: SignatureIcon, match: (id) => id.startsWith("contrato.") },
+  { label: "Pagamentos", icon: CurrencyCircleDollarIcon, match: (id) => id.startsWith("pagamento.") },
+];
+
+const eventShortcuts: ChoiceShortcut[] = [
+  { label: "Escolher todos", icon: ChecksIcon, ids: allEvents },
+  { label: "Limpar escolha", icon: XCircleIcon, ids: [] },
+];
+
+/** O domínio do endereço, sem protocolo nem caminho, para a prévia dizer o nome quando não há descrição. */
+function hostOf(url: string) {
+  try {
+    return new URL(url.trim()).host;
+  } catch {
+    return "";
+  }
+}
+
 /**
- * O detalhe de um webhook: o cadastro, os eventos, a segurança e as entregas. A entrega abre embaixo da tabela com
- * o corpo enviado e o que o destino respondeu, e o reenvio sai dali.
+ * O detalhe de um webhook na janela em segmentos (2026-12-06, a pedido: "deixe webhooks na mesma pegada"), a mesma da
+ * chave de API: a identidade no alto do quadro (a marca, o nome, os eventos, o endereço, a criação e a última entrega,
+ * e a situação) e três segmentos: **Informações**, em grade; **Eventos**, agrupados por área; e **Entregas**, a tabela
+ * com o detalhe da entrega escolhida, o corpo enviado, a resposta do destino e o reenvio. Testar, editar, girar o
+ * segredo e apagar moram no pé da coluna.
  */
 function WebhookDetails({
   webhook,
@@ -601,179 +703,152 @@ function WebhookDetails({
     { id: "latency", header: "Latência", align: "end", hideBelow: "md", cell: (delivery) => <span className={styles.muted}>{delivery.durationMs != null ? `${delivery.durationMs} ms` : "Sem medida"}</span> },
   ];
 
-  return (
-    <Dialog open onClose={onClose} label={`Webhook ${webhookName(webhook)}`} size="lg" surface="solid" focusOnOpen={false}>
-      <>
-          <DialogHeader
-            title={webhookName(webhook)}
-            description={webhook.url}
-            before={
-              <span className={styles.dialogMark} aria-hidden="true">
-                <WebhooksLogoIcon />
-              </span>
-            }
-            onClose={onClose}
-          />
-          <div className={styles.dialogBody}>
-            <section className={styles.dialogSection} aria-label="Cadastro">
-              <dl className={styles.facts}>
-                <div>
-                  <dt>Situação</dt>
-                  <dd>
-                    <DataTableStatus tone={webhook.active ? "success" : "neutral"}>{webhook.active ? "Ativo" : "Pausado"}</DataTableStatus>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Endereço</dt>
-                  <dd>
-                    <code>{webhook.url}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Eventos</dt>
-                  <dd className={styles.pills}>
-                    {webhook.events.map((event) => (
-                      <Badge key={event} tone="neutral" size="sm">
-                        {eventLabel(event)}
-                      </Badge>
-                    ))}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Assinatura</dt>
-                  <dd>
-                    HMAC SHA256, segredo versão {webhook.secretVersion}
-                    {webhook.secretRotatedAt ? `, girado ${ago(webhook.secretRotatedAt)}` : ""}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Identificador</dt>
-                  <dd>
-                    <code>{webhook.id}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>Criado</dt>
-                  <dd>{dateTime(webhook.createdAt)}</dd>
-                </div>
-              </dl>
-            </section>
+  const information = (
+    <WindowFields
+      sections={[
+        {
+          fields: [
+            { label: "Endereço", value: <code>{webhook.url}</code>, span: "total" },
+            { label: "Assinatura", value: `HMAC SHA256, segredo versão ${webhook.secretVersion}${webhook.secretRotatedAt ? `, girado ${ago(webhook.secretRotatedAt)}` : ""}`, span: 2 },
+            { label: "Criado", value: dateTime(webhook.createdAt), span: 2 },
+            { label: "Identificador", value: <code>{webhook.id}</code>, span: "total" },
+          ],
+        },
+      ]}
+    />
+  );
 
-            <section className={styles.dialogSection} aria-labelledby="webhook-deliveries">
-              <div className={styles.sectionHead}>
-                <Text as="h3" id="webhook-deliveries" variant="subheadline" weight="semibold">
-                  Entregas
-                </Text>
-                <Button variant="ghost" size="sm" radius="md" iconStart={<ArrowClockwiseIcon />} loading={loading} onClick={() => void refresh()}>
-                  Atualizar
+  const events = (
+    <WindowFields
+      sections={eventGroups.map((group) => ({
+        title: group.label,
+        fields: webhookEvents
+          .filter((item) => group.match(item.id) && webhook.events.includes(item.id))
+          .map((item) => ({ label: item.label, value: <code>{item.id}</code>, span: 2 as const })),
+      }))}
+    />
+  );
+
+  const deliveryList = (
+    <section className={styles.dialogSection} aria-label="Entregas do webhook">
+      <div className={styles.sectionHead}>
+        <Text as="p" variant="footnote" tone="secondary">
+          {deliveries ? `${deliveries.length} ${deliveries.length === 1 ? "entrega" : "entregas"}, as mais recentes primeiro` : "Lendo as entregas"}
+        </Text>
+        <Button variant="outline" size="sm" radius="md" iconStart={<ArrowClockwiseIcon />} loading={loading} onClick={() => void refresh()}>
+          Atualizar
+        </Button>
+      </div>
+      <DataTable
+        label="Entregas do webhook"
+        rows={deliveries ?? []}
+        loading={deliveries === null}
+        loadingRows={3}
+        rowKey={(delivery) => delivery.id}
+        columns={columns}
+        onRowClick={(delivery) => setSelectedId(delivery.id)}
+        empty={
+          <Text variant="footnote" tone="secondary">
+            Nenhuma entrega ainda. Envie um teste para ver como chega.
+          </Text>
+        }
+      />
+      {selected && (
+        <div className={styles.dialogSection} aria-live="polite">
+          <div className={styles.sectionHead}>
+            <Text as="h3" variant="subheadline" weight="semibold">
+              {eventLabel(selected.event)}, {dateTime(selected.createdAt)}
+            </Text>
+            <span className={styles.heroActions}>
+              <Button variant="ghost" size="sm" radius="md" onClick={() => setSelectedId(null)}>
+                Fechar entrega
+              </Button>
+              {canManage && (
+                <Button variant="outline" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} loading={resending === selected.id} disabled={!webhook.active} onClick={() => void resend(selected)}>
+                  Reenviar
                 </Button>
-              </div>
-              <DataTable
-                label="Entregas do webhook"
-                rows={deliveries ?? []}
-                loading={deliveries === null}
-                loadingRows={3}
-                rowKey={(delivery) => delivery.id}
-                columns={columns}
-                onRowClick={(delivery) => setSelectedId(delivery.id)}
-                empty={
-                  <Text variant="footnote" tone="secondary">
-                    Nenhuma entrega ainda. Envie um teste para ver como chega.
-                  </Text>
-                }
-              />
-              {selected && (
-                <div className={styles.dialogSection} aria-live="polite">
-                  <div className={styles.sectionHead}>
-                    <Text as="h3" variant="subheadline" weight="semibold">
-                      {eventLabel(selected.event)}, {dateTime(selected.createdAt)}
-                    </Text>
-                    <span className={styles.heroActions}>
-                      <Button variant="ghost" size="sm" radius="md" onClick={() => setSelectedId(null)}>
-                        Fechar entrega
-                      </Button>
-                      {canManage && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          radius="md"
-                          iconStart={<ArrowCounterClockwiseIcon />}
-                          loading={resending === selected.id}
-                          disabled={!webhook.active}
-                          onClick={() => void resend(selected)}
-                        >
-                          Reenviar
-                        </Button>
-                      )}
-                    </span>
-                  </div>
-                  {selected.error && <Text variant="footnote" className={styles.problem}>{selected.error}</Text>}
-                  <dl className={styles.facts}>
-                    <div>
-                      <dt>Resposta</dt>
-                      <dd>
-                        <DeliveryResult delivery={selected} />
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Latência</dt>
-                      <dd>{selected.durationMs != null ? `${selected.durationMs} ms` : "Sem medida"}</dd>
-                    </div>
-                    <div>
-                      <dt>Id do evento</dt>
-                      <dd>
-                        <code>{selected.eventId}</code>
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className={styles.codeHead}>
-                    <Text as="span" variant="footnote" weight="semibold">
-                      Corpo enviado
-                    </Text>
-                    <Button variant="ghost" size="sm" radius="md" onClick={() => void copy(JSON.stringify(selected.payload, null, 2))}>
-                      Copiar
-                    </Button>
-                  </div>
-                  <pre className={styles.code}>
-                    {JSON.stringify(selected.payload, null, 2)}
-                  </pre>
-                  {selected.responseExcerpt && (
-                    <>
-                      <Text as="span" variant="footnote" weight="semibold">
-                        Resposta do destino
-                      </Text>
-                      <pre className={styles.code}>
-                        {selected.responseExcerpt}
-                      </pre>
-                    </>
-                  )}
-                </div>
               )}
-            </section>
+            </span>
           </div>
-          <DialogFooter mobile="always">
-            {canManage && (
-              <Button variant="ghost" size="sm" radius="md" iconStart={<TrashIcon />} onClick={onRemove} className={styles.removeButton}>
-                Apagar
-              </Button>
-            )}
-            {canManage && (
-              <Button variant="outline" size="sm" radius="md" iconStart={<KeyIcon />} onClick={onRotate}>
-                Girar segredo
-              </Button>
-            )}
-            {canManage && (
-              <Button variant="outline" size="sm" radius="md" iconStart={<PencilSimpleIcon />} onClick={onEdit}>
-                Editar
-              </Button>
-            )}
-            {canManage && (
-              <Button size="sm" radius="md" iconStart={<PaperPlaneRightIcon />} loading={testing} disabled={!webhook.active} onClick={onTest}>
-                Enviar teste
-              </Button>
-            )}
-          </DialogFooter>
-        </>
-    </Dialog>
+          {selected.error && <Text variant="footnote" className={styles.problem}>{selected.error}</Text>}
+          <WindowFields
+            sections={[
+              {
+                fields: [
+                  { label: "Resposta", value: <DeliveryResult delivery={selected} />, span: 2 },
+                  { label: "Latência", value: selected.durationMs != null ? `${selected.durationMs} ms` : "Sem medida", span: 2 },
+                  { label: "Id do evento", value: <code>{selected.eventId}</code>, span: "total" },
+                ],
+              },
+            ]}
+          />
+          <div className={styles.codeHead}>
+            <Text as="span" variant="footnote" weight="semibold">
+              Corpo enviado
+            </Text>
+            <Button variant="ghost" size="sm" radius="md" onClick={() => void copy(JSON.stringify(selected.payload, null, 2))}>
+              Copiar
+            </Button>
+          </div>
+          <pre className={styles.code}>{JSON.stringify(selected.payload, null, 2)}</pre>
+          {selected.responseExcerpt && (
+            <>
+              <Text as="span" variant="footnote" weight="semibold">
+                Resposta do destino
+              </Text>
+              <pre className={styles.code}>{selected.responseExcerpt}</pre>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+
+  const last = deliveries?.[0] ?? webhook.lastDelivery ?? null;
+
+  return (
+    <SegmentedWindow
+      open
+      onClose={onClose}
+      eyebrow="Webhook"
+      title={webhookName(webhook)}
+      identity={
+        <WindowIdentity
+          media={<WebhooksLogoIcon />}
+          title={webhookName(webhook)}
+          pills={
+            <WindowPill icon={LightningIcon}>
+              {webhook.events.length === allEvents.length ? "Todos os eventos" : `${webhook.events.length} ${webhook.events.length === 1 ? "evento" : "eventos"}`}
+            </WindowPill>
+          }
+          lines={[
+            { icon: GlobeSimpleIcon, label: hostOf(webhook.url) || webhook.url },
+            { icon: CalendarBlankIcon, label: `Criado em ${dateTime(webhook.createdAt)}` },
+            { icon: ClockIcon, label: last ? `Última entrega ${ago(last.createdAt)}` : "Sem entregas" },
+          ]}
+          badges={
+            <>
+              <DataTableStatus tone={webhook.active ? "success" : "neutral"}>{webhook.active ? "Ativo" : "Pausado"}</DataTableStatus>
+              {last && <DeliveryResult delivery={last} />}
+            </>
+          }
+        />
+      }
+      segments={[
+        { id: "info", label: "Informações", icon: InfoIcon, content: information },
+        { id: "events", label: "Eventos", icon: LightningIcon, count: webhook.events.length, content: events },
+        { id: "deliveries", label: "Entregas", icon: PaperPlaneRightIcon, count: deliveries?.length, content: deliveryList },
+      ]}
+      actions={
+        canManage
+          ? [
+              { label: testing ? "Enviando teste" : "Enviar teste", icon: PaperPlaneRightIcon, onClick: onTest, disabled: testing || !webhook.active },
+              { label: "Editar", icon: PencilSimpleIcon, onClick: onEdit },
+              { label: "Girar segredo", icon: KeyIcon, onClick: onRotate },
+              { label: "Apagar", icon: TrashIcon, onClick: onRemove, tone: "danger" },
+            ]
+          : undefined
+      }
+    />
   );
 }

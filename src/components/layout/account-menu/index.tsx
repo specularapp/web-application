@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { BellIcon, CaretUpDownIcon, CreditCardIcon, GearSixIcon, MoonIcon, ShieldCheckIcon, SignOutIcon, SunIcon } from "@phosphor-icons/react";
+import { BellIcon, CaretUpDownIcon, CreditCardIcon, GearSixIcon, MoonIcon, SignOutIcon, SunIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -26,7 +26,6 @@ export const accountLinks: AccountLink[] = [
   { label: "Assinatura", href: "/configuracoes/plano", icon: CreditCardIcon, plan: true },
   { label: "Conta", href: "/configuracoes", icon: GearSixIcon },
   { label: "Notificações", href: "/configuracoes/notificacoes", icon: BellIcon, desktopOnly: true },
-  { label: "Segurança", href: "/configuracoes/seguranca", icon: ShieldCheckIcon },
 ];
 
 const themes: { value: Theme; label: string; icon: typeof SunIcon }[] = [

@@ -1,6 +1,6 @@
 "use client";
 
-import { ClockIcon, DotsThreeIcon } from "@phosphor-icons/react";
+import { ClockIcon, DotsThreeIcon } from "@/components/ui/icon";
 import { parseISO } from "date-fns";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "@/components/ui/avatar";

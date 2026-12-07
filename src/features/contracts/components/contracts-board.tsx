@@ -1,18 +1,18 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, KanbanIcon, ListBulletsIcon, PlusIcon, SignatureIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, KanbanIcon, ListBulletsIcon, PlusIcon, SignatureIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFloatingPagerRegistration } from "@/components/layout/floating-actions";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { Pagination } from "@/components/ui/pagination";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
@@ -381,22 +381,7 @@ export function ContractsBoard({ page, query, view: saved, lookups, aiAvailable,
           onChange: (next) => changeView(next === "tabela" ? "tabela" : "funil"),
           label: "Jeito de ver a lista",
         }}
-        action={
-          /* Texto no desktop e só o ícone no celular, por CSS e não por media query em JS, para a marcação
-             não saltar na hidratação: os dois existem e cada largura mostra um. */
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => show({ kind: "new" })}>
-                Novo contrato
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label="Novo contrato" size="sm" radius="md" onClick={() => show({ kind: "new" })}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        action={<HeaderAction label="Novo contrato" onClick={() => show({ kind: "new" })} />}
       />
 
       {asTable ? (

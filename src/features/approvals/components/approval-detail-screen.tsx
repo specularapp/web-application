@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, CheckCircleIcon, CopySimpleIcon, ImageIcon, LinkIcon, PlusIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CheckCircleIcon, CopySimpleIcon, ImageIcon, LinkIcon, PlusIcon, XCircleIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

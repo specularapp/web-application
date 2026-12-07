@@ -1,14 +1,14 @@
 "use client";
 
-import { ArrowRightIcon, ChartBarIcon, ChatCircleTextIcon, ChatTextIcon, GaugeIcon, LifebuoyIcon, ListChecksIcon, PaperPlaneTiltIcon, SquaresFourIcon, StarIcon, TagIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, CalendarBlankIcon, ChartBarIcon, ChatCircleTextIcon, ChatTextIcon, GaugeIcon, LifebuoyIcon, ListChecksIcon, PaperPlaneTiltIcon, SquaresFourIcon, StarIcon, TagIcon, XIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
+import { PageToolbar } from "@/components/layout/page-toolbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
 import { buildDashboard, defaultNpsFilters, periodLabels, type NpsFilters, type NpsPeriod } from "../analytics";
 import { channelLabels, formatCount, formatDecimal, formatNps, formatShare, groupLabels, groups, plural, serviceLabels, services, surveyStatusLabels, timeAgo, treatmentLabels, zoneOf } from "../labels";
@@ -43,22 +43,44 @@ export function ResultsBoard({ data }: { data: NpsData }) {
 
   return (
     <div className={nps.board}>
-      <div className={styles.filters} role="group" aria-label="Filtros do painel">
-        <span className={styles.filter}>
-          <Select size="sm" label="Período" value={filters.period} options={periods.map((period) => ({ value: period, label: periodLabels[period] }))} onChange={(value) => set("period", value)} />
-        </span>
-        <span className={styles.filter}>
-          <Select size="sm" label="Pesquisa" value={filters.surveyId} options={[{ value: "all", label: "Todas as pesquisas" }, ...data.surveys.map((survey) => ({ value: survey.id, label: survey.name, caption: surveyStatusLabels[survey.status].label }))]} onChange={(value) => set("surveyId", value)} />
-        </span>
-        <span className={styles.filter}>
-          <Select<NpsService | "all"> size="sm" label="Serviço" value={filters.service} options={[{ value: "all", label: "Todos os serviços" }, ...services.map((service) => ({ value: service, label: serviceLabels[service].label }))]} onChange={(value) => set("service", value)} />
-        </span>
-        {filtering && (
-          <Button variant="ghost" size="sm" radius="md" onClick={() => setFilters(defaultNpsFilters)}>
-            Limpar filtros
-          </Button>
-        )}
-      </div>
+      {/* Os filtros do painel na barra padrão, sem busca (2026-12-06, a pedido: os seletores saíram e o filtro é o
+          componente da casa): o botão Filtros abre a gaveta com período, pesquisa e serviço, e as etiquetas dizem o
+          que está aplicado. */}
+      <PageToolbar
+        filters={[
+          { id: "period", label: "Período", icon: CalendarBlankIcon, items: periods.map((period) => ({ id: `period-${period}`, label: periodLabels[period], selected: filters.period === period, keepOpen: true, onSelect: () => set("period", period) })) },
+          {
+            id: "survey",
+            label: "Pesquisa",
+            icon: ListChecksIcon,
+            items: [{ id: "all", name: "Todas as pesquisas" }, ...data.surveys.map((survey) => ({ id: survey.id, name: survey.name }))].map((option) => ({
+              id: `survey-${option.id}`,
+              label: option.name,
+              selected: filters.surveyId === option.id,
+              keepOpen: true,
+              onSelect: () => set("surveyId", option.id),
+            })),
+          },
+          {
+            id: "service",
+            label: "Serviço",
+            icon: SquaresFourIcon,
+            items: [{ value: "all" as const, label: "Todos os serviços" }, ...services.map((service) => ({ value: service, label: serviceLabels[service].label }))].map((option) => ({
+              id: `service-${option.value}`,
+              label: option.label,
+              selected: filters.service === option.value,
+              keepOpen: true,
+              onSelect: () => set("service", option.value as NpsService | "all"),
+            })),
+          },
+          ...(filtering ? [{ id: "reset", items: [{ id: "reset", label: "Limpar filtros", icon: XIcon, onSelect: () => setFilters(defaultNpsFilters) }] }] : []),
+        ]}
+        activeFilters={[
+          ...(filters.period !== defaultNpsFilters.period ? [{ id: "period", label: periodLabels[filters.period], icon: CalendarBlankIcon, onClear: () => set("period", defaultNpsFilters.period) }] : []),
+          ...(filters.surveyId !== "all" ? [{ id: "survey", label: data.surveys.find((survey) => survey.id === filters.surveyId)?.name ?? "Pesquisa", icon: ListChecksIcon, onClear: () => set("surveyId", "all") }] : []),
+          ...(filters.service !== "all" ? [{ id: "service", label: serviceLabels[filters.service].label, icon: SquaresFourIcon, onClear: () => set("service", "all") }] : []),
+        ]}
+      />
 
       {dashboard.total === 0 ? (
         <EmptyState icon={GaugeIcon} title="Nenhuma resposta neste recorte" description={filtering ? "Amplie o período ou tire o filtro de pesquisa e serviço para ver o NPS." : "Assim que os clientes responderem, o NPS aparece aqui."}>

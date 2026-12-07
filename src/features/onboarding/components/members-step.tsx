@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, ArrowRightIcon, PaperPlaneTiltIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowRightIcon, PaperPlaneTiltIcon, TrashIcon } from "@/components/ui/icon";
 import { useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";

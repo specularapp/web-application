@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircleIcon, CopySimpleIcon, EyeIcon, HashIcon, TrashIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, CopySimpleIcon, EyeIcon, HashIcon, TrashIcon } from "@/components/ui/icon";
 import type { CSSProperties } from "react";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/providers/toast-provider";

@@ -4,7 +4,7 @@ import { useCrmStages } from "./stage-context";
 
 import { callAction } from "@/lib/action";
 
-import { CaretDownIcon, CaretUpIcon, CheckIcon, XIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CaretUpIcon, CheckIcon, XIcon } from "@/components/ui/icon";
 import { useId, useMemo, useState } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";

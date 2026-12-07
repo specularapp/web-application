@@ -12,11 +12,20 @@
   background-color: var(--color-bg);
 }
 
-.content {
+.column {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  border-inline-start: 0.0375rem solid var(--color-border);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  border-inline-start: 0.0375rem solid var(--color-border);
 }
 
 /* Abaixo de 48rem o menu vira a barra flutuante: uma coluna só, com folga no fim para a barra. */
@@ -25,8 +34,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .column {
+    border-inline-start: 0;
+  }
+
   .content {
     padding-block-end: calc(var(--touch-target) + var(--space-8));
-    border-inline-start: 0;
   }
 }

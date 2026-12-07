@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CaretRightIcon, CaretUpDownIcon, DotsSixVerticalIcon, PlusIcon, TrashIcon, XIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, CaretUpDownIcon, DotsSixVerticalIcon, PlusIcon, TrashIcon, XIcon } from "../icon";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";

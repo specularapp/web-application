@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkSimpleIcon, FileDashedIcon } from "@phosphor-icons/react";
+import { BookmarkSimpleIcon, FileDashedIcon } from "@/components/ui/icon";
 import { useState, type CSSProperties } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

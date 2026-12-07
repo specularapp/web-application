@@ -1,16 +1,16 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, KanbanIcon, ListBulletsIcon, PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, KanbanIcon, ListBulletsIcon, PlusIcon, ReceiptIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFloatingPagerRegistration } from "@/components/layout/floating-actions";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { Pagination } from "@/components/ui/pagination";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { SCROLL_CONTAINER } from "@/lib/scroll";
@@ -307,20 +307,7 @@ export function QuotesBoard({ page, query, view: saved, editor, creating = false
           onChange: (next) => changeView(next === "grade" ? "grade" : "tabela"),
           label: "Jeito de ver a lista",
         }}
-        action={
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => openEditor("new")}>
-                Novo orçamento
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label="Novo orçamento" size="sm" radius="md" onClick={() => openEditor("new")}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        action={<HeaderAction label="Novo orçamento" onClick={() => openEditor("new")} />}
       />
 
       {asTable ? (

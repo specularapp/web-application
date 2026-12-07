@@ -16,20 +16,20 @@ import {
   type ScreenReaderInstructions,
 } from "@dnd-kit/core";
 import { restrictToWindowEdges } from "@dnd-kit/modifiers";
-import { ArrowCounterClockwiseIcon, ListChecksIcon, PlusIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ListChecksIcon, WarningCircleIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import dynamic from "next/dynamic";
 import { startTransition, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFloatingPagerRegistration } from "@/components/layout/floating-actions";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { saveStageOverrides, type StageOverrides } from "../board-cookie";
 import {
   DEADLINE_PARAM,
@@ -64,6 +64,7 @@ import type { ProjectHue } from "@/features/projects/summary";
 import type { ProjectGlyph } from "../tree";
 import { StagesDialog } from "./stages-dialog";
 import { TaskCard } from "./task-card";
+import { kanbanStyles } from "@/components/ui/kanban";
 import { TaskColumn } from "./task-column";
 import { TaskCreated } from "./task-created";
 import type { TaskProjectOption } from "./task-dialog";
@@ -705,20 +706,7 @@ export function TasksBoard({ board, query, collapsed: saved, basePath, team, vie
         search={{ value: search, onChange: onSearch, placeholder: "Buscar tarefas", label: "Buscar tarefa" }}
         filters={filterSections}
         activeFilters={active.map((filter) => ({ id: filter.id, label: filter.label, icon: filter.icon, onClear: () => go(filter.clear) }))}
-        action={
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => createTask(columns[0]?.stage ?? stages[0])}>
-                Nova tarefa
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label="Nova tarefa" size="sm" radius="md" onClick={() => createTask(columns[0]?.stage ?? stages[0])}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        action={<HeaderAction label="Nova tarefa" onClick={() => createTask(columns[0]?.stage ?? stages[0])} />}
       />
 
       {/* Busca sem resultado troca o trilho pela frase: colunas vazias lado a lado leriam como quadro
@@ -752,7 +740,7 @@ export function TasksBoard({ board, query, collapsed: saved, basePath, team, vie
             setLanding(null);
           }}
         >
-          <div ref={rail} className={styles.rail} data-dragging={dragging ? "" : undefined}>
+          <div ref={rail} className={kanbanStyles.rail} data-dragging={dragging ? "" : undefined}>
             {columns.map((column) => (
               <TaskColumn
                 key={column.stage.id}

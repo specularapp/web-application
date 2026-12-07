@@ -10,7 +10,7 @@ import {
   PencilSimpleIcon,
   TrashIcon,
   WhatsappLogoIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";

@@ -17,11 +17,14 @@
 
 /* A barra: voltar, a rota com o nome editável e a situação, o estado do salvamento e as ações na ponta. */
 .bar {
+  position: relative;
   display: flex;
   gap: var(--space-2);
   align-items: center;
   min-width: 0;
   padding: var(--space-2) var(--space-4);
+  /* No escuro, a barra fica um nada acima do preto do quadro, como os painéis, para separar sem pesar. */
+  background-color: light-dark(transparent, color-mix(in srgb, #fff 5%, #000));
   border-block-end: 0.0375rem solid var(--color-border);
 }
 
@@ -96,6 +99,7 @@
 
 .saveState {
   flex-shrink: 0;
+  margin-inline-start: auto;
   white-space: nowrap;
 }
 
@@ -122,58 +126,104 @@
   color: var(--color-label-secondary);
 }
 
-.wide {
-  display: contents;
-}
-
 @media (max-width: 47.9375rem) {
-  .wide,
   .switchLabel {
     display: none;
   }
 }
 
-/* O trabalho: só o quadro abaixo de 64rem; a partir daí a paleta à esquerda, o quadro no centro e o painel à
-   direita, cada coluna rolando por conta. */
-.work {
+/* As abas Editor e Execuções no meio da barra, no segmentado cinza do n8n: a escolhida em branco. */
+.viewTabs {
+  position: absolute;
+  left: 50%;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background-color: color-mix(in oklab, var(--color-label) 9%, var(--color-bg));
+  border-radius: 6px;
+  transform: translateX(-50%);
+}
+
+/* Com as abas no meio, a rota para antes delas. */
+@media (min-width: 64rem) {
+  .crumbs {
+    max-width: calc(50% - 9rem);
+  }
+}
+
+.viewTab {
+  height: 1.625rem;
+  padding-inline: var(--space-3);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .viewTab:hover {
+    color: var(--color-label);
+  }
+}
+
+.viewTab[aria-selected="true"] {
+  color: var(--color-label);
+  background-color: var(--color-bg-tertiary);
+  box-shadow: var(--shadow-sm);
+}
+
+.viewTab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 63.9375rem) {
+  .viewTabs {
+    position: static;
+    transform: none;
+  }
+}
+
+/* Embaixo da barra: no Editor, o quadro e os registros; em Execuções, a lista à esquerda e os dois ao lado. */
+.workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
 
-@media (min-width: 64rem) {
-  .work {
-    grid-template-columns: 17rem minmax(0, 1fr) 20rem;
-  }
+.workspace[data-view="executions"] {
+  grid-template-columns: 20rem minmax(0, 1fr);
+}
 
-  .side {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+@media (max-width: 47.9375rem) {
+  .workspace[data-view="executions"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 16rem) auto;
   }
 }
 
-.side {
+.stage {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--space-2);
+  grid-template-rows: minmax(0, 1fr) auto;
   min-width: 0;
-  padding: var(--space-4);
-  border-inline-end: 0.0375rem solid var(--color-border);
+  min-height: 0;
 }
 
-.side:last-child {
-  border-inline-end: 0;
-  border-inline-start: 0.0375rem solid var(--color-border);
-}
-
-/* O quadro: o React Flow por dentro, com os tokens da casa nas variáveis dele, o vazio por cima quando não há
-   nós, e o dock flutuante no pé. Precisa de altura própria, porque o React Flow mede o pai. */
+/* O quadro, que é o editor inteiro: o React Flow por dentro, com os tokens da casa nas variáveis dele, o fundo
+   agrupado com pontos como o do n8n, o "+" no canto de cima, o zoom no canto de baixo e o "Testar fluxo" no meio do
+   pé. Precisa de altura própria, porque o React Flow mede o pai. */
 .canvas {
-  --xy-background-color: var(--color-bg);
-  --xy-background-pattern-color: var(--color-fill);
+  --xy-background-color: var(--color-bg-grouped);
+  --xy-background-pattern-color: color-mix(in oklab, var(--color-label) 16%, transparent);
   --xy-edge-stroke: var(--color-label-tertiary);
   --xy-edge-stroke-selected: var(--color-accent);
   --xy-edge-stroke-width: 2;
@@ -191,7 +241,7 @@
   overflow: hidden;
 }
 
-@media (max-width: 63.9375rem) {
+@media (max-width: 47.9375rem) {
   .canvas {
     height: calc(100dvh - 6.5rem);
     min-height: 26rem;
@@ -225,571 +275,1551 @@
     opacity var(--duration-fast) var(--ease-standard);
 }
 
-/* As ligações durante a encenação: a que a execução está percorrendo corre em tracejado no acento, a que já
-   passou fica verde (ou vermelha, quando o passo falhou), e as que não entraram no caminho apagam. */
-.edge :global(.react-flow__edge-path) {
-  stroke-width: 2.5;
+
+/* ---------- O nó, no desenho do n8n ---------- */
+
+/* O quadrado de 96px, branco, com borda de 1,5px, canto de 8px e sem sombra, medido no n8n; o gatilho com o lado
+   esquerdo todo arredondado. A seleção é o halo cinza de 6px; depois da execução, a borda de 2px no tom do resultado. */
+.node {
+  --node-border: color-mix(in oklab, var(--color-label) 30%, transparent);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  color: var(--color-label);
+  background-color: var(--color-bg-tertiary);
+  border: 1.5px solid var(--node-border);
+  border-radius: 8px;
+  transition:
+    border-color 180ms var(--ease-standard),
+    box-shadow 220ms var(--ease-standard),
+    opacity 220ms var(--ease-standard),
+    transform 220ms var(--ease-settle);
+  /* Todo nó entra crescendo de leve, ao abrir o quadro e ao nascer no fluxo. */
+  animation: node-in 260ms var(--ease-settle) both;
 }
 
-.edgeIdle :global(.react-flow__edge-path) {
-  opacity: 0.35;
+@keyframes node-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
 }
 
-.edgeActive :global(.react-flow__edge-path) {
-  stroke: var(--color-accent);
+/* Só no arrasto o quadrado ganha sombra, para se ver que saiu do lugar. */
+:global(.react-flow__node.dragging) .node {
+  box-shadow: var(--shadow-md);
 }
 
-.edgeDone :global(.react-flow__edge-path) {
-  stroke: var(--sys-green);
-}
-
-.edgeFailed :global(.react-flow__edge-path) {
-  stroke: var(--sys-red);
+.node[data-trigger] {
+  border-radius: 36px 8px 8px 36px;
 }
 
 @media (hover: hover) {
-  .canvas :global(.react-flow__edge:hover .react-flow__edge-path) {
-    stroke: var(--color-label-secondary);
+  .node:hover {
+    --node-border: color-mix(in oklab, var(--color-label) 48%, transparent);
   }
-}
-
-/* O nó como card, no desenho da referência de editor de fluxo: o cabeçalho com o glifo no matiz da
-   categoria e o nome editável, o corpo com os campos do passo e o rodapé com as saídas rotuladas. O fio
-   acende no matiz quando escolhido; o gatilho leva a faixa do matiz à esquerda. Largura fixa para as
-   ligações nascerem sempre no mesmo lugar. */
-.node {
-  --node-hue: var(--color-accent);
-
-  position: relative;
-  display: grid;
-  width: 18rem;
-  color: var(--color-label);
-  cursor: grab;
-  background-color: var(--color-bg-grouped-secondary);
-  border: 0.0625rem solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
-  transition:
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard);
-}
-
-.node:active {
-  cursor: grabbing;
 }
 
 .node[data-selected] {
-  border-color: var(--node-hue);
-  box-shadow:
-    0 0 0 0.1875rem color-mix(in oklab, var(--node-hue) 22%, transparent),
-    var(--shadow-md);
+  --node-border: color-mix(in oklab, var(--color-label) 48%, transparent);
+  box-shadow: 0 0 0 6px color-mix(in oklab, var(--color-label) 9%, transparent);
 }
 
-.node[data-category="trigger"] {
-  border-inline-start-width: 0.1875rem;
-  border-inline-start-color: var(--node-hue);
-}
-
-/* A encenação do teste no card: rodando pulsa no acento; depois o fio fica na cor do resultado. */
-.node[data-run="running"] {
-  border-color: var(--color-accent);
-  animation: nodePulse 1s var(--ease-standard) infinite;
+.node[data-run="done"],
+.node[data-run="failed"],
+.node[data-run="waiting"] {
+  border-width: 2px;
 }
 
 .node[data-run="done"] {
-  border-color: var(--sys-green);
-  box-shadow: 0 0 0 0.1875rem color-mix(in oklab, var(--sys-green) 20%, transparent);
+  --node-border: var(--color-success);
 }
 
 .node[data-run="failed"] {
-  border-color: var(--sys-red);
-  box-shadow: 0 0 0 0.1875rem color-mix(in oklab, var(--sys-red) 22%, transparent);
+  --node-border: var(--color-danger);
 }
 
 .node[data-run="waiting"] {
-  border-color: var(--sys-orange);
-  box-shadow: 0 0 0 0.1875rem color-mix(in oklab, var(--sys-orange) 20%, transparent);
+  --node-border: var(--color-warning);
 }
 
-.node[data-run="skipped"] {
-  border-style: dashed;
-  border-color: var(--color-label-tertiary);
+.node[data-run="running"] {
+  --node-border: transparent;
 }
 
-@keyframes nodePulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0.125rem color-mix(in oklab, var(--color-accent) 25%, transparent);
-  }
+/* O anel do "rodando", como o do n8n: um gradiente cônico parado num quadrado que gira por baixo do nó, recortado
+   pelo canto. Girar o elemento roda no compositor, sem repintar o quadro a cada quadro. */
+.runRing {
+  position: absolute;
+  inset: -3px;
+  padding: 3px;
+  overflow: hidden;
+  border-radius: inherit;
+  container-type: size;
+  pointer-events: none;
+  /* Só a faixa de 3px da borda aparece: a máscara tira o miolo, e o fundo do nó fica como está. */
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
 
-  50% {
-    box-shadow: 0 0 0 0.5rem color-mix(in oklab, var(--color-accent) 0%, transparent);
+.runRing::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(max(100cqw, 100cqh) * 1.42 + 9px);
+  aspect-ratio: 1;
+  background: conic-gradient(
+    var(--color-accent),
+    var(--color-accent) 20%,
+    color-mix(in oklab, var(--color-accent) 18%, transparent) 35%,
+    color-mix(in oklab, var(--color-accent) 18%, transparent) 65%,
+    var(--color-accent) 90%,
+    var(--color-accent)
+  );
+  transform: translate(-50%, -50%);
+  animation: ring-rotate 1.4s linear infinite;
+}
+
+@keyframes ring-rotate {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .node[data-run="running"] {
+  .node {
     animation: none;
-    box-shadow: 0 0 0 0.1875rem color-mix(in oklab, var(--color-accent) 25%, transparent);
+  }
+
+  .runRing::before {
+    animation-duration: 4s;
   }
 }
 
-/* O glifo do resultado no cabeçalho, na cor do que aconteceu. */
-.nodeRun {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
+/* Desativado, como no n8n: apagado e riscado de ponta a ponta. */
+.node[data-disabled] {
+  opacity: 0.55;
 }
 
-.nodeRun svg {
-  width: 1.125rem;
-  height: 1.125rem;
+.node[data-disabled] .nodeGlyph {
+  filter: grayscale(1);
 }
 
-.node[data-run="done"] .nodeRun {
-  color: var(--sys-green);
+.strike {
+  position: absolute;
+  top: 50%;
+  left: -6px;
+  right: -6px;
+  height: 1.5px;
+  background-color: var(--color-label-secondary);
+  transform: rotate(-12deg);
+  pointer-events: none;
 }
 
-.node[data-run="failed"] .nodeRun {
-  color: var(--sys-red);
+/* O que falta preencher: o triângulo na quina de baixo, onde o n8n mostra (a de cima é do selo da Specular). */
+.nodeIssue {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: inline-flex;
+  color: var(--color-warning);
 }
 
-.node[data-run="waiting"] .nodeRun {
-  color: var(--sys-orange);
+.nodeIssue svg {
+  width: 15px;
+  height: 15px;
 }
 
-.node[data-run="skipped"] .nodeRun {
+/* As configurações ligadas, em ícones pequenos no pé do quadrado: tentar de novo, seguir se der erro, nota. */
+.nodeSettings {
+  position: absolute;
+  left: 7px;
+  bottom: 6px;
+  display: inline-flex;
+  gap: 3px;
   color: var(--color-label-tertiary);
 }
 
-/* O cabeçalho: o glifo e o nome, com o fio embaixo separando do corpo. */
-.nodeHead {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-height: 3.25rem;
-  padding: var(--space-2) var(--space-3);
-  border-block-end: 0.0375rem solid var(--color-border);
+.nodeSettings svg {
+  width: 11px;
+  height: 11px;
 }
 
-.nodeGlyph {
-  display: grid;
-  flex-shrink: 0;
+/* Duas classes, para vencer a medida própria do `BrandIcon` (1,2em) quando o passo leva a logo. */
+.node .nodeGlyph {
+  width: 40px;
+  height: 40px;
+}
+
+/* A marca da Specular nos passos da casa: o chip redondo na cor da marca, que inverte com o tema (preto com a logo
+   branca no claro, branco com a logo preta no escuro), com um aro no fundo de quem está atrás para descolar. */
+.specularMark {
+  display: inline-grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  color: var(--node-hue);
-  background-color: light-dark(color-mix(in oklab, var(--node-hue) 14%, transparent), color-mix(in oklab, var(--node-hue) 22%, transparent));
-  border-radius: var(--radius-md);
+  width: 20px;
+  height: 20px;
+  background-color: var(--color-brand);
+  border: 2px solid var(--mark-ring, var(--color-bg-grouped));
+  border-radius: var(--radius-full);
+  pointer-events: auto;
 }
 
-.nodeGlyph svg {
-  width: 1.125rem;
-  height: 1.125rem;
+.specularMark > span {
+  background-color: var(--color-bg);
 }
 
-.nodeNaming {
-  display: grid;
-  flex: 1;
-  min-width: 0;
+/* No nó, encaixado na quina de cima à direita, metade para fora, como um selo. */
+.nodeMark {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 1;
 }
 
-/* O nome é um campo sem caixa dentro do cabeçalho: parece texto e edita no lugar. Vazio, mostra o nome do
-   catálogo como sugestão, então o card nunca fica sem nome. */
-.nodeTitle {
-  width: 100%;
-  min-width: 0;
-  padding: var(--space-half) var(--space-1);
-  margin-inline: calc(var(--space-1) * -1);
-  font-family: var(--font-body);
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
-  color: var(--color-label);
-  cursor: text;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  outline: none;
-  transition: background-color var(--duration-fast) var(--ease-standard);
+/* No leque e na barra da janela, preso na quina de baixo do glifo, menor, com o aro no fundo do painel. */
+.creatorMark {
+  --mark-ring: var(--surface, var(--color-bg));
+  position: absolute;
+  right: -7px;
+  bottom: -6px;
+  width: 15px;
+  height: 15px;
+  border-width: 1.5px;
 }
 
-.nodeTitle::placeholder {
-  color: var(--color-label);
-  opacity: 1;
-}
-
-@media (hover: hover) {
-  .nodeTitle:hover {
-    background-color: var(--color-fill-quaternary);
-  }
-}
-
-.nodeTitle:focus-visible {
-  background-color: var(--color-fill-quaternary);
-  outline: 2px solid var(--color-focus);
-  outline-offset: -1px;
-}
-
-.nodeKind {
-  padding-inline: 0;
-  font-size: var(--text-caption2);
-  color: var(--color-label-secondary);
-}
-
-/* O corpo: os campos do passo, compactos, ou a linha do que o passo faz quando não há o que preencher. O
-   cursor volta ao normal, porque aqui se edita e não se arrasta. */
-.nodeBody {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  cursor: default;
-}
-
-.nodeFields {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.nodeNote {
-  font-size: var(--text-caption1);
-  line-height: var(--leading-normal);
-  color: var(--color-label-secondary);
-}
-
-/* O rodapé: uma linha por saída, com o rótulo à direita e a alça na borda do card. */
-.nodeFoot {
-  display: grid;
-  border-block-start: 0.0375rem solid var(--color-border);
-}
-
-.nodeOut {
-  position: relative;
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: flex-end;
-  min-height: 2.25rem;
-  padding: var(--space-1) var(--space-3);
-}
-
-.nodeOut + .nodeOut {
-  border-block-start: 0.0375rem solid var(--color-border);
-}
-
-.nodeOutLabel {
-  font-size: var(--text-caption1);
-  font-weight: var(--weight-medium);
-  color: var(--color-label-secondary);
-}
-
-.nodeOut[data-branch="yes"] .nodeOutLabel {
-  color: var(--sys-green);
-}
-
-.nodeOut[data-branch="no"] .nodeOutLabel {
-  color: var(--sys-red);
-}
-
-/* As alças: bolinhas de 12px com o fio, na borda do card; a de saída fica na altura da própria linha do
-   rodapé, e a de entrada na do cabeçalho. Crescem ao passar o mouse para o alvo ficar fácil. */
-.canvas :global(.react-flow__handle).handle {
-  width: 0.75rem;
-  height: 0.75rem;
-  border-width: 0.0625rem;
-  transition: transform var(--duration-fast) var(--ease-standard);
-}
-
-.canvas :global(.react-flow__handle).handleIn {
-  top: 1.625rem;
-  left: -0.4375rem;
-}
-
-.canvas :global(.react-flow__handle).handleOut {
+/* O raio na frente do gatilho, como o do n8n. */
+.bolt {
+  position: absolute;
   top: 50%;
-  right: -0.4375rem;
-  background-color: var(--node-hue);
-  border-color: var(--node-hue);
+  left: -26px;
+  display: inline-flex;
+  color: var(--sys-orange);
+  transform: translateY(-50%);
 }
 
-@media (hover: hover) {
-  .canvas :global(.react-flow__handle).handle:hover {
-    transform: translateY(-50%) scale(1.4);
-  }
+.bolt svg {
+  width: 16px;
+  height: 16px;
 }
 
-/* O "+" da saída, antes da alça, no fio da casa; acende no hover e fica sempre visível, porque no toque não
-   há hover. */
-.add {
+/* O nome e o resumo embaixo do quadrado, fora dele, centrados: duas linhas no máximo para o nome, uma para o resumo. */
+.nodeLabel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 50%;
   display: grid;
-  flex-shrink: 0;
+  gap: 2px;
+  width: 190px;
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.nodeTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: var(--weight-medium);
+  line-height: 1.25;
+  color: var(--color-label);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.nodeSubtitle {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--color-label-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A nota marcada para o quadro, embaixo do resumo, em itálico. */
+.nodeNote {
+  display: -webkit-box;
+  margin-block-start: 2px;
+  overflow: hidden;
+  font-size: var(--text-caption-2);
+  font-style: italic;
+  color: var(--color-label-tertiary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* As ações por cima no hover, como no n8n: os ícones soltos, sem caixa em volta. */
+.nodeToolbar {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  display: inline-flex;
+  gap: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 160ms var(--ease-standard),
+    transform 200ms var(--ease-settle);
+}
+
+.node:hover .nodeToolbar,
+.nodeToolbar:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.toolButton[aria-pressed="true"] {
+  color: var(--color-warning);
+}
+
+.toolButton {
+  display: inline-grid;
   place-items: center;
-  width: 1.375rem;
-  height: 1.375rem;
+  width: 24px;
+  height: 24px;
   padding: 0;
   color: var(--color-label-secondary);
   cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.toolButton svg {
+  width: 14px;
+  height: 14px;
+}
+
+@media (hover: hover) {
+  .toolButton:hover {
+    color: var(--color-label);
+    background-color: var(--color-fill-tertiary);
+  }
+}
+
+.toolButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* O giro e o resultado na quina de baixo do quadrado: o visto verde solto, ou o alerta vermelho, como no n8n. */
+.nodeSpin,
+.nodeStatus {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: inline-grid;
+  place-items: center;
+}
+
+.nodeStatus {
+  color: var(--color-success);
+  animation: status-in 220ms var(--ease-settle) both;
+}
+
+@keyframes status-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.nodeStatus svg {
+  width: 16px;
+  height: 16px;
+}
+
+.nodeStatus[data-run="failed"] {
+  color: var(--color-danger);
+}
+
+.nodeStatus[data-run="skipped"] {
+  color: var(--color-label-tertiary);
+}
+
+.nodeStatus[data-run="waiting"] {
+  color: var(--color-warning);
+}
+
+/* A entrada: a barrinha da esquerda. A saída: a bolinha da direita, com o rótulo do ramo e, solta, a linha com o "+". */
+.canvas :global(.react-flow__handle).inputHandle {
+  left: -5px;
+  width: 8px;
+  height: 16px;
+  background-color: color-mix(in oklab, var(--color-label) 38%, transparent);
+  border: 0;
+  border-radius: 2px;
+}
+
+.outputSlot {
+  position: absolute;
+  right: 0;
+  width: 0;
+  height: 0;
+}
+
+.canvas :global(.react-flow__handle).outputHandle {
+  top: 0;
+  right: -8px;
+  width: 14px;
+  height: 14px;
   background-color: var(--color-bg-tertiary);
-  border: 0.0625rem solid var(--color-border);
+  border: 2px solid color-mix(in oklab, var(--color-label) 38%, transparent);
   border-radius: var(--radius-full);
+  transform: translateY(-50%);
+}
+
+/* As pontas de ligação são pequenas no desenho, mas a pegada é maior: 10px a mais em volta, invisíveis. */
+.canvas :global(.react-flow__handle).inputHandle::before,
+.canvas :global(.react-flow__handle).outputHandle::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.canvas :global(.react-flow__handle).outputHandle:hover {
+  border-color: var(--color-accent);
+}
+
+.outputLabel {
+  position: absolute;
+  bottom: 6px;
+  left: 10px;
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.plusEnd {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  display: inline-flex;
+  align-items: center;
+  transform: translateY(-50%);
+}
+
+.plusLine {
+  width: 44px;
+  height: 2px;
+  background-color: color-mix(in oklab, var(--color-label) 22%, transparent);
+}
+
+/* O "+" do n8n: o quadradinho cinza claro, sem borda forte. */
+.plusButton {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background-color: color-mix(in oklab, var(--color-label) 9%, var(--color-bg-tertiary));
+  border: 1px solid color-mix(in oklab, var(--color-label) 16%, transparent);
+  border-radius: 4px;
   transition:
     color var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
     background-color var(--duration-fast) var(--ease-standard);
 }
 
-.add svg {
-  width: 0.75rem;
-  height: 0.75rem;
+.plusButton svg {
+  width: 12px;
+  height: 12px;
+}
+
+.plusButton {
+  transform-origin: center;
 }
 
 @media (hover: hover) {
-  .add:hover {
-    color: var(--color-on-accent);
-    background-color: var(--node-hue);
-    border-color: var(--node-hue);
+  .plusButton:hover {
+    transform: scale(1.12);
   }
 }
 
-.add:focus-visible {
+.plusEnd {
+  animation: plus-in 240ms var(--ease-settle) both;
+}
+
+@keyframes plus-in {
+  from {
+    opacity: 0;
+    transform: translate(-6px, -50%);
+  }
+}
+
+@media (hover: hover) {
+  .plusButton:hover {
+    color: var(--color-on-accent);
+    background-color: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+}
+
+.plusButton:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* O vazio do quadro, por cima dos pontos: o convite a escolher o gatilho. */
-.emptyCanvas {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  display: grid;
-  gap: var(--space-2);
-  justify-items: center;
-  width: min(22rem, calc(100% - var(--space-8)));
-  padding: var(--space-5);
-  text-align: center;
-  background-color: var(--glass-sheet-bg);
-  border: 0.0375rem solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
-  translate: -50% -50%;
-  -webkit-backdrop-filter: var(--glass-layer-blur);
-  backdrop-filter: var(--glass-layer-blur);
+/* ---------- As ligações ---------- */
+
+.edgePath {
+  stroke: color-mix(in oklab, var(--color-label) 24%, transparent);
+  stroke-width: 2;
+  stroke-linecap: square;
+  fill: none;
+  transition:
+    stroke 200ms var(--ease-standard),
+    opacity 220ms var(--ease-standard),
+    stroke-width 160ms var(--ease-standard);
+  /* A ligação nova se desenha da saída até a entrada. */
+  stroke-dasharray: 1600;
+  stroke-dashoffset: 0;
+  animation: edge-draw 420ms var(--ease-settle) both;
 }
 
-.emptyGlyph {
-  width: 2rem;
-  height: 2rem;
-  color: var(--sys-green);
-}
-
-.emptyCanvas > :last-child {
-  margin-block-start: var(--space-2);
-}
-
-/* O dock no pé do quadro, na receita do container flutuante das páginas públicas: vidro da bandeja (passa por
-   cima dos nós), fio fino, sombra e o canto `lg`. */
-.dock {
-  position: absolute;
-  inset-block-end: var(--space-4);
-  inset-inline-start: 50%;
-  z-index: 4;
-  display: inline-flex;
-  gap: var(--space-half);
-  align-items: center;
-  max-width: calc(100% - var(--space-8));
-  padding: var(--space-half);
-  background-color: var(--glass-sheet-bg);
-  border: 0.0375rem solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  translate: -50% 0;
-  -webkit-backdrop-filter: var(--glass-layer-blur);
-  backdrop-filter: var(--glass-layer-blur);
-}
-
-/* No celular o dock sobe para cima da barra flutuante da casa, que mora no pé da tela. */
-@media (max-width: 47.9375rem) {
-  .dock {
-    inset-block-end: var(--floating-bar-inset, 5rem);
+@keyframes edge-draw {
+  from {
+    stroke-dashoffset: 1600;
   }
 }
 
-.dockRule {
-  flex-shrink: 0;
-  width: 0.0375rem;
-  height: 1.25rem;
-  margin-inline: var(--space-half);
-  background-color: var(--color-border);
+@media (prefers-reduced-motion: reduce) {
+  .edgePath {
+    animation: none;
+  }
 }
 
-/* A paleta: grupos com título miúdo e contagem, e um item por nó, com o glifo no matiz da categoria. */
-.palette {
+.edgeHovered {
+  stroke: color-mix(in oklab, var(--color-label) 45%, transparent);
+}
+
+/* O "1 item" em cima do meio da ligação depois que a execução passa por ela, como no n8n. */
+.edgeCount {
+  position: absolute;
+  padding-inline: 2px;
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+  background-color: color-mix(in oklab, var(--color-bg-grouped) 85%, transparent);
+  animation: status-in 220ms var(--ease-settle) both;
+}
+
+/* A faixa invisível de 40px sobre a curva, para o hover achar a ligação sem mira. */
+.edgeHit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 40;
+  pointer-events: stroke;
+}
+
+.edgeToolbar {
+  position: absolute;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  pointer-events: all;
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.edgeToolbar[data-shown],
+.edgeToolbar:hover,
+.edgeToolbar:focus-within {
+  opacity: 1;
+}
+
+/* As ligações durante a encenação do teste: a que ainda não rodou fica como está. */
+.edgeIdle {
+  opacity: 1;
+}
+
+.edgeActive {
+  stroke: var(--color-accent);
+  stroke-dasharray: 6 6;
+  animation: edge-run 0.6s linear infinite;
+}
+
+.edgeDone,
+.edgeFailed {
+  stroke-dasharray: none;
+}
+
+.edgeDone {
+  stroke: var(--color-success);
+}
+
+.edgeFailed {
+  stroke: var(--color-danger);
+}
+
+@keyframes edge-run {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edgeActive {
+    animation: none;
+  }
+}
+
+/* ---------- O vazio, o "+" do canto, o zoom e o Testar ---------- */
+
+.emptyCanvas {
+  position: absolute;
+  inset: 0;
   display: grid;
-  gap: var(--space-4);
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  text-align: center;
+  pointer-events: none;
+}
+
+.emptyCanvas > * {
+  max-width: 22rem;
+}
+
+/* O "Adicionar o primeiro passo…" do n8n: o quadrado tracejado de 96px com o "+" fino no meio. */
+.emptyAdd {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin-block-end: var(--space-1);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  pointer-events: auto;
+  background-color: var(--color-bg-tertiary);
+  border: 1.5px dashed color-mix(in oklab, var(--color-label) 40%, transparent);
+  border-radius: 8px;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.emptyAdd svg {
+  width: 28px;
+  height: 28px;
+}
+
+@media (hover: hover) {
+  .emptyAdd:hover {
+    color: var(--color-accent);
+    border-color: var(--color-accent);
+  }
+}
+
+.emptyAdd:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+/* As ferramentas de passos numa coluna no canto de cima, como as do n8n. */
+.canvasTools {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 5;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.controls {
+  position: absolute;
+  bottom: var(--space-4);
+  left: var(--space-4);
+  z-index: 5;
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+
+/* O "Testar passo" da janela: o mesmo botão principal, compacto (28px, como o "Execute step" do n8n), para caber na
+   linha das abas. Três classes, porque o tamanho do botão da casa vem de classe mais atributo e entra depois. */
+.runButtonSmall.runButtonSmall.runButtonSmall {
+  flex-shrink: 0;
+  height: 1.75rem;
+  min-height: 1.75rem;
+  padding-inline: var(--space-2) var(--space-3);
+  gap: 0.375rem;
+  font-size: var(--text-caption-1);
+  border-radius: var(--control-radius-sm);
+}
+
+.runButtonSmall.runButtonSmall.runButtonSmall svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+@media (max-width: 47.9375rem) {
+  .canvasTools {
+    display: none;
+  }
+}
+
+/* ---------- O leque lateral, dentro do quadro ---------- */
+
+/* O painel de 24rem preso à direita da área do fluxo (quadro e registros), por cima, sem escurecer, como o do n8n. */
+.creator {
+  --surface: light-dark(var(--color-bg), color-mix(in srgb, #fff 5%, #000));
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(24rem, 100%);
+  min-height: 0;
+  background-color: var(--surface);
+  border-inline-start: 0.0375rem solid var(--color-border);
+  box-shadow: var(--shadow-lg);
+  animation: creator-in 220ms var(--ease-settle) both;
+}
+
+@keyframes creator-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creator {
+    animation: none;
+  }
+}
+
+.creatorHead {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.creatorTitleRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
   min-width: 0;
 }
 
-.paletteGroup {
-  display: grid;
-  gap: var(--space-2);
+.creatorTitle {
+  flex: 1;
+  min-width: 0;
 }
 
-.paletteHead {
+.creatorTitleLogo {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* A busca do n8n: a caixa de 36px com a lupa dentro e a borda no acento com o foco. */
+.creatorSearch {
   display: flex;
   gap: var(--space-2);
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
+  height: 2.25rem;
+  padding-inline: var(--space-3);
+  margin-block-start: var(--space-1);
+  color: var(--color-label-tertiary);
+  background-color: var(--color-bg-secondary);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: 6px;
+  transition: border-color var(--duration-fast) var(--ease-standard);
 }
 
-.paletteTitle {
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-wide);
+.creatorSearch:focus-within {
+  border-color: var(--color-accent);
 }
 
-.paletteList {
+.creatorSearch svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.creatorSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-footnote);
+  color: var(--color-label);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.creatorSearch input::placeholder {
+  color: var(--color-placeholder);
+}
+
+.creatorBody {
+  min-height: 0;
+  padding-block: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.creatorList {
   display: grid;
-  gap: var(--space-1);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.paletteItem {
+/* A linha do n8n: de ponta a ponta, sem canto, e a ativa com o filete de 2px no acento à esquerda. */
+.creatorRow {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) - 2px);
+  font: inherit;
+  color: var(--color-label);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-inline-start: 2px solid transparent;
+}
+
+.creatorRow[data-active] {
+  background-color: var(--color-fill-quaternary);
+  border-inline-start-color: var(--color-accent);
+}
+
+.creatorRow:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* O ícone solto, sem caixa, como na lista de nós do n8n. */
+.creatorIcon {
   position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-label-secondary);
+}
+
+.creatorIcon.creatorIcon > * {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.creatorCopy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.creatorName {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.creatorDescription {
+  font-size: var(--text-caption-1);
+  line-height: 1.35;
+  color: var(--color-label-secondary);
+}
+
+.creatorCaret {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-label-tertiary);
+}
+
+.creatorEmpty {
+  padding: var(--space-4);
+}
+
+/* ---------- A janela do passo (entrada, parâmetros, saída), no desenho da NDV do n8n ---------- */
+
+/* Quase a tela toda, a 24px da borda, com canto de 8px. Visível por fora, para os botões dos passos vizinhos
+   ficarem metade para fora da janela, como lá; o recorte fica com a raiz de dentro. */
+.ndv.ndv:not([data-mode="sheet"]) {
+  display: block;
+  width: calc(100vw - 3rem);
+  max-width: none;
+  height: calc(100dvh - 3rem);
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  /* No escuro, o meio da janela fica um nada acima do preto e as laterais um nada abaixo dele: o contraste suave
+     entre os pretos que separa as três partes sem pesar. */
+  --surface: light-dark(var(--color-bg), color-mix(in srgb, #fff 6.5%, #000));
+  background-color: var(--surface);
+  border-radius: 8px;
+}
+
+.ndvShell {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+
+.ndvRoot {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.ndv.ndv:not([data-mode="sheet"]) .ndvRoot {
+  border-radius: 8px;
+}
+
+/* A barra fina de 41px: glifo, nome editável e fechar. */
+.ndvBar {
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  width: 100%;
-  min-width: 0;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-  font: inherit;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-  background-color: var(--color-bg-grouped-secondary);
-  border: 0.0375rem solid var(--color-border);
-  border-inline-start: 0.1875rem solid var(--item-hue);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    translate var(--duration-fast) var(--ease-standard);
+  min-height: 2.5625rem;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-block-end: 0.0375rem solid var(--color-border);
 }
 
-/* A pegada de arrastar, na ponta, só onde há mouse. */
-.paletteGrip {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  color: var(--color-label-tertiary);
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-standard);
-}
-
-.paletteItem[draggable="true"] {
-  cursor: grab;
-}
-
-@media (hover: hover) {
-  .paletteItem:not(:disabled):hover {
-    background-color: light-dark(color-mix(in oklab, var(--item-hue) 6%, var(--color-bg-grouped-secondary)), color-mix(in oklab, var(--item-hue) 10%, var(--color-bg-grouped-secondary)));
-    border-color: color-mix(in oklab, var(--item-hue) 55%, var(--color-border));
-    border-inline-start-color: var(--item-hue);
-    translate: var(--space-half) 0;
-  }
-
-  .paletteItem:not(:disabled):hover .paletteGrip {
-    opacity: 1;
-  }
-}
-
-.paletteItem:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.paletteItem:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.paletteGlyph {
-  display: grid;
+.ndvBarIcon {
+  position: relative;
+  display: inline-grid;
   flex-shrink: 0;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  color: var(--item-hue);
-  background-color: light-dark(color-mix(in oklab, var(--item-hue) 14%, transparent), color-mix(in oklab, var(--item-hue) 22%, transparent));
-  border-radius: var(--radius-sm);
 }
 
-.paletteGlyph svg {
+.ndvBarGlyph.ndvBarGlyph {
+  flex-shrink: 0;
   width: 1.125rem;
   height: 1.125rem;
 }
 
-.paletteCopy {
+.ndvTitleInput {
+  flex: 1;
+  min-width: 0;
+  max-width: 28rem;
+  padding: 2px var(--space-1);
+  font: inherit;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  outline: none;
+}
+
+.ndvTitleInput::placeholder {
+  color: var(--color-label);
+}
+
+@media (hover: hover) {
+  .ndvTitleInput:hover {
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.ndvTitleInput:focus-visible {
+  background-color: var(--color-fill-quaternary);
+  outline: 2px solid var(--color-focus);
+  outline-offset: -1px;
+}
+
+.ndvClose {
+  margin-inline-start: auto;
+}
+
+/* As três colunas coladas: entrada e saída num tom um nada abaixo do fundo, o passo no fundo da casa no meio, entre
+   filetes. O meio é fluido (um terço, entre 22rem e 36rem) até a pessoa arrastar as bordas dele. */
+.ndvPanels {
+  --ndv-side: light-dark(color-mix(in oklab, var(--color-label) 3%, var(--color-bg)), color-mix(in srgb, #fff 2.5%, #000));
+  position: relative;
   display: grid;
+  grid-template-columns: minmax(12.5rem, 1fr) clamp(22rem, 34%, 36rem) minmax(12.5rem, 1fr);
+  min-height: 0;
+}
+
+.ndvSide,
+.ndvMain {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ndvSide {
+  position: relative;
+  grid-template-rows: auto minmax(0, 1fr);
+  background-color: var(--ndv-side);
+}
+
+.ndvMain {
+  grid-template-rows: auto minmax(0, 1fr);
+  background-color: var(--surface);
+  border-inline: 0.0375rem solid var(--color-border);
+}
+
+/* As bordas do meio que arrastam: 8px de pegada sobre o filete, que acende no acento no hover e no foco. */
+.ndvResize {
+  position: relative;
+  z-index: 3;
+  grid-row: 1;
+  grid-column: 2;
+  width: 8px;
+  padding: 0;
+  cursor: col-resize;
+  background: transparent;
+  border: 0;
+  touch-action: none;
+}
+
+.ndvResize::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 2px;
+  background-color: transparent;
+  transform: translateX(-50%);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .ndvResize:hover::after {
+    background-color: var(--color-accent);
+  }
+}
+
+.ndvResize:focus-visible {
+  outline: none;
+}
+
+.ndvResize:focus-visible::after,
+.ndvResize:active::after {
+  background-color: var(--color-accent);
+}
+
+/* Cada borda mora na célula do meio, colada num filete dela; as três partes têm coluna própria para a grade não
+   empurrá-las para o lado das bordas. */
+.ndvResize[data-side="start"] {
+  justify-self: start;
+  margin-inline-start: -4px;
+}
+
+.ndvResize[data-side="end"] {
+  justify-self: end;
+  margin-inline-end: -4px;
+}
+
+.ndvPanels > [data-pane] {
+  grid-row: 1;
+}
+
+.ndvPanels > [data-pane="input"] {
+  grid-column: 1;
+}
+
+.ndvPanels > [data-pane="params"] {
+  grid-column: 2;
+}
+
+.ndvPanels > [data-pane="output"] {
+  grid-column: 3;
+}
+
+.ndvSideHead {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+}
+
+/* O título em caixa alta espaçada, como o "INPUT" e o "OUTPUT" do n8n. */
+.ndvSideTitle {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.ndvSideOk,
+.ndvSideFail {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.ndvSideOk {
+  color: var(--color-success);
+}
+
+.ndvSideFail {
+  color: var(--color-danger);
+}
+
+.ndvSideTools {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+/* A janelinha da busca de um lado: por cima do cabeçalho daquele lado, elevada, com o campo, a contagem e fechar. */
+.ndvSearchPop {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-2);
+  left: var(--space-2);
+  z-index: 4;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  background-color: var(--surface);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  animation: search-in 160ms var(--ease-settle) both;
+}
+
+.ndvSearchPop > :first-child {
   flex: 1;
   min-width: 0;
 }
 
-.paletteDescription {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+.ndvSearchCount {
+  flex-shrink: 0;
 }
 
-/* O painel do passo: a cabeça com o glifo, a categoria e o nome; os campos; e remover no pé. */
-.config {
+@keyframes search-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* O passo de onde a entrada vem, numa linha em cima dos dados. */
+.ndvLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-block-end: var(--space-2);
+}
+
+.ndvLink {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  max-width: 100%;
+  height: 1.5rem;
+  padding-inline: var(--space-1);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.ndvLink > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ndvLink[aria-pressed="false"] {
+  opacity: 0.55;
+}
+
+@media (hover: hover) {
+  .ndvLink:hover {
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.ndvLink:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.ndvLinkGlyph.ndvLinkGlyph {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.ndvSideBody {
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.ndvCount {
+  display: block;
+  margin-block-end: var(--space-2);
+}
+
+/* O vazio do n8n: o ícone fino, o título, o botão e a linha de explicação, no meio da coluna. */
+.ndvEmpty {
   display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  min-height: 12rem;
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.ndvEmpty > * {
+  max-width: 18rem;
+}
+
+.ndvEmptyIcon {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-label-secondary);
+}
+
+/* As abas do meio, sublinhadas no acento, com o "Testar passo" na ponta da mesma linha. */
+.ndvTabsRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding-inline: var(--space-4) var(--space-3);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.ndvTabs {
+  display: flex;
+  gap: var(--space-4);
+  align-self: stretch;
+  min-width: 0;
+}
+
+.ndvTab {
+  position: relative;
+  flex-shrink: 0;
+  padding: var(--space-3) 0 calc(var(--space-3) - 2px);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-block-end: 2px solid transparent;
+}
+
+.ndvTab[aria-selected="true"] {
+  color: var(--color-accent);
+  border-block-end-color: var(--color-accent);
+}
+
+.ndvTab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* O corpo do meio é um `fieldset`, que desliga todos os campos de uma vez na janela só de leitura das execuções. */
+.ndvMainBody {
+  display: grid;
+  align-content: start;
   gap: var(--space-4);
   min-width: 0;
+  min-height: 0;
+  padding: var(--space-4);
+  margin: 0;
+  overflow-y: auto;
+  border: 0;
+  overscroll-behavior: contain;
 }
 
-.configHead {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-}
-
-.configGlyph {
+.ndvFields {
   display: grid;
-  flex-shrink: 0;
+  gap: var(--space-4);
+}
+
+/* Os botões dos passos vizinhos, metade para fora da janela, no meio da altura, como os da NDV do n8n. */
+.ndvFloat {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  gap: var(--space-2);
+  transform: translateY(-50%);
+}
+
+.ndvFloat[data-side="start"] {
+  left: 0;
+  translate: -50% 0;
+}
+
+.ndvFloat[data-side="end"] {
+  right: 0;
+  translate: 50% 0;
+}
+
+.ndvFloatButton {
+  position: relative;
+  display: grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  color: var(--item-hue);
-  background-color: light-dark(color-mix(in oklab, var(--item-hue) 14%, transparent), color-mix(in oklab, var(--item-hue) 22%, transparent));
-  border-radius: var(--radius-md);
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  cursor: pointer;
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-fast) var(--ease-standard);
 }
 
-.configGlyph svg {
-  width: 1.5rem;
+@media (hover: hover) {
+  .ndvFloatButton:hover {
+    transform: scale(1.06);
+  }
+}
+
+.ndvFloatButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ndvFloatGlyph.ndvFloatGlyph {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.ndvFloatBranch {
+  position: absolute;
+  top: calc(100% + 2px);
+  font-size: var(--text-caption-2);
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+}
+
+/* O alternador de partes só existe abaixo de 64rem, onde a janela mostra uma parte por vez. */
+.ndvPaneSwitch {
+  display: none;
+}
+
+@media (max-width: 63.9375rem) {
+  .ndvPaneSwitch {
+    display: inline-flex;
+  }
+
+  .ndvFloat,
+  .ndvResize {
+    display: none;
+  }
+
+  .ndvPanels.ndvPanels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ndvPanels > [data-pane] {
+    display: none;
+    grid-column: 1;
+  }
+
+  .ndvPanels[data-pane="input"] > [data-pane="input"],
+  .ndvPanels[data-pane="params"] > [data-pane="params"],
+  .ndvPanels[data-pane="output"] > [data-pane="output"] {
+    display: grid;
+  }
+}
+
+/* ---------- As visões dos dados: esquema, tabela e JSON ---------- */
+
+/* O segmentado das visões, como o do n8n: o fundo cinza com 2px de folga e a escolhida em branco, sem sombra. */
+.modes {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 2px;
+  background-color: var(--color-fill-tertiary);
+  border-radius: 4px;
+}
+
+.mode {
+  display: inline-flex;
+  align-items: center;
+  height: 1.625rem;
+  padding-inline: var(--space-3);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.mode[aria-pressed="true"] {
+  color: var(--color-label);
+  background-color: var(--color-bg-tertiary);
+}
+
+.mode:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.schema {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.schema .schema {
+  padding-inline-start: var(--space-4);
+  margin-block-start: 2px;
+  border-inline-start: 0.0375rem solid var(--color-border);
+}
+
+/* A linha do esquema no desenho do n8n: o tipo, o nome do campo na pílula de 24px e o valor solto ao lado. */
+.schemaRow {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  max-width: 100%;
+  min-height: 1.5rem;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-caption-1);
+  text-align: start;
+  cursor: grab;
+  background: transparent;
+  border: 0;
+}
+
+.schemaRow:active {
+  cursor: grabbing;
+}
+
+.schemaType {
+  flex-shrink: 0;
+  font-family: var(--font-code);
+  font-size: var(--text-caption-2);
+  color: var(--color-label-tertiary);
+}
+
+.schemaKey {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
   height: 1.5rem;
+  padding-inline: var(--space-2);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 4px;
 }
 
-.configCopy {
-  display: grid;
-  gap: var(--space-half);
+@media (hover: hover) {
+  .schemaRow:hover .schemaKey {
+    border-color: var(--color-accent);
+  }
+}
+
+.schemaValue {
   min-width: 0;
+  overflow: hidden;
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.configCopy > :first-child {
-  justify-self: start;
-  margin-block-end: var(--space-half);
+.dataTable {
+  font-size: var(--text-caption-1);
 }
 
-.configFields {
+.tableKey {
+  padding: 0;
+  font: inherit;
+  font-weight: var(--weight-medium);
+  color: inherit;
+  cursor: grab;
+  background: transparent;
+  border: 0;
+}
+
+.json {
+  margin: 0;
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  line-height: 1.6;
+  color: var(--color-label);
+  white-space: pre;
+}
+
+.jsonKey {
+  color: var(--sys-purple);
+}
+
+.jsonString {
+  color: var(--sys-green);
+}
+
+.jsonNumber {
+  color: var(--sys-orange);
+}
+
+.jsonBoolean {
+  color: var(--sys-blue);
+}
+
+.jsonPunct {
+  color: var(--color-label-tertiary);
+}
+
+/* ---------- Os campos do passo ---------- */
+
+.field {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-1);
 }
 
-/* O rótulo com o leque de variáveis na ponta. */
 .fieldLabel {
   display: inline-flex;
   gap: var(--space-1);
@@ -798,92 +1828,356 @@
   width: 100%;
 }
 
-/* As configurações do passo, recolhidas: o título com a linha do que tem dentro, e os campos ao abrir. */
-.configSettings {
-  border-block-start: 0.0375rem solid var(--color-border);
+/* O seletor Fixo | Expressão do n8n no rótulo: o segmentado pequeno, que aparece com o mouse em cima do campo ou com o
+   foco dentro dele, como lá. */
+.modeSwitch {
+  display: inline-flex;
+  padding: 2px;
+  background-color: var(--color-fill-tertiary);
+  border-radius: 4px;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
-.configSummary {
-  display: grid;
-  gap: var(--space-half);
-  padding-block: var(--space-3);
-  cursor: pointer;
-  list-style: none;
+.field:hover .modeSwitch,
+.field:focus-within .modeSwitch {
+  opacity: 1;
 }
 
-.configSummary::-webkit-details-marker {
-  display: none;
-}
-
-.configSummary:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
-  border-radius: var(--radius-sm);
-}
-
-.configSettings[open] .configSummary {
-  padding-block-end: var(--space-2);
-}
-
-.configSettings .configFields {
-  padding-block-end: var(--space-3);
-}
-
-.configFoot {
-  display: flex;
-  justify-content: flex-start;
-  padding-block-start: var(--space-2);
-  border-block-start: 0.0375rem solid var(--color-border);
-}
-
-/* A ficha da automação, quando nada está escolhido. */
-.details {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.facts {
-  display: grid;
-  gap: var(--space-2);
-  padding-block: var(--space-2);
-  border-block: 0.0375rem solid var(--color-border);
-}
-
-.fact {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-}
-
-/* Um painel virado gaveta: título com o X e o conteúdo rolando, com a folga da barra flutuante no celular. */
-.drawer {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100%;
-  min-height: 0;
-}
-
-.drawerHead {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5);
-  border-block-end: 0.0375rem solid var(--color-border);
-}
-
-.drawerBody {
-  min-height: 0;
-  padding: var(--space-4) var(--space-5);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-@media (max-width: 47.9375rem) {
-  .drawerBody {
-    padding: var(--space-4) var(--space-4) var(--floating-bar-inset);
+@media (hover: none) {
+  .modeSwitch {
+    opacity: 1;
   }
+}
+
+.modeOption {
+  height: 1.25rem;
+  padding-inline: var(--space-2);
+  font: inherit;
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+}
+
+.modeOption[aria-pressed="true"] {
+  color: var(--color-label);
+  background-color: var(--surface, var(--color-bg));
+  box-shadow: var(--shadow-sm);
+}
+
+.modeOption:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* ---------- O resto da janela do passo ---------- */
+
+.ndvTabDot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: var(--space-1);
+  vertical-align: middle;
+  background-color: var(--color-warning);
+  border-radius: var(--radius-full);
+}
+
+.ndvNotice,
+.ndvIssues {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-3);
+  border-radius: 4px;
+}
+
+.ndvNotice {
+  align-items: center;
+  background-color: var(--color-fill-quaternary);
+}
+
+.ndvNotice > svg,
+.ndvIssues > svg {
+  width: 1rem;
+  height: 1rem;
+  margin-block-start: 2px;
+}
+
+.ndvIssues {
+  grid-template-columns: auto minmax(0, 1fr);
+  color: var(--color-label);
+  background-color: light-dark(color-mix(in oklab, var(--color-warning) 12%, transparent), color-mix(in oklab, var(--color-warning) 18%, transparent));
+}
+
+.ndvIssues > svg {
+  color: var(--color-warning);
+}
+
+.ndvIssues ul {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: var(--space-4);
+  margin: var(--space-1) 0 0;
+}
+
+.ndvWebhook {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ndvWebhookRow {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background-color: var(--color-bg-secondary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 4px;
+}
+
+.ndvWebhookRow code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@keyframes result-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ---------- A lista de campos do "Editar campos", no desenho do Set do n8n ---------- */
+
+.pairs {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* O cartão de um campo: o nome em cima, um filete, e o valor embaixo, numa moldura só. */
+.pairCard {
+  position: relative;
+  display: grid;
+  border: 1px solid var(--color-border);
+  border-radius: var(--control-radius-sm);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.pairCard:focus-within {
+  border-color: color-mix(in oklab, var(--color-label) 28%, transparent);
+}
+
+.pairName {
+  min-width: 0;
+  height: 2rem;
+  padding: 0 calc(var(--space-2) + 1.75rem) 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid var(--color-border);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+  outline: none;
+}
+
+.pairName::placeholder {
+  color: var(--color-placeholder);
+  font-weight: var(--weight-regular);
+}
+
+.pairName:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+/* A lixeira na quina do cartão, que aparece no hover e com o foco dentro dele. */
+.pairRemove {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.pairCard:hover .pairRemove,
+.pairCard:focus-within .pairRemove {
+  opacity: 1;
+}
+
+.pairRemove > * {
+  transform: scale(0.85);
+}
+
+/* A área tracejada: soltar um campo da entrada cria o campo; clicar cria um vazio. */
+.pairDrop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 1px dashed color-mix(in oklab, var(--color-label) 26%, transparent);
+  border-radius: var(--control-radius-sm);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .pairDrop:hover {
+    border-color: color-mix(in oklab, var(--color-label) 45%, transparent);
+  }
+}
+
+.pairDrop[data-over] {
+  background-color: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  border-color: var(--color-accent);
+}
+
+.pairDrop:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.pairDropOr {
+  color: var(--color-label-tertiary);
+}
+
+.pairDropAdd {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+}
+
+.pairDropAdd svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* ---------- A saída depois de rodar ---------- */
+
+.ndvSideMs {
+  margin-inline-start: 2px;
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-regular);
+  color: var(--color-label-tertiary);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* O que o passo fez, numa linha embaixo do "1 item". */
+.ndvNote {
+  margin: calc(var(--space-1) * -1) 0 var(--space-2);
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+/* O quadro do passo que não deu certo, no lugar dos dados, como o erro do n8n. */
+.ndvProblem {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  margin-block-start: var(--space-1);
+  background-color: var(--color-fill-quaternary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--control-radius-sm);
+  animation: result-in 220ms var(--ease-settle) both;
+}
+
+.ndvProblem[data-status="failed"] {
+  background-color: color-mix(in oklab, var(--color-danger) 10%, transparent);
+  border-color: color-mix(in oklab, var(--color-danger) 40%, transparent);
+}
+
+.ndvProblem p {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label);
+  overflow-wrap: anywhere;
+}
+
+.ndvProblemHead {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+}
+
+.ndvProblem[data-status="failed"] .ndvProblemHead {
+  color: var(--color-danger);
+}
+
+.ndvProblemHead svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* O "Em breve" dos gatilhos de exemplo no leque: a etiqueta pequena ao lado do nome. */
+.soonTag {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-inline-start: var(--space-2);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  vertical-align: 1px;
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-full);
+}
+
+/* ---------- O campo Credencial ---------- */
+
+.credentialRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.credentialHint {
+  font-family: var(--font-code);
+  font-size: var(--text-caption-2);
+  color: var(--color-label-tertiary);
+}
+
+/* A janela da credencial numa coluna só, no meio da tela e na altura do conteúdo: a moldura de formulário da casa
+   reserva uma coluna de prévia à direita, que aqui não existe e deixava o formulário torto. */
+.credentialWindow.credentialWindow.credentialWindow:not([data-mode="sheet"]) {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(34rem, calc(100vw - var(--space-8)));
+  height: auto;
+  max-height: calc(100dvh - var(--space-12));
+}
+
+.credentialGlyph {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.credentialDelete {
+  margin-inline-end: auto;
 }

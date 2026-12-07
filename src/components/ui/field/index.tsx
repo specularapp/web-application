@@ -1,6 +1,6 @@
 "use client";
 
-import { QuestionIcon } from "@phosphor-icons/react";
+import { QuestionIcon } from "../icon";
 import {
   cloneElement,
   isValidElement,

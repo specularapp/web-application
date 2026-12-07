@@ -1,13 +1,14 @@
 "use client";
 
-import { CheckIcon, CopySimpleIcon, KeyIcon } from "@phosphor-icons/react";
+import { CaretDownIcon, CheckIcon, CopySimpleIcon, KeyIcon, XIcon, type Icon } from "@/components/ui/icon";
 import { formatDistanceStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
+import { Field } from "@/components/ui/field";
 import { Text } from "@/components/ui/text";
 import styles from "./integrations.module.css";
 
@@ -102,84 +103,122 @@ export function SecretDialog({ reveal, onClose }: { reveal: SecretReveal | null;
 
 export type Choice = { id: string; label: string; description: string };
 
-/** Um grupo de caixas de marcar com atalhos na ponta: os eventos de um webhook, as permissões de uma chave. */
-export function Choices({
-  legend,
+/** Um grupo da lista: o nome, o glifo do domínio e quais opções caem nele. */
+export type ChoiceGroup = { label: string; icon: Icon; match: (id: string) => boolean };
+
+/** Um atalho no fim da lista, que troca a escolha inteira de uma vez. */
+export type ChoiceShortcut = { label: string; icon: Icon; ids: readonly string[] };
+
+/** Como o campo fala da escolha fechado: todas, nenhuma, ou os nomes. */
+export type ChoiceWords = { all: string; empty: string };
+
+/**
+ * A escolha de vários de uma lista (2026-12-06, a pedido: "deixe como dropdown para seleção e deixe a interface
+ * melhor", nos eventos do webhook e depois nas permissões da chave): um campo que abre o leque da casa com as opções
+ * em interruptores, agrupadas por área, e os atalhos no fim; embaixo, as escolhidas em fichas com o × de tirar, no
+ * desenho do seletor de ferramentas do projeto. O rótulo da opção dentro do grupo pode ser curto (`short`), porque
+ * o grupo já diz a área; a ficha usa o rótulo inteiro.
+ */
+export function ChoicePicker({
+  label,
+  menuLabel,
   options,
+  groups,
   value,
   onChange,
   shortcuts,
-  error,
+  words,
+  short = (option) => option.label,
   disabled,
+  error,
 }: {
-  legend: string;
+  label: string;
+  menuLabel: string;
   options: readonly Choice[];
+  groups: readonly ChoiceGroup[];
   value: string[];
   onChange: (next: string[]) => void;
-  shortcuts: { label: string; ids: string[] }[];
-  error?: string;
+  shortcuts: readonly ChoiceShortcut[];
+  words: ChoiceWords;
+  short?: (option: Choice) => string;
   disabled?: boolean;
+  error?: string;
 }) {
-  const toggle = (id: string, on: boolean) => onChange(on ? [...value, id] : value.filter((item) => item !== id));
+  const toggle = (id: string, checked: boolean) => onChange(checked ? [...value, id] : value.filter((item) => item !== id));
+  const chosen = options.filter((option) => value.includes(option.id));
+  const groupOf = (id: string) => groups.find((group) => group.match(id));
+
+  const summary =
+    chosen.length === 0
+      ? words.empty
+      : chosen.length === options.length
+        ? words.all
+        : chosen.length <= 2
+          ? chosen.map((option) => option.label).join(" e ")
+          : `${chosen
+              .slice(0, 2)
+              .map((option) => option.label)
+              .join(", ")} e mais ${chosen.length - 2}`;
+
+  const sections: DropdownSection[] = [
+    ...groups
+      .map((group) => ({
+        id: group.label,
+        label: group.label,
+        items: options
+          .filter((option) => group.match(option.id))
+          .map((option) => ({ kind: "toggle" as const, id: option.id, label: short(option), icon: group.icon, checked: value.includes(option.id), onChange: (checked: boolean) => toggle(option.id, checked) })),
+      }))
+      .filter((section) => section.items.length > 0),
+    {
+      id: "atalhos",
+      items: shortcuts.map((shortcut) => ({ id: shortcut.label, label: shortcut.label, icon: shortcut.icon, keepOpen: true, onSelect: () => onChange([...shortcut.ids]) })),
+    },
+  ];
 
   return (
-    <fieldset className={styles.choices} disabled={disabled} aria-describedby={error ? "choices-error" : undefined}>
-      <div className={styles.choicesHead}>
-        <legend>{legend}</legend>
-        <span className={styles.choicesShortcuts}>
-          {shortcuts.map((shortcut) => (
-            <Button key={shortcut.label} type="button" variant="ghost" size="sm" radius="md" onClick={() => onChange(shortcut.ids)}>
-              {shortcut.label}
-            </Button>
-          ))}
-        </span>
-      </div>
-      <div className={styles.choiceGrid}>
-        {options.map((option) => {
-          const checked = value.includes(option.id);
-          return (
-            <div key={option.id} className={styles.choice} data-checked={checked || undefined}>
-              <Checkbox checked={checked} onChange={(event) => toggle(option.id, event.target.checked)}>
-                <span className={styles.choiceCopy}>
-                  <Text as="span" variant="footnote" weight="medium">
-                    {option.label}
-                  </Text>
-                  <Text as="span" variant="caption1" tone="secondary">
-                    {option.description}
-                  </Text>
-                  <code>{option.id}</code>
+    <div className={styles.picker}>
+      <Field label={label} required error={error}>
+        <span className={styles.pickerField} data-disabled={disabled || undefined} data-invalid={error ? "" : undefined}>
+          <DropdownMenu
+            label={menuLabel}
+            triggerLabel={`${label}: ${summary}`}
+            searchable={false}
+            sections={sections}
+            triggerContent={
+              <span className={styles.pickerTrigger}>
+                <Text as="span" variant="subheadline" tone={chosen.length === 0 ? "tertiary" : undefined} truncate>
+                  {summary}
+                </Text>
+                <span className={styles.pickerCount}>
+                  {chosen.length} de {options.length}
+                  <CaretDownIcon aria-hidden="true" weight="bold" />
                 </span>
-              </Checkbox>
-            </div>
-          );
-        })}
-      </div>
-      {error && (
-        <p id="choices-error" role="alert" className={styles.error}>
-          {error}
-        </p>
-      )}
-    </fieldset>
-  );
-}
+              </span>
+            }
+          />
+        </span>
+      </Field>
 
-/** Um bloco de código com o título e o copiar na ponta. */
-export function CodeBlock({ title, code, copyLabel = "Copiar", children }: { title: string; code: string; copyLabel?: string; children?: ReactNode }) {
-  const copy = useCopy();
-  return (
-    <div className={styles.docBlock}>
-      <div className={styles.codeHead}>
-        <Text as="h3" variant="subheadline" weight="semibold">
-          {title}
-        </Text>
-        <Button variant="ghost" size="sm" radius="md" iconStart={<CopySimpleIcon />} onClick={() => void copy(code)}>
-          {copyLabel}
-        </Button>
-      </div>
-      {children}
-      <pre className={styles.code}>
-        {code}
-      </pre>
+      {chosen.length > 0 && (
+        <ul className={styles.pickerChips} aria-label={`${label}: escolhidas`}>
+          {chosen.map((option) => {
+            const Glyph = groupOf(option.id)?.icon;
+            return (
+              <li key={option.id} className={styles.pickerChip}>
+                {Glyph && <Glyph aria-hidden="true" />}
+                <Text as="span" variant="footnote" weight="medium" truncate>
+                  {option.label}
+                </Text>
+                <button type="button" className={styles.pickerChipRemove} aria-label={`Tirar ${option.label}`} disabled={disabled} onClick={() => toggle(option.id, false)}>
+                  <XIcon weight="bold" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
+

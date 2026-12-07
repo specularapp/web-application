@@ -1,11 +1,15 @@
 "use client";
 
-import { ChatCircleDotsIcon, ClockCounterClockwiseIcon, FileDashedIcon, BrowserIcon, InstagramLogoIcon, StarIcon, WhatsappLogoIcon, type Icon } from "@phosphor-icons/react";
+import { ChatCircleDotsIcon, ClockCounterClockwiseIcon, FileDashedIcon, BrowserIcon, InstagramLogoIcon, StarIcon, WhatsappLogoIcon, type Icon } from "@/components/ui/icon";
 import type { Route } from "next";
-import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type CSSProperties } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import { useToast } from "@/components/providers/toast-provider";
 import { Dialog, DialogHeader } from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
+import { callAction } from "@/lib/action";
+import { createFlowAction } from "../flow-actions";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { flowStarters } from "../flow-catalog";
 import type { FlowStarterId } from "../types";
@@ -26,8 +30,8 @@ const order: FlowStarterId[] = ["ig-comment", "ig-dm", "ig-story", "wa-keyword",
 export type NewFlowDialogProps = { open: boolean; onClose: () => void };
 
 // O começo de um fluxo: os modelos prontos (comentário que vira direct, palavra-chave, story, WhatsApp,
-// formulário do site, reativação) e o começar do zero. Escolher abre o construtor com o gatilho e a primeira
-// mensagem já ligados.
+// formulário do site, reativação) e o começar do zero. Escolher cria o fluxo no banco (rascunho, fora do ar) e abre o
+// construtor com o gatilho e a primeira mensagem já ligados.
 export function NewFlowDialog({ open, onClose }: NewFlowDialogProps) {
   return (
     <Dialog open={open} onClose={onClose} label="Novo fluxo" size="md" surface="solid">
@@ -38,7 +42,22 @@ export function NewFlowDialog({ open, onClose }: NewFlowDialogProps) {
 
 function Body({ onClose }: { onClose: () => void }) {
   const mobile = useMediaQuery(MOBILE_QUERY);
+  const router = useRouter();
+  const { toast } = useToast();
+  const [busy, setBusy] = useState<FlowStarterId | null>(null);
   useFloatingActionsRegistration(mobile ? { cancel: { label: "Fechar", onClick: onClose } } : null);
+
+  const create = async (starter: FlowStarterId) => {
+    if (busy) return;
+    setBusy(starter);
+    const result = await callAction(createFlowAction({ starter }));
+    setBusy(null);
+    if (!result.ok) {
+      toast({ title: "Não deu para criar o fluxo", description: result.error, tone: "danger" });
+      return;
+    }
+    router.push(`/marketing/fluxos/${result.id}` as Route);
+  };
 
   return (
     <div className={styles.dialog}>
@@ -49,15 +68,23 @@ function Body({ onClose }: { onClose: () => void }) {
           const look = starterLooks[id];
           return (
             <li key={id}>
-              <Link href={`/marketing/fluxos/novo?modelo=${id}` as Route} className={styles.option} style={{ "--hue": look.hue } as CSSProperties} data-blank={id === "blank" || undefined}>
+              <button
+                type="button"
+                className={styles.option}
+                style={{ "--hue": look.hue } as CSSProperties}
+                data-blank={id === "blank" || undefined}
+                disabled={busy !== null}
+                aria-busy={busy === id || undefined}
+                onClick={() => void create(id)}
+              >
                 <span className={styles.glyph} aria-hidden="true">
-                  <look.icon weight="duotone" />
+                  {busy === id ? <Spinner size="sm" label="Criando" /> : <look.icon weight="duotone" />}
                 </span>
                 <span className={styles.copy}>
                   <strong>{starter.label}</strong>
                   <small>{starter.description}</small>
                 </span>
-              </Link>
+              </button>
             </li>
           );
         })}

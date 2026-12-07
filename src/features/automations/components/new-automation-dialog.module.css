@@ -170,3 +170,9 @@
 .trigger {
   margin-block-start: var(--space-2);
 }
+
+/* Cada módulo da galeria: o título e a grade dele, com um respiro entre um módulo e o próximo. */
+.module {
+  display: grid;
+  gap: var(--space-2);
+}

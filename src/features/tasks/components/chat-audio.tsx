@@ -1,6 +1,6 @@
 "use client";
 
-import { MicrophoneIcon, PauseIcon, PlayIcon, StopIcon } from "@phosphor-icons/react";
+import { MicrophoneIcon, PauseIcon, PlayIcon, StopIcon } from "@/components/ui/icon";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { IconButton } from "@/components/ui/icon-button";

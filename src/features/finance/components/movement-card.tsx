@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeftIcon, ArrowUpRightIcon, type Icon } from "@phosphor-icons/react";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, type Icon } from "@/components/ui/icon";
 import type { ReactNode } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";

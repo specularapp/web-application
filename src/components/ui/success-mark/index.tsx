@@ -1,4 +1,4 @@
-import { CheckIcon } from "@phosphor-icons/react/ssr";
+import { CheckIcon } from "../icon";
 import type { AnimationEvent, CSSProperties, ReactNode } from "react";
 import styles from "./success-mark.module.css";
 

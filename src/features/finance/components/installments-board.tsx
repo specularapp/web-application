@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, CalendarBlankIcon, CheckCircleIcon, EyeIcon, HandCoinsIcon, PulseIcon, TagIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CalendarBlankIcon, CheckCircleIcon, EyeIcon, HandCoinsIcon, PulseIcon, TagIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type CSSProperties } from "react";

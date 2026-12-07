@@ -1,7 +1,7 @@
 "use server";
 
 import { getOrganizationContext } from "@/features/organizations/context";
-import { hasAi } from "@/lib/env";
+import { hasAi, isAiMock } from "@/lib/env";
 import { checkRateLimit } from "@/lib/security/rate-limit";
 import type { AiScopeId } from "./scope";
 import { askAiSchema, conversationIdSchema, renameConversationSchema } from "./schemas";
@@ -19,7 +19,7 @@ const OFFLINE = "O assistente ainda não está configurado nesta instalação.";
  * pergunta sai para fora e custa: vinte por minuto por pessoa é o que a regra de segurança já fixa.
  */
 export async function askAiAction(input: unknown): Promise<AskAiResult> {
-  if (!hasAi()) return { ok: false, error: OFFLINE };
+  if (!hasAi() && !isAiMock()) return { ok: false, error: OFFLINE };
 
   const context = await getOrganizationContext();
   if (!context) return { ok: false, error: "Escolha ou crie um time antes de continuar." };

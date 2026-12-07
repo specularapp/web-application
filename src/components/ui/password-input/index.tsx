@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
+import { EyeIcon, EyeSlashIcon } from "../icon";
 import { useState } from "react";
 import { Input, type InputProps } from "../input";
 import { focusRing } from "../styles";

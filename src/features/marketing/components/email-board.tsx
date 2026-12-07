@@ -9,6 +9,7 @@ import {
   DotsThreeIcon,
   EnvelopeSimpleIcon,
   LayoutIcon,
+  PaperPlaneTiltIcon,
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
@@ -16,8 +17,9 @@ import {
   UsersThreeIcon,
   XCircleIcon,
   XIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { useMemo, useState, type CSSProperties } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
@@ -28,25 +30,26 @@ import { DataTable, DataTableTitle, type DataTableColumn, type DataTableSort } f
 import { Dialog, DialogHeader } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconButton } from "@/components/ui/icon-button";
 import { NameDialog } from "@/components/ui/name-dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
-import { useTabList } from "@/hooks/use-tab-list";
 import { slugify } from "@/lib/utils/slug";
 import { emailHues, estimateReach, formatCount, formatRate, formatWhen, newBlockId, ratio } from "../email-catalog";
 import type { EmailCampaign, EmailData, EmailStatus, EmailTemplate } from "../types";
 import { EmailComposer } from "./email-composer";
 import { EmailReport } from "./email-report";
-import { TemplateGrid, TemplatePreviewDialog } from "./email-templates";
+import { TemplateGrid } from "./email-templates";
 import styles from "./email-board.module.css";
 
-type Tab = EmailStatus | "templates";
+/* A situação de cada e-mail: a etiqueta da coluna e o item do filtro. */
+const statusLooks: Record<EmailStatus, { label: string; tone: "success" | "info" | "neutral"; icon: typeof PaperPlaneTiltIcon }> = {
+  sent: { label: "Enviado", tone: "success", icon: PaperPlaneTiltIcon },
+  scheduled: { label: "Agendado", tone: "info", icon: CalendarDotsIcon },
+  draft: { label: "Rascunho", tone: "neutral", icon: PencilSimpleIcon },
+};
 
-const tabs: readonly Tab[] = ["sent", "scheduled", "draft", "templates"];
-
-const tabLabels: Record<Tab, string> = { sent: "Enviados", scheduled: "Agendados", draft: "Rascunhos", templates: "Modelos" };
+const statusOrder: EmailStatus[] = ["sent", "scheduled", "draft"];
 
 const PAGE_SIZE = 10;
 
@@ -65,7 +68,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
   const { toast } = useToast();
   const [campaigns, setCampaigns] = useState(data.campaigns);
   const [templates, setTemplates] = useState(data.templates);
-  const [tab, setTab] = useState<Tab>("sent");
+  const [status, setStatus] = useState<EmailStatus | null>(null);
   const [search, setSearch] = useState("");
   const [audience, setAudience] = useState<string[]>([]);
   const [owner, setOwner] = useState<string | null>(null);
@@ -75,28 +78,25 @@ export function EmailBoard({ data }: EmailBoardProps) {
   const [composing, setComposing] = useState<EmailCampaign | null>(null);
   const [report, setReport] = useState<EmailCampaign | null>(null);
   const [picking, setPicking] = useState(false);
-  const [previewing, setPreviewing] = useState<EmailTemplate | null>(null);
   const [removing, setRemoving] = useState<EmailCampaign[] | null>(null);
   const [templating, setTemplating] = useState<EmailCampaign | null>(null);
   const reportReady = useOpenedOnce(report !== null);
-  const tabList = useTabList(tabs, tab, (next) => changeTab(next));
 
   const listName = (id: string) => data.lists.find((list) => list.id === id)?.name ?? "Lista removida";
   const owners = useMemo(() => [...new Set(campaigns.map((campaign) => campaign.createdBy))].toSorted(), [campaigns]);
-  const counts: Record<Tab, number> = {
+  const counts: Record<EmailStatus, number> = {
     sent: campaigns.filter((campaign) => campaign.status === "sent").length,
     scheduled: campaigns.filter((campaign) => campaign.status === "scheduled").length,
     draft: campaigns.filter((campaign) => campaign.status === "draft").length,
-    templates: templates.length,
   };
 
   const term = slugify(search, SEARCH_LIMIT);
-  const filtering = Boolean(term) || audience.length > 0 || owner !== null;
+  const filtering = Boolean(term) || status !== null || audience.length > 0 || owner !== null;
 
   const visible = useMemo(() => {
     const matching = campaigns.filter(
       (campaign) =>
-        campaign.status === tab &&
+        (status === null || campaign.status === status) &&
         (!term || slugify(`${campaign.name} ${campaign.subject}`, SEARCH_LIMIT).includes(term)) &&
         (audience.length === 0 || campaign.audience.some((id) => audience.includes(id))) &&
         (!owner || campaign.createdBy === owner),
@@ -110,29 +110,21 @@ export function EmailBoard({ data }: EmailBoardProps) {
       reach: (campaign) => estimateReach(data.lists, campaign.audience),
     };
     const by = values[sort?.column ?? "date"] ?? values.date;
-    const direction = sort ? (sort.direction === "asc" ? 1 : -1) : tab === "scheduled" ? 1 : -1;
+    const direction = sort ? (sort.direction === "asc" ? 1 : -1) : -1;
     return matching.toSorted((a, b) => {
       const left = by(a);
       const right = by(b);
       return (typeof left === "number" && typeof right === "number" ? left - right : String(left).localeCompare(String(right), "pt-BR")) * direction;
     });
-  }, [campaigns, tab, term, audience, owner, sort, data.lists]);
+  }, [campaigns, status, term, audience, owner, sort, data.lists]);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const rows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const visibleTemplates = templates.filter((template) => !term || slugify(`${template.name} ${template.description}`, SEARCH_LIMIT).includes(term));
-  const sentStats = campaigns.flatMap((campaign) => (campaign.status === "sent" && campaign.stats ? [campaign.stats] : []));
-
-  function changeTab(next: Tab) {
-    setTab(next);
-    setPage(1);
-    setSelected([]);
-    setSort(null);
-  }
 
   const clearAll = () => {
     setSearch("");
+    setStatus(null);
     setAudience([]);
     setOwner(null);
     setPage(1);
@@ -163,7 +155,6 @@ export function EmailBoard({ data }: EmailBoardProps) {
 
   const compose = (template: EmailTemplate | null) => {
     setPicking(false);
-    setPreviewing(null);
     setComposing(fromTemplate(template));
   };
 
@@ -173,7 +164,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
     const copies = targets.map((campaign) => ({ ...campaign, id: `em-${newBlockId()}`, name: `${campaign.name} (cópia)`, status: "draft" as const, sentAt: null, scheduledAt: null, stats: null, updatedAt: now(), createdBy: data.author }));
     setCampaigns((current) => [...copies, ...current]);
     setSelected([]);
-    toast({ title: copies.length === 1 ? "E-mail duplicado" : `${copies.length} e-mails duplicados`, description: "A cópia está em Rascunhos, pronta para editar.", tone: "success", feedback: false });
+    toast({ title: copies.length === 1 ? "E-mail duplicado" : `${copies.length} e-mails duplicados`, description: "A cópia entrou como rascunho, pronta para editar.", tone: "success", feedback: false });
     return copies;
   };
 
@@ -181,7 +172,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
     const ids = new Set(targets.map((campaign) => campaign.id));
     setCampaigns((current) => current.map((campaign) => (ids.has(campaign.id) ? { ...campaign, status: "draft", scheduledAt: null, updatedAt: now() } : campaign)));
     setSelected([]);
-    toast({ title: targets.length === 1 ? "Agendamento cancelado" : `${targets.length} agendamentos cancelados`, description: "Voltaram para Rascunhos e não saem mais sozinhos.", tone: "neutral" });
+    toast({ title: targets.length === 1 ? "Agendamento cancelado" : `${targets.length} agendamentos cancelados`, description: "Voltaram a ser rascunhos e não saem mais sozinhos.", tone: "neutral" });
   };
 
   const remove = () => {
@@ -270,62 +261,65 @@ export function EmailBoard({ data }: EmailBoardProps) {
 
   const reachColumn: DataTableColumn<EmailCampaign> = { id: "reach", header: "Alcance estimado", align: "end", sortable: true, cell: (campaign) => <span className={styles.number}>{formatCount(estimateReach(data.lists, campaign.audience))}</span> };
 
-  const columns: DataTableColumn<EmailCampaign>[] =
-    tab === "sent"
-      ? [
-          name,
-          audienceColumn,
-          {
-            id: "delivery",
-            header: "Disparos",
-            hideBelow: "md",
-            cell: (campaign) => {
-              if (!campaign.stats) return <Badge size="sm">Sem dados</Badge>;
-              const share = ratio(campaign.stats.delivered, campaign.stats.recipients);
-              return (
-                <span className={styles.delivery} data-level={share >= 97 ? "alto" : share >= 90 ? "medio" : "baixo"} title={`${formatRate(campaign.stats.delivered, campaign.stats.recipients)} entregues`}>
-                  <span className={styles.deliveryBar} aria-hidden="true">
-                    <i style={{ width: `${share}%` }} />
-                  </span>
-                  <span className={styles.number}>
-                    {formatCount(campaign.stats.delivered)}/{formatCount(campaign.stats.recipients)}
-                  </span>
-                </span>
-              );
-            },
-          },
-          { id: "opens", header: "Abertos", align: "end", sortable: true, cell: (campaign) => conversion(campaign, "opens", "delivered") },
-          { id: "clicks", header: "Cliques", align: "end", sortable: true, cell: (campaign) => conversion(campaign, "clicks", "delivered") },
-          { id: "ctor", header: "Clique por abertura", align: "end", sortable: true, hideBelow: "lg", cell: (campaign) => conversion(campaign, "clicks", "opens") },
-          ownerColumn,
-          { id: "date", header: "Enviado em", sortable: true, hideBelow: "md", cell: (campaign) => <span className={styles.muted}>{campaign.sentAt ? formatWhen(campaign.sentAt) : "Agora"}</span> },
-        ]
-      : [
-          name,
-          audienceColumn,
-          reachColumn,
-          ownerColumn,
-          {
-            id: "date",
-            header: tab === "scheduled" ? "Sai em" : "Última edição",
-            sortable: true,
-            hideBelow: "md",
-            cell: (campaign) =>
-              tab === "scheduled" && campaign.scheduledAt ? (
-                <Badge size="sm" tone="info" icon={<CalendarDotsIcon />}>
-                  {formatWhen(campaign.scheduledAt)}
-                </Badge>
-              ) : (
-                <span className={styles.muted}>{formatWhen(campaign.updatedAt)}</span>
-              ),
-          },
-        ];
+  const columns: DataTableColumn<EmailCampaign>[] = [
+    name,
+    {
+      id: "status",
+      header: "Situação",
+      cell: (campaign) => {
+        const look = statusLooks[campaign.status];
+        return (
+          <Badge size="sm" tone={look.tone} icon={<look.icon />}>
+            {look.label}
+          </Badge>
+        );
+      },
+    },
+    audienceColumn,
+    { id: "opens", header: "Abertos", align: "end", sortable: true, hideBelow: "md", cell: (campaign) => conversion(campaign, "opens", "delivered") },
+    { id: "clicks", header: "Cliques", align: "end", sortable: true, hideBelow: "lg", cell: (campaign) => conversion(campaign, "clicks", "delivered") },
+    reachColumn,
+    ownerColumn,
+    {
+      id: "date",
+      header: "Data",
+      sortable: true,
+      hideBelow: "md",
+      cell: (campaign) =>
+        campaign.status === "scheduled" && campaign.scheduledAt ? (
+          <Badge size="sm" tone="info" icon={<CalendarDotsIcon />}>
+            {formatWhen(campaign.scheduledAt)}
+          </Badge>
+        ) : (
+          <span className={styles.muted}>{formatWhen(campaign.sentAt ?? campaign.updatedAt)}</span>
+        ),
+    },
+  ];
 
   const selectedCampaigns = rows.filter((campaign) => selected.includes(campaign.id));
   const selectedScheduled = selectedCampaigns.filter((campaign) => campaign.status === "scheduled");
   const selectedDeletable = selectedCampaigns.filter((campaign) => campaign.status !== "sent");
 
   const filterSections: DropdownSection[] = [
+    {
+      id: "situacao",
+      label: "Situação",
+      items: [
+        { id: "situacao-todas", label: "Todas as situações", selected: status === null, keepOpen: true, onSelect: () => { setStatus(null); setPage(1); } },
+        ...statusOrder.map((value) => ({
+          id: `situacao-${value}`,
+          label: statusLooks[value].label,
+          icon: statusLooks[value].icon,
+          count: counts[value],
+          selected: status === value,
+          keepOpen: true,
+          onSelect: () => {
+            setStatus(value);
+            setPage(1);
+          },
+        })),
+      ],
+    },
     {
       id: "publico",
       label: "Público",
@@ -355,10 +349,11 @@ export function EmailBoard({ data }: EmailBoardProps) {
         },
       })),
     },
-    ...(audience.length > 0 || owner ? [{ id: "limpar", items: [{ id: "limpar", label: "Limpar filtros", icon: ArrowCounterClockwiseIcon, onSelect: clearAll }] }] : []),
+    ...(status || audience.length > 0 || owner ? [{ id: "limpar", items: [{ id: "limpar", label: "Limpar filtros", icon: ArrowCounterClockwiseIcon, onSelect: clearAll }] }] : []),
   ];
 
   const activeFilters = [
+    ...(status ? [{ id: `situacao-${status}`, label: statusLooks[status].label, icon: statusLooks[status].icon, onClear: () => setStatus(null) }] : []),
     ...audience.map((id) => ({ id: `publico-${id}`, label: listName(id), icon: UsersThreeIcon, onClear: () => setAudience((current) => current.filter((item) => item !== id)) })),
     ...(owner ? [{ id: "responsavel", label: owner, icon: UserIcon, onClear: () => setOwner(null) }] : []),
   ];
@@ -372,12 +367,11 @@ export function EmailBoard({ data }: EmailBoardProps) {
         onBack={() => setComposing(null)}
         onSave={(campaign) => {
           upsert({ ...campaign, updatedAt: now() });
-          toast({ title: "Rascunho salvo", description: `${campaign.name} está em Rascunhos.`, tone: "success", feedback: false });
+          toast({ title: "Rascunho salvo", description: `${campaign.name} ficou como rascunho.`, tone: "success", feedback: false });
         }}
         onSchedule={(campaign, at) => {
           upsert({ ...campaign, status: "scheduled", scheduledAt: at, updatedAt: now() });
           setComposing(null);
-          changeTab("scheduled");
           toast({ title: "Envio agendado", description: `${campaign.name} sai em ${formatWhen(at)}.`, tone: "success" });
         }}
         onSend={(campaign) => {
@@ -385,26 +379,12 @@ export function EmailBoard({ data }: EmailBoardProps) {
           const links = campaign.blocks.flatMap((block) => (block.kind === "button" ? [{ label: block.label, url: block.href, clicks: 0 }] : []));
           upsert({ ...campaign, status: "sent", sentAt: now(), scheduledAt: null, updatedAt: now(), stats: { recipients, delivered: recipients, opens: 0, clicks: 0, bounces: 0, unsubscribes: 0, spam: 0, links, hourly: [] } });
           setComposing(null);
-          changeTab("sent");
           toast({ title: "E-mail na fila de envio", description: "Aberturas e cliques aparecem no relatório conforme chegam.", tone: "success" });
         }}
       />
     );
 
-  const createButton = (
-    <>
-      <span className={styles.wide}>
-        <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setPicking(true)}>
-          Criar e-mail
-        </Button>
-      </span>
-      <span className={styles.narrow}>
-        <IconButton label="Criar e-mail" size="sm" radius="md" onClick={() => setPicking(true)}>
-          <PlusIcon />
-        </IconButton>
-      </span>
-    </>
-  );
+  const createButton = <HeaderAction label="Criar e-mail" onClick={() => setPicking(true)} />;
 
   const bulk =
     selectedCampaigns.length > 0 ? (
@@ -437,7 +417,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
       />
     ) : undefined;
 
-  const emptyTitle = filtering ? "Nada encontrado" : tab === "sent" ? "Nenhum e-mail enviado ainda" : tab === "scheduled" ? "Nada agendado" : "Nenhum rascunho";
+  const emptyTitle = filtering ? "Nada encontrado" : "Nenhum e-mail ainda";
   const emptyDescription = filtering ? "Nenhum e-mail bate com a busca e os filtros. Tente outra palavra ou limpe tudo." : "Comece por um modelo pronto: o texto, as cores e os blocos ficam todos editáveis.";
 
   return (
@@ -446,39 +426,16 @@ export function EmailBoard({ data }: EmailBoardProps) {
         search={{ value: search, onChange: (value) => {
             setSearch(value);
             setPage(1);
-          }, placeholder: tab === "templates" ? "Buscar modelo" : "Buscar por nome ou assunto", label: "Buscar e-mail" }}
-        filters={tab === "templates" ? undefined : filterSections}
-        activeFilters={tab === "templates" ? [] : activeFilters}
+          }, placeholder: "Buscar por nome ou assunto", label: "Buscar e-mail" }}
+        filters={filterSections}
+        activeFilters={activeFilters}
         selection={bulk}
         action={createButton}
       />
 
-      <div className={styles.head}>
-        <div className={styles.tabs} aria-label="Situação dos e-mails" {...tabList.listProps}>
-          {tabs.map((value) => (
-            <button key={value} type="button" className={styles.tab} {...tabList.tabProps(value)} onClick={() => changeTab(value)}>
-              {tabLabels[value]}
-              <span className={styles.tabCount}>{counts[value]}</span>
-            </button>
-          ))}
-        </div>
-        {tab === "sent" && sentStats.length > 0 && <Summary stats={sentStats} />}
-      </div>
-
       <div className={styles.content}>
-        {tab === "templates" ? (
-          visibleTemplates.length === 0 ? (
-            <EmptyState icon={LayoutIcon} title="Nenhum modelo encontrado" description="Tente outra palavra, ou guarde um e-mail como modelo pelo menu dele.">
-              <Button variant="secondary" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={clearAll}>
-                Limpar busca
-              </Button>
-            </EmptyState>
-          ) : (
-            <TemplateGrid templates={visibleTemplates} sender={data.sender} onPick={setPreviewing} pickLabel={(template) => `Ver a prévia de ${template.name}`} />
-          )
-        ) : (
           <DataTable
-            label={`E-mails ${tabLabels[tab].toLowerCase()}`}
+            label="E-mails"
             columns={columns}
             rows={rows}
             rowKey={(campaign) => campaign.id}
@@ -506,7 +463,6 @@ export function EmailBoard({ data }: EmailBoardProps) {
               </EmptyState>
             }
           />
-        )}
       </div>
 
       <Dialog open={picking} onClose={() => setPicking(false)} label="Criar e-mail" size="lg" surface="solid">
@@ -517,8 +473,6 @@ export function EmailBoard({ data }: EmailBoardProps) {
           </div>
         </div>
       </Dialog>
-
-      <TemplatePreviewDialog template={previewing} sender={data.sender} onClose={() => setPreviewing(null)} onUse={compose} />
 
       {reportReady && (
         <EmailReport
@@ -545,7 +499,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
         <NameDialog
           open
           title="Salvar como modelo"
-          description="O desenho fica na aba Modelos para criar outros e-mails a partir dele."
+          description="O desenho fica entre os modelos de Criar e-mail, para criar outros a partir dele."
           placeholder="Follow-up de proposta, Newsletter"
           initialValue={templating.name}
           maxLength={80}
@@ -554,38 +508,12 @@ export function EmailBoard({ data }: EmailBoardProps) {
           onSubmit={async (value) => {
             const saved: EmailTemplate = { id: `tpl-${newBlockId()}`, name: value, description: `Salvo a partir de ${templating.name}`, category: "simples", hue: templating.hue, subject: templating.subject, preheader: templating.preheader, blocks: templating.blocks, custom: true };
             setTemplates((current) => [saved, ...current]);
-            toast({ title: "Modelo salvo", description: `${value} está na aba Modelos.`, tone: "success", feedback: false });
+            toast({ title: "Modelo salvo", description: `${value} está entre os modelos de Criar e-mail.`, tone: "success", feedback: false });
             setTemplating(null);
             return undefined;
           }}
         />
       )}
     </div>
-  );
-}
-
-// O resumo dos envios: quantos saíram e as taxas somadas de todos, para comparar cada linha com a média.
-function Summary({ stats }: { stats: NonNullable<EmailCampaign["stats"]>[] }) {
-  const total = stats.reduce(
-    (sum, item) => ({ recipients: sum.recipients + item.recipients, delivered: sum.delivered + item.delivered, opens: sum.opens + item.opens, clicks: sum.clicks + item.clicks, unsubscribes: sum.unsubscribes + item.unsubscribes }),
-    { recipients: 0, delivered: 0, opens: 0, clicks: 0, unsubscribes: 0 },
-  );
-  const tiles = [
-    { id: "enviados", label: "E-mails enviados", value: formatCount(total.recipients), caption: `${stats.length} ${stats.length === 1 ? "disparo" : "disparos"}` },
-    { id: "abertura", label: "Abertura média", value: formatRate(total.opens, total.delivered), caption: `${formatCount(total.opens)} aberturas únicas` },
-    { id: "clique", label: "Clique médio", value: formatRate(total.clicks, total.delivered), caption: `${formatCount(total.clicks)} cliques únicos` },
-    { id: "descadastro", label: "Descadastros", value: formatCount(total.unsubscribes), caption: `${formatRate(total.unsubscribes, total.delivered)} dos entregues` },
-  ];
-
-  return (
-    <ul className={styles.summary} aria-label="Resumo dos envios">
-      {tiles.map((tile) => (
-        <li key={tile.id} className={styles.tile}>
-          <span className={styles.tileLabel}>{tile.label}</span>
-          <strong className={styles.tileValue}>{tile.value}</strong>
-          <small className={styles.tileCaption}>{tile.caption}</small>
-        </li>
-      ))}
-    </ul>
   );
 }

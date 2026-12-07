@@ -1,7 +1,7 @@
 "use client";
 
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
-import { CalendarBlankIcon, HourglassIcon, ThermometerIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, HourglassIcon, ThermometerIcon } from "@/components/ui/icon";
 import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";

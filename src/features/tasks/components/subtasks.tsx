@@ -4,7 +4,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { CalendarBlankIcon, CalendarPlusIcon, DotsSixVerticalIcon, FlagIcon, PlusIcon, UserCirclePlusIcon, XIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, CalendarPlusIcon, DotsSixVerticalIcon, FlagIcon, PlusIcon, UserCirclePlusIcon, XIcon } from "@/components/ui/icon";
 import { addDays, format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useEffect, useId, useState, type ReactNode } from "react";

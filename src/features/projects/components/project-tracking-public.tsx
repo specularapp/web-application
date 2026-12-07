@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { CalendarBlankIcon, CheckCircleIcon, ClockIcon, EnvelopeSimpleIcon, GlobeIcon, MapPinIcon } from "@phosphor-icons/react/ssr";
+import { CalendarBlankIcon, CheckCircleIcon, ClockIcon, EnvelopeSimpleIcon, GlobeIcon, MapPinIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { Badge } from "@/components/ui/badge";

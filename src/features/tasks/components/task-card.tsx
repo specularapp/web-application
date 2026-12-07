@@ -1,7 +1,7 @@
 "use client";
 
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
-import { CalendarBlankIcon, ClockCounterClockwiseIcon, FlagIcon, FolderIcon, LinkSimpleIcon, PaperclipIcon, TagIcon, TimerIcon, WarningIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, ClockCounterClockwiseIcon, FlagIcon, FolderIcon, LinkSimpleIcon, PaperclipIcon, TagIcon, TimerIcon, WarningIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { memo, type KeyboardEvent, type MouseEvent, type SyntheticEvent } from "react";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
@@ -22,6 +22,7 @@ import type { Task, TaskPriority } from "../summary";
 import { useCardEdit } from "./card-edit";
 import { priorityMark } from "./priority-mark";
 import { TaskMenu } from "./task-menu";
+import kanban from "@/components/ui/kanban/kanban.module.css";
 import styles from "./task-card.module.css";
 
 export type TaskCardDrag = {
@@ -234,7 +235,7 @@ export const TaskCard = memo(function TaskCard({
   return (
     <li
       ref={drag?.ref}
-      className={styles.card}
+      className={kanban.card}
       data-dragging={drag?.dragging || undefined}
       data-overlay={overlay || undefined}
       {...rounded("xl", { clip: true })}
@@ -246,7 +247,7 @@ export const TaskCard = memo(function TaskCard({
         tabIndex={0}
         aria-haspopup="dialog"
         aria-label={`Ver ${task.title}`}
-        className={styles.inner}
+        className={kanban.inner}
         data-grab={drag ? "" : undefined}
         onClick={onClick}
         onKeyDown={onKeyDown}

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";

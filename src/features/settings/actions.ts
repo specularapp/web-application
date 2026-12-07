@@ -5,24 +5,29 @@ import { planAllows } from "@/features/billing/service";
 import { firstIssue, guardAction, revalidateDomain } from "@/features/organizations/context";
 import { markNotificationsRead } from "@/features/organizations/notifications";
 import { cacheTags } from "@/lib/cache/tags";
+import { siteConfig } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
 import {
   avatarAttachSchema,
   avatarUploadSchema,
+  changeEmailSchema,
   changePasswordSchema,
   domainIdSchema,
   domainNameSchema,
   notificationIdsSchema,
   saveAccountSchema,
+  authenticatorAppSchema,
   saveResumeSchema,
   userImageClearSchema,
 } from "./schemas";
 import {
   attachAvatar,
+  changeEmail,
   clearUserImage,
   createAvatarUpload,
   saveAccount,
   saveResume,
+  setAuthenticatorApp,
   type Account,
   type Resume,
 } from "./service";
@@ -44,6 +49,22 @@ export async function saveAccountAction(input: unknown): Promise<{ ok: true; acc
 
   await revalidateDomain(guard.context.organizationId, [cacheTags.organization], ["/configuracoes"]);
   return { ok: true, account: saved.data };
+}
+
+/** Pede a troca do e-mail de entrada; o novo só vale depois do link de confirmação que chega nele. */
+export async function changeEmailAction(input: unknown): Promise<{ ok: true; pending: string } | ActionError> {
+  const guard = await guardAction("account-email");
+  if (!guard.ok) return { ok: false, error: guard.error };
+
+  const parsed = changeEmailSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+
+  const redirectTo = new URL("/auth/callback", siteConfig.url);
+  redirectTo.searchParams.set("next", "/configuracoes");
+  const changed = await changeEmail(guard.context.supabase, parsed.data.email, redirectTo.toString());
+  if (!changed.ok) return { ok: false, field: "email", error: changed.error };
+
+  return { ok: true, pending: changed.data.pending };
 }
 
 export async function createAvatarUploadAction(input: unknown): Promise<{ ok: true; path: string; token: string } | ActionError> {
@@ -119,6 +140,18 @@ export async function removeAuthenticatorAction(factorId: unknown): Promise<{ ok
 
   const result = await unenrollTotp(factorId);
   return result.ok ? { ok: true } : { ok: false, error: result.error };
+}
+
+/** O app de um autenticador, para a conta mostrar a logo dele. */
+export async function setAuthenticatorAppAction(input: unknown): Promise<{ ok: true } | ActionError> {
+  const guard = await guardAction("mfa-app");
+  if (!guard.ok) return { ok: false, error: guard.error };
+
+  const parsed = authenticatorAppSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Escolha um aplicativo da lista." };
+
+  const saved = await setAuthenticatorApp(guard.context.supabase, parsed.data.factorId, parsed.data.app);
+  return saved.ok ? { ok: true } : { ok: false, error: saved.error };
 }
 
 export async function saveResumeAction(input: unknown): Promise<{ ok: true; resume: Resume } | ActionError> {

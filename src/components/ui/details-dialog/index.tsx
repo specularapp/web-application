@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { XIcon } from "@phosphor-icons/react";
+import { XIcon } from "../icon";
 import { useState, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { cx } from "@/lib/utils/cx";
 import { Dialog, type DialogProps, type DialogSize } from "../dialog";

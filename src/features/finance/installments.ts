@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { ArrowUUpLeftIcon, CheckCircleIcon, ClockIcon, WarningCircleIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { ArrowUUpLeftIcon, CheckCircleIcon, ClockIcon, WarningCircleIcon, XCircleIcon } from "@/components/ui/icon";
 import type { BadgeTone } from "@/components/ui/badge";
 import type { Database } from "@/types/database";
 import type { FinanceAccount } from "./accounts";

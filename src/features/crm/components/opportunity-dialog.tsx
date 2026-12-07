@@ -17,7 +17,7 @@ import {
   ThermometerIcon,
   UserCircleIcon,
   XIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import type { Route } from "next";
 import Link from "next/link";

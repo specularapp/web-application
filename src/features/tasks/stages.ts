@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import {
   ArchiveIcon,
   BugIcon,
@@ -36,7 +36,7 @@ import {
   TruckIcon,
   UsersThreeIcon,
   WrenchIcon,
-} from "@phosphor-icons/react/ssr";
+} from "@/components/ui/icon";
 import type { SysHue } from "@/lib/palette";
 
 /**
@@ -50,8 +50,7 @@ import type { SysHue } from "@/lib/palette";
  * por projeto, duas colunas "Em revisão" de projetos distintos seriam duas coisas sem parentesco.
  *
  * O que sobra neste arquivo é o que não cabe no banco: a tradução do glifo, que é uma chave de um lado e um
- * componente do outro. Do pacote `ssr`, como o resto dos mapas leves da casa: ele é lido também no servidor,
- * e a entrada padrão do Phosphor cria contexto ao carregar.
+ * componente do outro.
  */
 
 /** Em que ponto do caminho a etapa está, que é de onde a situação da tarefa é lida. */

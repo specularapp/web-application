@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, CopySimpleIcon } from "@phosphor-icons/react";
+import { CheckIcon, CopySimpleIcon } from "../icon";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";

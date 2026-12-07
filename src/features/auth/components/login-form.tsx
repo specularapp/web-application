@@ -1,6 +1,6 @@
 "use client";
 
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
+import { EnvelopeSimpleIcon } from "@/components/ui/icon";
 import { useActionState, useState, useSyncExternalStore } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";

@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { ArrowDownLeftIcon, ArrowUpRightIcon, BankIcon, BarcodeIcon, CalendarCheckIcon, CheckCircleIcon, ClockIcon, CreditCardIcon, HourglassMediumIcon, MoneyIcon, PixLogoIcon, WarningCircleIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, BankIcon, BarcodeIcon, CalendarCheckIcon, CheckCircleIcon, ClockIcon, CreditCardIcon, HourglassMediumIcon, MoneyIcon, PixLogoIcon, WarningCircleIcon, XCircleIcon } from "@/components/ui/icon";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { BadgeTone } from "@/components/ui/badge";

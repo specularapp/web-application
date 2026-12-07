@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { PlusIcon, XIcon } from "@phosphor-icons/react";
+import { PlusIcon, XIcon } from "../icon";
 import type { CSSProperties } from "react";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { Text } from "@/components/ui/text";

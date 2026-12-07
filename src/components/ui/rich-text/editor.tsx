@@ -17,7 +17,7 @@ import {
   TextStrikethroughIcon,
   TextTIcon,
   TextUnderlineIcon,
-} from "@phosphor-icons/react";
+} from "../icon";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";

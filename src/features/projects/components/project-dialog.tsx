@@ -1,6 +1,6 @@
 "use client";
 
-import { AddressBookIcon, CheckSquareOffsetIcon, GlobeSimpleIcon, KanbanIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react";
+import { AddressBookIcon, CheckSquareOffsetIcon, GlobeSimpleIcon, KanbanIcon, PencilSimpleIcon, XIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

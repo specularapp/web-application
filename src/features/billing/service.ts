@@ -71,6 +71,16 @@ export type CheckoutIntent =
       trialDays: number;
     };
 
+/** Um item da fatura: o que foi cobrado, a quantidade, o valor e o período que ele cobre. */
+export type InvoiceLine = {
+  id: string;
+  description: string | null;
+  quantity: number | null;
+  amountCents: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+};
+
 export type Invoice = {
   id: string;
   number: string | null;
@@ -80,6 +90,21 @@ export type Invoice = {
   createdAt: string;
   hostedUrl: string | null;
   pdfUrl: string | null;
+  /** O período que a fatura cobre, em ISO: o do primeiro item, que é o do ciclo da assinatura. */
+  periodStart: string | null;
+  periodEnd: string | null;
+  dueAt: string | null;
+  paidAt: string | null;
+  subtotalCents: number;
+  taxCents: number;
+  paidCents: number;
+  remainingCents: number;
+  attempts: number;
+  /** Por que a fatura saiu, no código do Stripe: `subscription_create`, `subscription_cycle`, `manual`... */
+  reason: string | null;
+  customerName: string | null;
+  customerEmail: string | null;
+  lines: InvoiceLine[];
 };
 
 const STRIPE_OFF = "A cobrança ainda não está configurada neste ambiente.";
@@ -875,16 +900,41 @@ export async function listInvoices(client: BillingClient, organizationId: string
   try {
     const list = await getStripe().invoices.list({ customer: row.stripe_customer_id, limit: 12 });
 
-    return list.data.map((invoice) => ({
-      id: invoice.id ?? "",
-      number: invoice.number ?? null,
-      status: invoice.status ?? null,
-      totalCents: invoice.total,
-      currency: invoice.currency,
-      createdAt: new Date(invoice.created * 1000).toISOString(),
-      hostedUrl: invoice.hosted_invoice_url ?? null,
-      pdfUrl: invoice.invoice_pdf ?? null,
-    }));
+    const iso = (seconds: number | null | undefined) => (seconds ? new Date(seconds * 1000).toISOString() : null);
+
+    return list.data.map((invoice) => {
+      const lines = (invoice.lines?.data ?? []).map((line) => ({
+        id: line.id,
+        description: line.description ?? null,
+        quantity: line.quantity ?? null,
+        amountCents: line.amount,
+        periodStart: iso(line.period?.start),
+        periodEnd: iso(line.period?.end),
+      }));
+      return {
+        id: invoice.id ?? "",
+        number: invoice.number ?? null,
+        status: invoice.status ?? null,
+        totalCents: invoice.total,
+        currency: invoice.currency,
+        createdAt: new Date(invoice.created * 1000).toISOString(),
+        hostedUrl: invoice.hosted_invoice_url ?? null,
+        pdfUrl: invoice.invoice_pdf ?? null,
+        periodStart: lines[0]?.periodStart ?? iso(invoice.period_start),
+        periodEnd: lines[0]?.periodEnd ?? iso(invoice.period_end),
+        dueAt: iso(invoice.due_date),
+        paidAt: iso(invoice.status_transitions?.paid_at),
+        subtotalCents: invoice.subtotal,
+        taxCents: (invoice.total_taxes ?? []).reduce((sum, tax) => sum + tax.amount, 0),
+        paidCents: invoice.amount_paid,
+        remainingCents: invoice.amount_remaining,
+        attempts: invoice.attempt_count,
+        reason: invoice.billing_reason ?? null,
+        customerName: invoice.customer_name ?? null,
+        customerEmail: invoice.customer_email ?? null,
+        lines,
+      };
+    });
   } catch {
     return [];
   }

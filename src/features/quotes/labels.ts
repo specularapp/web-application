@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { BankIcon, BarcodeIcon, CheckCircleIcon, ClockIcon, CreditCardIcon, EyeIcon, FileDashedIcon, HourglassIcon, MoneyIcon, PixLogoIcon, XCircleIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { BankIcon, BarcodeIcon, CheckCircleIcon, ClockIcon, CreditCardIcon, EyeIcon, FileDashedIcon, HourglassIcon, MoneyIcon, PixLogoIcon, XCircleIcon } from "@/components/ui/icon";
 import type { BadgeTone } from "@/components/ui/badge";
 import type { QuotePaymentMethod, QuoteStatus } from "./summary";
 

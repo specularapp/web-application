@@ -1,4 +1,4 @@
-import { AddressBookIcon, PlusIcon } from "@phosphor-icons/react/ssr";
+import { AddressBookIcon, PlusIcon } from "@/components/ui/icon";
 import { useId } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";

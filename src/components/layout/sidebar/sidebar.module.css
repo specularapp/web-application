@@ -37,6 +37,21 @@
   overflow: hidden;
 }
 
+/* No desktop o time fecha na mesma linha do topo das páginas (2026-12-06, a pedido): a faixa sobe por cima do
+   recuo do menu e tem a altura exata do topo, então o conteúdo fica no mesmo meio que o das páginas e o fio
+   sangra até as bordas, fazendo das duas linhas uma só. */
+@media (min-width: 48rem) {
+  .top {
+    box-sizing: border-box;
+    height: 3rem;
+    margin-block-start: calc(var(--menu-padding) * -1);
+    margin-inline: calc(var(--menu-padding) * -1);
+    padding-block: 0;
+    padding-inline: calc(var(--menu-padding) + var(--space-2)) var(--menu-padding);
+    border-block-end: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
+  }
+}
+
 .teamName {
   flex: 1;
   min-width: 0;
@@ -58,7 +73,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-half);
   min-height: 0;
   margin-inline: calc(var(--menu-padding) * -1);
   padding-inline: var(--menu-padding);
@@ -74,10 +89,84 @@
   height: 0;
 }
 
+/* A camada do menu: a lista de sempre ou a pasta que toma o menu inteiro (Tarefas). Entrar na pasta desliza da
+   direita e voltar desliza da esquerda, para a troca dizer de que lado a pessoa veio. A camada anda inteira, com
+   a cauda longa da curva que assenta, e as linhas de dentro chegam em cascata, um quadro depois da outra: a troca
+   lê como a lista chegando, e não como um corte (2026-12-06, a pedido: "mais suave"). A lista de sempre nasce
+   parada; só se move quando volta de uma camada. */
+@keyframes layerForward {
+  from {
+    opacity: 0;
+    transform: translateX(1.25rem);
+  }
+}
+
+@keyframes layerBack {
+  from {
+    opacity: 0;
+    transform: translateX(-1.25rem);
+  }
+}
+
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateX(var(--row-from, 0.5rem));
+  }
+}
+
+.layer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.layer[data-motion] {
+  animation: layerForward var(--duration-slow) var(--ease-settle) both;
+}
+
+.layer[data-motion="back"] {
+  --row-from: -0.5rem;
+  animation-name: layerBack;
+}
+
+.layer[data-motion] .group > *,
+.layer[data-motion] .folderHead {
+  animation: rowIn var(--duration-glide) var(--ease-settle) both;
+}
+
+.layer[data-motion] .group > :nth-child(2) { animation-delay: 25ms; }
+.layer[data-motion] .group > :nth-child(3) { animation-delay: 50ms; }
+.layer[data-motion] .group > :nth-child(4) { animation-delay: 75ms; }
+.layer[data-motion] .group > :nth-child(5) { animation-delay: 100ms; }
+.layer[data-motion] .group > :nth-child(n + 6) { animation-delay: 120ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .layer[data-motion],
+  .layer[data-motion] .group > *,
+  .layer[data-motion] .folderHead {
+    animation: none;
+  }
+}
+
+.row[data-layer-back] {
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layer,
+  .layer[data-back] {
+    animation: none;
+  }
+}
+
+/* O vão entre as linhas é o mínimo que ainda separa um realce do outro (2026-12-06, a pedido). */
 .group {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
+  gap: var(--space-half);
 }
 
 .row {
@@ -125,7 +214,6 @@
 /* Hover das linhas do menu, na receita da casa: entra macio no tempo base, sai rápido no tempo curto,
    e o clique afunda um fio. */
 .row,
-.find,
 .search {
   transition:
     background-color var(--duration-fast) var(--ease-standard),
@@ -135,14 +223,12 @@
 
 @media (hover: hover) {
   .row:hover,
-  .find:hover,
   .search:hover {
     transition-duration: var(--duration-base);
   }
 }
 
 .row:active,
-.find:active,
 .search:active {
   transform: scale(0.985);
   transition-duration: 60ms;
@@ -179,7 +265,7 @@
   width: 0.875rem;
   height: 0.875rem;
   color: var(--color-label-tertiary);
-  transition: rotate var(--duration-slow) var(--ease-settle);
+  transition: rotate var(--duration-glide) var(--ease-settle);
 }
 
 .row .chevron[data-open] {
@@ -207,18 +293,46 @@
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
+  /* Fechar é mais curto que abrir e usa a curva de sair: quem fecha já decidiu, e a cauda longa da entrada,
+     na volta, deixava a pasta arrastando. */
   transition:
-    grid-template-rows var(--duration-slow) var(--ease-settle),
-    opacity var(--duration-base) var(--ease-standard);
+    grid-template-rows 260ms var(--ease-leave),
+    opacity var(--duration-base) var(--ease-leave);
 }
 
 .sub[data-open] {
   grid-template-rows: 1fr;
   opacity: 1;
   transition:
-    grid-template-rows var(--duration-slow) var(--ease-settle),
+    grid-template-rows var(--duration-glide) var(--ease-settle),
     opacity var(--duration-slow) var(--ease-settle);
 }
+
+/* As páginas de dentro descem um fio e acendem em cascata enquanto a pasta abre, e somem juntas, sem cascata, ao
+   fechar. Atraso por posição em seletor, e não por variável no atributo de estilo, que a política de conteúdo barra. */
+.subInner > .branch,
+.subInner > .treeBranch {
+  opacity: 0;
+  transform: translateY(-0.375rem);
+  transition:
+    opacity 160ms var(--ease-leave),
+    transform 200ms var(--ease-leave);
+}
+
+.sub[data-open] .subInner > .branch,
+.sub[data-open] .subInner > .treeBranch {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-slow) var(--ease-settle),
+    transform var(--duration-glide) var(--ease-settle);
+}
+
+.sub[data-open] .subInner > :nth-child(2) { transition-delay: 35ms; }
+.sub[data-open] .subInner > :nth-child(3) { transition-delay: 70ms; }
+.sub[data-open] .subInner > :nth-child(4) { transition-delay: 100ms; }
+.sub[data-open] .subInner > :nth-child(5) { transition-delay: 125ms; }
+.sub[data-open] .subInner > :nth-child(n + 6) { transition-delay: 145ms; }
 
 /* O vão entre a pasta e a primeira página mora aqui dentro, e não no `gap` da pasta: fechada, a pasta não
    guarda espaço nenhum. É conteúdo, e não `padding`, porque o recorte encolhe conteúdo até zero e o
@@ -238,6 +352,8 @@
 @media (prefers-reduced-motion: reduce) {
   .sub,
   .sub[data-open],
+  .subInner > .branch,
+  .subInner > .treeBranch,
   .row .chevron {
     transition: none;
   }
@@ -770,8 +886,7 @@
 
 /* Em tela cheia tudo sobe um degrau: altura de toque, texto de callout e ícone maior. No tamanho do
    desktop as linhas ficavam perdidas na largura do celular. */
-.screen .row,
-.screen .find {
+.screen .row {
   min-height: var(--touch-target);
   padding-inline: var(--space-3);
   font-size: var(--text-callout);
@@ -780,11 +895,6 @@
 .screen .row svg {
   width: 1.375rem;
   height: 1.375rem;
-}
-
-.screen .find svg {
-  width: 1.25rem;
-  height: 1.25rem;
 }
 
 /* O cartão de aviso cresce junto com o resto da tela cheia: mais respiro interno e vão maior. */
@@ -894,59 +1004,6 @@
   overflow: hidden;
 }
 
-/* Campo de busca no formato da referência: parece campo, é botão, porque quem vai abrir é a paleta
-   de comandos. A tecla de atalho fica à direita, como dica, e não como enfeite. */
-.find {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 2.25rem;
-  padding-block: var(--space-1);
-  padding-inline: var(--space-2);
-  font-family: var(--font-body);
-  font-size: var(--text-subheadline);
-  letter-spacing: var(--tracking-tight);
-  color: var(--color-label-secondary);
-  text-align: start;
-  background-color: transparent;
-  border: var(--menu-line) solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-@media (hover: hover) {
-  .find:hover {
-    background-color: var(--color-fill-quaternary);
-  }
-}
-
-.find svg {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-}
-
-/* As duas teclas do atalho andam juntas, com o vão delas e não o do campo, senão o modificador e a
-   letra leem como dois enfeites soltos. */
-.findKeys {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: var(--space-1);
-}
-
-.findLabel {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (pointer: coarse) {
-  .find {
-    min-height: var(--touch-target);
-  }
-}
 
 .teamPlan {
   flex-shrink: 0;

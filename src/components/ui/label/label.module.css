@@ -1,10 +1,13 @@
+/* O rótulo com menos destaque que o valor (2026-12-06, a pedido: "em todos os inputs, precisa deixar o label com
+   menos destaque", sobre o print do "E-mail" da conta): o tamanho e o tom secundário dos rótulos de fato da casa
+   (`SettingsFact`), sem negrito, para o que se lê primeiro ser o que foi preenchido. O asterisco segue vermelho. */
 .label {
   display: inline-flex;
   gap: var(--space-1);
-  font-size: var(--text-subheadline);
-  font-weight: var(--weight-medium);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-regular);
   line-height: var(--leading-normal);
-  color: var(--color-label);
+  color: var(--color-label-secondary);
 }
 
 .required {

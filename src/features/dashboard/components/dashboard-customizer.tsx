@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { GearSixIcon, XIcon } from "@phosphor-icons/react";
+import { GearSixIcon, XIcon } from "@/components/ui/icon";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";

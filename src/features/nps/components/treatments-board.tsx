@@ -1,13 +1,14 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CalendarCheckIcon, CaretUpDownIcon, ChatsCircleIcon, FunnelSimpleIcon, IdentificationCardIcon, KanbanIcon, LifebuoyIcon, ListBulletsIcon, SquaresFourIcon, UserIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, CalendarCheckIcon, CheckCircleIcon, MagnifyingGlassIcon, ProhibitIcon, WarningCircleIcon, WrenchIcon, CaretUpDownIcon, ChatsCircleIcon, FunnelSimpleIcon, IdentificationCardIcon, KanbanIcon, LifebuoyIcon, ListBulletsIcon, SquaresFourIcon, UserIcon, XIcon, type Icon } from "@/components/ui/icon";
 import { useMemo, useState, type CSSProperties } from "react";
 import { PageToolbar, type PageToolbarFilter } from "@/components/layout/page-toolbar";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
+import { KanbanColumn, kanbanStyles } from "@/components/ui/kanban";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,7 +16,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { slugify } from "@/lib/utils/slug";
-import { DAY, dateTimeLabel, formatShare, serviceLabels, services, timeAgo, treatmentIsOpen, treatmentLabels, treatmentOrder } from "../labels";
+import { DAY, dateTimeLabel, serviceLabels, services, timeAgo, treatmentIsOpen, treatmentLabels, treatmentOrder } from "../labels";
 import { setTreatmentStatus, slaOf } from "../treatments";
 import type { NpsData, NpsService, Treatment, TreatmentStatus } from "../types";
 import { ScoreBubble } from "./parts";
@@ -26,6 +27,16 @@ import styles from "./treatments.module.css";
 type View = "board" | "list";
 type ClosedPeriod = "30" | "90" | "all";
 
+
+/* O glifo de cada etapa da tratativa, na pílula da coluna do quadro. */
+const treatmentGlyphs: Record<TreatmentStatus, Icon> = {
+  open: WarningCircleIcon,
+  contacted: ArrowsClockwiseIcon,
+  review: MagnifyingGlassIcon,
+  adjustment: WrenchIcon,
+  resolved: CheckCircleIcon,
+  noReply: ProhibitIcon,
+};
 const SIDE_QUERY = "(min-width: 64rem)";
 
 const CardMain = styled.button`
@@ -241,42 +252,26 @@ export function TreatmentsBoard({ data }: { data: NpsData }) {
           <DataTable label="Tratativas" rows={visible.toSorted((a, b) => a.dueAt.localeCompare(b.dueAt))} rowKey={(treatment) => treatment.id} columns={columns} onRowClick={(treatment) => setOpenedId(treatment.id)} actions={(treatment) => moveMenu(treatment, identity(treatment).name)} />
         </div>
       ) : (
-        <ol className={styles.columns} aria-label="Quadro de tratativas">
+        <div className={kanbanStyles.rail} aria-label="Quadro de tratativas">
           {treatmentOrder.map((status) => {
             const items = visible.filter((treatment) => treatment.status === status).toSorted((a, b) => a.dueAt.localeCompare(b.dueAt));
-            const late = items.filter((treatment) => !treatment.firstContactAt && Date.parse(treatment.dueAt) < now).length;
-            const withOutcome = items.filter((treatment) => treatment.recovered !== null);
-            const recovered = withOutcome.filter((treatment) => treatment.recovered).length;
             return (
-              <li key={status} className={styles.column} aria-label={`${treatmentLabels[status].label}, ${items.length}`} style={{ "--tone": treatmentLabels[status].color } as CSSProperties}>
-                <header className={styles.columnHead}>
-                  <span className={styles.stagePill}>
-                    <span className={styles.dot} aria-hidden="true" />
-                    {treatmentLabels[status].label}
-                    <b>{items.length}</b>
-                  </span>
-                  {status === "open" && late > 0 && (
-                    <Badge tone="danger" size="sm">
-                      {late} {late === 1 ? "atrasada" : "atrasadas"}
-                    </Badge>
-                  )}
-                  {status === "resolved" && withOutcome.length > 0 && (
-                    <Badge tone="success" size="sm">
-                      {formatShare((recovered / withOutcome.length) * 100)} recuperados
-                    </Badge>
-                  )}
-                </header>
-                <Text variant="caption1" tone="tertiary" className={styles.columnHint}>
-                  {treatmentLabels[status].description}
-                </Text>
-                <ul className={styles.cards}>
-                  {items.length === 0 && <li className={styles.columnEmpty}>Nada nesta etapa.</li>}
-                  {items.map((treatment) => {
-                    const { response, client, name } = identity(treatment);
-                    const sla = slaOf(treatment, data.now);
-                    const owner = treatment.ownerId ? teamById.get(treatment.ownerId) : null;
-                    return (
-                      <li key={treatment.id} className={styles.card}>
+              <KanbanColumn
+                key={status}
+                title={treatmentLabels[status].label}
+                glyph={treatmentGlyphs[status]}
+                hue={treatmentLabels[status].color}
+                count={items.length}
+                noun={["tratativa", "tratativas"]}
+                empty={<p className={styles.columnEmpty}>Nada nesta etapa.</p>}
+              >
+                {items.map((treatment) => {
+                  const { response, client, name } = identity(treatment);
+                  const sla = slaOf(treatment, data.now);
+                  const owner = treatment.ownerId ? teamById.get(treatment.ownerId) : null;
+                  return (
+                    <li key={treatment.id} className={kanbanStyles.card}>
+                      <div className={`${kanbanStyles.inner} ${styles.card}`}>
                         <CardMain type="button" onClick={() => setOpenedId(treatment.id)} aria-label={`Abrir o atendimento de ${name}, nota ${response?.score ?? 0}, ${sla.label}`}>
                           <Avatar name={name} seed={client?.id ?? treatment.id} size="sm" />
                           <span className={styles.cardText}>
@@ -300,14 +295,14 @@ export function TreatmentsBoard({ data }: { data: NpsData }) {
                           </time>
                           {moveMenu(treatment, name)}
                         </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </li>
+                      </div>
+                    </li>
+                  );
+                })}
+              </KanbanColumn>
             );
           })}
-        </ol>
+        </div>
       )}
 
       {opened && openedResponse && (
@@ -354,7 +349,7 @@ export function TreatmentsBoard({ data }: { data: NpsData }) {
                     </IconButton>
                   </div>
                 )}
-                <ResponseProfile response={openedResponse} client={openedIdentity?.client} survey={surveysById.get(openedResponse.surveyId)} history={history} />
+                <ResponseProfile response={openedResponse} client={openedIdentity?.client} survey={surveysById.get(openedResponse.surveyId)} history={history} treatment={opened} team={data.team} now={data.now} onTreatment={save} />
               </aside>
             )}
           </div>

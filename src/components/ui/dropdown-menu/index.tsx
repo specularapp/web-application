@@ -2,7 +2,7 @@
 
 import { css } from "@emotion/react";
 import styled from "@emotion/styled";
-import { CaretRightIcon, CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon, type Icon } from "@phosphor-icons/react";
+import { CaretRightIcon, CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon, type Icon } from "../icon";
 import type { Route } from "next";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";

@@ -2,7 +2,7 @@
 
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
-import { InfoIcon, SealCheckIcon, WarningCircleIcon, WarningIcon, type Icon } from "@phosphor-icons/react";
+import { InfoIcon, SealCheckIcon, WarningCircleIcon, WarningIcon, type Icon } from "../icon";
 import { useId, type ComponentPropsWithoutRef, type KeyboardEvent } from "react";
 import { Button } from "../button";
 import { Text } from "../text";

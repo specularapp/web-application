@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { CalendarBlankIcon, EnvelopeSimpleIcon, MinusCircleIcon, PhoneIcon, StarIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { CalendarBlankIcon, EnvelopeSimpleIcon, MinusCircleIcon, PhoneIcon, StarIcon } from "@/components/ui/icon";
 import type { ListboxOption } from "@/components/ui/listbox";
 import { gridPageSize as pageSizeForGrid } from "@/lib/utils/paging";
 import type { Client } from "./summary";

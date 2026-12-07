@@ -1,6 +1,6 @@
 "use client";
 
-import { ListBulletsIcon, SquaresFourIcon } from "@phosphor-icons/react";
+import { ListBulletsIcon, SquaresFourIcon } from "@/components/ui/icon";
 import { useState } from "react";
 import type { PageToolbarView } from "@/components/layout/page-toolbar";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";

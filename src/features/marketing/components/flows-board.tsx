@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, CaretDownIcon, ChatCircleTextIcon, CopyIcon, DotsThreeIcon, FolderIcon, LightningIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusIcon, TrashIcon, XIcon, type Icon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, CaretDownIcon, ChatCircleTextIcon, CopyIcon, DotsThreeIcon, FolderIcon, LightningIcon, ListBulletsIcon, PauseIcon, PencilSimpleIcon, PlayIcon, PlusIcon, SquaresFourIcon, TrashIcon, XIcon, type Icon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar, type PageToolbarFilter } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
@@ -13,14 +14,19 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableTitle, type DataTableColumn, type DataTableSort } from "@/components/ui/data-table";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { slugify } from "@/lib/utils/slug";
 import { formatCount, formatRate, formatWhen, ratio } from "../email-catalog";
-import { flowChannels, flowStatuses, flowTriggers, newFlowId, summarizeFlow } from "../flow-catalog";
+import { flowChannels, flowStatuses, flowTriggers, summarizeFlow } from "../flow-catalog";
+import { deleteFlowsAction, duplicateFlowAction, setFlowStatusAction } from "../flow-actions";
+import { callAction } from "@/lib/action";
+import { saveFlowsView, type FlowsView } from "../flows-view-cookie";
 import type { Flow, FlowChannel, FlowStatus } from "../types";
+import { ChannelBadge } from "./channel-badge";
+import { FlowCard } from "./flow-card";
 import { channelIcons } from "./icons";
 import { NewFlowDialog } from "./new-flow-dialog";
 import styles from "./flows-board.module.css";
@@ -38,16 +44,35 @@ const statusFilters: { value: StatusFilter; label: string; icon: Icon }[] = [
   { value: "draft", label: "Rascunhos", icon: PencilSimpleIcon },
 ];
 
-export type FlowsBoardProps = { flows: Flow[]; author: string };
+export type FlowsBoardProps = { flows: Flow[]; view: FlowsView };
 
-// A lista de fluxos de conversa (2026-10-25, a partir do construtor estilo ManyChat do Le Ange): o resumo do
-// mês, a barra de busca e filtros da casa e a tabela, em que cada linha diz o que dispara, por onde fala, se
+/* Os dois jeitos de ver a mesma lista, no seletor do topo: a tabela primeiro, porque é o padrão daqui. */
+const viewOptions = [
+  { value: "tabela", label: "Ver em tabela", icon: <ListBulletsIcon /> },
+  { value: "cartoes", label: "Ver em cartões", icon: <SquaresFourIcon /> },
+];
+
+// A lista de fluxos de conversa (2026-10-25, a partir do construtor estilo ManyChat do Le Ange): a barra de busca e filtros da casa e a tabela, em que cada linha diz o que dispara, por onde fala, se
 // está no ar (o interruptor liga e pausa ali mesmo) e como foi nos últimos 30 dias. Abrir leva ao construtor,
-// que é uma tela. Tudo vive no estado desta tela até o domínio ir para o banco.
-export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
+// que é uma tela. Desde 2026-12-06 tudo vem do banco e grava nele: pôr no ar, pausar, duplicar e excluir.
+export function FlowsBoard({ flows: initial, view: savedView }: FlowsBoardProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  /* Tabela ou cartões (2026-12-06, a pedido), lembrado em cookie; no celular são sempre os cartões. */
+  const [view, setView] = useState<FlowsView>(savedView);
+  const asCards = view === "cartoes" || mobile;
+  const changeView = (next: FlowsView) => {
+    setView(next);
+    saveFlowsView(next);
+  };
+  /* A lista vem do banco; as mudanças aparecem na hora (otimistas) e a lista do servidor confirma em seguida. */
   const [flows, setFlows] = useState(initial);
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    setFlows(initial);
+  }
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("todos");
   const [folders, setFolders] = useState<string[]>([]);
@@ -107,8 +132,22 @@ export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
     setFlows((current) => current.map((flow) => (ids.has(flow.id) ? { ...flow, status: next } : flow)));
   };
 
+  /* Pôr no ar e pausar gravam no banco; se falhar, a linha volta ao que era. */
+  const persistStatus = async (targets: Flow[], next: "live" | "paused") => {
+    const results = await Promise.all(targets.map((flow) => callAction(setFlowStatusAction({ id: flow.id, status: next }))));
+    const failed = targets.filter((_, index) => !results[index]?.ok);
+    if (failed.length > 0) {
+      const ids = new Set(failed.map((flow) => flow.id));
+      setFlows((current) => current.map((flow) => (ids.has(flow.id) ? (targets.find((target) => target.id === flow.id) ?? flow) : flow)));
+      const first = results.find((result) => !result.ok);
+      toast({ title: "Não deu para mudar a situação", description: first && !first.ok ? first.error : "Tente de novo em instantes.", tone: "danger" });
+    }
+    router.refresh();
+  };
+
   const toggle = (flow: Flow, on: boolean) => {
     setFlowStatus([flow], on ? "live" : "paused");
+    void persistStatus([flow], on ? "live" : "paused");
     toast({ title: on ? "Fluxo no ar" : "Fluxo pausado", description: on ? `${flow.name} volta a receber contatos.` : "Ninguém novo entra; quem está no meio para onde está.", tone: on ? "success" : "neutral", feedback: false });
   };
 
@@ -119,23 +158,36 @@ export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
       return;
     }
     setFlowStatus(targets, on ? "live" : "paused");
+    void persistStatus(targets, on ? "live" : "paused");
     setSelected([]);
     toast({ title: on ? `${targets.length} no ar` : `${targets.length} pausados`, description: on ? "Já recebem contatos." : "Param de receber contatos.", tone: on ? "success" : "neutral", feedback: false });
   };
 
-  const duplicate = (flow: Flow) => {
-    const copy: Flow = { ...flow, id: `fl-${newFlowId()}`, name: `${flow.name} (cópia)`, status: "draft", publishedAt: null, entered: 0, completed: 0, stats: {}, createdBy: author };
-    setFlows((current) => [copy, ...current]);
+  const duplicate = async (flow: Flow) => {
+    const result = await callAction(duplicateFlowAction({ id: flow.id }));
+    if (!result.ok) {
+      toast({ title: "Não deu para duplicar", description: result.error, tone: "danger" });
+      return;
+    }
     toast({ title: "Fluxo duplicado", description: "A cópia nasceu como rascunho, fora do ar.", tone: "success", feedback: false });
+    router.refresh();
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!removing) return;
-    const ids = new Set(removing.map((flow) => flow.id));
+    const targets = removing;
+    const ids = new Set(targets.map((flow) => flow.id));
     setFlows((current) => current.filter((flow) => !ids.has(flow.id)));
     setSelected((current) => current.filter((id) => !ids.has(id)));
-    toast({ title: removing.length === 1 ? "Fluxo excluído" : `${removing.length} fluxos excluídos`, description: "Saíram do ar e da lista, com os passos e os números.", tone: "neutral" });
     setRemoving(null);
+    const result = await callAction(deleteFlowsAction({ ids: [...ids] }));
+    if (!result.ok) {
+      setFlows((current) => [...targets, ...current]);
+      toast({ title: "Não deu para excluir", description: result.error, tone: "danger" });
+      return;
+    }
+    toast({ title: targets.length === 1 ? "Fluxo excluído" : `${targets.length} fluxos excluídos`, description: "Saíram do ar e da lista, com os passos e os números.", tone: "neutral" });
+    router.refresh();
   };
 
   const columns: DataTableColumn<Flow>[] = [
@@ -159,15 +211,9 @@ export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
           <Badge size="sm">Nenhum</Badge>
         ) : (
           <span className={styles.channels}>
-            {list.map((channel) => {
-              const Glyph = channelIcons[channel];
-              return (
-                <span key={channel} className={styles.channel} style={{ "--hue": flowChannels[channel].hue } as CSSProperties}>
-                  <Glyph weight="fill" aria-hidden="true" />
-                  {flowChannels[channel].label}
-                </span>
-              );
-            })}
+            {list.map((channel) => (
+              <ChannelBadge key={channel} channel={channel} />
+            ))}
           </span>
         );
       },
@@ -249,7 +295,7 @@ export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
       id: "abrir",
       items: [
         { id: "abrir", label: "Abrir no construtor", icon: PencilSimpleIcon, href: `${BASE}/${flow.id}` as Route },
-        { id: "duplicar", label: "Duplicar", icon: CopyIcon, onSelect: () => duplicate(flow) },
+        { id: "duplicar", label: "Duplicar", icon: CopyIcon, onSelect: () => void duplicate(flow) },
         ...(flow.status === "draft" ? [] : [{ id: "situacao", label: flow.status === "live" ? "Pausar" : "Pôr no ar", icon: flow.status === "live" ? PauseIcon : PlayIcon, onSelect: () => toggle(flow, flow.status !== "live") }]),
       ],
     },
@@ -282,17 +328,6 @@ export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
   ];
 
   const selectedFlows = visible.filter((flow) => selected.includes(flow.id));
-  const live = flows.filter((flow) => flow.status === "live");
-  const entered = flows.reduce((sum, flow) => sum + flow.entered, 0);
-  const completed = flows.reduce((sum, flow) => sum + flow.completed, 0);
-  const sent = flows.reduce((sum, flow) => sum + summaryOf(flow).sent, 0);
-  const clicked = flows.reduce((sum, flow) => sum + summaryOf(flow).clicked, 0);
-  const tiles = [
-    { id: "ar", label: "No ar", value: formatCount(live.length), caption: `de ${formatCount(flows.length)} fluxos` },
-    { id: "entraram", label: "Entraram em 30 dias", value: formatCount(entered), caption: `${formatCount(completed)} chegaram ao fim` },
-    { id: "mensagens", label: "Mensagens enviadas", value: formatCount(sent), caption: `${formatCount(clicked)} cliques em botões` },
-    { id: "conclusao", label: "Taxa de conclusão", value: formatRate(completed, entered), caption: "Do gatilho ao último passo" },
-  ];
 
   return (
     <div className={styles.board}>
@@ -331,33 +366,37 @@ export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
             />
           ) : undefined
         }
-        action={
-          <>
-            <span className={styles.wide}>
+        view={{ value: view, options: viewOptions, onChange: (next) => changeView(next === "cartoes" ? "cartoes" : "tabela"), label: "Jeito de ver a lista" }}
+        action={<HeaderAction label="Novo fluxo" onClick={() => setCreating(true)} />}
+      />
+
+      <div className={styles.content}>
+        {asCards ? (
+          visible.length === 0 ? (
+            <EmptyState
+              icon={ChatCircleTextIcon}
+              title={filtering ? "Nenhum fluxo encontrado" : "Nenhum fluxo ainda"}
+              description={filtering ? "Nada bateu com a busca e os filtros. Tente outro nome ou limpe tudo." : "Comece por um modelo pronto, como o comentário que vira direct, e ajuste no construtor."}
+            >
+              {filtering && (
+                <Button variant="secondary" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={clearAll}>
+                  Limpar busca
+                </Button>
+              )}
               <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setCreating(true)}>
                 Novo fluxo
               </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label="Novo fluxo" size="sm" radius="md" onClick={() => setCreating(true)}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
-      />
-
-      <ul className={styles.summary} aria-label="Resumo dos fluxos">
-        {tiles.map((tile) => (
-          <li key={tile.id} className={styles.tile}>
-            <span className={styles.tileLabel}>{tile.label}</span>
-            <strong className={styles.tileValue}>{tile.value}</strong>
-            <small className={styles.tileCaption}>{tile.caption}</small>
-          </li>
-        ))}
-      </ul>
-
-      <div className={styles.content}>
+            </EmptyState>
+          ) : (
+            <ul className={styles.cards}>
+              {visible.map((flow) => (
+                <li key={flow.id}>
+                  <FlowCard flow={flow} href={`${BASE}/${flow.id}` as Route} menu={menu(flow)} onToggle={(on) => toggle(flow, on)} />
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
         <DataTable
           label="Fluxos"
           columns={columns}
@@ -392,6 +431,7 @@ export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
             </EmptyState>
           }
         />
+        )}
       </div>
 
       {createReady && <NewFlowDialog open={creating} onClose={() => setCreating(false)} />}
@@ -401,7 +441,7 @@ export function FlowsBoard({ flows: initial, author }: FlowsBoardProps) {
         title={removing && removing.length > 1 ? `Excluir ${removing.length} fluxos?` : "Excluir este fluxo?"}
         description={removing && removing.length === 1 ? `“${removing[0].name}” sai do ar e some da lista, com os passos e os números.` : "Eles saem do ar e somem da lista, com os passos e os números."}
         onClose={() => setRemoving(null)}
-        onConfirm={remove}
+        onConfirm={() => void remove()}
       />
     </div>
   );

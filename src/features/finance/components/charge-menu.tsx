@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowsClockwiseIcon, CheckCircleIcon, EyeIcon, LinkIcon, PaperPlaneTiltIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, CheckCircleIcon, EyeIcon, LinkIcon, PaperPlaneTiltIcon, XCircleIcon } from "@/components/ui/icon";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { chargeStatusOf, nextInstallment, type Charge } from "../summary";
 import { chargeDirections } from "../labels";

@@ -1,6 +1,6 @@
 "use client";
 
-import { DesktopIcon, DeviceMobileIcon } from "@phosphor-icons/react";
+import { DesktopIcon, DeviceMobileIcon } from "@/components/ui/icon";
 import { useTabList } from "@/hooks/use-tab-list";
 import styles from "./device-switch.module.css";
 

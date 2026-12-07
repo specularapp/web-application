@@ -1,6 +1,6 @@
 "use client";
 
-import { BriefcaseIcon, CalendarBlankIcon, CheckIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { BriefcaseIcon, CalendarBlankIcon, CheckIcon, ReceiptIcon } from "@/components/ui/icon";
 import { siteLabel } from "@/lib/utils/site";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";

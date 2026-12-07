@@ -4,11 +4,13 @@ import { addMonths, format, startOfMonth } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { planLimit } from "@/features/billing/service";
 import { getAiModel, getOpenAI } from "@/lib/ai/client";
+import { isAiMock } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/utils/format";
 import type { Database } from "@/types/database";
 import type { AiConversation, AiMessage, AiReply, AiSource } from "./conversation";
 import { aiTitle } from "./conversation";
+import { mockAiReply } from "./mock";
 import type { AiScopeId } from "./scope";
 import type { AiUsage } from "./summary";
 
@@ -336,6 +338,15 @@ export async function ask(
   input: AskInput,
 ): Promise<AskResult> {
   const usage = await getAiUsage(client, organizationId);
+
+  /* No modo de exemplo a resposta não sai para o modelo nem gasta o saldo: é a tela sendo homologada. A conversa
+     é gravada como qualquer outra, para o histórico se comportar igual. */
+  if (isAiMock()) {
+    const reply = mockAiReply(input.question, input.scope);
+    const conversationId = await persist(client, organizationId, userId, input, reply.text, [...reply.sources]);
+    return { ok: true, conversationId, reply, usage };
+  }
+
   if (usage.used >= usage.limit) {
     return { ok: false, error: "As ações de IA do plano acabaram neste ciclo. Mude de plano para continuar." };
   }

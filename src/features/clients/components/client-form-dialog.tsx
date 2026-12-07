@@ -13,7 +13,7 @@ import {
   StarIcon,
   UploadSimpleIcon,
   XIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { StoredImage } from "@/components/ui/stored-image";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";

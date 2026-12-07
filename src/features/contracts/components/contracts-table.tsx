@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CheckIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@/components/ui/icon";
 import { memo, type ReactNode } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";

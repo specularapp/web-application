@@ -1,6 +1,7 @@
 import "server-only";
 import { promises as dns } from "node:dns";
 import { dbMessage } from "@/lib/db/message";
+import { isHouseHost } from "@/features/portfolio/domain";
 import { siteConfig } from "@/lib/metadata";
 import { DOMAIN_APEX_IP, DOMAIN_CNAME_TARGET, MAX_DOMAINS, recordOf, type DomainsOverview, type PortfolioDomain } from "./domains";
 import type { ServiceResult, SettingsClient } from "./service";
@@ -37,6 +38,7 @@ export async function listPortfolioDomains(client: SettingsClient, organizationI
  * linha sai de novo, para a lista não mostrar um domínio que nunca vai chegar até a casa.
  */
 export async function addPortfolioDomain(client: SettingsClient, organizationId: string, userId: string, domain: string): Promise<ServiceResult<PortfolioDomain>> {
+  if (isHouseHost(domain)) return { ok: false, error: "Esse é um endereço da Specular. Use um domínio seu, como portfolio.seusite.com.br." };
   const { count } = await client.from("organization_domains").select("id", { count: "exact", head: true }).eq("organization_id", organizationId);
   if ((count ?? 0) >= MAX_DOMAINS) return { ok: false, error: `Cada equipe cadastra até ${MAX_DOMAINS} domínios. Tire um para cadastrar outro.` };
 

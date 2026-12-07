@@ -1,6 +1,6 @@
 "use client";
 
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
+import { ClockCounterClockwiseIcon } from "@/components/ui/icon";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";

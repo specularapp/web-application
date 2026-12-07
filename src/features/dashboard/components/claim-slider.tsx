@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CaretDoubleRightIcon, CheckIcon } from "@phosphor-icons/react";
+import { CaretDoubleRightIcon, CheckIcon } from "@/components/ui/icon";
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { focusRing } from "@/components/ui/styles";
 

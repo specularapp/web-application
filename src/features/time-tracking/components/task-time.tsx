@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarBlankIcon, ClockCounterClockwiseIcon, ClockIcon, ListNumbersIcon, TimerIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, ClockCounterClockwiseIcon, ClockIcon, ListNumbersIcon, TimerIcon } from "@/components/ui/icon";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useEffect, useState } from "react";

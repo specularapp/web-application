@@ -1,6 +1,6 @@
 "use client";
 
-import { FloppyDiskIcon, PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import { FloppyDiskIcon, PencilSimpleIcon, TrashIcon } from "@/components/ui/icon";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";

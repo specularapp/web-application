@@ -65,17 +65,7 @@
   border-radius: var(--radius-md);
 }
 
-.toolbar > .square.square {
-  flex: 0 0 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius-md);
-}
 
-.toolbar > .view.view {
-  flex: 0 0 4rem;
-  height: 2.25rem;
-  border-radius: var(--radius-md);
-}
 
 /* O botão de contorno é só o contorno, como o de verdade: um bloco cheio pesaria mais que a ação. */
 .outline {
@@ -85,26 +75,15 @@
   border-radius: var(--radius-md);
 }
 
-.toolbar > .action.action {
-  flex: 0 0 9rem;
-  height: 2.25rem;
-  border-radius: var(--radius-md);
-}
 
-/* No celular a barra fica com a busca e os ícones; o seletor de visão some e a ação vira o "+" quadrado, como
-   nas telas. */
+/* No celular a barra fica com a busca e os seletores; o contorno sai, como nas telas. */
 @media (max-width: 47.9375rem) {
-  .toolbar > .view.view,
   .outline {
     display: none;
   }
 
   .toolbar > .select.select {
     flex: 1 1 0;
-  }
-
-  .toolbar > .action.action {
-    flex-basis: 2.25rem;
   }
 }
 

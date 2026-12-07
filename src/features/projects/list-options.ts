@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { CalendarBlankIcon, TagIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { CalendarBlankIcon, TagIcon } from "@/components/ui/icon";
 import { catalogHueFor } from "@/features/catalog/list-options";
 import { artworkUrl } from "@/lib/generated-svg";
 import { gridPageSize as pageSizeForGrid, remapPage } from "@/lib/utils/paging";

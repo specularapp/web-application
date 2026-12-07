@@ -27,6 +27,15 @@ export function themeAttribute(preference: ThemePreference | undefined): Theme |
 }
 
 /**
+ * A vitrine pública é sempre clara (2026-12-06, a pedido): é a peça que a equipe mostra para fora, e quem chega
+ * sem preferência salva veria o escuro padrão do produto. Vale para o slug da casa e para o domínio próprio, que o
+ * proxy reescreve para o mesmo caminho.
+ */
+export function isLightOnlyPath(pathname: string | null | undefined) {
+  return pathname?.startsWith("/p/") ?? false;
+}
+
+/**
  * Só no cliente: grava a preferência e troca o atributo que o CSS lê. A troca fica para o quadro
  * seguinte, para o botão apertado pintar antes do trabalho pesado, que é a página inteira recalculando
  * cada token `light-dark()`. Onde existe, a transição de visão tira uma foto do estado antigo e faz

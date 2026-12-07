@@ -30,7 +30,7 @@ import {
   TextUnderlineIcon,
   UserCircleIcon,
   XIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { TextAlign } from "@tiptap/extension-text-align";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";

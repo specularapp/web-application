@@ -1,24 +1,45 @@
 "use client";
 
-import { ArrowUpRightIcon, CreditCardIcon, DownloadSimpleIcon, FilePdfIcon, LinkIcon, ReceiptIcon } from "@phosphor-icons/react";
+import {
+  ArrowCounterClockwiseIcon,
+  CalendarBlankIcon,
+  CheckCircleIcon,
+  CreditCardIcon,
+  DotsThreeIcon,
+  DownloadSimpleIcon,
+  EyeIcon,
+  InfoIcon,
+  LinkIcon,
+  ListBulletsIcon,
+  ProhibitIcon,
+  ReceiptIcon,
+  RocketLaunchIcon,
+  WalletIcon,
+  WarningCircleIcon,
+} from "@/components/ui/icon";
 import { tz } from "@date-fns/tz";
-import { format } from "date-fns";
+import { differenceInCalendarDays, format, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
+import { Logo } from "@/components/layout/logo";
+import { PageToolbar } from "@/components/layout/page-toolbar";
+import { slugify } from "@/lib/utils/slug";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import type { BadgeTone } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableMoney, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
-import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogHeader } from "@/components/ui/dialog";
+import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
+import { SegmentedWindow, WindowFields, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
-import { SettingsPage, SettingsSection } from "@/features/settings/components/settings-page";
-import settings from "@/features/settings/components/settings.module.css";
+import { SettingsPage } from "@/features/settings/components/settings-page";
 import { cancelSubscriptionAction, confirmPaymentMethodAction, resumeSubscriptionAction, startPaymentMethodUpdateAction } from "../actions";
 import { chargeCents, cycleMonths, formatMoney, formatPrice, plans, type BillingCycle } from "../plans";
 import type { BillingSeats } from "../queries";
@@ -29,6 +50,8 @@ import { PlanDialog } from "./plan-dialog";
 import styles from "./plan-settings.module.css";
 
 type PlanSettingsProps = {
+  /** O agora de quem pediu a página, em ISO, para a régua do ciclo não divergir entre o servidor e o navegador. */
+  now: string;
   state: BillingState;
   invoices: Invoice[];
   seats: BillingSeats;
@@ -66,23 +89,26 @@ const FACES = 8;
 // Fuso fixo, e não o do processo: este componente é cliente mas também renderiza no servidor, e um
 // servidor em UTC escreveria um dia diferente do navegador em Brasília, quebrando a hidratação.
 const longDate = (value: string) => format(new Date(value), "d 'de' MMMM 'de' yyyy", { locale: ptBR, in: tz(TIMEZONE) });
-const monthOf = (value: string) => format(new Date(value), "MMM. yyyy", { locale: ptBR, in: tz(TIMEZONE) });
 
 /**
- * O plano e a assinatura (2026-09-15; refeita em 2026-10-29, a pedido: "faça a parte de assinatura completa nessa
- * pegada", e no mesmo dia nas peças da casa, a pedido: "está fugindo dos padrões e componentes"). Dois blocos de
- * configuração lado a lado: o plano, com a situação no cabeçalho, o nome e o preço por mês, o time contra o teto de
- * pessoas, os fatos do ciclo e as ações de cancelar ou retomar e de trocar de plano (o `PlanDialog` da casa, que já
- * faz ciclo, teste e pagamento); e a forma de pagamento, com o cartão numa linha da lista e o trocar no cabeçalho.
- * Embaixo, o histórico das faturas na `DataTable`, com o PDF para baixar e o link da fatura online.
+ * O plano e a assinatura (2026-09-15; refeita em 2026-10-29; reorganizada em 2026-12-06 em várias rodadas, a pedido).
+ * No alto, a faixa discreta de acesso rebaixado, de ponta a ponta e colada no topo; no topo fixo, trocar o cartão e
+ * trocar de plano (o `PlanDialog` da casa). Depois duas partes com título solto: a **Assinatura**, em informação com
+ * desenho próprio na moldura fina da tabela (o plano com a marca, os selos e o preço grande, a régua do ciclo pago e a
+ * faixa dos dados, com o leque de mudar de plano, trocar o cartão e cancelar ou retomar), e as **Faturas**, com a busca,
+ * o filtro de situação e a tabela, cuja linha abre o detalhe na janela em segmentos. Trocar o cartão abre a janela do
+ * formulário do Stripe.
  */
-export function PlanSettings({ state, invoices, seats, ai }: PlanSettingsProps) {
+export function PlanSettings({ now, state, invoices, seats, ai }: PlanSettingsProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [working, setWorking] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [cardSetup, setCardSetup] = useState<{ clientSecret: string; setupIntentId: string } | null>(null);
+  const [openedInvoice, setOpenedInvoice] = useState<Invoice | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("todas");
 
   const status = statusLabels[state.status];
 
@@ -162,257 +188,310 @@ export function PlanSettings({ state, invoices, seats, ai }: PlanSettingsProps) 
     }
   };
 
-  /* O histórico na tabela da casa, como as outras listas: a fatura com o PDF e o mês, a data da cobrança, o valor, a
-     situação e, na ponta, o baixar com o leque da fatura online. */
+  /* As faturas na tabela da casa, no padrão das outras listas: a fatura com o mês, a data da cobrança, o valor, a
+     situação e, na ponta, o leque de sempre com baixar o PDF e ver a fatura online. */
   const columns: DataTableColumn<Invoice>[] = [
     {
       id: "invoice",
       header: "Fatura",
+      sortable: true,
+      sortValue: (invoice) => invoice.number ?? "",
       cell: (invoice) => (
-        <DataTableTitle
-          title={`Fatura ${invoice.number ?? "sem número"}`}
-          caption={`${currentPlan.name}, ${monthOf(invoice.createdAt)}`}
-          media={
-            <span className={settings.glyph} style={{ "--item-hue": "var(--color-danger)" } as CSSProperties} aria-hidden="true">
-              <FilePdfIcon weight="duotone" />
-            </span>
-          }
-        />
+        <DataTableTitle title={`Fatura ${invoice.number ?? "sem número"}`} caption={reasonOf(invoice.reason)} onClick={() => setOpenedInvoice(invoice)} />
       ),
     },
-    { id: "date", header: "Data da cobrança", sortable: true, sortValue: (invoice) => invoice.createdAt, cell: (invoice) => <DataTableDate iso={invoice.createdAt} /> },
+    {
+      id: "period",
+      header: "Período",
+      sortable: true,
+      sortValue: (invoice) => invoice.periodStart ?? "",
+      cell: (invoice) => (
+        <Text as="span" variant="footnote" tone="secondary">
+          {periodOf(invoice)}
+        </Text>
+      ),
+    },
+    { id: "date", header: "Emitida em", sortable: true, sortValue: (invoice) => invoice.createdAt, cell: (invoice) => <DataTableDate iso={invoice.createdAt} /> },
+    {
+      id: "paid",
+      header: "Paga em",
+      sortable: true,
+      sortValue: (invoice) => invoice.paidAt ?? "",
+      cell: (invoice) =>
+        invoice.paidAt ? (
+          <DataTableDate iso={invoice.paidAt} />
+        ) : (
+          <Text as="span" variant="footnote" tone="tertiary">
+            Não paga
+          </Text>
+        ),
+    },
     {
       id: "amount",
       header: "Valor",
       align: "end",
       sortable: true,
       sortValue: (invoice) => invoice.totalCents,
-      cell: (invoice) =>
-        invoice.currency.toUpperCase() === "BRL" ? (
-          <DataTableMoney cents={invoice.totalCents} />
-        ) : (
-          <Text as="span" variant="footnote" weight="semibold">
-            {formatMoney(invoice.totalCents, invoice.currency)}
-          </Text>
-        ),
+      cell: (invoice) => <InvoiceMoney cents={invoice.totalCents} currency={invoice.currency} />,
     },
     {
       id: "status",
       header: "Situação",
+      sortable: true,
+      sortValue: (invoice) => invoice.status ?? "",
       cell: (invoice) => {
-        const meta = invoiceLabels[invoice.status ?? ""] ?? { label: invoice.status ?? "Desconhecida", tone: "neutral" as const };
+        const meta = invoiceMeta(invoice);
         return <DataTableStatus tone={meta.tone}>{meta.label}</DataTableStatus>;
       },
     },
   ];
 
-  const invoiceActions = (invoice: Invoice) => (
-    <>
-      {invoice.pdfUrl && (
-        <Button variant="outline" size="sm" radius="md" iconStart={<DownloadSimpleIcon />} href={invoice.pdfUrl} target="_blank" rel="noreferrer noopener">
-          Baixar
-        </Button>
-      )}
-      {invoice.hostedUrl && (
-        <DropdownMenu
-          label={`Ações da fatura ${invoice.number ?? ""}`}
-          triggerLabel={`Abrir ações da fatura ${invoice.number ?? ""}`}
-          size="sm"
-          sections={[{ id: "actions", items: [{ id: "online", label: "Ver a fatura online", icon: LinkIcon, onSelect: () => window.open(invoice.hostedUrl ?? "", "_blank", "noopener") }] }]}
-        />
-      )}
-    </>
+  const invoiceActions = (invoice: Invoice) => {
+    const items = [
+      { id: "details", label: "Ver detalhes", icon: EyeIcon, onSelect: () => setOpenedInvoice(invoice) },
+      ...(invoice.pdfUrl ? [{ id: "pdf", label: "Baixar o PDF", icon: DownloadSimpleIcon, onSelect: () => window.open(invoice.pdfUrl ?? "", "_blank", "noopener") }] : []),
+      ...(invoice.hostedUrl ? [{ id: "online", label: "Ver a fatura online", icon: LinkIcon, onSelect: () => window.open(invoice.hostedUrl ?? "", "_blank", "noopener") }] : []),
+    ];
+    return (
+      <DropdownMenu
+        label={`Ações da fatura ${invoice.number ?? ""}`}
+        triggerLabel={`Abrir ações da fatura ${invoice.number ?? ""}`}
+        icon={<DotsThreeIcon weight="bold" />}
+        size="sm"
+        searchable={false}
+        sections={[{ id: "actions", items }]}
+      />
+    );
+  };
+
+  const term = slugify(query.trim(), 80);
+  const shownInvoices = invoices.filter((invoice) => {
+    if (statusFilter !== "todas" && invoice.status !== statusFilter) return false;
+    if (!term) return true;
+    return slugify(`${invoice.number ?? ""} ${reasonOf(invoice.reason)} ${invoiceMeta(invoice).label} ${periodOf(invoice)}`, 400).includes(term);
+  });
+
+  const presentStatuses = [...new Set(invoices.map((invoice) => invoice.status ?? ""))].filter(Boolean);
+  const filterSections: DropdownSection[] = [
+    {
+      id: "situacao",
+      label: "Situação",
+      items: [
+        { id: "todas", label: "Todas", selected: statusFilter === "todas", keepOpen: true, onSelect: () => setStatusFilter("todas") },
+        ...presentStatuses.map((status) => ({
+          id: status,
+          label: invoiceLabels[status]?.label ?? status,
+          count: invoices.filter((invoice) => invoice.status === status).length,
+          selected: statusFilter === status,
+          keepOpen: true,
+          onSelect: () => setStatusFilter(status),
+        })),
+      ],
+    },
+  ];
+
+  const subscriptionMenu = (
+    <DropdownMenu
+      label="Ações da assinatura"
+      triggerLabel="Abrir ações da assinatura"
+      icon={<DotsThreeIcon weight="bold" />}
+      size="sm"
+      searchable={false}
+      sections={[
+        {
+          id: "plano",
+          items: [
+            { id: "plano", label: shownPlan === "alliance" ? "Ver planos" : "Fazer upgrade", icon: RocketLaunchIcon, onSelect: () => setChoosing(true) },
+            ...(state.hasPaymentMethod ? [{ id: "cartao", label: "Trocar cartão", icon: CreditCardIcon, onSelect: () => void openCardUpdate() }] : []),
+          ],
+        },
+        ...(state.hasSubscription
+          ? [
+              {
+                id: "assinatura",
+                items: [
+                  state.cancelAtPeriodEnd
+                    ? { id: "retomar", label: "Retomar assinatura", icon: ArrowCounterClockwiseIcon, onSelect: () => void resume() }
+                    : { id: "cancelar", label: "Cancelar assinatura", icon: ProhibitIcon, tone: "danger" as const, onSelect: () => setCancelling(true) },
+                ],
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
+
+  /* A régua do ciclo pago: do começo (o fim menos os meses do ciclo) ao fim, com quanto já passou contado do agora que
+     a página recebeu, para o servidor e o navegador desenharem o mesmo dia. */
+  const cycleWindow = state.currentPeriodEnd
+    ? (() => {
+        const end = state.currentPeriodEnd;
+        const start = subMonths(new Date(end), cycleMonths[paidCycle]).toISOString();
+        const total = Math.max(1, differenceInCalendarDays(new Date(end), new Date(start)));
+        const passed = Math.min(total, Math.max(0, differenceInCalendarDays(new Date(now), new Date(start))));
+        return { start, end, total, passed, left: total - passed };
+      })()
+    : null;
+
+  const people = (
+    <span className={styles.seats}>
+      <AvatarGroup>
+        {seats.members.slice(0, FACES).map((member, index) => (
+          <Avatar key={`${member.name}-${index}`} name={member.name} src={member.avatarUrl ?? undefined} size="xs" />
+        ))}
+      </AvatarGroup>
+      <span>
+        {seats.limit === null ? `${used} ${used === 1 ? "pessoa" : "pessoas"}` : `${used} de ${seats.limit}`}
+        {extra > 0 ? `, ${extra} fora da foto` : ""}
+      </span>
+    </span>
   );
 
   return (
     <SettingsPage ai={ai}>
-      <div className={styles.top}>
-        <SettingsSection
-          title="Plano atual"
-          aside={
-            <span className={settings.rowLine}>
-              {scheduled && (
-                <Badge tone="warning" size="sm">
-                  Cancelamento agendado
-                </Badge>
-              )}
-              <Badge tone={status.tone} size="sm">
-                {status.label}
-              </Badge>
+      {/* O acesso rebaixado numa faixa discreta de ponta a ponta, grudada no topo, acima do título (a pedido, 2026-12-06). */}
+      {downgraded && (
+        <p className={styles.notice} role="status">
+          <WarningCircleIcon aria-hidden="true" />
+          O acesso está no plano gratuito até o pagamento ser regularizado.
+        </p>
+      )}
+
+      {/* As ações no topo fixo, no padrão do site (2026-12-06, a pedido): trocar o cartão na variante secundária e o
+          plano, a principal. Cancelar e retomar ficam no pé do cartão da assinatura, discretos. */}
+      {state.canManage && (
+        <HeaderSlot position="action">
+          {state.hasPaymentMethod && !cardSetup && <HeaderAction variant="secondary" label="Trocar cartão" full icon={CreditCardIcon} loading={working === "card"} onClick={() => void openCardUpdate()} />}
+          <HeaderAction label={shownPlan === "alliance" ? "Ver planos" : "Fazer upgrade"} full icon={RocketLaunchIcon} onClick={() => setChoosing(true)} />
+        </HeaderSlot>
+      )}
+
+      {/* A assinatura em informação, e não em tabela (a pedido, 2026-12-06: "deixe em informação mesmo, mas tenta fugir
+          do genérico"), na moldura fina da tabela de faturas para as duas lerem juntas: o plano com a marca, os selos
+          e o preço grande; a régua do ciclo pago, com quanto já passou e quanto falta; e a faixa dos dados. */}
+      <section className={styles.invoices} aria-labelledby="plano-assinatura">
+        <Text as="h2" id="plano-assinatura" variant="headline" weight="semibold">
+          Assinatura
+        </Text>
+        <div className={styles.plan}>
+          <div className={styles.planTop}>
+            <span className={styles.planMark}>
+              <Logo variant="icon" height={40} label="Specular" />
             </span>
-          }
-        >
-          <div className={styles.plan}>
-            <div className={settings.rowCopy}>
-              <Text as="h3" variant="headline" weight="semibold">
-                {currentPlan.name}
-              </Text>
-              <Text variant="footnote" tone="secondary">
+            <div className={styles.planName}>
+              <span className={styles.planNameRow}>
+                <Text as="span" variant="headline" weight="semibold">
+                  {currentPlan.name}
+                </Text>
+                <DataTableStatus tone={status.tone}>{status.label}</DataTableStatus>
+                {scheduled && <DataTableStatus tone="warning">Cancelamento agendado</DataTableStatus>}
+              </span>
+              <Text as="p" variant="footnote" tone="secondary">
                 {currentPlan.description}
               </Text>
             </div>
-            <p className={styles.price}>
-              <Text as="span" variant="title1" weight="bold">
-                {`R$ ${formatPrice(monthly)}`}
-              </Text>
-              <Text as="span" variant="footnote" tone="secondary">
-                {state.hasSubscription && paidCycle === "yearly" ? "por mês, no anual" : "por mês"}
-              </Text>
+            <p className={styles.planPrice}>
+              <span className={styles.planAmount}>
+                <strong>{`R$ ${formatPrice(monthly)}`}</strong>
+                <span>/mês</span>
+              </span>
             </p>
+            {state.canManage && <span className={styles.planMenu}>{subscriptionMenu}</span>}
           </div>
 
-          <div className={styles.seats}>
-            <AvatarGroup>
-              {seats.members.slice(0, FACES).map((member, index) => (
-                <Avatar key={`${member.name}-${index}`} name={member.name} src={member.avatarUrl ?? undefined} size="sm" />
-              ))}
-            </AvatarGroup>
-            <Text as="span" variant="footnote" tone="secondary">
-              {seats.limit === null ? `${used} ${used === 1 ? "pessoa" : "pessoas"} no time` : `${used} de ${seats.limit} ${seats.limit === 1 ? "pessoa" : "pessoas"} do plano`}
-              {extra > 0 ? `, ${extra} fora da foto` : ""}
-            </Text>
-          </div>
-          {seats.limit !== null && seats.limit > 0 && (
-            <Progress variant="bar" value={Math.min(used, seats.limit)} max={seats.limit} size="xs" tone={used >= seats.limit ? "warning" : "accent"} aria-label={`${used} de ${seats.limit} pessoas do plano`} />
-          )}
-
-          <dl className={settings.facts}>
-            {state.cycle && (
-              <div className={settings.fact}>
-                <Text as="dt" variant="footnote" tone="secondary">
-                  Ciclo
+          {cycleWindow && (
+            <div className={styles.cycle}>
+              <div className={styles.cycleLabels}>
+                <Text as="span" variant="caption1" tone="secondary">
+                  {shortDate(cycleWindow.start)}
                 </Text>
-                <Text as="dd" variant="callout">
-                  {cycleNames[state.cycle]}
+                <Text as="span" variant="caption1" tone="secondary">
+                  {shortDate(cycleWindow.end)}
                 </Text>
               </div>
-            )}
-            {state.trialEnd && state.status === "trialing" && (
-              <div className={settings.fact}>
-                <Text as="dt" variant="footnote" tone="secondary">
-                  Teste termina em
-                </Text>
-                <Text as="dd" variant="callout">
-                  {longDate(state.trialEnd)}
-                </Text>
-              </div>
-            )}
-            {state.currentPeriodEnd && (
-              <div className={settings.fact}>
-                <Text as="dt" variant="footnote" tone="secondary">
-                  {periodLabel}
-                </Text>
-                <Text as="dd" variant="callout">
-                  {longDate(state.currentPeriodEnd)}
-                </Text>
-              </div>
-            )}
-            {state.hasSubscription && (
-              <div className={settings.fact}>
-                <Text as="dt" variant="footnote" tone="secondary">
-                  Valor do ciclo
-                </Text>
-                <Text as="dd" variant="callout">
-                  {formatMoney(state.amountCents ?? chargeCents(state.plan, paidCycle), state.currency ?? "BRL")}
-                </Text>
-              </div>
-            )}
-          </dl>
-
-          {downgraded && (
-            <Text variant="footnote" tone="warning" role="status">
-              O acesso está no plano gratuito até o pagamento ser regularizado.
-            </Text>
-          )}
-
-          {state.canManage && (
-            <div className={settings.actions}>
-              {state.hasSubscription &&
-                (state.cancelAtPeriodEnd ? (
-                  <Button variant="ghost" size="sm" radius="md" loading={working === "resume"} onClick={() => void resume()}>
-                    Retomar assinatura
-                  </Button>
-                ) : (
-                  <Button variant="ghost" size="sm" radius="md" onClick={() => setCancelling(true)}>
-                    Cancelar assinatura
-                  </Button>
-                ))}
-              <Button variant="outline" size="sm" radius="md" iconEnd={<ArrowUpRightIcon />} onClick={() => setChoosing(true)}>
-                {shownPlan === "alliance" ? "Ver planos" : "Fazer upgrade"}
-              </Button>
+              <Progress value={cycleWindow.passed} max={cycleWindow.total} size="xs" tone={scheduled ? "warning" : "accent"} aria-label={`${cycleWindow.passed} de ${cycleWindow.total} dias do ciclo`} />
             </div>
           )}
-        </SettingsSection>
 
-        <SettingsSection
-          title="Forma de pagamento"
-          aside={
-            state.canManage && state.hasPaymentMethod && !cardSetup ? (
-              <Button variant="outline" size="sm" radius="md" loading={working === "card"} onClick={() => void openCardUpdate()}>
-                Trocar cartão
-              </Button>
-            ) : undefined
+          <dl className={styles.stats}>
+            <div>
+              <dt>Ciclo</dt>
+              <dd>{state.cycle ? cycleNames[state.cycle] : "Sem ciclo"}</dd>
+            </div>
+            <div>
+              <dt>{state.status === "trialing" && state.trialEnd ? "Teste termina em" : periodLabel}</dt>
+              <dd>{state.status === "trialing" && state.trialEnd ? longDate(state.trialEnd) : state.currentPeriodEnd ? longDate(state.currentPeriodEnd) : "Sem data"}</dd>
+            </div>
+            <div>
+              <dt>Cartão</dt>
+              <dd>
+                {state.hasPaymentMethod ? (
+                  <>
+                    <Image src={`/brands/cards/${brandFile(state.paymentBrand)}.svg`} alt={brandName(state.paymentBrand)} width={32} height={20} unoptimized className={styles.cardBrand} />
+                    <span className={styles.cardDigits}>•••• {state.paymentLast4 ?? ""}</span>
+                  </>
+                ) : (
+                  "Nenhum cartão"
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>{seats.limit === null ? "Pessoas no time" : "Pessoas do plano"}</dt>
+              <dd>{people}</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      {/* As faturas direto na tabela, sem cartão em volta: a tabela já tem a moldura dela. O título solto em cima
+          organiza a página (a pedido, 2026-12-06). */}
+      <section className={styles.invoices} aria-labelledby="plano-faturas">
+        <Text as="h2" id="plano-faturas" variant="headline" weight="semibold">
+          Faturas
+        </Text>
+        {invoices.length > 0 && (
+          <PageToolbar
+            search={{ value: query, onChange: setQuery, placeholder: "Buscar por número, motivo ou período", label: "Buscar nas faturas" }}
+            filters={filterSections}
+            activeFilters={statusFilter === "todas" ? [] : [{ id: "situacao", label: invoiceLabels[statusFilter]?.label ?? statusFilter, icon: ReceiptIcon, onClear: () => setStatusFilter("todas") }]}
+          />
+        )}
+        <DataTable
+          label="Faturas da assinatura"
+          rows={shownInvoices}
+          rowKey={(invoice) => invoice.id}
+          columns={columns}
+          actions={invoiceActions}
+          onRowClick={setOpenedInvoice}
+          empty={
+            invoices.length > 0 ? (
+              <Text variant="footnote" tone="secondary">
+                Nenhuma fatura com essa busca ou situação.
+              </Text>
+            ) : (
+              <EmptyState icon={ReceiptIcon} size="sm" title="Nenhuma fatura por enquanto" description="As faturas aparecem aqui a cada cobrança da assinatura, com o PDF para baixar." />
+            )
           }
-        >
-          {cardSetup ? (
+        />
+      </section>
+
+      {/* Trocar o cartão numa janela (a pedido, 2026-12-06), e não aberto dentro do cartão da assinatura. */}
+      <Dialog open={cardSetup !== null} onClose={() => setCardSetup(null)} label="Trocar cartão" size="sm" surface="solid" focusOnOpen={false}>
+        <DialogHeader title="Trocar cartão" description="As próximas cobranças da assinatura passam a usar o cartão novo." onClose={() => setCardSetup(null)} />
+        {cardSetup && (
+          <div className={styles.cardBody}>
             <PaymentForm
               clientSecret={cardSetup.clientSecret}
               mode="setup"
               submitLabel="Salvar cartão"
               pendingLabel="Salvando"
               onConfirmed={confirmCard}
-              footer={
-                <Button type="button" variant="ghost" size="sm" onClick={() => setCardSetup(null)}>
-                  Cancelar
-                </Button>
-              }
             />
-          ) : (
-            <div className={settings.list}>
-              <div className={settings.row}>
-                <span className={settings.glyph} style={{ "--item-hue": "var(--sys-indigo)" } as CSSProperties} aria-hidden="true">
-                  <CreditCardIcon />
-                </span>
-                <span className={settings.rowCopy}>
-                  {state.hasPaymentMethod ? (
-                    <>
-                      <span className={settings.rowLine}>
-                        <Text as="span" variant="callout" weight="medium">
-                          {`${state.paymentBrand ? state.paymentBrand.charAt(0).toUpperCase() + state.paymentBrand.slice(1) : "Cartão"} terminado em ${state.paymentLast4 ?? ""}`}
-                        </Text>
-                        <Badge tone="neutral" size="sm">
-                          Padrão
-                        </Badge>
-                      </span>
-                      <Text as="span" variant="footnote" tone="secondary">
-                        Usado nas cobranças da assinatura
-                      </Text>
-                    </>
-                  ) : (
-                    <Text as="span" variant="footnote" tone="secondary">
-                      Nenhum cartão guardado. Ele é pedido quando você contrata um plano pago.
-                    </Text>
-                  )}
-                </span>
-              </div>
-              <Text variant="caption1" tone="tertiary">
-                O cartão fica guardado no Stripe; a Specular só vê a bandeira e o final.
-              </Text>
-            </div>
-          )}
-        </SettingsSection>
-      </div>
+          </div>
+        )}
+      </Dialog>
 
-      <SettingsSection title="Histórico de faturas">
-        <DataTable
-          label="Faturas da assinatura"
-          rows={invoices}
-          rowKey={(invoice) => invoice.id}
-          columns={columns}
-          actions={invoiceActions}
-          empty={<EmptyState icon={ReceiptIcon} size="sm" title="Nenhuma fatura por enquanto" description="As faturas aparecem aqui a cada cobrança da assinatura, com o PDF para baixar." />}
-        />
-      </SettingsSection>
+      {openedInvoice && <InvoiceDetails invoice={openedInvoice} planName={currentPlan.name} onClose={() => setOpenedInvoice(null)} />}
 
       <PlanDialog
         open={choosing}
@@ -439,3 +518,164 @@ export function PlanSettings({ state, invoices, seats, ai }: PlanSettingsProps) 
     </SettingsPage>
   );
 }
+
+const reasonLabels: Record<string, string> = {
+  subscription_create: "Início da assinatura",
+  subscription_cycle: "Renovação do ciclo",
+  subscription_update: "Mudança de plano",
+  subscription_threshold: "Limite da assinatura",
+  manual: "Cobrança avulsa",
+  upcoming: "Próxima cobrança",
+};
+
+/** Por que a fatura saiu, em palavras. */
+const reasonOf = (reason: string | null) => (reason ? (reasonLabels[reason] ?? "Cobrança da assinatura") : "Cobrança da assinatura");
+
+const shortDate = (value: string) => format(new Date(value), "d MMM. yyyy", { locale: ptBR, in: tz(TIMEZONE) });
+
+/** O período coberto, como "23 nov. 2026 a 23 dez. 2026". */
+const periodOf = (invoice: Pick<Invoice, "periodStart" | "periodEnd">) =>
+  invoice.periodStart && invoice.periodEnd ? `${shortDate(invoice.periodStart)} a ${shortDate(invoice.periodEnd)}` : "Sem período";
+
+function invoiceMeta(invoice: Invoice) {
+  return invoiceLabels[invoice.status ?? ""] ?? { label: invoice.status ?? "Desconhecida", tone: "neutral" as const };
+}
+
+function InvoiceMoney({ cents, currency }: { cents: number; currency: string }) {
+  return currency.toUpperCase() === "BRL" ? (
+    <DataTableMoney cents={cents} />
+  ) : (
+    <Text as="span" variant="footnote" weight="semibold">
+      {formatMoney(cents, currency)}
+    </Text>
+  );
+}
+
+/**
+ * O detalhe de uma fatura na janela em segmentos (2026-12-06, a pedido: "fatura precisa abrir modal de detalhes"), a
+ * mesma da chave de API, do webhook e do domínio: a identidade com o número, o total, o período, quando saiu e quando
+ * foi paga, e a situação; o **Resumo** com os valores, as datas, o motivo e para quem saiu; e os **Itens**, o que foi
+ * cobrado. Baixar o PDF e ver a fatura online moram no pé da coluna.
+ */
+function InvoiceDetails({ invoice, planName, onClose }: { invoice: Invoice; planName: string; onClose: () => void }) {
+  const meta = invoiceMeta(invoice);
+  const money = (cents: number) => formatMoney(cents, invoice.currency);
+  const title = `Fatura ${invoice.number ?? "sem número"}`;
+
+  const summary = (
+    <WindowFields
+      sections={[
+        {
+          title: "Valores",
+          fields: [
+            { label: "Subtotal", value: money(invoice.subtotalCents) },
+            { label: "Impostos", value: money(invoice.taxCents) },
+            { label: "Total", value: money(invoice.totalCents), strong: true },
+            { label: "Pago", value: money(invoice.paidCents) },
+            ...(invoice.remainingCents > 0 ? [{ label: "Em aberto", value: money(invoice.remainingCents), span: 2 as const }] : []),
+          ],
+        },
+        {
+          title: "Datas",
+          fields: [
+            { label: "Período", value: periodOf(invoice), span: 2 },
+            { label: "Emitida em", value: longDate(invoice.createdAt), span: 2 },
+            { label: "Paga em", value: invoice.paidAt ? longDate(invoice.paidAt) : "Não paga", span: 2 },
+            ...(invoice.dueAt ? [{ label: "Vencimento", value: longDate(invoice.dueAt), span: 2 as const }] : []),
+          ],
+        },
+        {
+          title: "Cobrança",
+          fields: [
+            { label: "Motivo", value: reasonOf(invoice.reason), span: 2 },
+            { label: "Plano", value: planName, span: 2 },
+            { label: "Tentativas de cobrança", value: String(invoice.attempts), span: 2 },
+            ...(invoice.customerName || invoice.customerEmail ? [{ label: "Para", value: [invoice.customerName, invoice.customerEmail].filter(Boolean).join(", "), span: 2 as const }] : []),
+            { label: "Identificador", value: <code>{invoice.id}</code>, span: "total" },
+          ],
+        },
+      ]}
+    />
+  );
+
+  const lines = (
+    <DataTable
+      label={`Itens da ${title}`}
+      rows={invoice.lines}
+      rowKey={(line) => line.id}
+      columns={[
+        { id: "description", header: "Item", cell: (line) => <DataTableTitle title={line.description ?? planName} caption={periodOf(line)} /> },
+        { id: "quantity", header: "Qtd.", align: "end", cell: (line) => <Text as="span" variant="footnote">{line.quantity ?? 1}</Text> },
+        { id: "amount", header: "Valor", align: "end", cell: (line) => <InvoiceMoney cents={line.amountCents} currency={invoice.currency} /> },
+      ]}
+      empty={
+        <Text variant="footnote" tone="secondary">
+          Nenhum item nesta fatura.
+        </Text>
+      }
+    />
+  );
+
+  return (
+    <SegmentedWindow
+      open
+      onClose={onClose}
+      eyebrow="Fatura"
+      title={title}
+      identity={
+        <WindowIdentity
+          media={<ReceiptIcon />}
+          title={title}
+          pills={
+            <WindowPill tone="value" icon={WalletIcon}>
+              {money(invoice.totalCents)}
+            </WindowPill>
+          }
+          lines={[
+            { icon: CalendarBlankIcon, label: periodOf(invoice) },
+            { icon: ReceiptIcon, label: `Emitida em ${shortDate(invoice.createdAt)}` },
+            { icon: CheckCircleIcon, label: invoice.paidAt ? `Paga em ${shortDate(invoice.paidAt)}` : "Ainda não paga" },
+          ]}
+          badges={<DataTableStatus tone={meta.tone}>{meta.label}</DataTableStatus>}
+        />
+      }
+      segments={[
+        { id: "summary", label: "Resumo", icon: InfoIcon, content: summary },
+        { id: "lines", label: "Itens", icon: ListBulletsIcon, count: invoice.lines.length, content: lines },
+      ]}
+      actions={[
+        ...(invoice.pdfUrl ? [{ label: "Baixar o PDF", icon: DownloadSimpleIcon, onClick: () => window.open(invoice.pdfUrl ?? "", "_blank", "noopener") }] : []),
+        ...(invoice.hostedUrl ? [{ label: "Ver a fatura online", icon: LinkIcon, onClick: () => window.open(invoice.hostedUrl ?? "", "_blank", "noopener") }] : []),
+      ]}
+    />
+  );
+}
+
+/* As bandeiras que o Stripe devolve e que têm selo em `public/brands/cards` (baixados em 2026-12-06 do pacote
+   aaronfagan/svg-credit-card-payment-icons, Apache 2.0, a pedido); as outras caem no selo genérico. */
+const cardBrands: Record<string, string> = {
+  visa: "Visa",
+  mastercard: "Mastercard",
+  amex: "American Express",
+  american_express: "American Express",
+  discover: "Discover",
+  diners: "Diners Club",
+  diners_club: "Diners Club",
+  jcb: "JCB",
+  unionpay: "UnionPay",
+  elo: "Elo",
+  hipercard: "Hipercard",
+};
+
+const brandFiles: Record<string, string> = { american_express: "amex", diners_club: "diners" };
+
+const brandKey = (brand: string | null) => (brand ?? "").toLowerCase().replace(/\s+/g, "_");
+
+/** O arquivo do selo da bandeira, ou o genérico quando a bandeira não tem selo. */
+const brandFile = (brand: string | null) => {
+  const key = brandKey(brand);
+  return cardBrands[key] ? (brandFiles[key] ?? key) : "generic";
+};
+
+/** O nome da bandeira como ela se escreve, para o texto alternativo do selo. */
+const brandName = (brand: string | null) => cardBrands[brandKey(brand)] ?? "Cartão";

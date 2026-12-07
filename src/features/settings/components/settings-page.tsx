@@ -23,7 +23,7 @@ export type SettingsPageProps = {
  * uso da IA, com outra escala de título e outro respiro. O nome da página passou a sair do menu, por
  * `navLocation`, como em toda outra tela, então a página não o repete nem o reinventa.
  *
- * Serve às sete páginas de `/configuracoes`, a Conquistas, Portfólio e Currículo: um acerto aqui chega em
+ * Serve às sete páginas de `/configuracoes` e à de Portfólio: um acerto aqui chega em
  * todas, que foi a razão de a moldura ter sido extraída.
  */
 export function SettingsPage({ ai, aside, children }: SettingsPageProps) {
@@ -55,6 +55,25 @@ export function SettingsSection({ title, aside, children }: SettingsSectionProps
     <Card title={title} action={aside}>
       <div className={styles.sectionBody}>{children}</div>
     </Card>
+  );
+}
+
+/**
+ * Um tópico solto da página (2026-12-06, a pedido, sobre um print de "informações pessoais"): o título e, embaixo, o
+ * conteúdo, sem cartão em volta; um fio fino separa um tópico do seguinte. Os campos vão em `topicGrid`, duas colunas
+ * com o rótulo em cima, e o que ocupa a linha toda leva `topicFull`.
+ */
+export function SettingsTopic({ title, aside, children }: SettingsSectionProps) {
+  return (
+    <section className={styles.topic} aria-label={title}>
+      <header className={styles.topicHead}>
+        <Text as="h2" variant="headline" weight="semibold">
+          {title}
+        </Text>
+        {aside}
+      </header>
+      {children}
+    </section>
   );
 }
 

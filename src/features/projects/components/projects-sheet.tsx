@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { BriefcaseIcon, BuildingsIcon, CheckCircleIcon, RocketLaunchIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { BriefcaseIcon, BuildingsIcon, CheckCircleIcon, RocketLaunchIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { CSSProperties } from "react";

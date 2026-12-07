@@ -1,0 +1,546 @@
+/*
+ * A janela de detalhe em segmentos, medida na `PreviaLinha` do ERP (modo segmentado) e trazida para os tokens da
+ * casa: 980 por 680 no máximo, o recuo de fora, a coluna de 236px dos segmentos sobre o fundo agrupado e o quadro
+ * branco de fio fino à direita. A classe dobrada vence a medida da `Dialog` `xl`, como na `FormWindow`.
+ */
+.window.window:not([data-mode="sheet"]) {
+  display: grid;
+  grid-template-columns: 14.75rem minmax(0, 1fr);
+  width: min(61.25rem, calc(100vw - var(--space-8)));
+  max-width: none;
+  height: min(42.5rem, calc(100dvh - var(--space-12)));
+  max-height: none;
+  padding: var(--space-2);
+  background-color: var(--color-bg-secondary);
+  border-radius: var(--radius-xl);
+}
+
+/* Na bandeja do celular a coluna sobe e vira uma fila em cima do quadro. */
+.window.window[data-mode="sheet"] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 85dvh;
+  padding: var(--space-2);
+  background-color: var(--color-bg-secondary);
+}
+
+/* ---------- A coluna dos segmentos ---------- */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3) var(--space-2) var(--space-2) var(--space-1);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sideTop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-half) var(--space-2) var(--space-3);
+}
+
+.sideTop small {
+  font-size: var(--text-caption-2);
+  line-height: 1;
+  color: var(--color-label-secondary);
+}
+
+.sideTop strong {
+  overflow: hidden;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sideLabel {
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  color: var(--color-label-secondary);
+}
+
+.segments {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.segment {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-footnote);
+  line-height: 1.2;
+  color: color-mix(in oklab, var(--color-label) 72%, transparent);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.segment > svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.segment > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A contagem numa pílula apagada no fim da linha. */
+.segment > small {
+  flex-shrink: 0;
+  min-width: 1.125rem;
+  padding: var(--space-half) var(--space-1);
+  font-size: var(--text-caption-2);
+  line-height: 1;
+  color: var(--color-label-secondary);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+@media (hover: hover) {
+  .segment:hover {
+    color: var(--color-label);
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.segment[aria-selected="true"] {
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  background-color: var(--color-bg-tertiary);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.segment:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* As ações no pé da coluna, separadas dos segmentos por um fio, no mesmo desenho de linha deles: sem caixa, o glifo
+   e o verbo, o fundo só no passar do mouse; a que destrói em vermelho, com o véu vermelho no passar. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block-start: var(--space-2);
+  margin-block-start: auto;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.action {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-footnote);
+  line-height: 1.2;
+  color: color-mix(in oklab, var(--color-label) 72%, transparent);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.action > svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.action > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.action[data-tone="danger"] {
+  color: var(--color-danger);
+}
+
+@media (hover: hover) {
+  .action:hover:not(:disabled) {
+    color: var(--color-label);
+    background-color: var(--color-fill-quaternary);
+  }
+
+  .action[data-tone="danger"]:hover:not(:disabled) {
+    color: var(--color-danger);
+    background-color: color-mix(in oklab, var(--color-danger) 8%, transparent);
+  }
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.action:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+@media (pointer: coarse) {
+  .segment,
+  .action {
+    min-height: var(--touch-target);
+  }
+}
+
+/* ---------- O quadro ---------- */
+
+.frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.close {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+  z-index: 2;
+}
+
+.identity,
+.body {
+  margin-inline: var(--space-6) 0;
+}
+
+/* A folga à direita da identidade é a do X, que fica no canto do quadro. */
+.identity {
+  flex-shrink: 0;
+  padding: var(--space-5) var(--space-10) var(--space-4) 0;
+  margin-inline-end: var(--space-6);
+}
+
+/* A linha pontilhada que separa a identidade do segmento, como na prévia do ERP. */
+.identity + .body {
+  border-block-start: 2px dotted color-mix(in oklab, var(--color-label) 16%, transparent);
+}
+
+.close + .body {
+  padding-block-start: var(--space-12);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-4) var(--space-6) var(--space-6) 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.body > * {
+  flex-shrink: 0;
+}
+
+/* ---------- A identidade ---------- */
+
+.who {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.media {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  color: var(--color-label-secondary);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+.media svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.whoInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.whoTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.whoTitle {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  letter-spacing: var(--tracking-tighter);
+  color: var(--color-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whoLines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+  margin-block-start: var(--space-half);
+}
+
+.whoLine {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  min-width: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.whoLine svg {
+  flex-shrink: 0;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  margin-block-start: var(--space-half);
+  color: var(--color-label-tertiary);
+}
+
+@media (hover: hover) {
+  a.whoLine:hover {
+    color: var(--color-label);
+    text-decoration: underline;
+  }
+}
+
+.whoBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-block-start: var(--space-2);
+}
+
+/* As pílulas do título: o código em cinza e o valor em verde, de 24px e canto curto. */
+.pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 var(--space-2);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+}
+
+.pill svg {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.pill[data-tone="code"] {
+  color: var(--color-label-secondary);
+  background-color: var(--color-fill-quaternary);
+}
+
+.pill[data-tone="code"] svg {
+  color: var(--color-label-tertiary);
+}
+
+.pill[data-tone="value"] {
+  color: color-mix(in oklab, var(--color-success) 70%, var(--color-label));
+  background-color: color-mix(in oklab, var(--color-success) 12%, transparent);
+}
+
+/* ---------- Os campos ---------- */
+
+.sections {
+  display: grid;
+}
+
+.section + .section {
+  padding-block-start: var(--space-5);
+  margin-block-start: var(--space-5);
+  border-block-start: 2px dotted color-mix(in oklab, var(--color-label) 16%, transparent);
+}
+
+.sectionTitle {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  color: var(--color-label);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-6);
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.field[data-span="2"] {
+  grid-column: span 2;
+}
+
+.field[data-span="total"] {
+  grid-column: 1 / -1;
+}
+
+.field dt {
+  font-size: var(--text-caption-1);
+  line-height: 1.2;
+  color: var(--color-label-secondary);
+}
+
+.field dd {
+  margin: 0;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  color: var(--color-label);
+  overflow-wrap: anywhere;
+}
+
+.field dd[data-strong] {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+}
+
+/* ---------- Celular ---------- */
+
+@media (max-width: 47.9375rem) {
+  .side {
+    flex-flow: row wrap;
+    gap: var(--space-1);
+    align-items: center;
+    padding: var(--space-1) var(--space-1) var(--space-2);
+    overflow: visible;
+  }
+
+  .sideTop {
+    flex-basis: 100%;
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+
+  .sideLabel {
+    display: none;
+  }
+
+  .segments {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .segment {
+    width: auto;
+  }
+
+  .actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    margin-block-start: var(--space-1);
+  }
+
+  .actions .sideLabel {
+    display: none;
+  }
+
+  .action {
+    width: auto;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .whoLines {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .identity,
+  .body {
+    margin-inline-start: var(--space-4);
+  }
+
+  .identity {
+    margin-inline-end: var(--space-4);
+  }
+
+  .body {
+    padding-inline-end: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment,
+  .action {
+    transition: none;
+  }
+}

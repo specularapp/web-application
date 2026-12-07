@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircleIcon, DownloadSimpleIcon, SignatureIcon, XIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, DownloadSimpleIcon, SignatureIcon, XIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useId, useState } from "react";

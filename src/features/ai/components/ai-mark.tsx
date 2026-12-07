@@ -12,6 +12,11 @@ export type AiMarkProps = {
   /** Altura do símbolo em pixels. */
   size?: number;
   motion?: AiMarkMotion;
+  /**
+   * `ink`, o padrão desde 2026-12-06 (a pedido: "padronize, evite o colorido para tudo"): o símbolo numa cor só, a
+   * do texto, sem degradê nem halo. `gradient` é o símbolo no degradê da IA, para quem ainda o pedir.
+   */
+  tone?: "gradient" | "ink";
   className?: string;
 };
 
@@ -20,7 +25,7 @@ export type AiMarkProps = {
  * um **reflexo especular**, a faixa de luz que atravessa o símbolo como a luz numa superfície polida, que é de
  * onde vem o nome da casa. Com movimento reduzido ela fica sempre parada.
  */
-export function AiMark({ size = 18, motion = "still", className }: AiMarkProps) {
+export function AiMark({ size = 18, motion = "still", tone = "ink", className }: AiMarkProps) {
   return (
     <Logo
       variant="icon"
@@ -28,6 +33,7 @@ export function AiMark({ size = 18, motion = "still", className }: AiMarkProps) 
       label=""
       aria-hidden="true"
       data-motion={motion}
+      data-tone={tone}
       className={className ? `${styles.glyph} ${className}` : styles.glyph}
     />
   );

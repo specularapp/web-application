@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, ArrowUUpLeftIcon, ArrowsLeftRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, ArrowUUpLeftIcon, ArrowsLeftRightIcon, CheckCircleIcon } from "@/components/ui/icon";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";

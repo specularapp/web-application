@@ -1,4 +1,4 @@
-import type { IconWeight } from "@phosphor-icons/react";
+import type { IconWeight } from "./icon";
 import { cloneElement, isValidElement, type ReactNode } from "react";
 
 export function matchIconWeight(node: ReactNode, weight: IconWeight) {

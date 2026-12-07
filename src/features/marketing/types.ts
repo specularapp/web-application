@@ -176,4 +176,13 @@ export type Flow = {
   createdBy: string;
 };
 
+/** Um passo por onde a execução passou: o passo, o tipo, o nome e o que aconteceu ali (2026-12-06). */
+export type FlowRunStep = { stepId: string; kind: FlowStepKind; label: string; detail: string };
+
+/** Uma execução do fluxo: no simulador (`test`) ou, quando o motor rodar, com um contato de verdade (`live`). */
+export type FlowRun = { id: string; at: string; mode: "test" | "live"; status: "completed" | "waiting" | "stopped"; contact: string; steps: FlowRunStep[] };
+
+/** O fluxo aberto no construtor: o de sempre, mais as execuções e se há mudança ainda não publicada. */
+export type FlowRecord = Flow & { runs: FlowRun[]; unpublished: boolean };
+
 export type FlowStarterId = "blank" | "ig-comment" | "ig-dm" | "ig-story" | "wa-keyword" | "site-form" | "reactivation";

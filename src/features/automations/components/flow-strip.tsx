@@ -1,4 +1,5 @@
-import { CaretRightIcon } from "@phosphor-icons/react/ssr";
+import { CaretRightIcon } from "@/components/ui/icon";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import type { CSSProperties } from "react";
 import { Text } from "@/components/ui/text";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
@@ -40,7 +41,7 @@ export function FlowStrip({ nodes, edges, limit = 5, className }: FlowStripProps
           <li key={node.id} className={styles.step}>
             {index > 0 && <CaretRightIcon className={styles.arrow} weight="bold" aria-hidden="true" />}
             <span className={styles.tile} style={{ "--tile-hue": categories[spec.category].hue } as CSSProperties} title={spec.label} {...rounded("sm")}>
-              <spec.icon weight="duotone" aria-hidden="true" />
+              {spec.logo ? <BrandIcon name={spec.logo.name} color={!spec.logo.mono} /> : <spec.icon weight="duotone" aria-hidden="true" />}
             </span>
             <VisuallyHidden>{spec.label}</VisuallyHidden>
           </li>

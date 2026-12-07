@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { PauseIcon, PlayIcon, StopIcon, TimerIcon } from "@phosphor-icons/react";
+import { PauseIcon, PlayIcon, StopIcon, TimerIcon } from "@/components/ui/icon";
 import { formatClock } from "../summary";
 import { useTaskTime } from "./task-time";
 import { TimeAction, TimeActions, TimeChart, TimeClock, TimeMark, TimeSmall, useTimePeriod } from "./time-chart";

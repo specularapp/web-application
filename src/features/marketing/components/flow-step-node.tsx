@@ -1,6 +1,6 @@
 "use client";
 
-import { WarningCircleIcon, XIcon } from "@phosphor-icons/react";
+import { WarningCircleIcon, XIcon } from "@/components/ui/icon";
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, Handle, Position, useReactFlow, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import { createContext, memo, useContext, type CSSProperties, type ReactNode } from "react";
 import { cx } from "@/lib/utils/cx";

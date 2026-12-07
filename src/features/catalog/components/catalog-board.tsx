@@ -1,16 +1,16 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, ListBulletsIcon, MinusCircleIcon, PlusIcon, SquaresFourIcon, TagIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ListBulletsIcon, MinusCircleIcon, PlusIcon, SquaresFourIcon, TagIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useFloatingPagerRegistration } from "@/components/layout/floating-actions";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
@@ -375,22 +375,7 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
           onChange: (next) => changeView(next === "tabela" ? "tabela" : "grade"),
           label: "Jeito de ver a lista",
         }}
-        action={
-          /* Texto no desktop e só o ícone no celular, por CSS e não por media query em JS, para a marcação
-             não saltar na hidratação: os dois existem e cada largura mostra um. */
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={createItem}>
-                Novo item
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label="Novo item" size="sm" radius="md" onClick={createItem}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        action={<HeaderAction label="Novo item" onClick={createItem} />}
       />
 
       {asTable ? (

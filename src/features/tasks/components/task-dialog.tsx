@@ -27,7 +27,7 @@ import {
   WarningIcon,
   XIcon,
   type Icon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { format, isToday, isYesterday, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import Link from "next/link";

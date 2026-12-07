@@ -1,4 +1,4 @@
-import { ArrowRightIcon, CaretRightIcon, ListChecksIcon } from "@phosphor-icons/react/ssr";
+import { ArrowRightIcon, CaretRightIcon, ListChecksIcon } from "@/components/ui/icon";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useId } from "react";

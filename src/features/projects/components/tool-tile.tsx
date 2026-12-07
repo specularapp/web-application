@@ -1,4 +1,4 @@
-import { QuestionIcon } from "@phosphor-icons/react/ssr";
+import { QuestionIcon } from "@/components/ui/icon";
 import type { CSSProperties } from "react";
 import { cornerRadius, roundedPx } from "@/lib/corners";
 import { cx } from "@/lib/utils/cx";

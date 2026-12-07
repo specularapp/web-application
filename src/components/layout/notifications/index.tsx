@@ -2,7 +2,7 @@
 
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
-import { BellIcon, BellSlashIcon, ChecksIcon, GearSixIcon, WarningCircleIcon, XIcon } from "@phosphor-icons/react";
+import { BellIcon, BellSlashIcon, ChecksIcon, GearSixIcon, WarningCircleIcon, XIcon } from "@/components/ui/icon";
 import { formatDistanceToNowStrict } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { Route } from "next";

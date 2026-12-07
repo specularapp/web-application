@@ -1,6 +1,6 @@
 "use client";
 
-import { XIcon } from "@phosphor-icons/react";
+import { XIcon } from "../icon";
 import { useId, useState, type FormEvent } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";

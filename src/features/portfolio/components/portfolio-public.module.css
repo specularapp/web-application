@@ -1,149 +1,548 @@
-/* A vitrine pública: uma coluna centrada, o topo com a equipe e a grade de cartões. */
+/*
+ * A vitrine pública no desenho do perfil de criador da Framer (2026-12-06, a pedido), medido na página e trazido
+ * para o tema claro: a faixa de ponta a ponta, a logo de 80px com canto de 16px subindo 40px sobre ela, o nome em
+ * 20px, a apresentação e a linha de dados em 13px, e controles de 30px em cinza de preenchimento sem fio. Embaixo,
+ * as abas, a ordem e a grade de quatro colunas com a capa em 4 por 3.
+ */
+/* As tintas e as medidas da vitrine. Valem também na grade e na página, que o currículo público usa. */
+.root,
+.page,
+.grid {
+  --ink: var(--color-label);
+  --ink-soft: color-mix(in oklab, var(--color-label) 80%, transparent);
+  --ink-faint: var(--color-label-secondary);
+  --paper: var(--color-bg-tertiary);
+  --control: var(--color-fill-quaternary);
+  --control-hover: var(--color-fill-tertiary);
+  --hair: var(--color-border);
+  --frame: min(100% - 2 * var(--space-5), 75rem);
+  --control-height-sm: 1.875rem;
+  --control-padding-sm: var(--space-3);
+  --control-radius-sm: var(--radius-md);
+  --icon-button-radius-sm: var(--radius-md);
+}
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-height: 100dvh;
+  padding-block-end: var(--space-10);
+  color: var(--ink);
+  background-color: var(--color-bg);
+}
+
+/* O currículo público monta a página dele com estas três classes. */
 .page {
   display: grid;
-  gap: var(--space-8);
-  width: min(100%, 64rem);
-  padding: var(--space-6) var(--space-4) var(--space-10);
+  gap: 4.5rem;
+  min-height: 100dvh;
+  padding-block-end: var(--space-10);
+  color: var(--ink);
+  background-color: var(--color-bg);
+}
+
+.work,
+.foot {
+  width: var(--frame);
   margin-inline: auto;
 }
 
+/* ---------- O alto ---------- */
+
 .hero {
-  display: grid;
-  gap: var(--space-5);
-}
-
-.banner {
   position: relative;
-  aspect-ratio: 4 / 1;
-  max-width: 100%;
-  background-color: var(--color-fill-tertiary);
+  width: 100%;
+  background-color: var(--paper);
+  border-block-end: 1px solid var(--hair);
 }
 
-.bannerImage {
+/* A faixa da equipe; sem faixa, o cinza claro do sistema em degradê suave, no lugar do preenchimento da referência. */
+.cover {
+  position: relative;
+  height: 12.5rem;
+  background-image: linear-gradient(135deg, var(--sys-gray-6), var(--sys-gray-5));
+}
+
+.cover::after {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 1;
+  height: 1px;
+  content: "";
+  background-color: var(--hair);
+}
+
+.coverImage {
   object-fit: cover;
 }
 
-.identity {
+.band {
+  width: 100%;
+}
+
+.bandInner {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: var(--frame);
+  margin-inline: auto;
+  padding-block-end: var(--space-4);
+}
+
+/* A logo encosta embaixo de um espaço de 40px, e os 40px que sobram sobem por cima da faixa. */
+.avatarRow {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.avatarSlot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  height: 2.5rem;
+}
+
+.avatar {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  overflow: hidden;
+  font-size: var(--text-title-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-bg);
+  background-color: var(--color-brand);
+  /* Redonda, como na conta, desde que a vitrine passou a mostrar a foto da pessoa (2026-12-06, a pedido): o anel na
+     cor do fundo descola a foto da capa e o fio de borda a assenta na página. */
+  border-radius: var(--radius-full);
+  outline: 1px solid var(--hair);
+  outline-offset: -1px;
+  box-shadow:
+    0 0 0 4px var(--color-bg),
+    0 0 0 calc(4px + 0.0375rem) var(--hair),
+    0 -0.25rem 1.25rem color-mix(in oklab, var(--color-label) 10%, transparent);
+}
+
+.avatarImage {
+  object-fit: cover;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block-start: var(--space-1);
+}
+
+.socials {
+  display: flex;
   gap: var(--space-4);
   align-items: center;
-}
-
-.copy {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.empty {
-  padding-block: var(--space-10);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-@media (min-width: 40rem) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.social {
+  display: flex;
+  color: var(--ink-faint);
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+.social svg,
+.socialLogo {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+@media (hover: hover) {
+  .social:hover {
+    color: var(--ink);
   }
 }
 
-@media (min-width: 64rem) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  letter-spacing: var(--tracking-tighter);
+  color: var(--ink);
+}
+
+/* O título da conta, logo abaixo do nome: o que a pessoa faz, no tom do texto de apoio. */
+.headline {
+  margin: 0;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.pitch {
+  display: -webkit-box;
+  max-width: 37.5rem;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A linha de dados: os itens separados por um fio curto, porque a casa não usa ponto como separador. Todo item
+   leva o fio à esquerda, recuado para dentro do vão; o do começo de cada linha cai fora da borda e o recorte o
+   esconde, então a linha que quebra nunca começa com um fio solto. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) calc(var(--space-2) * 2 + 1px);
+  clip-path: inset(-0.5rem -0.5rem -0.5rem 0);
+  align-items: center;
+  max-width: 43.75rem;
+  padding: 0;
+  margin: 0;
+  font-size: var(--text-footnote);
+  line-height: 1.5;
+  color: var(--ink-faint);
+  list-style: none;
+}
+
+.metaItem {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin-inline-start: calc(-1 * (var(--space-2) + 1px));
+}
+
+.metaItem::before {
+  flex-shrink: 0;
+  width: 1px;
+  height: 0.75rem;
+  content: "";
+  background-color: var(--hair);
+}
+
+.metaLink {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .metaLink:hover {
+    color: var(--ink);
   }
 }
 
-/* O cartão: a mesma caixa do cartão da lista, sem o que é da equipe. */
-.card {
-  display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  background-color: var(--color-bg-tertiary);
-  border: 0.0375rem solid var(--color-border);
+.cta {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block-start: var(--space-1);
 }
 
-.cover {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  max-width: 100%;
-  background-color: light-dark(color-mix(in oklab, var(--project-hue) 14%, transparent), color-mix(in oklab, var(--project-hue) 20%, transparent));
+/* O botão da casa tem respiro vertical de --space-2; aqui ele fica no controle de 30px da referência. */
+.cta,
+.tileCta {
+  --space-2: var(--space-1);
 }
 
-.photo {
-  object-fit: cover;
+.social:focus-visible,
+.metaLink:focus-visible,
+.tab:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
 }
 
-.art {
-  width: 6rem;
-  height: 6rem;
+/* ---------- Os projetos ---------- */
+
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
-.cardBody {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.cardTitle {
+.toolbar {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
 }
 
-.description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+/* As abas da referência: texto apagado, e a escolhida com o preenchimento cinza e a tinta cheia. */
+.tabs {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  flex-shrink: 0;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  line-height: var(--leading-tight);
+  color: var(--ink-faint);
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--ink);
+  }
+}
+
+.tab[aria-pressed="true"] {
+  color: var(--ink);
+  background-color: var(--control);
+}
+
+.sort {
+  --listbox-trigger-height: var(--control-height-sm);
+  --listbox-trigger-padding: var(--space-3);
+  --listbox-trigger-radius: var(--radius-md);
+  --listbox-trigger-font-size: var(--text-caption-1);
+  --listbox-trigger-weight: var(--weight-regular);
+  --listbox-trigger-background: var(--control);
+  --listbox-trigger-background-hover: var(--control-hover);
+
+  flex-shrink: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8) var(--space-3);
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.tools {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
+.empty {
+  margin: 0;
+  padding-block: var(--space-12);
+  font-size: var(--text-footnote);
+  color: var(--ink-faint);
+  text-align: center;
 }
+
+/* ---------- O cartão ---------- */
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  cursor: pointer;
+}
+
+.tile[data-static] {
+  cursor: default;
+}
+
+/* O cartão inteiro é o link do site; o botão de abrir fica por cima dele. */
+.tileLink {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.tileLink:focus {
+  outline: none;
+}
+
+.thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background-color: color-mix(in oklab, var(--project-hue) 9%, var(--paper));
+  border-radius: var(--radius-3xl);
+}
+
+.thumb::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  content: "";
+  border: 1px solid var(--hair);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.thumbImage {
+  object-fit: cover;
+}
+
+.art {
+  width: 5.5rem;
+  height: 5.5rem;
+  opacity: 0.9;
+}
+
+/* Sem efeito no passar do mouse, como na referência; o teclado ganha só o anel de foco na capa. */
+.tile:has(.tileLink:focus-visible) .thumb {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.tileFoot {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.tileInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tileName,
+.tileSub {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-regular);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileName {
+  color: var(--ink);
+}
+
+.tileSub {
+  display: none;
+  color: var(--ink-faint);
+}
+
+.tileCta {
+  position: relative;
+  z-index: 2;
+  display: none;
+  flex-shrink: 0;
+}
+
+/* ---------- O pé ---------- */
 
 .foot {
   display: flex;
   justify-content: center;
-  padding-block-start: var(--space-6);
-  border-block-start: 0.0375rem solid var(--color-border);
+  margin-block-start: auto;
+}
+
+.foot p {
+  margin: 0;
+  font-size: var(--text-caption-1);
+  color: var(--ink-faint);
 }
 
 .brand {
-  color: inherit;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
   text-decoration: none;
 }
 
 @media (hover: hover) {
   .brand:hover {
     text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* ---------- A partir de 800px, como na referência ---------- */
+
+@media (min-width: 50rem) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(13.75rem, (100% - 3 * var(--space-5)) / 4), 1fr));
+    column-gap: var(--space-5);
+  }
+
+  .tileSub {
+    display: block;
+  }
+
+  .tileCta {
+    display: block;
+  }
+}
+
+@media (min-width: 80rem) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(max(17.5rem, (100% - 3 * var(--space-5)) / 4), 1fr));
+  }
+}
+
+@media (max-width: 49.9375rem) {
+  .root {
+    gap: var(--space-6);
+  }
+
+  .cover {
+    height: 8.3125rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .tab {
+    height: auto;
+    min-height: var(--touch-target);
+  }
+
+  .sort {
+    --listbox-trigger-height: var(--touch-target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
   }
 }

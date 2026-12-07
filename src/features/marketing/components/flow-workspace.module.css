@@ -1,0 +1,778 @@
+/* As peças do construtor de fluxo no desenho do editor da Automação (2026-12-06): as abas do meio da barra, a área
+   de trabalho com a lista de execuções, as ferramentas do quadro, o painel de passos, a janela do passo, os Registros
+   e as Execuções. O cartão do passo segue no módulo do construtor, como era. */
+
+/* ---------- A barra ---------- */
+
+.viewTabs {
+  position: absolute;
+  left: 50%;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background-color: color-mix(in oklab, var(--color-label) 9%, var(--color-bg));
+  border-radius: 6px;
+  transform: translateX(-50%);
+}
+
+.viewTab {
+  height: 1.625rem;
+  padding-inline: var(--space-3);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.viewTab[aria-selected="true"] {
+  color: var(--color-label);
+  background-color: var(--color-bg-tertiary);
+  box-shadow: var(--shadow-sm);
+}
+
+.viewTab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 63.9375rem) {
+  .viewTabs {
+    position: static;
+    transform: none;
+  }
+}
+
+.saveState {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.switchLabel {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+}
+
+@media (max-width: 63.9375rem) {
+  .saveState {
+    display: none;
+  }
+}
+
+/* ---------- A área de trabalho ---------- */
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.workspace[data-view="executions"] {
+  grid-template-columns: 20rem minmax(0, 1fr);
+}
+
+@media (max-width: 47.9375rem) {
+  .workspace[data-view="executions"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 16rem) auto;
+  }
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* As ferramentas de passos numa coluna no canto de cima e o zoom no canto de baixo, como na Automação. */
+.tools {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 5;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.controls {
+  position: absolute;
+  bottom: var(--space-4);
+  left: var(--space-4);
+  z-index: 5;
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+@media (max-width: 47.9375rem) {
+  .tools {
+    display: none;
+  }
+}
+
+/* ---------- O painel de passos, dentro do quadro ---------- */
+
+.creator {
+  --surface: light-dark(var(--color-bg), color-mix(in srgb, #fff 5%, #000));
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(24rem, 100%);
+  min-height: 0;
+  background-color: var(--surface);
+  border-inline-start: 0.0375rem solid var(--color-border);
+  box-shadow: var(--shadow-lg);
+  animation: creator-in 220ms var(--ease-settle) both;
+}
+
+@keyframes creator-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
+.creatorHead {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.creatorTitleRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.creatorTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+.creatorSearch {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  height: 2.25rem;
+  padding-inline: var(--space-3);
+  margin-block-start: var(--space-1);
+  color: var(--color-label-tertiary);
+  background-color: var(--color-bg-secondary);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: 6px;
+}
+
+.creatorSearch:focus-within {
+  border-color: var(--color-accent);
+}
+
+.creatorSearch svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.creatorSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-footnote);
+  color: var(--color-label);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.creatorBody {
+  min-height: 0;
+  padding-block: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.creatorGroup {
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  margin: 0;
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-tertiary);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.creatorList {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.creatorRow {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) - 2px);
+  font: inherit;
+  color: var(--color-label);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-inline-start: 2px solid transparent;
+}
+
+.creatorRow[data-active] {
+  background-color: var(--color-fill-quaternary);
+  border-inline-start-color: var(--color-accent);
+}
+
+.creatorIcon {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--hue);
+}
+
+.creatorIcon.creatorIcon > * {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.creatorCopy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.creatorName {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.creatorDescription {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.creatorEmpty {
+  padding: var(--space-4);
+}
+
+/* ---------- A janela do passo ---------- */
+
+.ndv.ndv:not([data-mode="sheet"]) {
+  --surface: light-dark(var(--color-bg), color-mix(in srgb, #fff 6.5%, #000));
+  display: block;
+  width: calc(100vw - 3rem);
+  max-width: none;
+  height: calc(100dvh - 3rem);
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  background-color: var(--surface);
+  border-radius: 8px;
+}
+
+.ndvShell {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+
+.ndvRoot {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.ndvBar {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 2.5625rem;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.ndvBarGlyph.ndvBarGlyph {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.ndvTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+.ndvPanels {
+  --ndv-side: light-dark(color-mix(in oklab, var(--color-label) 3%, var(--color-bg)), color-mix(in srgb, #fff 2.5%, #000));
+  display: grid;
+  grid-template-columns: minmax(12.5rem, 1fr) clamp(22rem, 36%, 38rem) minmax(12.5rem, 1fr);
+  min-height: 0;
+}
+
+.ndvSide,
+.ndvMain {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ndvSide {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background-color: var(--ndv-side);
+}
+
+.ndvMain {
+  background-color: var(--surface);
+  border-inline: 0.0375rem solid var(--color-border);
+}
+
+.ndvSideHead {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+}
+
+.ndvSideTitle {
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.ndvSideBody {
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  overflow: auto;
+}
+
+.ndvCount {
+  display: block;
+  margin-block-end: var(--space-2);
+}
+
+/* Os campos do contato: o nome na pílula e o valor solto, que se arrastam para o texto, como o esquema da Automação. */
+.fields {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.field {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  max-width: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-caption-1);
+  text-align: start;
+  cursor: grab;
+  background: transparent;
+  border: 0;
+}
+
+.fieldKey {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 1.5rem;
+  padding-inline: var(--space-2);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 4px;
+}
+
+.field:hover .fieldKey {
+  border-color: var(--color-accent);
+}
+
+.fieldValue {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A prévia: os balões como o contato vê, os botões embaixo, e o aviso dos passos que não falam. */
+.phone {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.bubble {
+  max-width: 92%;
+  padding: var(--space-2) var(--space-3);
+  margin: 0;
+  font-size: var(--text-footnote);
+  line-height: 1.45;
+  color: var(--color-label);
+  white-space: pre-wrap;
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 14px 14px 14px 4px;
+}
+
+.phone[data-channel="whatsapp"] .bubble {
+  background-color: light-dark(#e7fbe0, #1f3a26);
+}
+
+.subject {
+  margin: 0;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.previewButtons {
+  display: grid;
+  gap: var(--space-1);
+  width: 92%;
+}
+
+.previewButton {
+  padding: var(--space-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-accent);
+  text-align: center;
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 10px;
+}
+
+.previewIdle {
+  margin: 0;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+}
+
+.previewNote {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--control-radius-sm);
+}
+
+/* Os passos vizinhos, metade para fora da janela, no meio da altura. */
+.ndvFloat {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  gap: var(--space-2);
+  transform: translateY(-50%);
+}
+
+.ndvFloat[data-side="start"] {
+  left: 0;
+  translate: -50% 0;
+}
+
+.ndvFloat[data-side="end"] {
+  right: 0;
+  translate: 50% 0;
+}
+
+.ndvFloatButton {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  cursor: pointer;
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-sm);
+}
+
+.ndvFloatButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.ndvFloatGlyph.ndvFloatGlyph {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+@media (max-width: 63.9375rem) {
+  .ndvPanels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ndvSide,
+  .ndvFloat {
+    display: none;
+  }
+}
+
+/* ---------- Os Registros ---------- */
+
+.logs {
+  display: grid;
+  min-width: 0;
+  background-color: light-dark(var(--color-bg), color-mix(in srgb, #fff 5%, #000));
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.logs[data-open] {
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 15rem;
+}
+
+@media (max-width: 47.9375rem) {
+  .logs {
+    display: none;
+  }
+}
+
+.logsBar {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  height: 2rem;
+  padding-inline: var(--space-3) var(--space-1);
+}
+
+.logs[data-open] .logsBar {
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.logsTitle,
+.logsToggle,
+.logsStep {
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.logsTitle {
+  padding: 0;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+.logsToggle {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-start: auto;
+  color: var(--color-label-secondary);
+  border-radius: 4px;
+}
+
+.logsToggle svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.logsBody {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 0;
+}
+
+.logsSteps {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  min-height: 0;
+  padding: var(--space-2);
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+  border-inline-end: 0.0375rem solid var(--color-border);
+}
+
+.logsStep {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  height: 1.75rem;
+  padding-inline: var(--space-2);
+  font-size: var(--text-caption-1);
+  color: var(--color-label);
+  text-align: start;
+  border-radius: 4px;
+}
+
+.logsStep svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.logsStep span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.logsStep[aria-current] {
+  background-color: var(--color-fill-tertiary);
+}
+
+.logsDetail {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+
+.logsDetailTitle {
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.logsEmpty {
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  text-align: center;
+}
+
+/* ---------- As Execuções ---------- */
+
+.runs {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background-color: light-dark(var(--color-bg), color-mix(in srgb, #fff 5%, #000));
+  border-inline-end: 0.0375rem solid var(--color-border);
+}
+
+.runsHead {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+.runsList {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-height: 0;
+  padding: 0 var(--space-2) var(--space-4);
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.run {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: var(--color-label);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-inline-start: 4px solid var(--color-success);
+  border-radius: 4px;
+}
+
+.run[data-status="waiting"] {
+  border-inline-start-color: var(--color-warning);
+}
+
+.run[data-status="stopped"] {
+  border-inline-start-color: var(--color-label-tertiary);
+}
+
+.run[aria-current] {
+  background-color: var(--color-fill-tertiary);
+}
+
+.runCopy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.runMoment {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.runStatus {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-caption-1);
+}
+
+.runStatusText {
+  flex-shrink: 0;
+  color: var(--color-success);
+}
+
+.run[data-status="waiting"] .runStatusText {
+  color: var(--color-warning);
+}
+
+.runWho {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-label-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.runFlask {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-label-tertiary);
+}
+
+.runsEmpty {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-4);
+}

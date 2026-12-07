@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, CheckIcon, FlowArrowIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, CheckIcon, FlowArrowIcon, XIcon } from "@/components/ui/icon";
 import { useId, useRef, useState, type RefObject } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";
@@ -13,7 +13,7 @@ import { callAction } from "@/lib/action";
 import { rounded } from "@/lib/corners";
 import { createAutomationAction } from "../actions";
 import { nodeCatalog } from "../catalog";
-import { automationTemplates } from "../templates";
+import { automationTemplates, templateModules } from "../templates";
 import { triggerOf } from "../templates";
 import { FlowStrip } from "./flow-strip";
 import styles from "./new-automation-dialog.module.css";
@@ -52,7 +52,9 @@ function Chooser({
   onClose,
   onCreated,
   workingRef,
-}: Omit<NewAutomationDialogProps, "open"> & { workingRef: RefObject<boolean> }) {
+}: Omit<NewAutomationDialogProps, "open"> & {
+  workingRef: RefObject<boolean>;
+}) {
   const { toast } = useToast();
   const titleId = useId();
   const [busy, setBusy] = useState<string | null>(null);
@@ -61,7 +63,9 @@ function Chooser({
     if (!workingRef.current) onClose();
   };
 
-  useFloatingActionsRegistration({ cancel: { label: "Fechar", onClick: close } });
+  useFloatingActionsRegistration({
+    cancel: { label: "Fechar", onClick: close },
+  });
 
   const create = async (templateId: string | null) => {
     if (workingRef.current) return;
@@ -71,7 +75,11 @@ function Chooser({
     workingRef.current = false;
     setBusy(null);
     if (!result.ok) {
-      toast({ title: "Não deu para criar", description: result.error, tone: "danger" });
+      toast({
+        title: "Não deu para criar",
+        description: result.error,
+        tone: "danger",
+      });
       return;
     }
     onCreated(result.id);
@@ -109,43 +117,60 @@ function Chooser({
           <ArrowRightIcon className={styles.arrow} weight="bold" aria-hidden="true" />
         </button>
 
-        <Text as="h3" variant="caption1" weight="semibold" tone="secondary" className={styles.groupTitle}>
-          Modelos da casa
-        </Text>
-        <ul className={styles.gallery}>
-          {automationTemplates.map((template) => {
-            const trigger = triggerOf(template.nodes);
-            const has = installed.includes(template.id);
-            const creating = busy === template.id;
-            return (
-              <li key={template.id}>
-                <button type="button" className={styles.template} disabled={busy !== null} aria-busy={creating || undefined} aria-label={`Usar o modelo ${template.name}`} onClick={() => void create(template.id)} {...rounded("lg")}>
-                  <span className={styles.templateHead}>
-                    <FlowStrip nodes={template.nodes} edges={template.edges} limit={4} />
-                    {creating ? (
-                      <Spinner size="sm" label="Criando" />
-                    ) : has ? (
-                      <Badge tone="neutral" variant="soft" size="sm" icon={<CheckIcon />}>
-                        Instalado
-                      </Badge>
-                    ) : null}
-                  </span>
-                  <Text as="span" variant="subheadline" weight="semibold">
-                    {template.name}
-                  </Text>
-                  <Text as="span" variant="footnote" tone="secondary" className={styles.summary}>
-                    {template.description}
-                  </Text>
-                  {trigger && (
-                    <Text as="span" variant="caption1" tone="tertiary" className={styles.trigger}>
-                      Começa em: {nodeCatalog[trigger.kind].label}
-                    </Text>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {/* Os modelos da casa por módulo, na ordem da galeria (2026-12-06): um título e a grade de cada um. */}
+        {templateModules.map((module) => {
+          const templates = automationTemplates.filter((template) => template.module === module);
+          if (templates.length === 0) return null;
+          return (
+            <section key={module} className={styles.module} aria-label={module}>
+              <Text as="h3" variant="caption1" weight="semibold" tone="secondary" className={styles.groupTitle}>
+                {module}
+              </Text>
+              <ul className={styles.gallery}>
+                {templates.map((template) => {
+                  const trigger = triggerOf(template.nodes);
+                  const has = installed.includes(template.id);
+                  const creating = busy === template.id;
+                  return (
+                    <li key={template.id}>
+                      <button
+                        type="button"
+                        className={styles.template}
+                        disabled={busy !== null}
+                        aria-busy={creating || undefined}
+                        aria-label={`Usar o modelo ${template.name}`}
+                        onClick={() => void create(template.id)}
+                        {...rounded("lg")}
+                      >
+                        <span className={styles.templateHead}>
+                          <FlowStrip nodes={template.nodes} edges={template.edges} limit={4} />
+                          {creating ? (
+                            <Spinner size="sm" label="Criando" />
+                          ) : has ? (
+                            <Badge tone="neutral" variant="soft" size="sm" icon={<CheckIcon />}>
+                              Instalado
+                            </Badge>
+                          ) : null}
+                        </span>
+                        <Text as="span" variant="subheadline" weight="semibold">
+                          {template.name}
+                        </Text>
+                        <Text as="span" variant="footnote" tone="secondary" className={styles.summary}>
+                          {template.description}
+                        </Text>
+                        {trigger && (
+                          <Text as="span" variant="caption1" tone="tertiary" className={styles.trigger}>
+                            Começa em: {nodeCatalog[trigger.kind].label}
+                          </Text>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
       </div>
     </div>
   );

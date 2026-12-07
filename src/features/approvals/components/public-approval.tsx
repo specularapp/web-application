@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowSquareOutIcon, CheckCircleIcon, ImageIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, CheckCircleIcon, ImageIcon, XCircleIcon } from "@/components/ui/icon";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

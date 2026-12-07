@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { StarIcon } from "@phosphor-icons/react";
+import { StarIcon } from "@/components/ui/icon";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";

@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import {
   AddressBookIcon,
   AtIcon,
@@ -17,7 +17,7 @@ import {
   TagIcon,
   TimerIcon,
   UserIcon,
-} from "@phosphor-icons/react/ssr";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import type { BadgeTone } from "@/components/ui/badge";
 

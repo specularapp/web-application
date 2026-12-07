@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, CurrencyCircleDollarIcon, FilePdfIcon, ListNumbersIcon, UploadSimpleIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, CurrencyCircleDollarIcon, FilePdfIcon, ListNumbersIcon, UploadSimpleIcon, XIcon } from "@/components/ui/icon";
 import { format } from "date-fns";
 import { useId, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useDropzone } from "react-dropzone";

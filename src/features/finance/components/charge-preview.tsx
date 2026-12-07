@@ -1,4 +1,4 @@
-import { ArrowsClockwiseIcon, BankIcon, CalendarBlankIcon, ReceiptIcon, TagIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, BankIcon, CalendarBlankIcon, ReceiptIcon, TagIcon } from "@/components/ui/icon";
 import type { CSSProperties } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";

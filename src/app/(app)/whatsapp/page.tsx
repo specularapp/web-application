@@ -1,4 +1,5 @@
-import { WhatsappScreen } from "@/features/whatsapp/components/whatsapp-screen";
+import { InboxScreen } from "@/features/inbox/components/inbox-screen";
+import { buildWhatsappSample } from "@/features/whatsapp/sample";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -9,5 +10,5 @@ export const metadata = createMetadata({
 });
 
 export default function WhatsappPage() {
-  return <WhatsappScreen />;
+  return <InboxScreen channel="whatsapp" title="WhatsApp" sample={buildWhatsappSample(new Date())} />;
 }

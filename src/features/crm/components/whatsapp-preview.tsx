@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowSquareOutIcon, CheckIcon, ClockIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, CheckIcon, ClockIcon } from "@/components/ui/icon";
 import { useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
-import { Composer } from "@/features/whatsapp/components/composer";
-import inbox from "@/features/whatsapp/components/inbox.module.css";
-import { WhatsappText } from "@/features/whatsapp/format";
-import { formatTime } from "@/features/whatsapp/inbox";
+import { Composer } from "@/features/inbox/components/composer";
+import inbox from "@/features/inbox/components/inbox.module.css";
+import { MessageText } from "@/features/inbox/format";
+import { formatTime } from "@/features/inbox/inbox";
 import { contactFirstName, opportunityGreeting, whatsappLink, whatsappNumber } from "../whatsapp";
 import styles from "./whatsapp-preview.module.css";
 
@@ -85,7 +85,7 @@ export function WhatsappPreview({ contact, title, sender }: WhatsappPreviewProps
                 <div className={styles.bubble} data-first={index === 0 || undefined} data-pending={!bubble.sent || undefined}>
                   {index === 0 && <span className={styles.author}>{author}</span>}
                   <p className={styles.text}>
-                    <WhatsappText text={bubble.text} />
+                    <MessageText text={bubble.text} />
                     <span className={styles.spacer} aria-hidden="true" />
                   </p>
                   <span className={styles.meta}>

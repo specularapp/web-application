@@ -401,7 +401,7 @@ async function queue(
   target: Target,
   event: WebhookEvent,
   eventId: string,
-  payload: Json,
+  payload: NonNullable<Json>,
   redeliveryOf: string | null = null,
 ) {
   const { data, error } = await client
@@ -412,7 +412,7 @@ async function queue(
   return error || !data ? failure(error) : done(data);
 }
 
-const envelope = (eventId: string, event: WebhookEvent, data: Json): Json => ({ id: eventId, event, createdAt: new Date().toISOString(), data });
+const envelope = (eventId: string, event: WebhookEvent, data: Json): NonNullable<Json> => ({ id: eventId, event, createdAt: new Date().toISOString(), data });
 
 /** O evento de teste, entregue na hora para a tela dizer o que o destino respondeu. */
 export async function testWebhook(client: IntegrationsClient, organizationId: string, id: string): Promise<ServiceResult<WebhookDeliveryView>> {

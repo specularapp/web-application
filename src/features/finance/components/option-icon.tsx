@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import {
   ArrowsClockwiseIcon,
   BankIcon,
@@ -14,7 +14,7 @@ import {
   StackIcon,
   TagIcon,
   UserCircleDashedIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { CSSProperties } from "react";
 import { chargeMethods } from "../labels";
 import type { ChargeMethod, ChargeRecurrence } from "../summary";

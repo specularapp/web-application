@@ -12,7 +12,7 @@ import { siteConfig } from "@/lib/metadata";
 import { sysHues, withAlpha } from "@/lib/palette";
 import { formatMoney } from "@/lib/utils/format";
 import { paymentBrandLogos, paymentMethods, placeOf, siteOf } from "./labels";
-import { pdfBrands, pdfIcons } from "./pdf-glyphs";
+import { pdfBrands, pdfIcons, type PdfStroke } from "./pdf-glyphs";
 import { LOGO_RING, SIGNATURE_SEAL, type QuotePdfImages } from "./pdf-images";
 import { signatureStamp } from "./signature";
 import { badgeTone, brandOpacity, CONTENT_WIDTH, glyphInk, glyphOpacity, hairline, ink, leading, oneLine, pt, space, text, tracking, type, weight } from "./pdf-theme";
@@ -174,12 +174,12 @@ const styles = StyleSheet.create({
   brands: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.s3, paddingTop: space.s3 },
 });
 
-/** Um glifo do Phosphor traçado no tamanho e na cor pedidos: é o que substitui o componente de ícone. */
-function Glyph({ paths, size, color = glyphInk, opacity = glyphOpacity.tertiary, box = 256, style }: { paths: readonly string[]; size: number; color?: string; opacity?: number; box?: number; style?: PdfStyle }) {
+/** Um glifo da tela traçado no tamanho e na cor pedidos: é o que substitui o componente de ícone. */
+function Glyph({ strokes, size, color = glyphInk, opacity = glyphOpacity.tertiary, style }: { strokes: readonly PdfStroke[]; size: number; color?: string; opacity?: number; style?: PdfStyle }) {
   return (
-    <Svg width={size} height={size} viewBox={`0 0 ${box} ${box}`} style={style}>
-      {paths.map((d) => (
-        <Path key={d} d={d} fill={color} fillOpacity={opacity} />
+    <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
+      {strokes.map(({ d, linecap, linejoin }) => (
+        <Path key={d} d={d} fill="none" stroke={color} strokeOpacity={opacity} strokeWidth={1.5} strokeLinecap={linecap} strokeLinejoin={linejoin} />
       ))}
     </Svg>
   );
@@ -218,10 +218,10 @@ function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
  * fração do tamanho da letra, para o meio do desenho cair no meio das maiúsculas do rótulo. Vai em posição
  * relativa, e não em margem: margem entra na conta de quem centraliza e o empurrão sairia pela metade.
  */
-function WithGlyph({ glyph, size = type.footnote, style, children }: { glyph: readonly string[]; size?: number; style?: PdfStyle; children: ReactNode }) {
+function WithGlyph({ glyph, size = type.footnote, style, children }: { glyph: readonly PdfStroke[]; size?: number; style?: PdfStyle; children: ReactNode }) {
   return (
     <View style={[styles.detail, style]}>
-      <Glyph paths={glyph} size={pt(14)} style={{ position: "relative", top: -size * GLYPH_RISE }} />
+      <Glyph strokes={glyph} size={pt(14)} style={{ position: "relative", top: -size * GLYPH_RISE }} />
       <Text style={{ flexShrink: 1, ...text(size), color: ink.secondary }}>{children}</Text>
     </View>
   );
@@ -443,7 +443,7 @@ export function QuotePdfDocument({ quote, images }: QuotePdfDocumentProps) {
 
           <View>
             <View style={styles.seal}>
-              <Glyph paths={pdfIcons.seal} size={pt(14)} style={{ position: "relative", top: -type.caption2 * GLYPH_RISE }} />
+              <Glyph strokes={pdfIcons.seal} size={pt(14)} style={{ position: "relative", top: -type.caption2 * GLYPH_RISE }} />
               <Text style={styles.sealText}>Documento gerado pela Specular. Confira a autenticidade em {verifyUrl}</Text>
             </View>
             <View style={styles.brands}>

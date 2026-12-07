@@ -1,0 +1,10 @@
+/* O que é só da página de dentro do portfólio. O alto e a linha do endereço vêm da página de Domínio. */
+
+/* A descrição numa linha só na tabela, com as reticências na ponta: o texto inteiro está na ficha do projeto. */
+.description {
+  display: block;
+  max-width: 28rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

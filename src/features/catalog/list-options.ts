@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { FolderIcon, MinusCircleIcon, PackageIcon, WrenchIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { FolderIcon, MinusCircleIcon, PackageIcon, WrenchIcon } from "@/components/ui/icon";
 import { artworkUrl } from "@/lib/generated-svg";
 import { hashString } from "@/lib/utils/hash";
 import { slugify } from "@/lib/utils/slug";

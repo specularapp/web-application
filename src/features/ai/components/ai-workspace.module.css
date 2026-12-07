@@ -56,30 +56,6 @@
   overflow: hidden;
 }
 
-/* O brilho nas quatro quinas, nas quatro cores da marca na ordem do degradê dela: azul no alto à esquerda,
-   ciano no alto à direita, verde embaixo à esquerda e amarelo embaixo à direita. Gradiente radial no lugar de
-   filtro de desfoque, que daria o mesmo resultado compondo uma camada do tamanho da tela. */
-.glow {
-  --glow-wide: 34rem 22rem;
-  --glow-short: 28rem 20rem;
-
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(var(--glow-wide) at 0% 0%, color-mix(in oklab, var(--sys-blue) 34%, transparent), transparent 62%),
-    radial-gradient(var(--glow-wide) at 100% 0%, color-mix(in oklab, var(--sys-cyan) 26%, transparent), transparent 62%),
-    radial-gradient(var(--glow-short) at 0% 100%, color-mix(in oklab, var(--sys-green) 22%, transparent), transparent 62%),
-    radial-gradient(var(--glow-short) at 100% 100%, color-mix(in oklab, var(--sys-yellow) 22%, transparent), transparent 62%);
-  animation: glow-in calc(var(--duration-slow) * 2) var(--ease-standard) backwards;
-}
-
-@keyframes glow-in {
-  from {
-    opacity: 0;
-  }
-}
 
 /* O canto de cima: mostrar o histórico e começar outra conversa, e o nome da conversa aberta. A faixa não toma
    cliques, só os botões. */
@@ -159,37 +135,32 @@
   padding-block: var(--space-16) var(--space-6);
 }
 
+/* A abertura no desenho da tela inicial do Claude, que o print pediu (2026-12-06): a marca e a saudação numa linha
+   só, grandes, sobre o fundo limpo, sem o brilho nas quinas nem a frase de apoio. */
 .hero {
   display: flex;
-  flex-direction: column;
   gap: var(--space-3);
   align-items: center;
-  margin-block-end: var(--space-6);
+  justify-content: center;
+  margin-block-end: var(--space-8);
 }
 
-/* A marca viva sobre um halo largo, que dá à abertura o mesmo brilho das quinas, concentrado nela. */
-.aura {
-  display: grid;
-  place-items: center;
-  width: 6rem;
-  height: 6rem;
-  margin-block-end: var(--space-2);
-  background-image: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--color-ai) 22%, transparent),
-    transparent
-  );
-  border-radius: var(--radius-full);
+.heroMark {
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
-.greeting {
+
+/* A saudação grande na fonte da casa (2026-12-06, a pedido: a serifada saiu). */
+.greeting.greeting {
+  font-size: clamp(1.75rem, 1.3rem + 1.2vw, 2.25rem);
+  font-weight: var(--weight-semibold);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-align: center;
   text-wrap: balance;
 }
 
-.lead {
-  max-width: 32rem;
-  text-wrap: pretty;
-}
 
 /* Na conversa o compositor fica preso no pé, com um véu da cor do fundo sobre o que rola atrás dele. */
 .main[data-view="chat"] .dock {
@@ -204,97 +175,11 @@
   --ai-composer-padding: 0;
 }
 
-/* Os começos de conversa, com espaço para dizer o que cada um faz. */
-.starters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  padding: 0;
-  margin: var(--space-4) 0 0;
-  list-style: none;
-}
-
-.starters > li {
-  min-width: 0;
-}
-
-.starter {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  width: 100%;
-  min-height: 4.25rem;
-  padding: var(--space-3);
-  font-family: var(--font-body);
-  color: var(--color-label);
-  text-align: start;
-  cursor: pointer;
-  background-color: color-mix(in oklab, var(--color-bg-tertiary) 72%, transparent);
-  border: 0.0375rem solid var(--color-border);
-  border-radius: var(--radius-xl);
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
-}
-
-@media (hover: hover) {
-  .starter:hover {
-    background-color: var(--color-bg-tertiary);
-    border-color: color-mix(in oklab, var(--color-ai) 35%, var(--color-border));
-  }
-
-  .starter:hover .starterArrow {
-    color: var(--color-ai);
-    translate: 0.125rem -0.125rem;
-  }
-}
-
-.starter:active {
-  transform: scale(0.99);
-}
-
-.starter:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.starterGlyph {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  color: var(--starter-hue);
-  background-color: color-mix(in oklab, var(--starter-hue) 12%, var(--color-bg));
-  border-radius: var(--radius-md);
-}
-
-.starterGlyph svg {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-.starterText {
-  display: grid;
-  flex: 1;
-  gap: var(--space-half);
-  min-width: 0;
-}
-
-.starterArrow {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  color: var(--color-label-tertiary);
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    translate var(--duration-fast) var(--ease-standard);
-}
-
-@media (max-width: 30rem) {
-  .starters {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 47.9375rem) {
+  .hero {
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-block-end: var(--space-6);
   }
 }
 
@@ -314,11 +199,6 @@
   .main[data-view="chat"] .stage {
     padding-block-start: var(--space-12);
   }
-
-  .glow {
-    --glow-wide: 14rem 10rem;
-    --glow-short: 12rem 9rem;
-  }
 }
 
 /* A gaveta do histórico em tela estreita: a lista ocupa a altura que a janela dá. */
@@ -331,13 +211,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .workspace,
-  .rail,
-  .starter,
-  .starterArrow {
+  .rail {
     transition: none;
-  }
-
-  .glow {
-    animation: none;
   }
 }

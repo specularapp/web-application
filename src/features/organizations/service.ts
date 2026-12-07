@@ -42,6 +42,12 @@ export type TeamMember = {
   email: string | null;
   avatarUrl: string | null;
   role: MemberRole;
+  /** Quando entrou na equipe, em ISO. */
+  joinedAt?: string;
+  /** A função que a pessoa diz que tem, o título do perfil. */
+  headline?: string | null;
+  /** O último login, em ISO. */
+  lastSeenAt?: string | null;
 };
 
 export type TeamInvite = {
@@ -49,7 +55,26 @@ export type TeamInvite = {
   name: string | null;
   email: string;
   role: MemberRole;
+  /** Quando o convite saiu, em ISO. */
+  invitedAt?: string;
 };
+
+/* A linha da `team_members`. O gerador marca título e último acesso como texto, mas os dois chegam nulos para quem
+   nunca preencheu o título ou nunca entrou. */
+type MemberRow = Database["public"]["Functions"]["team_members"]["Returns"][number];
+
+function toTeamMember(row: MemberRow): TeamMember {
+  return {
+    userId: row.user_id,
+    name: row.name,
+    email: row.email,
+    avatarUrl: row.avatar_url,
+    role: row.role,
+    joinedAt: row.created_at,
+    headline: row.headline ?? null,
+    lastSeenAt: row.last_sign_in_at ?? null,
+  };
+}
 
 /** Time como ele aparece na troca: só o que a linha da lista desenha, mais o plano em vigor. */
 export type TeamOption = {
@@ -176,19 +201,13 @@ export async function getTeamState(client: TeamClient, userId: string): Promise<
     client.rpc("team_members", { p_organization_id: organizationId }),
     client
       .from("organization_invites")
-      .select("id, name, email, role")
+      .select("id, name, email, role, created_at")
       .eq("organization_id", organizationId)
       .is("accepted_at", null)
       .order("created_at"),
   ]);
 
-  const people = (members ?? []).map((member) => ({
-    userId: member.user_id,
-    name: member.name,
-    email: member.email,
-    avatarUrl: member.avatar_url,
-    role: member.role,
-  }));
+  const people = (members ?? []).map(toTeamMember);
 
   return {
     team: toTeam(row),
@@ -198,6 +217,7 @@ export async function getTeamState(client: TeamClient, userId: string): Promise<
       name: invite.name,
       email: invite.email,
       role: invite.role,
+      invitedAt: invite.created_at,
     })),
     /* Com equipe em mãos e sem a própria linha entre os membros, o papel de reserva é o mais restrito
        (2026-09-22, na varredura): é o caso de quem criou a equipe e foi removida dela, que a policy de
@@ -225,19 +245,13 @@ export async function getTeamPeople(
     client.rpc("team_members", { p_organization_id: organizationId }),
     client
       .from("organization_invites")
-      .select("id, name, email, role")
+      .select("id, name, email, role, created_at")
       .eq("organization_id", organizationId)
       .is("accepted_at", null)
       .order("created_at"),
   ]);
 
-  const people: TeamMember[] = (members ?? []).map((member) => ({
-    userId: member.user_id,
-    name: member.name,
-    email: member.email,
-    avatarUrl: member.avatar_url,
-    role: member.role,
-  }));
+  const people: TeamMember[] = (members ?? []).map(toTeamMember);
 
   const viewer = people.find((person) => person.userId === userId);
   if (!viewer) return { ok: false, error: "Equipe não encontrada." };
@@ -251,6 +265,7 @@ export async function getTeamPeople(
         name: invite.name,
         email: invite.email,
         role: invite.role,
+        invitedAt: invite.created_at,
       })),
       viewer,
     },
@@ -265,13 +280,7 @@ export async function getTeamPeople(
 export async function listTeamMembers(client: TeamClient, organizationId: string): Promise<TeamMember[]> {
   const { data } = await client.rpc("team_members", { p_organization_id: organizationId });
 
-  return (data ?? []).map((member) => ({
-    userId: member.user_id,
-    name: member.name,
-    email: member.email,
-    avatarUrl: member.avatar_url,
-    role: member.role,
-  }));
+  return (data ?? []).map(toTeamMember);
 }
 
 /** Quem emite documento pela equipe: o cabeçalho do orçamento, do contrato e do link de cobrança. */

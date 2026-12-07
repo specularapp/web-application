@@ -1,4 +1,4 @@
-import { ArrowSquareOutIcon, CaretLeftIcon, CheckIcon, MicrophoneIcon, PlusIcon, SealCheckIcon } from "@phosphor-icons/react";
+import { ArrowSquareOutIcon, CaretLeftIcon, CheckIcon, MicrophoneIcon, PlusIcon, SealCheckIcon } from "@/components/ui/icon";
 import styles from "./message-mockup.module.css";
 
 export type MockMessage = { day: string; time: string; text: string; note?: string };

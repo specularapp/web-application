@@ -10,7 +10,7 @@ import {
   WhatsappLogoIcon,
   type Icon,
   type IconWeight,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { CSSProperties } from "react";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { sourceHues } from "../labels";

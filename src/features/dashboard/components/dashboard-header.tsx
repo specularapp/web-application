@@ -1,14 +1,12 @@
 "use client";
 
-import styled from "@emotion/styled";
-import { CalendarBlankIcon, PlusIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon } from "@/components/ui/icon";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import type { DashboardLayout } from "../layout";
 import { dashboardPeriods, PERIOD_PARAM, type DashboardPeriod } from "../period-options";
 import { DashboardCustomizer } from "./dashboard-customizer";
@@ -25,28 +23,10 @@ export type DashboardHeaderProps = {
   demo?: boolean;
 };
 
-/* O botão de criar tem texto no desktop e vira só ícone no celular, por CSS e não por media query em
-   JS, para a marcação não saltar na hidratação: os dois existem e cada largura mostra um. */
-const Wide = styled.span`
-  display: contents;
-
-  @media (max-width: 47.9375rem) {
-    display: none;
-  }
-`;
-
-const Narrow = styled.span`
-  display: none;
-
-  @media (max-width: 47.9375rem) {
-    display: contents;
-  }
-`;
-
-// Cabeçalho do painel: a pessoa à esquerda e, à direita, o que ela faz todo dia. Só ícones, menos o
-// de criar orçamento, que é a ação principal e leva texto. O período abre o menu de opções da casa
-// com o escolhido marcado e vai para a URL, que é de onde os blocos do painel vão ler; a engrenagem
-// abre a gaveta de personalizar a grade.
+// Cabeçalho do painel: a pessoa à esquerda. O que ela faz todo dia sobe para o topo fixo, como nas
+// listas: o período e a engrenagem no encaixe de visão, e criar orçamento como a ação principal. O período
+// abre o menu de opções da casa com o escolhido marcado e vai para a URL, que é de onde os blocos do painel
+// vão ler; a engrenagem abre a gaveta de personalizar a grade.
 export function DashboardHeader({ user, greeting, period, layout, demo = false }: DashboardHeaderProps) {
   const router = useRouter();
   const [local, setLocal] = useState(period);
@@ -61,43 +41,37 @@ export function DashboardHeader({ user, greeting, period, layout, demo = false }
   };
 
   return (
-    <PageHeader
-      compact
-      leading={<Avatar name={user.name} src={user.avatarUrl ?? undefined} seed={user.email ?? user.name} size="md" />}
-      title={user.name}
-      description={greeting}
-      actions={
-        <>
-          <DropdownMenu
-            label="Período do painel"
-            triggerLabel={`Período: ${dashboardPeriods.find((option) => option.value === current)?.label ?? ""}`}
-            icon={<CalendarBlankIcon />}
-            sections={[
-              {
-                id: "periods",
-                label: "Período",
-                items: dashboardPeriods.map((option) => ({
-                  id: option.value,
-                  label: option.label,
-                  selected: option.value === current,
-                  onSelect: () => changePeriod(option.value),
-                })),
-              },
-            ]}
-          />
-          <DashboardCustomizer layout={layout} />
-          <Wide>
-            <Button href="/orcamentos/novo" size="sm" iconStart={<PlusIcon />}>
-              Criar orçamento
-            </Button>
-          </Wide>
-          <Narrow>
-            <IconButton label="Criar orçamento" href="/orcamentos/novo" size="sm">
-              <PlusIcon />
-            </IconButton>
-          </Narrow>
-        </>
-      }
-    />
+    <>
+      <PageHeader
+        compact
+        leading={<Avatar name={user.name} src={user.avatarUrl ?? undefined} seed={user.email ?? user.name} size="md" />}
+        title={user.name}
+        description={greeting}
+      />
+      <HeaderSlot position="view">
+        <DropdownMenu
+          label="Período do painel"
+          triggerLabel={`Período: ${dashboardPeriods.find((option) => option.value === current)?.label ?? ""}`}
+          icon={<CalendarBlankIcon />}
+          size="sm"
+          sections={[
+            {
+              id: "periods",
+              label: "Período",
+              items: dashboardPeriods.map((option) => ({
+                id: option.value,
+                label: option.label,
+                selected: option.value === current,
+                onSelect: () => changePeriod(option.value),
+              })),
+            },
+          ]}
+        />
+        <DashboardCustomizer layout={layout} />
+      </HeaderSlot>
+      <HeaderSlot position="action">
+        <HeaderAction label="Criar orçamento" href="/orcamentos/novo" />
+      </HeaderSlot>
+    </>
   );
 }

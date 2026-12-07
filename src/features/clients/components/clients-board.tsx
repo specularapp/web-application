@@ -11,12 +11,13 @@ import {
   SquaresFourIcon,
   StarIcon,
   TrashIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 import { useFloatingPagerRegistration } from "@/components/layout/floating-actions";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
@@ -476,20 +477,7 @@ export function ClientsBoard({ page, query, editing, view: saved, group }: Clien
             </>
           )
         }
-        action={
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => openEditor("new")}>
-                Novo {singular}
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label={`Novo ${singular}`} size="sm" radius="md" onClick={() => openEditor("new")}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        action={<HeaderAction label={`Novo ${singular}`} onClick={() => openEditor("new")} />}
       />
 
       {asTable ? (

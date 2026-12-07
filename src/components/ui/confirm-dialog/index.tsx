@@ -1,6 +1,6 @@
 "use client";
 
-import { TrashIcon, WarningIcon } from "@phosphor-icons/react";
+import { TrashIcon, WarningIcon } from "../icon";
 import type { ReactNode } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";

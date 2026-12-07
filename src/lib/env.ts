@@ -34,8 +34,18 @@ export function hasStripe() {
   return Boolean(process.env.STRIPE_SECRET_KEY && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
 }
 
+/** A Meta (WhatsApp e Instagram): sem as duas, a conexão de canal fica de pé, mas o webhook de chegada não confere. */
+export function hasMeta() {
+  return Boolean(process.env.META_APP_SECRET && process.env.META_VERIFY_TOKEN);
+}
+
 export function hasAi() {
   return Boolean(process.env.OPENAI_API_KEY);
+}
+
+/** As respostas de exemplo do assistente, para homologar a tela sem o provedor de IA. Só com `AI_MOCK=1`. */
+export function isAiMock() {
+  return process.env.AI_MOCK === "1";
 }
 
 export const env = {
@@ -116,6 +126,14 @@ export const env = {
       N8N_WEBHOOK_URL: process.env.N8N_WEBHOOK_URL,
       N8N_WEBHOOK_SECRET: process.env.N8N_WEBHOOK_SECRET,
     }),
+  ),
+  meta: define(
+    "Meta (WhatsApp e Instagram)",
+    z.object({
+      META_APP_SECRET: z.string().min(16),
+      META_VERIFY_TOKEN: z.string().min(16),
+    }),
+    () => ({ META_APP_SECRET: process.env.META_APP_SECRET, META_VERIFY_TOKEN: process.env.META_VERIFY_TOKEN }),
   ),
   ai: define(
     "OpenAI",

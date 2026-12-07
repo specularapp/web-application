@@ -1,6 +1,6 @@
 "use client";
 
-import { UsersThreeIcon } from "@phosphor-icons/react";
+import { UsersThreeIcon } from "@/components/ui/icon";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";

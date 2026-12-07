@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircleIcon, StarIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, StarIcon } from "@/components/ui/icon";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";

@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { ArrowClockwiseIcon, CheckCircleIcon, LockKeyIcon, QuotesIcon, StarIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, CheckCircleIcon, LockKeyIcon, QuotesIcon, StarIcon, WhatsappLogoIcon } from "@/components/ui/icon";
 import { useState, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";

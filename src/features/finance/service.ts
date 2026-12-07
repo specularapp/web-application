@@ -682,10 +682,11 @@ export async function createTransaction(
       method_type: input.method,
       method_label: input.method ? methodLabels[input.method] : null,
       created_by: userId,
-      /* Sem conta, o gatilho do banco põe a padrão (2026-10-27). */
+      /* Sem conta, o gatilho do banco põe a padrão (2026-10-27). O tipo gerado pede a conta porque a coluna é
+         obrigatória e não tem padrão no banco: quem a preenche é o gatilho, que o gerador não enxerga. */
       ...(input.accountId ? { account_id: input.accountId } : {}),
       category_id: input.categoryId ?? null,
-    })
+    } as Database["public"]["Tables"]["transactions"]["Insert"])
     .select("*")
     .single();
 

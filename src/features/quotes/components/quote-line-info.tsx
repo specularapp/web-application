@@ -1,6 +1,6 @@
 "use client";
 
-import { CoinsIcon, InfoIcon, PackageIcon, PercentIcon, ShieldCheckIcon, TimerIcon, TrendUpIcon } from "@phosphor-icons/react";
+import { CoinsIcon, InfoIcon, PackageIcon, PercentIcon, ShieldCheckIcon, TimerIcon, TrendUpIcon } from "@/components/ui/icon";
 import { HoverCard, HoverCardFact, HoverCardFacts, HoverCardNaming } from "@/components/ui/hover-card";
 import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";

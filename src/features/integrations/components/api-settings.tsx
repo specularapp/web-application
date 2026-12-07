@@ -2,8 +2,25 @@
 
 import {
   ArrowClockwiseIcon,
+  BriefcaseIcon,
+  CalendarBlankIcon,
+  CheckIcon,
+  ClockCounterClockwiseIcon,
+  ClockIcon,
+  ChecksIcon,
+  CurrencyCircleDollarIcon,
+  FileTextIcon,
+  FunnelIcon,
+  InfoIcon,
+  ListChecksIcon,
+  ReceiptIcon,
+  ShieldCheckIcon,
+  SignatureIcon,
+  UsersIcon,
+  WebhooksLogoIcon,
+  XCircleIcon,
+  XIcon,
   ArrowsClockwiseIcon,
-  CodeIcon,
   CopySimpleIcon,
   EyeIcon,
   KeyIcon,
@@ -13,25 +30,30 @@ import {
   PlusIcon,
   ProhibitIcon,
   TrashIcon,
-} from "@phosphor-icons/react";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+} from "@/components/ui/icon";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
+import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
+import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { SegmentedWindow, WindowFields, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
 import type { AiUsage } from "@/features/ai/summary";
-import { SettingsPage, SettingsSection } from "@/features/settings/components/settings-page";
+import { SettingsPage } from "@/features/settings/components/settings-page";
 import { callAction } from "@/lib/action";
 import {
   createApiKeyAction,
@@ -54,7 +76,7 @@ import {
   type ApiKeyView,
   type ApiRequestView,
 } from "../catalog";
-import { ago, Choices, CodeBlock, dateTime, normalize, SecretDialog, useCopy, type SecretReveal } from "./shared";
+import { ago, ChoicePicker, dateTime, normalize, SecretDialog, useCopy, type ChoiceGroup, type ChoiceShortcut, type SecretReveal } from "./shared";
 import styles from "./integrations.module.css";
 
 type StatusFilter = ApiKeyStatus | "all";
@@ -70,20 +92,12 @@ const curlOf = (baseUrl: string, key = "$SPECULAR_API_KEY") => `curl --request G
   --header "Authorization: Bearer ${key}" \\
   --header "Accept: application/json"`;
 
-const errorCodes = [
-  ["401", "Chave ausente, inválida, revogada, expirada ou pausada; ou quem criou a chave saiu da equipe."],
-  ["403", "A chave não tem a permissão que a rota pede, o IP não está liberado, ou a rota só aceita a sessão de uma pessoa."],
-  ["422", "O corpo não passou na validação. Confira os campos e os tipos."],
-  ["429", "Passou do limite por minuto da chave. Espere o tempo do cabeçalho Retry-After."],
-  ["400 e 500", "A regra recusou a operação, com o motivo em error, ou algo falhou do nosso lado."],
-] as const;
-
 /**
  * A API da equipe (2026-10-29, a pedido: "integração deixe completo tudo igual temos na Le Ange, crie uma página
- * dedicada para cada"). No alto o nome e a ação; a busca com o filtro de situação; a tabela das chaves com as
- * permissões, a validade, o limite e o último uso; o registro das chamadas feitas com chave; e como usar, com a
- * base, a autenticação, o exemplo e as rotas de cada permissão. O valor da chave aparece uma vez, ao criar e ao
- * renovar.
+ * dedicada para cada"; enxugada em 2026-12-06 nos mesmos princípios de Webhooks, a pedido). A página abre na busca
+ * com o filtro de situação e na tabela das chaves com as permissões, a validade, o limite e o último uso; "Nova
+ * chave" mora no topo fixo. O alto com o nome, a documentação "Como usar" e as chamadas recentes saíram; as chamadas
+ * de cada chave seguem no detalhe dela. O valor da chave aparece uma vez, ao criar e ao renovar.
  */
 export function ApiSettings({
   keys: initialKeys,
@@ -109,13 +123,10 @@ export function ApiSettings({
   const [reveal, setReveal] = useState<SecretReveal | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "rotate" | "revoke" | "delete"; key: ApiKeyView } | null>(null);
   const [pending, setPending] = useState(false);
-  const [requestKey, setRequestKey] = useState<string>("all");
-  const [refreshing, setRefreshing] = useState(false);
 
   const opened = keys.find((key) => key.id === openId) ?? null;
   const inUse = keys.filter((key) => !key.revokedAt).length;
   const full = inUse >= MAX_API_KEYS;
-  const nameOf = (id: string) => keys.find((key) => key.id === id)?.name ?? "Chave excluída";
 
   const visible = useMemo(() => {
     const search = normalize(query.trim());
@@ -126,20 +137,7 @@ export function ApiSettings({
     });
   }, [keys, query, status]);
 
-  const shownRequests = requestKey === "all" ? requests : requests.filter((request) => request.keyId === requestKey);
-
   const replace = (next: ApiKeyView) => setKeys((current) => current.map((key) => (key.id === next.id ? next : key)));
-
-  const reload = async () => {
-    setRefreshing(true);
-    const result = await callAction(loadApiRequestsAction({}));
-    setRefreshing(false);
-    if (!result.ok) {
-      toast({ title: "Não deu para atualizar", description: result.error, tone: "danger" });
-      return;
-    }
-    setRequests(result.requests);
-  };
 
   const toggle = async (key: ApiKeyView) => {
     const result = await callAction(setApiKeyEnabledAction({ id: key.id, enabled: !key.enabled }));
@@ -277,46 +275,17 @@ export function ApiSettings({
     },
   ];
 
-  const requestColumns: DataTableColumn<ApiRequestView>[] = [
-    { id: "at", header: "Quando", cell: (request) => <span className={styles.muted}>{dateTime(request.createdAt)}</span> },
-    { id: "key", header: "Chave", cell: (request) => <span className={styles.muted}>{nameOf(request.keyId)}</span> },
-    { id: "method", header: "Método", cell: (request) => <span className={styles.method}>{request.method}</span> },
-    { id: "path", header: "Endereço", cell: (request) => <span className={styles.url}>{request.path}</span> },
-    {
-      id: "result",
-      header: "Resultado",
-      cell: (request) => (
-        <DataTableStatus tone={request.status === 200 ? "success" : request.status === 429 ? "warning" : "danger"}>
-          {request.status === 200 ? "Liberada" : `${request.status}, ${request.code ? (accessCodeLabel[request.code] ?? request.code) : "Recusada"}`}
-        </DataTableStatus>
-      ),
-    },
-    { id: "ip", header: "IP", hideBelow: "lg", cell: (request) => <span className={styles.muted}>{request.ip ?? "Sem IP"}</span> },
-  ];
-
   return (
     <SettingsPage ai={ai}>
-      <header className={styles.hero}>
-        <div className={styles.heroCopy}>
-          <Text as="h2" variant="title2" weight="semibold">
-            API
-          </Text>
-          <Text variant="footnote" tone="secondary">
-            Chaves para outro sistema (planilha, painel, n8n) ler e escrever os dados da equipe pela API, cada uma com as próprias permissões, validade e limite.
-          </Text>
-        </div>
-        <div className={styles.heroActions}>
-          {canManage && (
-            <Button size="sm" radius="md" iconStart={<PlusIcon />} disabled={full} onClick={() => setEditing("new")}>
-              Nova chave
-            </Button>
-          )}
-        </div>
-      </header>
+      {canManage && (
+        <HeaderSlot position="action">
+          <HeaderAction label="Nova chave" full icon={PlusIcon} disabled={full} onClick={() => setEditing("new")} />
+        </HeaderSlot>
+      )}
 
       {!canManage ? (
         <Text variant="footnote" tone="secondary">
-          Só o dono e os administradores do time veem e criam chaves de API. A documentação de uso fica abaixo.
+          Só o dono e os administradores do time veem e criam chaves de API.
         </Text>
       ) : keys.length === 0 ? (
         <div className={styles.empty}>
@@ -346,49 +315,8 @@ export function ApiSettings({
               </Text>
             }
           />
-          <Text variant="footnote" tone="secondary">
-            {inUse} de {MAX_API_KEYS} chaves em uso{full ? ". Revogue uma para criar outra" : ""}
-          </Text>
         </>
       )}
-
-      {canManage && (
-        <SettingsSection
-          title="Chamadas recentes"
-          aside={
-            <Button variant="outline" size="sm" radius="md" iconStart={<ArrowClockwiseIcon />} loading={refreshing} onClick={() => void reload()}>
-              Atualizar
-            </Button>
-          }
-        >
-          <div className={styles.docs}>
-            {keys.length > 0 && (
-              <Select
-                label="Filtrar por chave"
-                value={requestKey}
-                onChange={setRequestKey}
-                size="sm"
-                options={[{ value: "all", label: "Todas as chaves" }, ...keys.map((key) => ({ value: key.id, label: key.name, caption: `${key.prefix}…` }))]}
-              />
-            )}
-            <DataTable
-              label="Chamadas feitas com chave de API"
-              rows={shownRequests}
-              rowKey={(request) => String(request.id)}
-              columns={requestColumns}
-              empty={
-                <Text variant="footnote" tone="secondary">
-                  Nenhuma chamada ainda. Toda chamada feita com uma chave passa a aparecer aqui, liberada ou recusada, por trinta dias.
-                </Text>
-              }
-            />
-          </div>
-        </SettingsSection>
-      )}
-
-      <SettingsSection title="Como usar">
-        <ApiDocs baseUrl={baseUrl} />
-      </SettingsSection>
 
       {editing && (
         <ApiKeyDialog
@@ -444,79 +372,6 @@ export function ApiSettings({
   );
 }
 
-/** A documentação de uso: a base, a autenticação, o exemplo, as rotas por permissão e o que cada erro quer dizer. */
-function ApiDocs({ baseUrl }: { baseUrl: string }) {
-  const copy = useCopy();
-  return (
-    <div className={styles.docs}>
-      <dl className={styles.facts}>
-        <div>
-          <dt>Base</dt>
-          <dd>
-            <code>{baseUrl}</code>
-            <Button variant="ghost" size="sm" radius="md" iconStart={<CopySimpleIcon />} onClick={() => void copy(baseUrl)}>
-              Copiar
-            </Button>
-          </dd>
-        </div>
-        <div>
-          <dt>Autenticação</dt>
-          <dd>
-            <code>Authorization: Bearer spk_live_…</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Formato</dt>
-          <dd>JSON em UTF-8, no corpo e na resposta; erros voltam como {"{ error, code }"}.</dd>
-        </div>
-      </dl>
-
-      <CodeBlock title="Primeira chamada" code={curlOf(baseUrl)} copyLabel="Copiar exemplo" />
-
-      <div className={styles.docBlock}>
-        <Text as="h3" variant="subheadline" weight="semibold">
-          Rotas por permissão
-        </Text>
-        <Text variant="footnote" tone="secondary">
-          A chave só abre a rota cuja permissão ela tem. As rotas que não estão aqui aceitam só a sessão de uma pessoa, e a chave recebe 403.
-        </Text>
-        <div className={styles.endpoints}>
-          {apiScopes.map((scope) => (
-            <div key={scope.id} role="group" aria-label={scope.label}>
-              <div className={styles.scopeHead}>
-                <Text as="span" variant="footnote" weight="semibold">
-                  {scope.label}
-                </Text>
-                <code>{scope.id}</code>
-              </div>
-              {scope.endpoints.map((endpoint) => (
-                <div key={`${endpoint.method} ${endpoint.path}`} className={styles.endpoint}>
-                  <span className={styles.method}>{endpoint.method}</span>
-                  <code>{endpoint.path}</code>
-                  <span>{endpoint.description}</span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className={styles.docBlock}>
-        <Text as="h3" variant="subheadline" weight="semibold">
-          Quando algo dá errado
-        </Text>
-        <ul className={styles.codes}>
-          {errorCodes.map(([code, text]) => (
-            <li key={code}>
-              <code>{code}</code> {text}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 type Expiry = "keep" | "none" | "30" | "90" | "365";
 
 const expiryOf = (choice: Expiry, current: string | null) => {
@@ -525,8 +380,49 @@ const expiryOf = (choice: Expiry, current: string | null) => {
   return new Date(Date.now() + Number(choice) * 86_400_000).toISOString();
 };
 
-/** Criar e editar: nome, descrição, permissões, validade, limite por minuto, IPs liberados e a chave ligada. */
+/* As permissões por área, para a lista ler em grupos e cada uma ter o glifo do domínio que abre. */
+const scopeGroups: ChoiceGroup[] = [
+  { label: "Clientes", icon: UsersIcon, match: (id) => id.startsWith("clientes:") },
+  { label: "Funil de vendas", icon: FunnelIcon, match: (id) => id.startsWith("crm:") },
+  { label: "Orçamentos", icon: FileTextIcon, match: (id) => id.startsWith("orcamentos:") },
+  { label: "Contratos", icon: SignatureIcon, match: (id) => id.startsWith("contratos:") },
+  { label: "Projetos", icon: BriefcaseIcon, match: (id) => id.startsWith("projetos:") },
+  { label: "Tarefas", icon: ListChecksIcon, match: (id) => id.startsWith("tarefas:") },
+  { label: "Cobranças", icon: ReceiptIcon, match: (id) => id.startsWith("cobrancas:") },
+  { label: "Financeiro", icon: CurrencyCircleDollarIcon, match: (id) => id.startsWith("financeiro:") },
+  { label: "Webhooks", icon: WebhooksLogoIcon, match: (id) => id.startsWith("webhooks:") },
+];
+
+const scopeShortcuts: ChoiceShortcut[] = [
+  { label: "Escolher todas", icon: ChecksIcon, ids: allScopes },
+  { label: "Só consultar", icon: EyeIcon, ids: readScopes },
+  { label: "Limpar escolha", icon: XCircleIcon, ids: [] },
+];
+
+/** Dentro do grupo a área já está dita: "Clientes: consultar" vira "Consultar". */
+const scopeAction = (scope: { label: string }) => {
+  const action = scope.label.split(": ")[1] ?? scope.label;
+  return action.charAt(0).toLocaleUpperCase("pt-BR") + action.slice(1);
+};
+
+/**
+ * Criar e editar (refeita em 2026-12-06 nos mesmos princípios do webhook, a pedido), na janela dupla de criar e
+ * editar da casa: à esquerda o formulário em cinco seções numeradas (quem usa, as permissões na lista suspensa, a
+ * validade e o limite, de onde pode chamar e a situação), com o cabeçalho e o rodapé fixos; à direita a prévia da
+ * chave como ela vai ficar. No celular a prévia sai e salvar e cancelar sobem para a barra flutuante.
+ */
 function ApiKeyDialog({ apiKey, onClose, onSaved }: { apiKey: ApiKeyView | null; onClose: () => void; onSaved: (key: ApiKeyView, secret?: string) => void }) {
+  const title = apiKey ? "Editar chave" : "Nova chave de API";
+  return (
+    <Dialog open onClose={onClose} label={title} size="xl" surface="solid" focusOnOpen={false} className={formWindow.window}>
+      <ApiKeyForm apiKey={apiKey} title={title} onClose={onClose} onSaved={onSaved} />
+    </Dialog>
+  );
+}
+
+function ApiKeyForm({ apiKey, title, onClose, onSaved }: { apiKey: ApiKeyView | null; title: string; onClose: () => void; onSaved: (key: ApiKeyView, secret?: string) => void }) {
+  const titleId = useId();
+  const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState(apiKey?.name ?? "");
   const [description, setDescription] = useState(apiKey?.description ?? "");
   const [scopes, setScopes] = useState<string[]>(apiKey?.scopes ?? readScopes);
@@ -545,23 +441,17 @@ function ApiKeyDialog({ apiKey, onClose, onSaved }: { apiKey: ApiKeyView | null;
     { value: "365", label: "1 ano a partir de hoje" },
   ];
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const ipList = ips
+    .split(/\s+/)
+    .map((ip) => ip.trim())
+    .filter(Boolean);
+
+  const save = async (event?: FormEvent) => {
+    event?.preventDefault();
     if (saving) return;
     setSaving(true);
     setError(null);
-    const values = {
-      name,
-      description,
-      scopes,
-      enabled,
-      expiresAt: expiryOf(expiry, apiKey?.expiresAt ?? null),
-      rateLimit: Number(rateLimit),
-      allowedIps: ips
-        .split(/\s+/)
-        .map((ip) => ip.trim())
-        .filter(Boolean),
-    };
+    const values = { name, description, scopes, enabled, expiresAt: expiryOf(expiry, apiKey?.expiresAt ?? null), rateLimit: Number(rateLimit), allowedIps: ipList };
     if (apiKey) {
       const result = await callAction(updateApiKeyAction({ ...values, id: apiKey.id }));
       setSaving(false);
@@ -575,64 +465,189 @@ function ApiKeyDialog({ apiKey, onClose, onSaved }: { apiKey: ApiKeyView | null;
     }
   };
 
+  const action = apiKey ? "Salvar" : "Criar chave";
+
+  useFloatingActionsRegistration({
+    primary: { label: saving ? "Salvando" : action, loading: saving, onClick: () => form.current?.requestSubmit() },
+    cancel: { label: "Cancelar", onClick: onClose },
+  });
+
   const fieldError = (field: string) => (error && (error.field?.split(".")[0] === field || (field === "name" && !error.field)) ? error.message : undefined);
+  const known = ["name", "description", "scopes", "expiresAt", "rateLimit", "allowedIps"];
+  const expiryLabel = expiryOptions.find((option) => option.value === expiry)?.label ?? "Sem prazo";
 
   return (
-    <Dialog open onClose={onClose} label={apiKey ? "Editar chave" : "Nova chave"} size="lg" surface="solid" focusOnOpen={false}>
-      <DialogHeader title={apiKey ? "Editar chave" : "Nova chave de API"} description="Quem usa, o que pode e por quanto tempo" onClose={onClose} />
-      <form onSubmit={(event) => void save(event)} noValidate className={styles.form}>
-        <div className={styles.row}>
-          <Field label="Nome" required error={fieldError("name")}>
-            <Input value={name} maxLength={60} placeholder="Planilha financeira" disabled={saving} invalid={Boolean(fieldError("name"))} onChange={(event) => setName(event.target.value)} />
-          </Field>
-          <Field label="Validade" error={fieldError("expiresAt")}>
-            <Select label="Validade" value={expiry} onChange={setExpiry} options={expiryOptions} disabled={saving} />
-          </Field>
+    <>
+      <form ref={form} className={formWindow.formCard} aria-labelledby={titleId} noValidate onSubmit={(event) => void save(event)}>
+        <div className={formWindow.head}>
+          <header className={formWindow.cardHead}>
+            <Text as="h2" id={titleId} variant="callout" weight="semibold" truncate className={formWindow.cardTitle}>
+              {title}
+            </Text>
+            <IconButton label="Fechar" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
+              <XIcon />
+            </IconButton>
+          </header>
         </div>
-        <Field label="Descrição" error={fieldError("description")}>
-          <Textarea value={description} rows={2} maxLength={500} placeholder="Para que serve e quem cuida dela" disabled={saving} onChange={(event) => setDescription(event.target.value)} />
-        </Field>
-        <Choices
-          legend="Permissões"
-          options={apiScopes}
-          value={scopes}
-          onChange={setScopes}
-          disabled={saving}
-          error={fieldError("scopes")}
-          shortcuts={[
-            { label: "Todas", ids: allScopes },
-            { label: "Só consultar", ids: readScopes },
-            { label: "Limpar", ids: [] },
-          ]}
-        />
-        <div className={styles.row}>
-          <Field label="Chamadas por minuto" error={fieldError("rateLimit")}>
-            <Input type="number" inputMode="numeric" min={1} max={1000} value={rateLimit} disabled={saving} onChange={(event) => setRateLimit(event.target.value)} />
-          </Field>
-          <Field label="IPs liberados" error={fieldError("allowedIps")}>
-            <Textarea value={ips} rows={2} placeholder="Um por linha; vazio libera qualquer IP" spellCheck={false} disabled={saving} onChange={(event) => setIps(event.target.value)} />
-          </Field>
+
+        <div className={formWindow.body}>
+          <Part number={1} title="Identificação" hint="Quem usa a chave">
+            <Field label="Nome" required error={fieldError("name")}>
+              <Input size="sm" value={name} maxLength={60} placeholder="Ex.: planilha financeira" disabled={saving} invalid={Boolean(fieldError("name"))} onChange={(event) => setName(event.target.value)} />
+            </Field>
+            <Field label="Descrição" error={fieldError("description")}>
+              <Textarea value={description} rows={2} maxLength={500} placeholder="Para que serve e quem cuida dela" disabled={saving} onChange={(event) => setDescription(event.target.value)} />
+            </Field>
+          </Part>
+
+          <Part number={2} title="Permissões" hint="O que a chave abre">
+            <ChoicePicker
+              label="A chave pode"
+              menuLabel="Permissões da chave"
+              options={apiScopes}
+              groups={scopeGroups}
+              shortcuts={scopeShortcuts}
+              words={{ all: "Todas as permissões", empty: "Escolha as permissões" }}
+              short={scopeAction}
+              value={scopes}
+              onChange={setScopes}
+              disabled={saving}
+              error={fieldError("scopes")}
+            />
+          </Part>
+
+          <Part number={3} title="Validade e limite" hint="Por quanto tempo e quanto">
+            <div className={formWindow.pair}>
+              <Field label="Validade" error={fieldError("expiresAt")}>
+                <Select label="Validade" size="sm" value={expiry} onChange={setExpiry} options={expiryOptions} disabled={saving} />
+              </Field>
+              <Field label="Chamadas por minuto" error={fieldError("rateLimit")}>
+                <Input size="sm" type="number" inputMode="numeric" min={1} max={1000} value={rateLimit} disabled={saving} onChange={(event) => setRateLimit(event.target.value)} />
+              </Field>
+            </div>
+          </Part>
+
+          <Part number={4} title="Acesso" hint="De onde pode chamar">
+            <Field label="IPs liberados" error={fieldError("allowedIps")}>
+              <Textarea value={ips} rows={2} placeholder="Ex.: 203.0.113.10" spellCheck={false} disabled={saving} onChange={(event) => setIps(event.target.value)} />
+            </Field>
+            <Text variant="caption1" tone="secondary">
+              Um por linha. Vazio libera qualquer IP.
+            </Text>
+          </Part>
+
+          <Part number={5} title="Situação" hint="Desligada, recusa tudo">
+            <Switch checked={enabled} disabled={saving} onChange={(event) => setEnabled(event.target.checked)}>
+              Chave habilitada
+            </Switch>
+          </Part>
+
+          {error && error.field && !known.includes(error.field.split(".")[0]) && (
+            <Text variant="footnote" tone="danger" role="alert" className={formWindow.alert}>
+              {error.message}
+            </Text>
+          )}
         </div>
-        <Switch checked={enabled} disabled={saving} onChange={(event) => setEnabled(event.target.checked)}>
-          Chave habilitada
-        </Switch>
-        <DialogFooter mobile="always">
-          <Button type="button" variant="ghost" size="sm" radius="md" onClick={onClose}>
+
+        <footer className={formWindow.cardFoot}>
+          <Button type="button" variant="ghost" size="sm" radius="md" disabled={saving} onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" size="sm" radius="md" loading={saving}>
-            {apiKey ? "Salvar alterações" : "Criar chave"}
+          <Button type="submit" size="sm" radius="md" iconStart={apiKey ? <CheckIcon /> : <PlusIcon />} loading={saving} disabled={!name.trim() || scopes.length === 0}>
+            {saving ? "Salvando" : action}
           </Button>
-        </DialogFooter>
+        </footer>
       </form>
-    </Dialog>
+
+      {/* A prévia: a chave como ela vai ficar, tirada do rascunho */}
+      <aside className={formWindow.preview} aria-label="Prévia da chave">
+        <div className={formWindow.block}>
+          <p className={formWindow.sheetEyebrow}>
+            <Text as="span" variant="caption2" tone="secondary" weight="semibold">
+              Chave de API
+            </Text>
+          </p>
+          <div className={formWindow.sheetNaming}>
+            <Text as="p" variant="headline" weight="semibold" className={formWindow.sheetName}>
+              {name.trim() || "Sem nome"}
+            </Text>
+            {description.trim() && (
+              <Text as="p" variant="footnote" tone="secondary" className={formWindow.sheetDescription}>
+                {description.trim()}
+              </Text>
+            )}
+          </div>
+          <div className={formWindow.sheetBadges}>
+            <DataTableStatus tone={enabled ? "success" : "neutral"}>{enabled ? "Habilitada" : "Pausada"}</DataTableStatus>
+          </div>
+        </div>
+
+        <div className={formWindow.block}>
+          <Text as="p" variant="footnote" weight="semibold">
+            Permissões, {scopes.length} de {allScopes.length}
+          </Text>
+          {scopes.length === 0 ? (
+            <Text variant="footnote" tone="secondary">
+              Nenhuma permissão escolhida: sem elas a chave não abre rota nenhuma.
+            </Text>
+          ) : (
+            <dl className={formWindow.rows}>
+              {apiScopes
+                .filter((scope) => scopes.includes(scope.id))
+                .map((scope) => (
+                  <div key={scope.id}>
+                    <dt>{scope.label}</dt>
+                    <dd>
+                      <code>{scope.id}</code>
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+          )}
+        </div>
+
+        <div className={formWindow.block}>
+          <Text as="p" variant="footnote" weight="semibold">
+            Uso
+          </Text>
+          <dl className={formWindow.rows}>
+            <div>
+              <dt>Validade</dt>
+              <dd>{expiryLabel}</dd>
+            </div>
+            <div>
+              <dt>Limite</dt>
+              <dd>{Number(rateLimit) > 0 ? `${rateLimit} por minuto` : "Não informado"}</dd>
+            </div>
+            <div>
+              <dt>IPs</dt>
+              <dd>{ipList.length === 0 ? "Qualquer IP" : ipList.length === 1 ? ipList[0] : `${ipList.length} liberados`}</dd>
+            </div>
+            <div>
+              <dt>Autenticação</dt>
+              <dd>Bearer spk_live_…</dd>
+            </div>
+          </dl>
+        </div>
+      </aside>
+    </>
   );
 }
 
-/** O detalhe de uma chave: o cadastro, o acesso, a atividade e as últimas chamadas dela. */
+/** Uma chamada em palavras: liberada, ou o motivo da recusa. */
+const requestResult = (request: ApiRequestView) =>
+  request.status === 200 ? "Liberada" : `${request.status}, ${request.code ? (accessCodeLabel[request.code] ?? request.code) : "Recusada"}`;
+
+/**
+ * O detalhe de uma chave na janela em segmentos (2026-12-06, a pedido: o desenho da prévia de orçamento do ERP), com
+ * a identidade no alto do quadro (a marca, o nome, o prefixo, quando foi criada e o último uso, e a situação) e três
+ * segmentos: **Informações**, em grade; **Permissões**, com as rotas que cada uma abre; e **Chamadas**, todas as dos
+ * últimos trinta dias numa tabela, lidas ao abrir o segmento e com o atualizar na ponta. Editar, renovar e revogar
+ * moram no pé da coluna.
+ */
 function ApiKeyDetails({
   apiKey,
-  requests,
+  requests: initialRequests,
   canManage,
   onClose,
   onEdit,
@@ -647,103 +662,140 @@ function ApiKeyDetails({
   onRotate: () => void;
   onRevoke: () => void;
 }) {
+  const { toast } = useToast();
+  const [requests, setRequests] = useState(initialRequests);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    const result = await callAction(loadApiRequestsAction({ keyId: apiKey.id }));
+    setLoading(false);
+    if (!result.ok) {
+      toast({ title: "Não deu para carregar as chamadas", description: result.error, tone: "danger" });
+      return;
+    }
+    setRequests(result.requests);
+    setLoaded(true);
+  };
+
   const state = apiKeyStatus(apiKey);
   const allowed = requests.filter((request) => request.status === 200).length;
-  const facts: [string, ReactNode][] = [
-    ["Situação", <DataTableStatus key="status" tone={statusTone[state]}>{apiKeyStatusLabel[state]}</DataTableStatus>],
-    ["Prefixo", <code key="prefix">{apiKey.prefix}…</code>],
-    ["Identificador", <code key="id">{apiKey.id}</code>],
-    ["Validade", apiKey.expiresAt ? dateTime(apiKey.expiresAt) : "Sem prazo"],
-    ["Limite", `${apiKey.rateLimit} chamadas por minuto`],
-    ["IPs liberados", apiKey.allowedIps.length ? apiKey.allowedIps.join(", ") : "Qualquer IP"],
-    ["Último uso", apiKey.lastUsedAt ? `${dateTime(apiKey.lastUsedAt)}${apiKey.lastUsedIp ? `, de ${apiKey.lastUsedIp}` : ""}` : "Nunca usada"],
-    ["Chamadas", `${requests.length} nos últimos trinta dias, ${allowed} liberadas`],
-    ["Criada", dateTime(apiKey.createdAt)],
-    ...(apiKey.rotatedAt ? ([["Renovada", dateTime(apiKey.rotatedAt)]] as [string, string][]) : []),
-    ...(apiKey.revokedAt ? ([["Revogada", dateTime(apiKey.revokedAt)]] as [string, string][]) : []),
-  ];
+  const granted = apiScopes.filter((scope) => apiKey.scopes.includes(scope.id));
 
-  return (
-    <Dialog open onClose={onClose} label={`Chave ${apiKey.name}`} size="lg" surface="solid" focusOnOpen={false}>
-      <DialogHeader
-        title={apiKey.name}
-        description={apiKey.description || "Chave de API"}
-        before={
-          <span className={styles.dialogMark} aria-hidden="true">
-            <CodeIcon />
-          </span>
-        }
-        onClose={onClose}
-      />
-      <div className={styles.dialogBody}>
-        <dl className={styles.facts}>
-          {facts.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
+  const information = (
+    <WindowFields
+      sections={[
+        {
+          fields: [
+            { label: "Validade", value: apiKey.expiresAt ? dateTime(apiKey.expiresAt) : "Sem prazo", span: 2 },
+            { label: "Limite", value: `${apiKey.rateLimit} chamadas por minuto`, span: 2 },
+            { label: "IPs liberados", value: apiKey.allowedIps.length ? apiKey.allowedIps.join(", ") : "Qualquer IP", span: 2 },
+            { label: "Chamadas", value: `${requests.length} nos últimos trinta dias, ${allowed} liberadas`, span: 2 },
+            ...(apiKey.rotatedAt ? [{ label: "Renovada", value: dateTime(apiKey.rotatedAt), span: 2 as const }] : []),
+            ...(apiKey.revokedAt ? [{ label: "Revogada", value: dateTime(apiKey.revokedAt), span: 2 as const }] : []),
+            { label: "Identificador", value: <code>{apiKey.id}</code>, span: "total" },
+          ],
+        },
+        ...(apiKey.description ? [{ title: "Descrição", fields: [{ label: "Para que serve", value: apiKey.description, span: "total" as const }] }] : []),
+      ]}
+    />
+  );
+
+  const permissions = (
+    <div className={styles.endpoints}>
+      {granted.map((scope) => (
+        <div key={scope.id} role="group" aria-label={scope.label}>
+          <div className={styles.scopeHead}>
+            <Text as="span" variant="footnote" weight="semibold">
+              {scope.label}
+            </Text>
+            <code>{scope.id}</code>
+          </div>
+          {scope.endpoints.map((endpoint) => (
+            <div key={`${endpoint.method} ${endpoint.path}`} className={styles.endpoint}>
+              <span className={styles.method}>{endpoint.method}</span>
+              <code>{endpoint.path}</code>
+              <span>{endpoint.description}</span>
             </div>
           ))}
-        </dl>
+        </div>
+      ))}
+    </div>
+  );
 
-        <section className={styles.dialogSection} aria-labelledby="key-scopes">
-          <Text as="h3" id="key-scopes" variant="subheadline" weight="semibold">
-            O que a chave permite
-          </Text>
-          <div className={styles.endpoints}>
-            {apiScopes
-              .filter((scope) => apiKey.scopes.includes(scope.id))
-              .map((scope) => (
-                <div key={scope.id} role="group" aria-label={scope.label}>
-                  <div className={styles.scopeHead}>
-                    <Text as="span" variant="footnote" weight="semibold">
-                      {scope.label}
-                    </Text>
-                    <code>{scope.id}</code>
-                  </div>
-                  {scope.endpoints.map((endpoint) => (
-                    <div key={`${endpoint.method} ${endpoint.path}`} className={styles.endpoint}>
-                      <span className={styles.method}>{endpoint.method}</span>
-                      <code>{endpoint.path}</code>
-                      <span>{endpoint.description}</span>
-                    </div>
-                  ))}
-                </div>
-              ))}
-          </div>
-        </section>
-
-        <section className={styles.dialogSection} aria-labelledby="key-requests">
-          <Text as="h3" id="key-requests" variant="subheadline" weight="semibold">
-            Últimas chamadas
-          </Text>
-          {requests.length === 0 ? (
-            <Text variant="footnote" tone="secondary">
-              Nenhuma chamada com esta chave nos últimos trinta dias.
-            </Text>
-          ) : (
-            <ul className={styles.codes}>
-              {requests.slice(0, 8).map((request) => (
-                <li key={request.id}>
-                  <code>{request.method}</code> {request.path}, {request.status === 200 ? "liberada" : (accessCodeLabel[request.code ?? ""] ?? `HTTP ${request.status}`).toLocaleLowerCase("pt-BR")}, {ago(request.createdAt)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+  const calls = (
+    <section className={styles.dialogSection} aria-label="Chamadas com esta chave">
+      <div className={styles.sectionHead}>
+        <Text as="p" variant="footnote" tone="secondary">
+          {loaded ? `${requests.length} ${requests.length === 1 ? "chamada" : "chamadas"} nos últimos trinta dias, ${allowed} ${allowed === 1 ? "liberada" : "liberadas"}` : "As chamadas dos últimos trinta dias"}
+        </Text>
+        <Button variant="outline" size="sm" radius="md" iconStart={<ArrowClockwiseIcon />} loading={loading} onClick={() => void load()}>
+          Atualizar
+        </Button>
       </div>
-      {canManage && !apiKey.revokedAt && (
-        <DialogFooter mobile="always">
-          <Button variant="ghost" size="sm" radius="md" iconStart={<ProhibitIcon />} onClick={onRevoke} className={styles.removeButton}>
-            Revogar
-          </Button>
-          <Button variant="outline" size="sm" radius="md" iconStart={<ArrowsClockwiseIcon />} onClick={onRotate}>
-            Renovar
-          </Button>
-          <Button size="sm" radius="md" iconStart={<PencilSimpleIcon />} onClick={onEdit}>
-            Editar
-          </Button>
-        </DialogFooter>
-      )}
-    </Dialog>
+      <DataTable
+        label={`Chamadas com a chave ${apiKey.name}`}
+        rows={requests}
+        rowKey={(request) => String(request.id)}
+        loading={loading && !loaded}
+        columns={[
+          { id: "at", header: "Quando", sortable: true, sortValue: (request) => request.createdAt, cell: (request) => <span className={styles.muted}>{dateTime(request.createdAt)}</span> },
+          { id: "method", header: "Método", cell: (request) => <span className={styles.method}>{request.method}</span> },
+          { id: "path", header: "Endereço", cell: (request) => <span className={styles.url}>{request.path}</span> },
+          {
+            id: "result",
+            header: "Resultado",
+            sortable: true,
+            sortValue: (request) => request.status,
+            cell: (request) => <DataTableStatus tone={request.status === 200 ? "success" : request.status === 429 ? "warning" : "danger"}>{requestResult(request)}</DataTableStatus>,
+          },
+          { id: "ip", header: "IP", cell: (request) => <span className={styles.muted}>{request.ip ?? "Sem IP"}</span> },
+        ]}
+        empty={
+          <Text variant="footnote" tone="secondary">
+            Nenhuma chamada com esta chave nos últimos trinta dias.
+          </Text>
+        }
+      />
+    </section>
+  );
+
+  return (
+    <SegmentedWindow
+      open
+      onClose={onClose}
+      eyebrow="Chave de API"
+      title={apiKey.name}
+      onSegmentChange={(id) => {
+        if (id === "calls" && !loaded && !loading) void load();
+      }}
+      identity={
+        <WindowIdentity
+          media={<KeyIcon />}
+          title={apiKey.name}
+          pills={<WindowPill>{apiKey.prefix}…</WindowPill>}
+          lines={[
+            { icon: CalendarBlankIcon, label: `Criada em ${dateTime(apiKey.createdAt)}` },
+            { icon: ClockIcon, label: apiKey.lastUsedAt ? `Usada ${ago(apiKey.lastUsedAt)}${apiKey.lastUsedIp ? `, de ${apiKey.lastUsedIp}` : ""}` : "Nunca usada" },
+          ]}
+          badges={<DataTableStatus tone={statusTone[state]}>{apiKeyStatusLabel[state]}</DataTableStatus>}
+        />
+      }
+      segments={[
+        { id: "info", label: "Informações", icon: InfoIcon, content: information },
+        { id: "scopes", label: "Permissões", icon: ShieldCheckIcon, count: granted.length, content: permissions },
+        { id: "calls", label: "Chamadas", icon: ClockCounterClockwiseIcon, count: loaded ? requests.length : undefined, content: calls },
+      ]}
+      actions={
+        canManage && !apiKey.revokedAt
+          ? [
+              { label: "Editar", icon: PencilSimpleIcon, onClick: onEdit },
+              { label: "Renovar", icon: ArrowsClockwiseIcon, onClick: onRotate },
+              { label: "Revogar", icon: ProhibitIcon, onClick: onRevoke, tone: "danger" },
+            ]
+          : undefined
+      }
+    />
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownIcon, ArrowUpIcon, CaretUpDownIcon } from "@phosphor-icons/react";
+import { ArrowDownIcon, ArrowUpIcon, CaretUpDownIcon } from "../icon";
 import { useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { cx } from "@/lib/utils/cx";
 import { Checkbox } from "../checkbox";

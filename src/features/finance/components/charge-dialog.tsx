@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, ChatCircleTextIcon, CheckCircleIcon, CopyIcon, EyeIcon, LinkIcon, PaperPlaneTiltIcon, PlusCircleIcon, XCircleIcon, XIcon, type Icon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ChatCircleTextIcon, CheckCircleIcon, CopyIcon, EyeIcon, LinkIcon, PaperPlaneTiltIcon, PlusCircleIcon, XCircleIcon, XIcon, type Icon } from "@/components/ui/icon";
 import type { Route } from "next";
 import Link from "next/link";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";

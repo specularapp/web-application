@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { DotsSixVerticalIcon } from "@phosphor-icons/react";
+import { DotsSixVerticalIcon } from "@/components/ui/icon";
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Listbox, type ListboxOption } from "@/components/ui/listbox";
 import { focusRing } from "@/components/ui/styles";

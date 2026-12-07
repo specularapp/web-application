@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { ArchiveIcon, CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon, PencilSimpleIcon, PlusIcon, UsersThreeIcon } from "@/components/ui/icon";
 import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";

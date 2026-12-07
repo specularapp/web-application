@@ -8,7 +8,7 @@ Regra: só entra o que está aqui. Lib nova ganha uma linha nesta tabela (necess
 | --- | --- |
 | next, react, react-dom | base |
 | @emotion/react, @emotion/styled, @emotion/cache | estilo dos componentes interativos (client), SSR com nonce. Primitivos estáticos usam CSS Modules |
-| @phosphor-icons/react | ícones (importar por nome) |
+| @hugeicons/core-free-icons | ícones (2026-12-06, no lugar do Phosphor, para casar com o FAST_sistema-erp). Nunca importar direto do pacote numa tela: o desenho entra pelo componente de `components/ui/icon`, que guarda os nomes de sempre (`CheckIcon`, `CaretRightIcon`...) e o contrato `size`, `weight` e `mirrored`. A versão gratuita só tem traço, então `fill` e `duotone` são desenhados pelo próprio componente a partir do traço. O `@hugeicons/react` ficou de fora porque não desenha esses dois pesos |
 | next/font: Inter, JetBrains Mono | as duas famílias da casa. A Inter é o texto; a **monoespaçada entrou em 2026-09-22** com o bloco de código do texto rico, porque ali a fonte é função e não estilo: é o alinhamento das colunas que faz a indentação de um trecho de código ser legível, e com a proporcional cada linha começava num lugar. Só o subconjunto latino e com `display: swap`, como a de texto; `--font-code` aponta para ela, então a tecla do atalho e o `code` no meio do texto foram junto |
 | lowlight, @tiptap/extension-code-block-lowlight | o realce de sintaxe do bloco de código do texto rico (2026-09-22, a pedido de "uma visualização de codigo bem organizada, colorida estilo vs code mesmo"). `lowlight` é o highlight.js sem o DOM: ele devolve uma árvore, e não HTML, o que é justamente o que a casa precisa, porque documento nosso é desenhado nó por nó e nunca injetado. Entra pelo conjunto **`common`**, com as trinta e sete linguagens do dia a dia, e não pela entrada completa, que traz cento e noventa; sem linguagem declarada, ela é adivinhada pelo próprio highlight.js; a extensão do Tiptap é quem leva o realce para dentro do editor, por decoração, e vai presa na versão exata do núcleo instalado, como as outras da família. Descartadas: shiki (carrega gramáticas TextMate e um tema por rede, pesado demais para um bloco dentro de uma ficha) e realce próprio por expressão regular (frágil, e ainda precisaria de um plugin de decoração para o editor) |
 | ogl | WebGL mínimo (renderer, programa, malha) para o fundo animado `GradientBlinds` do login. Sem Three.js: 30KB contra 600KB para um único shader |
@@ -107,7 +107,7 @@ Os cantos usam apenas `border-radius` e os tokens da casa, com os helpers leves 
 
 Implementado em 2026-08-29. Componente visual em `components/ui/toast/`, fila e timers em `components/providers/toast-provider/`, montado no layout raiz.
 
-- API: `useToast()` devolve `toast({ title, description, tone?, action?, duration? })`, que retorna o id, e `dismiss(id)`. Tones: `neutral`, `info`, `success`, `warning`, `danger`, cada um com ícone Phosphor em `fill` na cor do token.
+- API: `useToast()` devolve `toast({ title, description, tone?, action?, duration? })`, que retorna o id, e `dismiss(id)`. Tones: `neutral`, `info`, `success`, `warning`, `danger`, cada um com ícone em `fill` na cor do token.
 - Todo toast tem ícone, título, descrição e um botão de ação. Não existe botão de fechar: a ação fecha, e sem `action` o botão vira "Entendi". Decisão de produto de 2026-08-29.
 - Máximo de 3 visíveis, o resto espera na fila e só começa a contar ao aparecer.
 - Posição: canto superior direito no desktop; largura total no topo no mobile, com `safe-area-inset-top`.

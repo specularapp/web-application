@@ -18,7 +18,7 @@ import {
   PlusIcon,
   SignOutIcon,
   XIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -35,7 +35,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
-import { Kbd } from "@/components/ui/kbd";
 import { NameDialog } from "@/components/ui/name-dialog";
 import { useToast } from "@/components/providers/toast-provider";
 import { saveCrmFolderAction, saveFunnelAction } from "@/features/crm/actions";
@@ -43,16 +42,15 @@ import { saveBoardAction, saveFolderAction } from "@/features/projects/actions";
 import { TextLink } from "@/components/ui/link";
 import { Text } from "@/components/ui/text";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
-import { useCommandKey } from "@/hooks/use-command-key";
 import { isTopLayer, useLayer } from "@/hooks/use-layer";
 import { usePresence } from "@/hooks/use-presence";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { rounded } from "@/lib/corners";
 import { AccountMenu, ThemePicker, accountLinks } from "../account-menu";
+import { onCommandPaletteRequest } from "../command-palette/trigger";
 import { useFloatingActions } from "../floating-actions";
 import { alertKindLabels, type SidebarAlert } from "../alerts";
-import { AiTrigger } from "@/features/ai/components/ai-trigger";
 import { markNotificationsReadAction } from "@/features/organizations/actions";
 import { Notifications, type AppNotification } from "../notifications";
 import { pathToFunnel, type CrmTreeItem } from "@/features/crm/tree";
@@ -193,7 +191,6 @@ function Row({ item, active, onNavigate }: { item: NavLink; active: boolean; onN
 
 type PanelProps = SidebarProps & {
   variant: "desktop" | "mobile";
-  onSearch?: () => void;
   onNotificationsChange?: (items: AppNotification[]) => void;
   /** Chamado ao escolher uma página: na tela cheia do celular, fecha o menu. */
   onNavigate?: () => void;
@@ -215,25 +212,44 @@ export function SidebarPanel({
   funnelRoute,
   restricted = false,
   variant,
-  onSearch,
   onNotificationsChange,
   onNavigate,
 }: PanelProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useToast();
-  const commandKey = useCommandKey();
   const navRef = useRef<HTMLElement>(null);
   /* Uma pasta aberta por vez: abrir uma fecha a outra. Nasce aberta a da página em vigor, e navegar para
      dentro de outra pasta passa a abrir aquela. */
-  const [expanded, setExpanded] = useState<string | null>(() => folders.find((entry) => folderIsCurrent(pathname, entry))?.label ?? null);
+  const [expanded, setExpanded] = useState<string | null>(() => {
+    const current = folders.find((entry) => folderIsCurrent(pathname, entry));
+    return current && !current.layer ? current.label : null;
+  });
+  /* A pasta que virou camada (só Tarefas): aberta, ela toma o menu inteiro. Nasce aberta quando a página em
+     vigor mora nela, e `back` diz que a volta à lista deve deslizar do outro lado. */
+  const [layer, setLayer] = useState<string | null>(() => folders.find((entry) => entry.layer && folderIsCurrent(pathname, entry))?.label ?? null);
+  const [back, setBack] = useState(false);
   const [seenPath, setSeenPath] = useState(pathname);
   if (seenPath !== pathname) {
     setSeenPath(pathname);
     const current = folders.find((entry) => folderIsCurrent(pathname, entry));
-    if (current && expanded !== current.label) setExpanded(current.label);
+    if (current?.layer) {
+      if (layer !== current.label) setLayer(current.label);
+    } else {
+      if (layer) setLayer(null);
+      if (current && expanded !== current.label) setExpanded(current.label);
+    }
   }
-  const folder = folders.find((entry) => entry.label === expanded) ?? null;
+  const openLayer = (entry: NavFolder) => {
+    setBack(false);
+    setLayer(entry.label);
+  };
+  const closeLayer = () => {
+    setBack(true);
+    setLayer(null);
+  };
+  const layerFolder = folders.find((entry) => entry.label === layer) ?? null;
+  const folder = layerFolder ?? folders.find((entry) => entry.label === expanded) ?? null;
   /* O que está sendo criado na raiz pelo "+" da pasta: uma pasta ou um funil, cada um com a sua janela. */
   const [creating, setCreating] = useState<Creating | null>(null);
 
@@ -403,105 +419,140 @@ export function SidebarPanel({
         />
       </header>
 
-      <button
-        type="button"
-        className={styles.find}
-        onClick={onSearch}
-        {...rounded("md")}
-      >
-        <MagnifyingGlassIcon aria-hidden="true" />
-        <span className={styles.findLabel}>Buscar</span>
-        <span className={styles.findKeys}>
-          <Kbd>{commandKey.length > 1 ? `${commandKey} F` : `${commandKey}F`}</Kbd>
-        </span>
-      </button>
-
       <nav ref={navRef} className={styles.nav} aria-label="Navegação principal">
-        {(restricted ? tasksRoleNav() : navGroups).map((group, index) => (
-          // O título do grupo saiu da tela e virou nome do grupo para leitor de tela: quem separa
-          // um do outro agora é a linha, que sangra até a borda do menu.
-          <Fragment key={group.title}>
-            {index > 0 && <span className={styles.divider} />}
-            <div className={styles.group} role="group" aria-label={group.title}>
-              {group.entries.map((entry) => {
-                if (!isFolder(entry)) {
-                  return <Row key={entry.href} item={entry} active={isCurrent(pathname, entry.href)} onNavigate={onNavigate} />;
+        {layerFolder ? (
+          /* A camada da pasta: o voltar com o nome dela no alto, o criar na ponta e, abaixo, tudo o que ela
+             guarda, sem recuo de galho, porque aqui ela é a lista inteira. */
+          <div key={layerFolder.label} className={styles.layer} data-motion="forward">
+            <div className={styles.folderHead}>
+              <button type="button" className={styles.row} data-layer-back="" aria-label={`Voltar ao menu. ${layerFolder.label}`} onClick={closeLayer} {...rounded("md")}>
+                <CaretLeftIcon aria-hidden="true" />
+                <span className={styles.label}>{layerFolder.label}</span>
+              </button>
+              {layerFolder.tree && !restricted && (
+                <DropdownMenu
+                  label={`Criar em ${layerFolder.label}`}
+                  triggerLabel={layerFolder.tree === "funis" ? "Criar pasta ou funil" : "Criar página, projeto ou pasta"}
+                  sections={createSections(layerFolder.tree, setCreating)}
+                  icon={<PlusIcon />}
+                  size="sm"
+                />
+              )}
+            </div>
+            <div className={styles.group} role="group" aria-label={layerFolder.label}>
+              {layerFolder.items.map((item) => (
+                <Row key={item.href} item={item} active={isCurrent(pathname, item.href)} onNavigate={onNavigate} />
+              ))}
+              {layerFolder.tree === "tarefas" && (
+                <NavTree items={fromTaskTree(tasks)} basePath="/tarefas" current={currentProject} openFolders={openBranch} label="Pastas e projetos" onNavigate={onNavigate} readOnly={restricted} />
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className={styles.layer} data-motion={back ? "back" : undefined}>
+          {(restricted ? tasksRoleNav() : navGroups).map((group, index) => (
+            // O título do grupo saiu da tela e virou nome do grupo para leitor de tela: quem separa
+            // um do outro agora é a linha, que sangra até a borda do menu.
+            <Fragment key={group.title}>
+              {index > 0 && <span className={styles.divider} />}
+              <div className={styles.group} role="group" aria-label={group.title}>
+                {group.entries.map((entry) => {
+                  if (!isFolder(entry)) {
+                    return <Row key={entry.href} item={entry} active={isCurrent(pathname, entry.href)} onNavigate={onNavigate} />;
+                  }
+                  if (entry.layer && !entry.locked) {
+                  return (
+                    <button
+                      key={entry.label}
+                      type="button"
+                      className={styles.row}
+                      data-active={folderIsCurrent(pathname, entry) || undefined}
+                      onClick={() => openLayer(entry)}
+                      {...rounded("md")}
+                    >
+                      <entry.icon aria-hidden="true" />
+                      <span className={styles.label}>{entry.label}</span>
+                      <CaretRightIcon aria-hidden="true" className={styles.chevron} />
+                    </button>
+                  );
                 }
                 const open = !entry.locked && expanded === entry.label;
-                /* Qual galho leva à página ativa: uma das páginas fixas ou, na pasta que abre árvore, a própria
-                   árvore quando o projeto ou o funil aberto está nela. */
-                const pages = entry.tree ? [] : entry.items;
-                const treeActive = (entry.tree === "funis" && Boolean(currentFunnel)) || (entry.tree === "tarefas" && Boolean(currentProject));
-                const activeIndex = entry.tree ? (treeActive ? 0 : -1) : pages.findIndex((item) => isCurrent(pathname, item.href));
-                const subId = `menu-${entry.label.toLowerCase().replace(/\s+/g, "-")}`;
-                return (
-                  <div key={entry.label} className={styles.folder} data-folder={entry.label}>
-                    <div className={styles.folderHead}>
-                      {entry.locked ? (
-                        <button type="button" className={styles.row} data-locked="" aria-disabled="true" {...rounded("md")}>
+                  /* Qual galho leva à página ativa: uma das páginas fixas ou, na pasta que abre árvore, a própria
+                     árvore quando o projeto ou o funil aberto está nela. */
+                  const pages = entry.tree ? [] : entry.items;
+                  const treeActive = (entry.tree === "funis" && Boolean(currentFunnel)) || (entry.tree === "tarefas" && Boolean(currentProject));
+                  const activeIndex = entry.tree ? (treeActive ? 0 : -1) : pages.findIndex((item) => isCurrent(pathname, item.href));
+                  const subId = `menu-${entry.label.toLowerCase().replace(/\s+/g, "-")}`;
+                  return (
+                    <div key={entry.label} className={styles.folder} data-folder={entry.label}>
+                      <div className={styles.folderHead}>
+                        {entry.locked ? (
+                          <button type="button" className={styles.row} data-locked="" aria-disabled="true" {...rounded("md")}>
+                            <entry.icon aria-hidden="true" />
+                            <span className={styles.label}>{entry.label}</span>
+                            <LockSimpleIcon aria-label="Bloqueado" className={styles.chevron} />
+                          </button>
+                        ) : (
+                        <button
+                          type="button"
+                          className={styles.row}
+                          data-active={(folderIsCurrent(pathname, entry) && !open) || undefined}
+                          data-parent={folderIsCurrent(pathname, entry) || undefined}
+                          aria-expanded={open}
+                          aria-controls={subId}
+                          onClick={() => toggleFolder(entry)}
+                          {...rounded("md")}
+                        >
                           <entry.icon aria-hidden="true" />
                           <span className={styles.label}>{entry.label}</span>
-                          <LockSimpleIcon aria-label="Bloqueado" className={styles.chevron} />
+                          <CaretDownIcon aria-hidden="true" className={styles.chevron} data-open={open || undefined} />
                         </button>
-                      ) : (
-                      <button
-                        type="button"
-                        className={styles.row}
-                        data-active={(folderIsCurrent(pathname, entry) && !open) || undefined}
-                        data-parent={folderIsCurrent(pathname, entry) || undefined}
-                        aria-expanded={open}
-                        aria-controls={subId}
-                        onClick={() => toggleFolder(entry)}
-                        {...rounded("md")}
-                      >
-                        <entry.icon aria-hidden="true" />
-                        <span className={styles.label}>{entry.label}</span>
-                        <CaretDownIcon aria-hidden="true" className={styles.chevron} data-open={open || undefined} />
-                      </button>
-                      )}
-                      {open && entry.tree && !restricted && (
-                        <DropdownMenu
-                          label={`Criar em ${entry.label}`}
-                          triggerLabel={entry.tree === "funis" ? "Criar pasta ou funil" : "Criar página, projeto ou pasta"}
-                          sections={createSections(entry.tree, setCreating)}
-                          icon={<PlusIcon />}
-                          size="sm"
-                        />
-                      )}
-                    </div>
-                    {/* Sempre montada, para abrir e fechar deslizando nos dois sentidos (2026-10-26, a pedido: montar
-                        só ao abrir fazia a pasta fechar de um corte). Fechada, sai do foco e do leitor de tela. */}
-                    <div id={subId} className={styles.sub} data-open={open || undefined} inert={!open}>
-                      {/* O começo do tronco, saindo do ícone da pasta; escuro quando alguma página dela está ativa. */}
-                      <span className={styles.stem} data-tone={activeIndex >= 0 ? "path" : undefined} aria-hidden="true" />
-                      <div className={styles.subInner}>
-                        {pages.map((item, itemIndex) => (
-                          <Branch
-                            key={item.href}
-                            last={itemIndex === pages.length - 1}
-                            tone={itemIndex === activeIndex ? "active" : itemIndex < activeIndex ? "path" : undefined}
-                          >
-                            <Row item={item} active={isCurrent(pathname, item.href)} onNavigate={onNavigate} />
-                          </Branch>
-                        ))}
-                        {entry.tree === "tarefas" && (
-                          <div className={styles.treeBranch}>
-                            <NavTree items={fromTaskTree(tasks)} basePath="/tarefas" current={currentProject} openFolders={openBranch} label="Pastas e projetos" onNavigate={onNavigate} branched readOnly={restricted} />
-                          </div>
                         )}
-                        {entry.tree === "funis" && (
-                          <div className={styles.treeBranch}>
-                            <NavTree items={fromCrmTree(funnels)} basePath="/crm" current={currentFunnel} openFolders={funnelBranch} label="Pastas e funis" onNavigate={onNavigate} branched />
-                          </div>
+                        {open && entry.tree && !restricted && (
+                          <DropdownMenu
+                            label={`Criar em ${entry.label}`}
+                            triggerLabel={entry.tree === "funis" ? "Criar pasta ou funil" : "Criar página, projeto ou pasta"}
+                            sections={createSections(entry.tree, setCreating)}
+                            icon={<PlusIcon />}
+                            size="sm"
+                          />
                         )}
                       </div>
+                      {/* Sempre montada, para abrir e fechar deslizando nos dois sentidos (2026-10-26, a pedido: montar
+                          só ao abrir fazia a pasta fechar de um corte). Fechada, sai do foco e do leitor de tela. */}
+                      <div id={subId} className={styles.sub} data-open={open || undefined} inert={!open}>
+                        {/* O começo do tronco, saindo do ícone da pasta; escuro quando alguma página dela está ativa. */}
+                        <span className={styles.stem} data-tone={activeIndex >= 0 ? "path" : undefined} aria-hidden="true" />
+                        <div className={styles.subInner}>
+                          {pages.map((item, itemIndex) => (
+                            <Branch
+                              key={item.href}
+                              last={itemIndex === pages.length - 1}
+                              tone={itemIndex === activeIndex ? "active" : itemIndex < activeIndex ? "path" : undefined}
+                            >
+                              <Row item={item} active={isCurrent(pathname, item.href)} onNavigate={onNavigate} />
+                            </Branch>
+                          ))}
+                          {entry.tree === "tarefas" && (
+                            <div className={styles.treeBranch}>
+                              <NavTree items={fromTaskTree(tasks)} basePath="/tarefas" current={currentProject} openFolders={openBranch} label="Pastas e projetos" onNavigate={onNavigate} branched readOnly={restricted} />
+                            </div>
+                          )}
+                          {entry.tree === "funis" && (
+                            <div className={styles.treeBranch}>
+                              <NavTree items={fromCrmTree(funnels)} basePath="/crm" current={currentFunnel} openFolders={funnelBranch} label="Pastas e funis" onNavigate={onNavigate} branched />
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Fragment>
-        ))}
+                  );
+                })}
+              </div>
+            </Fragment>
+          ))}
+          </div>
+        )}
       </nav>
 
       {creating && folder?.tree === "funis" ? (
@@ -556,8 +607,6 @@ export function SidebarPanel({
             </Text>
           </span>
           <span className={styles.profileActions}>
-            {/* O SpeculAI mora aqui desde que o topo das páginas saiu (2026-10-27). */}
-            <AiTrigger size={mobile ? "md" : "sm"} />
             <Notifications
               items={notifications}
               onChange={onNotificationsChange}
@@ -704,6 +753,15 @@ export function Sidebar(props: SidebarProps) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  useEffect(
+    () =>
+      onCommandPaletteRequest(() => {
+        setSearchKey((current) => current + 1);
+        setSearching(true);
+      }),
+    [],
+  );
+
   const searchReady = useOpenedOnce(searching);
   const search = searchReady ? <CommandPalette key={searchKey} open={searching} restricted={props.restricted} onClose={() => setSearching(false)} /> : null;
   const panel = {
@@ -715,7 +773,7 @@ export function Sidebar(props: SidebarProps) {
   if (!mobile) {
     return (
       <aside className={styles.sidebar}>
-        <SidebarPanel {...panel} variant="desktop" onSearch={openSearch} />
+        <SidebarPanel {...panel} variant="desktop" />
         {search}
       </aside>
     );
@@ -732,7 +790,7 @@ export function Sidebar(props: SidebarProps) {
           data-actions={actions && overWindow ? "" : undefined}
           onAnimationEnd={screen.onAnimationEnd}
         >
-          <SidebarPanel {...panel} variant="mobile" onSearch={openSearch} onNavigate={() => setOpen(false)} />
+          <SidebarPanel {...panel} variant="mobile" onNavigate={() => setOpen(false)} />
         </div>
       )}
 

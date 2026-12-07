@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import {
   BuildingsIcon,
   CurrencyCircleDollarIcon,
@@ -7,7 +7,7 @@ import {
   TargetIcon,
   TrophyIcon,
   UsersThreeIcon,
-} from "@phosphor-icons/react/ssr";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 
 export type DashboardBlockId = "achievements" | "finance" | "clients" | "tasks" | "team" | "challenge" | "quote";
@@ -15,7 +15,6 @@ export type DashboardBlockId = "achievements" | "finance" | "clients" | "tasks" 
 export type DashboardBlock = {
   id: DashboardBlockId;
   title: string;
-  /** Do pacote `ssr`: a grade é Server Component, e a entrada padrão do Phosphor cria contexto ao carregar. */
   icon: Icon;
   /** Atalho do cabeçalho, tipado por rota: bloco sem tela fica sem atalho. */
   action?: { label: string; href: Route };

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon } from "@phosphor-icons/react";
+import { CheckIcon } from "@/components/ui/icon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Logo } from "@/components/layout/logo";
 import { useToast } from "@/components/providers/toast-provider";

@@ -1,27 +1,7 @@
-import type { ContactStage, DeliveryStatus, MessageTemplate, QuickReply, TeamMember, WhatsappContact, WhatsappConversation, WhatsappMessage, WhatsappSample } from "./types";
+import { conversation, fromContact, fromTeam, sampleQuickReplies, sampleStages, sampleTeam } from "@/features/inbox/sample-kit";
+import type { InboxConversation, InboxSample, MessageTemplate } from "@/features/inbox/types";
 
-/*
- * Dados de exemplo da caixa de entrada, enquanto a integração com o WhatsApp não existe. As datas são relativas ao
- * instante em que a amostra é montada, para a tela sempre ter conversa de hoje, de ontem e da semana passada.
- */
-
-const MINUTE = 60_000;
-const DAY_MINUTES = 24 * 60;
-
-const team: TeamMember[] = [
-  { id: "u-ana", name: "Ana Ribeiro", role: "Comercial" },
-  { id: "u-bruno", name: "Bruno Lima", role: "Design" },
-  { id: "u-carla", name: "Carla Mendes", role: "Atendimento" },
-  { id: "u-diego", name: "Diego Souza", role: "Desenvolvimento" },
-];
-
-const stages: ContactStage[] = [
-  { id: "novo", label: "Novo contato", hue: "var(--sys-gray)" },
-  { id: "conversa", label: "Em conversa", hue: "var(--sys-blue)" },
-  { id: "proposta", label: "Proposta enviada", hue: "var(--sys-orange)" },
-  { id: "negociacao", label: "Negociação", hue: "var(--sys-purple)" },
-  { id: "fechado", label: "Fechado", hue: "var(--sys-green)" },
-];
+/* Dados de exemplo do WhatsApp enquanto a integração não existe: as conversas e os modelos aprovados. */
 
 const templates: MessageTemplate[] = [
   {
@@ -58,54 +38,10 @@ const templates: MessageTemplate[] = [
   },
 ];
 
-const quickReplies: QuickReply[] = [
-  { id: "r-oi", shortcut: "oi", title: "Saudação", text: "Oi, {nome}! Tudo bem? Obrigada por chamar. Como posso ajudar?" },
-  { id: "r-prazo", shortcut: "prazo", title: "Prazo de entrega", text: "Nosso prazo médio para um site institucional é de *4 a 6 semanas*, contando da aprovação do briefing." },
-  { id: "r-orcamento", shortcut: "orcamento", title: "Pedido de orçamento", text: "Para montar o orçamento, me conta: qual o objetivo do projeto, quantas páginas imagina e se já tem identidade visual?" },
-  { id: "r-pagamento", shortcut: "pagamento", title: "Formas de pagamento", text: "Trabalhamos com entrada de 40% na aprovação e o restante na entrega, por boleto, cartão ou transferência." },
-  { id: "r-reuniao", shortcut: "reuniao", title: "Agendar reunião", text: "Que tal uma chamada rápida de 30 minutos para alinharmos tudo? Me diz o melhor dia e horário para você." },
-  { id: "r-obrigado", shortcut: "obrigado", title: "Agradecimento", text: "Muito obrigada, {nome}! Qualquer coisa, estou por aqui." },
-];
-
-type MessageSeed = Omit<WhatsappMessage, "id" | "at"> & { minutesAgo: number };
-
-function conversation(
-  base: number,
-  data: Omit<WhatsappConversation, "messages" | "windowExpiresAt" | "waitingSince" | "contact"> & {
-    contact: Omit<WhatsappContact, "createdAt"> & { createdDaysAgo: number };
-    waitingMinutes?: number;
-    messages: MessageSeed[];
-  },
-): WhatsappConversation {
-  const at = (minutesAgo: number) => new Date(base - minutesAgo * MINUTE).toISOString();
-  const messages = data.messages.map(({ minutesAgo, ...message }, index) => ({ ...message, id: `${data.id}-m${index + 1}`, at: at(minutesAgo) }));
-  const lastFromContact = data.messages.filter((message) => message.author === "contact").at(-1);
-  const { createdDaysAgo, ...contact } = data.contact;
-  return {
-    ...data,
-    contact: { ...contact, createdAt: at(createdDaysAgo * DAY_MINUTES) },
-    messages,
-    waitingSince: data.waitingMinutes === undefined ? null : at(data.waitingMinutes),
-    windowExpiresAt: lastFromContact ? at(lastFromContact.minutesAgo - DAY_MINUTES) : null,
-  };
-}
-
-const fromContact = (minutesAgo: number, text: string, extra: Partial<MessageSeed> = {}): MessageSeed => ({ minutesAgo, author: "contact", kind: "text", text, ...extra });
-
-const fromTeam = (minutesAgo: number, text: string, authorName: string, status: DeliveryStatus = "read", extra: Partial<MessageSeed> = {}): MessageSeed => ({
-  minutesAgo,
-  author: "agent",
-  authorName,
-  kind: "text",
-  text,
-  status,
-  ...extra,
-});
-
-export function buildWhatsappSample(now: Date): WhatsappSample {
+export function buildWhatsappSample(now: Date): InboxSample {
   const base = now.getTime();
 
-  const conversations: WhatsappConversation[] = [
+  const conversations: InboxConversation[] = [
     conversation(base, {
       id: "c-mariana",
       status: "aberta",
@@ -432,5 +368,5 @@ export function buildWhatsappSample(now: Date): WhatsappSample {
     }),
   ];
 
-  return { now: now.toISOString(), me: "u-ana", team, conversations, templates, quickReplies, stages };
+  return { now: now.toISOString(), me: "u-ana", team: sampleTeam, conversations, templates, quickReplies: sampleQuickReplies, stages: sampleStages };
 }

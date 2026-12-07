@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, ArrowDownLeftIcon, ArrowUpRightIcon, CalendarBlankIcon, DownloadSimpleIcon, ListBulletsIcon, TagIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ArrowDownLeftIcon, ArrowUpRightIcon, CalendarBlankIcon, DownloadSimpleIcon, ListBulletsIcon, TagIcon, XIcon } from "@/components/ui/icon";
 import { useMemo, useState } from "react";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { Badge } from "@/components/ui/badge";

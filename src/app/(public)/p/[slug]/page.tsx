@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PortfolioPublic } from "@/features/portfolio/components/portfolio-public";
-import { loadPublicPortfolio } from "@/features/portfolio/public";
+import { loadPublicPortfolio, portfolioBasePath } from "@/features/portfolio/public";
 import { createMetadata } from "@/lib/metadata";
 
 type Params = { slug: string };
@@ -13,9 +13,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (!portfolio) return createMetadata({ title: "Portfólio", description: "Este portfólio não está disponível.", noIndex: true });
 
   const count = portfolio.projects.length;
+  /* O nome da conta de quem é dono da equipe, como na vitrine; sem ele, o da equipe. */
+  const owner = portfolio.team.person?.name || portfolio.team.name;
   return createMetadata({
-    title: `${portfolio.team.name}: portfólio`,
-    description: count > 0 ? `${count} ${count === 1 ? "projeto publicado" : "projetos publicados"} por ${portfolio.team.name}.` : `O portfólio de ${portfolio.team.name}.`,
+    title: `${owner}: portfólio`,
+    description: portfolio.team.person?.headline || (count > 0 ? `${count} ${count === 1 ? "projeto publicado" : "projetos publicados"} por ${owner}.` : `O portfólio de ${owner}.`),
     path: `/p/${slug}`,
     absoluteTitle: true,
   });
@@ -28,5 +30,5 @@ export default async function PublicPortfolioPage({ params }: { params: Promise<
   const portfolio = await loadPublicPortfolio(slug);
   if (!portfolio) notFound();
 
-  return <PortfolioPublic {...portfolio} />;
+  return <PortfolioPublic {...portfolio} basePath={await portfolioBasePath(slug)} />;
 }

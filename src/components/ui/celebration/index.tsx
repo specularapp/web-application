@@ -2,7 +2,7 @@
 
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "../icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";

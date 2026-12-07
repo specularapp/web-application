@@ -23,6 +23,11 @@ export const rateLimitRules = {
   // Responder um formulário pode criar ou atualizar um cliente. O limite menor reduz envios repetidos sem
   // atrapalhar quem corrige uma resposta e tenta novamente.
   publicForm: { limit: 8, windowSeconds: 900 },
+  // O endereço de webhook de uma automação (2026-12-06): cada chamada roda um fluxo inteiro, então o teto é por
+  // endereço, e não só por origem, para um integrador barulhento não derrubar a automação de ninguém.
+  automationWebhook: { limit: 60, windowSeconds: 60 },
+  // A Meta manda em rajada quando a conversa esquenta; o teto existe para um corpo forjado em massa não rodar fluxo.
+  metaWebhook: { limit: 600, windowSeconds: 60 },
   // A chave de API traz o próprio teto por minuto (2026-10-29); este é só o padrão de quem não passa a regra.
   apiKey: { limit: 60, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitRule>;

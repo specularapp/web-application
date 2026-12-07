@@ -15,7 +15,7 @@ export const metadata = createMetadata({
 export default async function NpsResponsesPage({ searchParams }: PageProps<"/nps/respostas">) {
   const [params, ai] = await Promise.all([searchParams, getAiUsageData()]);
   return (
-    <NpsScreen title="Respostas do NPS" ai={ai}>
+    <NpsScreen title="Respostas do NPS" ai={ai} fill>
       <ResponsesInbox data={npsSample()} initialId={first(params.id)} />
     </NpsScreen>
   );

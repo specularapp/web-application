@@ -339,7 +339,7 @@ export async function saveOpportunity(
     tags: input.tags,
     source: input.source,
     partner_code: input.partnerCode || null,
-    attribution: attribution as Json,
+    attribution: attribution as NonNullable<Json>,
     last_touch_at: input.lastTouchAt || null,
     first_response_minutes: input.firstResponseMinutes,
     average_response_minutes: input.averageResponseMinutes,

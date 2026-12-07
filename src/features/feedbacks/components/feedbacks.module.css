@@ -5,6 +5,7 @@
 .row, .meta { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; min-width: 0; color: var(--color-label-secondary); font-size: var(--text-footnote); }
 .rating { display: flex; gap: var(--space-1); color: var(--sys-yellow); }
 .rating svg { width: 1.1rem; height: 1.1rem; }
+.comment { display: -webkit-box; max-width: 24rem; overflow: hidden; color: var(--color-label-secondary); font-size: var(--text-footnote); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cardBody p, .cardBody blockquote { margin: 0; color: var(--color-label-secondary); font-size: var(--text-subheadline); line-height: var(--leading-normal); }
 .cardBody blockquote { padding-inline-start: var(--space-3); border-inline-start: 0.125rem solid var(--color-border); }
 .form { display: grid; gap: var(--space-4); overflow-y: auto; padding: var(--space-5); }

@@ -28,7 +28,7 @@ import {
   VideoConferenceIcon,
   WhatsappLogoIcon,
   type Icon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { EmailBlockKind, EmailTemplateCategory, FlowActionKind, FlowChannel, FlowStepKind } from "../types";
 
 export const stepIcons: Record<FlowStepKind, Icon> = {

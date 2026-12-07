@@ -1,0 +1,309 @@
+/* O painel de registros no pé do editor, no desenho do "Logs" do n8n: recolhido, só a barra de 2rem; aberto, a
+   lista dos passos numa coluna estreita e os dados do passo escolhido no resto. */
+.panel {
+  display: grid;
+  grid-template-rows: auto;
+  min-width: 0;
+  /* Um nada acima do preto do quadro, no escuro: o contraste suave que separa o painel. */
+  background-color: light-dark(var(--color-bg), color-mix(in srgb, #fff 5%, #000));
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.panel[data-open] {
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 16.5rem;
+}
+
+@media (max-width: 47.9375rem) {
+  .panel {
+    display: none;
+  }
+}
+
+.bar {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  height: 2rem;
+  padding-inline: var(--space-3) var(--space-1);
+  border-block-end: 0.0375rem solid transparent;
+}
+
+.panel[data-open] .bar {
+  border-block-end-color: var(--color-border);
+}
+
+.barTitle,
+.barAction,
+.barToggle {
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.barTitle {
+  padding: 0;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+.barAction {
+  padding: 2px var(--space-2);
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 4px;
+}
+
+@media (hover: hover) {
+  .barAction:hover {
+    color: var(--color-label);
+  }
+}
+
+.barToggle {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-inline-start: auto;
+  color: var(--color-label-secondary);
+  border-radius: 4px;
+}
+
+.barToggle svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+@media (hover: hover) {
+  .barToggle:hover {
+    color: var(--color-label);
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.barTitle:focus-visible,
+.barAction:focus-visible,
+.barToggle:focus-visible,
+.step:focus-visible,
+.side:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* O passo escolhido no alto da coluna dos dados: glifo, nome e a situação com o tempo, como no n8n. */
+.stepHead {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.stepHeadName {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stepHeadStatus {
+  flex-shrink: 0;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+}
+
+.stepHeadStatus[data-status="failed"] {
+  color: var(--color-danger);
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 0;
+}
+
+.list {
+  min-height: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border-inline-end: 0.0375rem solid var(--color-border);
+}
+
+.total {
+  padding: var(--space-1) var(--space-2);
+}
+
+.total[data-status="failed"] {
+  color: var(--color-danger);
+}
+
+.steps {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 1.75rem;
+  padding-inline: var(--space-2);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  color: var(--color-label);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+@media (hover: hover) {
+  .step:hover {
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.step[aria-current] {
+  background-color: var(--color-fill-tertiary);
+}
+
+.stepGlyph.stepGlyph {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.stepName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.stepFailed {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-danger);
+}
+
+.data {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.dataHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+}
+
+/* O título do lado, em caixa alta espaçada, como o "OUTPUT" do n8n. */
+.dataTitle {
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.dataTitleRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: var(--space-2);
+}
+
+.openStep {
+  height: 1.5rem;
+  padding-inline: var(--space-2);
+  margin-inline-start: auto;
+  margin-inline-end: var(--space-2);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  cursor: pointer;
+  background: transparent;
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 4px;
+}
+
+@media (hover: hover) {
+  .openStep:hover {
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.openStep:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.sides {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.side {
+  height: 1.5rem;
+  padding-inline: var(--space-2);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+}
+
+.side[aria-pressed="true"] {
+  color: var(--color-label);
+  background-color: var(--color-fill-tertiary);
+}
+
+.dataBody {
+  min-height: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  overflow: auto;
+}
+
+.detail {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-caption-1);
+  color: var(--color-label);
+}
+
+.detail[data-status="failed"] {
+  color: var(--color-danger);
+}
+
+.count {
+  margin-block-end: var(--space-2);
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: var(--space-6);
+  text-align: center;
+}

@@ -1,4 +1,4 @@
-import { SealCheckIcon, XCircleIcon } from "@phosphor-icons/react";
+import { SealCheckIcon, XCircleIcon } from "@/components/ui/icon";
 import { formatMoney } from "@/lib/utils/format";
 import { accountDigits, type FinanceAccount } from "../accounts";
 import { chargeMethods } from "../labels";

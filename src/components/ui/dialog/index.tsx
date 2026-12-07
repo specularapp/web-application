@@ -1,7 +1,7 @@
 "use client";
 
 import { keyframes } from "@emotion/react";
-import { XIcon } from "@phosphor-icons/react";
+import { XIcon } from "../icon";
 import styled from "@emotion/styled";
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";

@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { CalendarBlankIcon, FlagIcon, TextAaIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { CalendarBlankIcon, FlagIcon, TextAaIcon, WarningCircleIcon } from "@/components/ui/icon";
 import type { ListboxOption } from "@/components/ui/listbox";
 import { priorityLabels } from "./labels";
 import type { TaskStage } from "./stages";

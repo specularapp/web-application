@@ -32,7 +32,7 @@ import {
   KanbanIcon,
   ListBulletsIcon,
   PlusIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import {
@@ -45,12 +45,12 @@ import {
   useState,
 } from "react";
 import { useFloatingPagerRegistration } from "@/components/layout/floating-actions";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import {
   DEFAULT_CRM_SORT,
   HORIZON_PARAM,
@@ -703,36 +703,9 @@ function CrmBoardContent({
           },
           label: "Jeito de ver o funil",
         }}
-        action={
-          <>
-            <span className={styles.wide}>
-              <Button
-                size="sm"
-                radius="md"
-                iconStart={<PlusIcon />}
-                loading={creating !== null}
-                onClick={() =>
+        action={<HeaderAction label="Nova oportunidade" loading={creating !== null} onClick={() =>
                   void createOpportunity(board.columns[0]?.stage ?? "lead")
-                }
-              >
-                Nova oportunidade
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton
-                label="Nova oportunidade"
-                size="sm"
-                radius="md"
-                loading={creating !== null}
-                onClick={() =>
-                  void createOpportunity(board.columns[0]?.stage ?? "lead")
-                }
-              >
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+                } />}
       />
 
       {/* Sem nada que bata com o filtro, a frase toma o lugar do trilho: sete colunas vazias lado a lado

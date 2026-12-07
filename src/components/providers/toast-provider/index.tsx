@@ -13,7 +13,7 @@ import {
   TrashIcon,
   UserPlusIcon,
   type Icon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import {
   createContext,
   useCallback,

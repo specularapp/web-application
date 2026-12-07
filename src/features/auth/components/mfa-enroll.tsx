@@ -1,6 +1,6 @@
 "use client";
 
-import { CopySimpleIcon } from "@phosphor-icons/react";
+import { CopySimpleIcon } from "@/components/ui/icon";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { BrandIcon } from "@/components/ui/brand-icon";

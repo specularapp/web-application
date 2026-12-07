@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CaretLeftIcon, CaretRightIcon, ExclamationMarkIcon, XIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, CaretRightIcon, ExclamationMarkIcon, XIcon } from "@/components/ui/icon";
 import {
   addMonths,
   eachDayOfInterval,

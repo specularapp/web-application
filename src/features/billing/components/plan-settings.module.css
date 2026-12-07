@@ -1,37 +1,218 @@
 /*
- * O plano e a assinatura (2026-10-29): só o que as peças das configurações não trazem. Os blocos são o
- * `SettingsSection`, os fatos, a linha do cartão e as ações vêm de `settings.module.css`, e as faturas, da
- * `DataTable`.
+ * O plano e a assinatura (reorganizada em 2026-12-06): só o que as peças da casa não trazem. O alto vem da página de
+ * Domínio, os fatos da `WindowFields` e as faturas da `DataTable`.
  */
 
-/* Os dois blocos lado a lado quando cabem com folga, pela largura da prancha e não da janela. */
-.top {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  gap: var(--space-4);
-  align-items: stretch;
+/* Os rostos do time e a contagem ao lado, dentro do campo de pessoas. */
+.seats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
 }
 
-/* O nome do plano à esquerda e o preço por mês à direita, na mesma linha. */
+/* ---------- A assinatura ---------- */
+
+/* A moldura fina da tabela de faturas, para as duas lerem juntas, com o plano, a régua do ciclo e a faixa dos dados. */
 .plan {
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  background-color: var(--color-bg-tertiary);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.planTop {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
-  align-items: flex-start;
-  justify-content: space-between;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-5);
 }
 
-.price {
+/* A marca da Specular solta, sem ladrilho, grande para destacar e na cor da marca (preta no claro, a pedido). */
+.planMark {
   display: grid;
-  justify-items: end;
-  gap: 0.125rem;
+  flex-shrink: 0;
+  place-items: center;
+}
+
+.planName {
+  display: grid;
+  flex: 1;
+  gap: var(--space-half);
+  min-width: min(100%, 14rem);
+}
+
+.planName p {
   margin: 0;
 }
 
-/* Os rostos do time e a contagem ao lado. */
-.seats {
+.planNameRow {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
   align-items: center;
+}
+
+/* O preço grande à direita, com o valor do ciclo embaixo. */
+.planPrice {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-half);
+  margin: 0;
+  text-align: end;
+}
+
+.planAmount {
+  display: inline-flex;
+  gap: var(--space-half);
+  align-items: baseline;
+  color: var(--color-label);
+}
+
+.planAmount strong {
+  font-size: var(--text-title-1);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  letter-spacing: var(--tracking-tightest);
+  font-variant-numeric: tabular-nums;
+}
+
+.planAmount span {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.planMenu {
+  align-self: flex-start;
+}
+
+/* A régua do ciclo pago: as duas pontas em datas e, no meio, quantos dias faltam. */
+.cycle {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.cycleLabels {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+/* A faixa dos dados, no véu da página e com fios finos entre as células. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  background-color: var(--color-bg);
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.stats > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-5);
+}
+
+.stats > div + div {
+  border-inline-start: 0.0375rem solid var(--color-border);
+}
+
+.stats dt {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.stats dd {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  overflow-wrap: anywhere;
+}
+
+/* O selo da bandeira com um fio fino em volta, para o selo branco não sumir no fundo claro. */
+.cardBrand {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 1.25rem;
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.cardDigits {
+  letter-spacing: var(--tracking-wide);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 47.9375rem) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats > div:nth-child(3) {
+    border-inline-start: 0;
+  }
+
+  .stats > div:nth-child(n + 3) {
+    border-block-start: 0.0375rem solid var(--color-border);
+  }
+
+  .planPrice {
+    justify-items: start;
+    text-align: start;
+  }
+}
+
+/* O aviso do acesso rebaixado numa faixa de ponta a ponta, grudada no topo e acima do título: a margem negativa
+   desfaz o recuo da prancha (16px, 24px a partir de 48rem), e só o fio de baixo separa a faixa da página. */
+.notice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) 0;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-footnote);
+  line-height: 1.35;
+  color: color-mix(in oklab, var(--color-warning) 70%, var(--color-label));
+  background-color: color-mix(in oklab, var(--color-warning) 7%, transparent);
+  border-block-end: 1px solid color-mix(in oklab, var(--color-warning) 18%, transparent);
+}
+
+@media (min-width: 48rem) {
+  .notice {
+    margin: calc(var(--space-6) * -1) calc(var(--space-6) * -1) 0;
+    padding-inline: var(--space-6);
+  }
+}
+
+.notice svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-warning);
+}
+
+/* O corpo da janela de trocar o cartão: só o formulário do Stripe. */
+.cardBody {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+/* A assinatura e as faturas: o título solto em cima e a tabela logo abaixo. */
+.invoices {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
 }

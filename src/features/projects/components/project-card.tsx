@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarBlankIcon, FolderSimpleIcon, GlobeSimpleIcon } from "@phosphor-icons/react";
+import { CalendarBlankIcon, FolderSimpleIcon, GlobeSimpleIcon } from "@/components/ui/icon";
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import { StoredImage } from "@/components/ui/stored-image";
 import { Avatar } from "@/components/ui/avatar";

@@ -1,13 +1,15 @@
-import type { Icon } from "@phosphor-icons/react";
-import { CaretRightIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "../icon";
+import { CameraIcon, CaretRightIcon } from "../icon";
 import type { Route } from "next";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { rounded } from "@/lib/corners";
+import { cx } from "@/lib/utils/cx";
 import { Avatar, type AvatarProps } from "../avatar";
 import { Button } from "../button";
 import { IconButton } from "../icon-button";
 import { Progress } from "../progress";
+import { Spinner } from "../spinner";
 import { StoredImage } from "../stored-image";
 import { Text } from "../text";
 import styles from "./profile.module.css";
@@ -37,9 +39,27 @@ export type ProfileProps = {
   avatar: Pick<AvatarProps, "name" | "src" | "seed">;
   /** Redonda para cliente (2026-10-25, a pedido); a pessoa da equipe segue com o canto de cartão. */
   photoShape?: Extract<AvatarProps["shape"], "circle" | "rounded">;
-  /** O botão pequeno na quina da foto: trocar a foto. */
+  /** O que fica na quina da foto: um botão pequeno ou um selo. */
   photoAction?: ReactNode;
+  /**
+   * Trocar a foto pela própria foto (2026-12-06, a pedido: "para mudar a foto de perfil, ele passa o mouse em cima e
+   * aparece a opção de mudar"): um véu escuro com a câmera e "Alterar" cobre a foto no hover e no foco; no toque, o
+   * toque na foto já abre. Enquanto envia, o véu fica à vista com o giro.
+   */
+  photoEdit?: { label: string; onClick: () => void; loading?: boolean };
+  /**
+   * O fio de borda em volta do anel da foto (2026-12-06, a pedido, na conta: "coloque um border nela para se mesclar
+   * com o resto da página"): a foto fica com o mesmo fio dos blocos da tela.
+   */
+  photoBorder?: boolean;
   title: string;
+  /**
+   * O nome em gradiente de cores com um brilho que passa de tempos em tempos (2026-12-06, a pedido, na conta: "faça
+   * ter um efeito de brilho com cores igual shine"), do azul claro ao tom do texto, como no print de referência.
+   */
+  titleEffect?: "shine";
+  /** `serif` desenha o nome na serifada de vitrine da casa (`--font-serif`), maior e sem negrito (a pedido, na conta). */
+  titleFont?: "sans" | "serif";
   /** Etiquetas ao lado do nome. */
   badges?: ReactNode;
   /** O menu de opções, na outra ponta da linha do nome. */
@@ -48,11 +68,28 @@ export type ProfileProps = {
   handle?: string;
   /** O que a pessoa faz, em uma linha. */
   subtitle?: string;
-  stats: ProfileStat[];
+  /** `muted` desenha o que a pessoa faz menor e no tom secundário, como apoio do nome (a pedido, na conta). */
+  subtitleTone?: "default" | "muted";
+  /**
+   * O que acompanha a identidade, logo abaixo do que a pessoa faz: a linha de cidade e contato e as etiquetas
+   * (2026-12-06, a pedido, na conta: "reposicione melhor as informações do card principal"). Assim tudo que diz quem
+   * é a pessoa fica junto, e os números fecham o cartão.
+   */
+  meta?: ReactNode;
+  /** Os números da relação; sem nenhum, a fila não é desenhada. */
+  stats?: ProfileStat[];
+  /**
+   * Os números numa fila só, cada um do tamanho do próprio conteúdo e separados por um fio, em vez da grade de quatro
+   * colunas iguais, que numa página larga espalhava quatro números pela tela inteira. No celular voltam à grade.
+   * `aside` põe o nome, o que a pessoa faz e o `meta` ao lado da foto e, quando o cartão é largo, leva os números
+   * para a ponta direita (2026-12-06, a pedido: "aproveitar melhor o lado direito", "nome e cargo do lado da foto",
+   * "o lado direito deixe apenas os KPIs").
+   */
+  statsLayout?: "grid" | "inline" | "aside";
   /** Os botões de contato: com texto no desktop; no celular só a ação principal mantém o texto e as
    *  outras ficam só com o ícone. */
   actions?: ProfileAction[];
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 /* Linhas e chips no raio `md` e `sm` da casa, recortados no fallback porque não têm borda. */
@@ -66,54 +103,73 @@ const external = { target: "_blank", rel: "noreferrer" };
 // passando por cima da borda da capa, o nome com etiquetas e menu, a linha apagada e o que ela faz; os
 // números da relação em linha; os botões de contato; e as seções que quem chama montar com as peças
 // abaixo. Sem diretiva de cliente: é estático, e serve tanto ao servidor quanto a quem já é cliente.
-export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded", photoAction, title, badges, menu, handle, subtitle, stats, actions, children }: ProfileProps) {
+export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded", photoAction, photoEdit, photoBorder = false, title, titleEffect, titleFont = "sans", badges, menu, handle, subtitle, subtitleTone = "default", meta, stats = [], statsLayout = "grid", actions, children }: ProfileProps) {
   const vars = { "--cover-hue": `var(--sys-${hue})` } as CSSProperties;
+  const numbers = stats.length > 0 && (
+    <dl className={styles.stats} data-layout={statsLayout}>
+      {stats.map((stat) => (
+        <div key={stat.label} className={styles.stat}>
+          <Text as="dd" variant="title3" weight="semibold">
+            {stat.value}
+          </Text>
+          <Text as="dt" variant="footnote" tone="secondary">
+            {stat.label}
+          </Text>
+        </div>
+      ))}
+    </dl>
+  );
 
   return (
-    <div className={styles.profile} style={vars}>
-      <div className={styles.cover} aria-hidden={coverAction ? undefined : "true"}>
+    <div className={styles.profile} style={vars} data-stats={statsLayout}>
+      <div className={styles.cover} data-collapse="cover" aria-hidden={coverAction ? undefined : "true"}>
         {cover && <StoredImage src={cover} alt="" fill sizes="(max-width: 64rem) 100vw, 56rem" className={styles.coverImage} />}
         {coverAction && <span className={styles.coverAction}>{coverAction}</span>}
       </div>
 
-      <header className={styles.head}>
-        <span className={styles.photo}>
-          <Avatar {...avatar} size="lg" shape={photoShape} className={styles.photoFace} />
-          {photoAction && <span className={styles.photoAction}>{photoAction}</span>}
-        </span>
-        <div className={styles.identity}>
-          <div className={styles.naming}>
-            <Text as="h2" variant="title2" weight="semibold" truncate>
-              {title}
-            </Text>
-            {badges && <span className={styles.badges}>{badges}</span>}
+      <div className={styles.top}>
+        <header className={styles.head}>
+          <span className={styles.photo} data-collapse="photo" data-shape={photoShape} data-border={photoBorder || undefined}>
+            <Avatar {...avatar} size="lg" shape={photoShape} className={styles.photoFace} />
+          {photoEdit && (
+            <button type="button" className={styles.photoEdit} data-shape={photoShape} data-loading={photoEdit.loading || undefined} aria-label={photoEdit.label} disabled={photoEdit.loading} onClick={photoEdit.onClick}>
+              {photoEdit.loading ? <Spinner size="sm" label="Enviando a foto" /> : <CameraIcon weight="fill" aria-hidden="true" />}
+              <span aria-hidden="true">{photoEdit.loading ? "Enviando" : "Alterar"}</span>
+            </button>
+          )}
+            {photoAction && <span className={styles.photoAction}>{photoAction}</span>}
+          </span>
+          <div className={styles.heading}>
+            <div className={styles.identity}>
+              <div className={styles.naming}>
+                <Text as="h2" variant="title2" weight="semibold" truncate data-collapse="title" className={cx(styles.titleText, titleEffect === "shine" && styles.shine, titleFont === "serif" && styles.serifTitle)}>
+                  {title}
+                </Text>
+                {badges && <span className={cx(styles.badges, styles.fade)}>{badges}</span>}
+              </div>
+              {menu}
+            </div>
+            {handle && (
+              <Text variant="footnote" tone="secondary" truncate>
+                {handle}
+              </Text>
+            )}
+            {subtitle &&
+              (subtitleTone === "muted" ? (
+                <Text variant="footnote" tone="secondary" truncate className={styles.fade}>
+                  {subtitle}
+                </Text>
+              ) : (
+                <Text variant="subheadline" weight="medium" truncate>
+                  {subtitle}
+                </Text>
+              ))}
+            {meta && <div className={cx(styles.meta, styles.fade)}>{meta}</div>}
           </div>
-          {menu}
-        </div>
-        {handle && (
-          <Text variant="footnote" tone="secondary" truncate>
-            {handle}
-          </Text>
-        )}
-        {subtitle && (
-          <Text variant="subheadline" weight="medium" truncate>
-            {subtitle}
-          </Text>
-        )}
-      </header>
+        </header>
 
-      <dl className={styles.stats}>
-        {stats.map((stat) => (
-          <div key={stat.label} className={styles.stat}>
-            <Text as="dd" variant="title3" weight="semibold">
-              {stat.value}
-            </Text>
-            <Text as="dt" variant="footnote" tone="secondary">
-              {stat.label}
-            </Text>
-          </div>
-        ))}
-      </dl>
+        {numbers}
+      </div>
 
       {actions && actions.length > 0 && (
         <div className={styles.actions}>
@@ -139,7 +195,7 @@ export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded
         </div>
       )}
 
-      <div className={styles.body}>{children}</div>
+      {children && <div className={cx(styles.body, styles.fade)}>{children}</div>}
     </div>
   );
 }

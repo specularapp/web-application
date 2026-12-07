@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import {
   AddressBookIcon,
   ArrowCircleDownIcon,
@@ -7,6 +7,10 @@ import {
   ArrowsLeftRightIcon,
   BankIcon,
   BriefcaseIcon,
+  CalculatorIcon,
+  DatabaseIcon,
+  ShoppingCartIcon,
+  SignatureIcon,
   ChartBarIcon,
   ChartLineUpIcon,
   ClipboardTextIcon,
@@ -17,31 +21,30 @@ import {
   CreditCardIcon,
   CurrencyCircleDollarIcon,
   EnvelopeSimpleIcon,
-  FileTextIcon,
   FlowArrowIcon,
   FunnelIcon,
   GaugeIcon,
   GearSixIcon,
+  GalleryIcon,
   GlobeIcon,
   HeadsetIcon,
-  IdentificationCardIcon,
+  InstagramLogoIcon,
+  LightningIcon,
   ListChecksIcon,
   MegaphoneIcon,
   PaperPlaneTiltIcon,
   ReceiptIcon,
-  ShieldCheckIcon,
   SparkleIcon,
   SquaresFourIcon,
   StorefrontIcon,
   TrayIcon,
-  TrophyIcon,
   TruckIcon,
   UserCircleIcon,
   UserIcon,
   UsersThreeIcon,
   WebhooksLogoIcon,
   WhatsappLogoIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import type { Route } from "next";
 import { tasksRoleAllows } from "@/features/organizations/tasks-role";
 
@@ -62,6 +65,12 @@ export type NavFolder = {
    * chega por prop, como as notificações e o aviso. Tarefas e funil de vendas usam a mesma peça.
    */
   tree?: "tarefas" | "funis";
+  /**
+   * A pasta troca o menu inteiro por uma camada só dela, com voltar, em vez de abrir no lugar (2026-12-06, a
+   * pedido: "faça tarefas ser o único grupo que abre uma nova aba do menu lateral, para conseguirmos ver tudo").
+   * É a árvore longa que pede a tela toda; as outras pastas seguem abrindo para baixo.
+   */
+  layer?: boolean;
   /** Pasta à vista no menu, com cadeado, mas que ainda não abre: as páginas dela ficam fora da busca. */
   locked?: boolean;
 };
@@ -138,6 +147,8 @@ export type NavResult = NavLink & { section: string; hue: string };
 export type NavHighlight = NavLink & { hue: string };
 
 // Só rota que existe entra aqui: `href` é tipado por rota e link para página inventada nem compila.
+// Todos os módulos liberados em 2026-12-06, a pedido: "libere todos os módulos o acesso, para irmos trabalhando 1
+// a 1". O `locked` segue no tipo para quando um módulo precisar voltar a ficar à vista e fechado.
 // Calendário e relatório da referência ficam de fora até as páginas nascerem.
 export const navGroups: NavGroup[] = [
   {
@@ -146,19 +157,27 @@ export const navGroups: NavGroup[] = [
     hue: "var(--sys-blue)",
     entries: [
       { label: "Painel", href: "/dashboard", icon: SquaresFourIcon },
-      /* O WhatsApp solto, logo abaixo do Painel (2026-10-26, a pedido): é onde se trabalha o dia inteiro, e
-         dentro da pasta de clientes ficava a dois cliques. */
-      { label: "WhatsApp", href: "/whatsapp", icon: WhatsappLogoIcon, locked: true },
+      /* Os canais de mensagem numa pasta só, logo abaixo do Painel (2026-12-06, a pedido: "crie um módulo de
+         Instagram igual ao WhatsApp e coloque ambos em um grupo"): é onde se trabalha o dia inteiro. */
+      {
+        label: "Mensagens",
+        icon: ChatsCircleIcon,
+        hue: "var(--sys-green)",
+        items: [
+          { label: "WhatsApp", href: "/whatsapp", icon: WhatsappLogoIcon },
+          { label: "Instagram", href: "/instagram", icon: InstagramLogoIcon },
+        ],
+      },
       {
         label: "Tarefas",
         icon: ListChecksIcon,
         hue: "var(--sys-cyan)",
         tree: "tarefas",
+        layer: true,
         items: [{ label: "Todas as tarefas", href: "/tarefas", icon: ListChecksIcon }],
       },
       {
         label: "Projetos",
-        locked: true,
         icon: BriefcaseIcon,
         hue: "var(--sys-indigo)",
         items: [
@@ -169,6 +188,8 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
+    /* O que se vende e como: o funil das oportunidades e o caminho do documento, do orçamento à nota
+       (2026-12-06, a pedido: "faça ter orçamento, pedido e nota"). */
     title: "Vendas",
     icon: FunnelIcon,
     hue: "var(--sys-orange)",
@@ -182,50 +203,61 @@ export const navGroups: NavGroup[] = [
       },
       {
         label: "Comercial",
-        icon: ReceiptIcon,
+        icon: CalculatorIcon,
         hue: "var(--sys-orange)",
         items: [
-          { label: "Orçamentos", href: "/orcamentos", icon: ReceiptIcon },
-          { label: "Contratos", href: "/contratos", icon: FileTextIcon },
+          { label: "Orçamentos", href: "/orcamentos", icon: CalculatorIcon },
+          { label: "Pedidos", href: "/pedidos", icon: ShoppingCartIcon },
+          { label: "Notas fiscais", href: "/notas-fiscais", icon: ReceiptIcon },
+          { label: "Contratos", href: "/contratos", icon: SignatureIcon },
+        ],
+      },
+    ],
+  },
+  {
+    /* A base que as outras áreas usam: quem compra, quem fornece e o que se vende. A pasta se chamava
+       Clientes e guardava uma página Clientes, o que não dizia nada (2026-12-06, a pedido). */
+    title: "Cadastros",
+    icon: DatabaseIcon,
+    hue: "var(--sys-teal)",
+    entries: [
+      {
+        label: "Cadastros",
+        icon: DatabaseIcon,
+        hue: "var(--sys-teal)",
+        items: [
+          { label: "Clientes", href: "/clientes", icon: AddressBookIcon },
+          { label: "Fornecedores", href: "/fornecedores", icon: TruckIcon },
           { label: "Produtos e serviços", href: "/catalogo", icon: StorefrontIcon },
         ],
       },
     ],
   },
   {
+    /* Falar com quem já é cliente ou pode ser: campanhas, formulários de captação e a satisfação. */
     title: "Relacionamento",
-    icon: AddressBookIcon,
-    hue: "var(--sys-teal)",
+    icon: MegaphoneIcon,
+    hue: "var(--sys-purple)",
     entries: [
       {
-        label: "Clientes",
-        icon: AddressBookIcon,
-        hue: "var(--sys-teal)",
-        items: [
-          { label: "Clientes", href: "/clientes", icon: AddressBookIcon },
-          { label: "Fornecedores", href: "/fornecedores", icon: TruckIcon },
-          { label: "Formulários", href: "/formularios", icon: ClipboardTextIcon, locked: true },
-        ],
-      },
-      {
         label: "Marketing",
-        locked: true,
         icon: MegaphoneIcon,
         hue: "var(--sys-purple)",
         items: [
           { label: "E-mail marketing", href: "/marketing/email", icon: EnvelopeSimpleIcon },
           { label: "Fluxos", href: "/marketing/fluxos", icon: ChatsCircleIcon },
+          { label: "Formulários", href: "/formularios", icon: ClipboardTextIcon },
         ],
       },
       {
         label: "Satisfação",
-        locked: true,
         icon: GaugeIcon,
         hue: "var(--sys-yellow)",
         items: [
           { label: "Resultados do NPS", href: "/nps/resultados", icon: ChartBarIcon },
           { label: "Pesquisas", href: "/nps/pesquisas", icon: ClipboardTextIcon },
-          { label: "Disparos", href: "/nps/disparos", icon: PaperPlaneTiltIcon },
+          { label: "Disparos", href: "/nps/disparos", icon: LightningIcon },
+          { label: "Envios", href: "/nps/envios", icon: PaperPlaneTiltIcon },
           { label: "Respostas", href: "/nps/respostas", icon: TrayIcon },
           { label: "Tratativas", href: "/nps/tratativas", icon: HeadsetIcon },
           { label: "Feedbacks", href: "/feedbacks", icon: ChatCircleTextIcon },
@@ -256,7 +288,6 @@ export const navGroups: NavGroup[] = [
       },
       {
         label: "Automação e IA",
-        locked: true,
         icon: FlowArrowIcon,
         hue: "var(--sys-indigo)",
         items: [
@@ -271,24 +302,15 @@ export const navGroups: NavGroup[] = [
     icon: UserIcon,
     hue: "var(--sys-pink)",
     entries: [
-      {
-        label: "Perfil profissional",
-        locked: true,
-        icon: UserIcon,
-        hue: "var(--sys-pink)",
-        items: [
-          { label: "Portfólio", href: "/portfolio", icon: GlobeIcon },
-          { label: "Currículo", href: "/curriculo", icon: IdentificationCardIcon },
-        ],
-      },
+      /* O portfólio solto, sem a pasta "Perfil profissional" (a pedido, 2026-12-06: "deixe portfólio sozinho, já que
+         só tem ele no grupo, e mude o ícone dele"): currículo e conquistas saíram, e a pasta ficou com um item só. */
+      { label: "Portfólio", href: "/portfolio", icon: GalleryIcon },
       {
         label: "Equipe",
         icon: UsersThreeIcon,
         hue: "var(--sys-mint)",
-        locked: true,
         items: [
           { label: "Membros", href: "/configuracoes/equipe", icon: UsersThreeIcon },
-          { label: "Conquistas", href: "/conquistas", icon: TrophyIcon },
         ],
       },
     ],
@@ -305,10 +327,10 @@ export const navGroups: NavGroup[] = [
         items: [
           { label: "Conta", href: "/configuracoes", icon: UserCircleIcon },
           { label: "Domínio", href: "/configuracoes/dominio", icon: GlobeIcon },
+          { label: "Canais", href: "/configuracoes/integracoes/canais", icon: ChatsCircleIcon },
           { label: "Webhooks", href: "/configuracoes/integracoes/webhooks", icon: WebhooksLogoIcon },
           { label: "API", href: "/configuracoes/integracoes/api", icon: CodeIcon },
           { label: "Plano e assinatura", href: "/configuracoes/plano", icon: CreditCardIcon },
-          { label: "Segurança", href: "/configuracoes/seguranca", icon: ShieldCheckIcon },
         ],
       },
     ],
@@ -339,8 +361,8 @@ export const navHighlights: NavHighlight[] = [
   { label: "Tarefas", href: "/tarefas", icon: ListChecksIcon, hue: "var(--sys-cyan)" },
   { label: "Oportunidades", href: "/crm", icon: FunnelIcon, hue: "var(--sys-cyan)" },
   { label: "Clientes", href: "/clientes", icon: AddressBookIcon, hue: "var(--sys-teal)" },
-  { label: "Orçamentos", href: "/orcamentos", icon: ReceiptIcon, hue: "var(--sys-orange)" },
-  { label: "Contratos", href: "/contratos", icon: FileTextIcon, hue: "var(--sys-purple)" },
+  { label: "Orçamentos", href: "/orcamentos", icon: CalculatorIcon, hue: "var(--sys-orange)" },
+  { label: "Contratos", href: "/contratos", icon: SignatureIcon, hue: "var(--sys-purple)" },
 ];
 
 /**

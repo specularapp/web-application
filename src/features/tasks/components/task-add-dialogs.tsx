@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, FileIcon, FilePdfIcon, PaperclipIcon, PlusIcon, TrashIcon, UploadSimpleIcon, XIcon } from "@phosphor-icons/react";
+import { CheckIcon, FileIcon, FilePdfIcon, PaperclipIcon, PlusIcon, TrashIcon, UploadSimpleIcon, XIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { useRef, useState, type FormEvent } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";

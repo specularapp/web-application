@@ -12,7 +12,7 @@ import {
   PowerIcon,
   ScalesIcon,
   TrashIcon,
-} from "@phosphor-icons/react";
+} from "@/components/ui/icon";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { PageToolbar } from "@/components/layout/page-toolbar";

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { authenticatorAppIds } from "./authenticator-apps";
 import { passwordSchema } from "@/features/auth/schemas";
 
 /**
@@ -11,6 +12,13 @@ export const resumeLimits = { headline: 120, bio: 1200, location: 80, skill: 40,
 
 export const saveAccountSchema = z.object({
   fullName: z.string().trim().min(2, "Informe o seu nome").max(accountLimits.fullName, "Nome longo demais"),
+  /** Só os dígitos, com DDD: 10 para fixo, 11 para celular; vazio é sem telefone (2026-12-06). */
+  phone: z.union([z.literal(""), z.string().regex(/^\d{10,11}$/, "Telefone incompleto")]).default(""),
+});
+
+/** A troca do e-mail de entrada: o Auth manda um link de confirmação para o endereço novo (2026-12-06). */
+export const changeEmailSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("E-mail inválido").max(254, "E-mail longo demais")),
 });
 
 export type SaveAccountInput = z.infer<typeof saveAccountSchema>;
@@ -37,6 +45,12 @@ const linkSchema = z.object({
 });
 
 export type ResumeLink = z.infer<typeof linkSchema>;
+
+/** O app de um autenticador: o fator do Supabase e um dos apps do catálogo. */
+export const authenticatorAppSchema = z.object({
+  factorId: z.uuid(),
+  app: z.enum(authenticatorAppIds),
+});
 
 export const saveResumeSchema = z.object({
   headline: z.string().trim().max(resumeLimits.headline, "Título longo demais"),

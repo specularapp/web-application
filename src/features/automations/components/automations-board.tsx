@@ -1,23 +1,26 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, FlowArrowIcon, PlusIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, FlowArrowIcon, ListBulletsIcon, PlusIcon, SquaresFourIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { startTransition, useCallback, useEffect, useRef, useState } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { deleteAutomationAction, duplicateAutomationAction, setAutomationStatusAction, testAutomationAction } from "../actions";
 import { automationStatuses } from "../labels";
 import { QUERY_PARAM, STATUS_PARAM, activeAutomationsFilters, clearedFilters, defaultQuery, statusFilterLabels, statusFilterValues, type AutomationsListPage, type AutomationsQuery } from "../list-options";
 import type { Automation, AutomationRun } from "../summary";
 import { AutomationCard } from "./automation-card";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
+import { saveAutomationsView, type AutomationsView } from "../view-cookie";
+import { AutomationsTable, type AutomationActionsFor } from "./automations-table";
 import styles from "./automations-board.module.css";
 
 /* A automação nova e o registro de execuções entram por importação dinâmica, montados só na primeira
@@ -29,9 +32,17 @@ import { callAction } from "@/lib/action";
 export type AutomationsBoardProps = {
   page: AutomationsListPage;
   query: AutomationsQuery;
+  /** O jeito de ver, lido do cookie no servidor: cartões ou tabela. */
+  view: AutomationsView;
   /** A janela de criar já aberta, quando a URL é `/automacoes/nova`. */
   creating?: boolean;
 };
+
+/* Os dois jeitos de ver a mesma lista, no seletor do topo: os cartões primeiro, porque são o padrão daqui. */
+const viewOptions = [
+  { value: "cartoes", label: "Ver em cartões", icon: <SquaresFourIcon /> },
+  { value: "tabela", label: "Ver em tabela", icon: <ListBulletsIcon /> },
+];
 
 /** Quanto o campo espera parar de digitar antes de refazer a busca no servidor. */
 const TYPING_PAUSE = 320;
@@ -46,9 +57,17 @@ type LogState = { automation: Automation; highlight: string | null } | null;
 // janela de criar (com endereço próprio, `/automacoes/nova`), as ações do leque de cada cartão (ativar,
 // pausar, testar, duplicar, excluir) e o histórico de execuções em gaveta. Abrir um cartão leva ao editor,
 // que é uma tela.
-export function AutomationsBoard({ page, query, creating: initialCreating = false }: AutomationsBoardProps) {
+export function AutomationsBoard({ page, query, view: savedView, creating: initialCreating = false }: AutomationsBoardProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  /* Cartões ou tabela (2026-12-06, a pedido), lembrado em cookie; no celular é sempre cartão, como nas outras listas. */
+  const [view, setView] = useState<AutomationsView>(savedView);
+  const asTable = view === "tabela" && !mobile;
+  const changeView = (next: AutomationsView) => {
+    setView(next);
+    saveAutomationsView(next);
+  };
   const [search, setSearch] = useState(query.search);
   const [live, setLive] = useState(query);
   const [seen, setSeen] = useState(query);
@@ -178,6 +197,18 @@ export function AutomationsBoard({ page, query, creating: initialCreating = fals
     typing.current = window.setTimeout(() => go({ search: value }), TYPING_PAUSE);
   };
 
+  /* As ações de cada automação, as mesmas do cartão, para a tabela e o leque dela. */
+  const actionsFor: AutomationActionsFor = (automation) => ({
+    onOpen: () => open(automation),
+    onEdit: () => open(automation),
+    onTest: testing ? undefined : () => void test(automation),
+    onToggle: () => void toggle(automation),
+    onDuplicate: () => void duplicate(automation),
+    onHistory: () => setLog({ automation, highlight: null }),
+    onDelete: () => setDeleting(automation),
+    toggling: toggling === automation.id,
+  });
+
   const active = activeAutomationsFilters(live);
   const filtering = Boolean(live.search) || active.length > 0;
   const clearAll = () => {
@@ -208,20 +239,13 @@ export function AutomationsBoard({ page, query, creating: initialCreating = fals
         search={{ value: search, onChange: onSearch, placeholder: "Buscar automações", label: "Buscar automação por nome, descrição ou passo" }}
         filters={filterSections}
         activeFilters={active.map((filter) => ({ id: filter.id, label: filter.label, icon: filter.icon, onClear: () => go(filter.clear) }))}
-        action={
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => show(true)}>
-                Nova automação
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label="Nova automação" size="sm" radius="md" onClick={() => show(true)}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        view={{
+          value: view,
+          options: viewOptions,
+          onChange: (next) => changeView(next === "tabela" ? "tabela" : "cartoes"),
+          label: "Jeito de ver a lista",
+        }}
+        action={<HeaderAction label="Nova automação" onClick={() => show(true)} />}
       />
 
       <div className={styles.scrollArea}>
@@ -244,6 +268,8 @@ export function AutomationsBoard({ page, query, creating: initialCreating = fals
               Nova automação
             </Button>
           </EmptyState>
+        ) : asTable ? (
+          <AutomationsTable automations={items} actionsFor={actionsFor} />
         ) : (
           <ul className={styles.grid}>
             {items.map((automation) => (

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CalendarDotsIcon, FloppyDiskIcon, PaperPlaneTiltIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, CalendarDotsIcon, FloppyDiskIcon, PaperPlaneTiltIcon, PlusIcon, TrashIcon } from "@/components/ui/icon";
 import { useState, type CSSProperties } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { Badge } from "@/components/ui/badge";

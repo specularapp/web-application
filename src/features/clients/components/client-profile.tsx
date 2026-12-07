@@ -1,4 +1,4 @@
-import { EnvelopeSimpleIcon, PhoneIcon, StarIcon, WhatsappLogoIcon } from "@phosphor-icons/react/ssr";
+import { EnvelopeSimpleIcon, PhoneIcon, StarIcon, WhatsappLogoIcon } from "@/components/ui/icon";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { avatarHue } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";

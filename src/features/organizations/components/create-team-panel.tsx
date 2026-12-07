@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { ArrowClockwiseIcon, UsersThreeIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, UsersThreeIcon, XIcon } from "@/components/ui/icon";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";

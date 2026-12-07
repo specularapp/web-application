@@ -30,13 +30,6 @@
   margin: 0;
 }
 
-.heroActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-}
-
 /* O endereço da casa, numa linha discreta embaixo do texto: o globo, o rótulo, o link e o copiar. */
 .house {
   display: inline-flex;
@@ -138,36 +131,6 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-5);
-}
-
-.dialogMark {
-  display: grid;
-  flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
-  color: var(--color-accent);
-  background-color: color-mix(in oklab, var(--color-accent) 14%, transparent);
-  border-radius: var(--radius-md);
-  place-items: center;
-}
-
-.dialogMark svg {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.dialogBody {
-  display: grid;
-  gap: var(--space-5);
-  padding: var(--space-5);
-  overflow-y: auto;
-}
-
-.dialogStatus {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
 }
 
 /* O que a última conferência achou, no tom do erro. */

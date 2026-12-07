@@ -1,4 +1,4 @@
-import { CheckCircleIcon, CircleIcon } from "@phosphor-icons/react/ssr";
+import { CheckCircleIcon, CircleIcon } from "@/components/ui/icon";
 import Image from "next/image";
 import { useId } from "react";
 import { Text } from "@/components/ui/text";

@@ -22,7 +22,7 @@ import {
   TrashIcon,
   WarningIcon,
   XCircleIcon,
-} from "@phosphor-icons/react/ssr";
+} from "@/components/ui/icon";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
@@ -73,6 +73,7 @@ import {
   PaginationDemo,
   DialogChromeDemo,
   RichTextDemo,
+  SegmentedWindowDemo,
   TeamPeopleDemo,
   SelectActionsDemo,
   ToastDemo,
@@ -280,6 +281,11 @@ const groups: Group[] = [
         name: "Dialog",
         note: "Janela opaca e adaptativa ao tema. A chamada usa surface=glass de propósito para provar que o contrato antigo agora resolve para uma superfície sólida e legível.",
         example: <DialogDemo />,
+      },
+      {
+        name: "SegmentedWindow",
+        note: "A janela de detalhe em segmentos, no desenho da prévia de linha do ERP: a coluna com o rótulo, o título, as seções com contagem e as ações no pé; o quadro com a identidade (WindowIdentity e WindowPill), a linha pontilhada e o segmento, com os campos em grade (WindowFields). No celular a coluna sobe e vira fila.",
+        example: <SegmentedWindowDemo />,
       },
       {
         name: "TeamPeoplePanel",
@@ -1169,8 +1175,8 @@ const groups: Group[] = [
             <TextLink href="/componentes" tone="inherit">
               Vitrine
             </TextLink>
-            <TextLink href="/conquistas" tone="inherit" underline="dashed">
-              Acompanhar progresso
+            <TextLink href="/portfolio" tone="inherit" underline="dashed">
+              Ver portfólio
             </TextLink>
           </>
         ),

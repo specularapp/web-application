@@ -1,9 +1,10 @@
 "use client";
 
-import { CheckSquareOffsetIcon, CopySimpleIcon, EyeIcon, PlusIcon, StackIcon } from "@phosphor-icons/react";
+import { CheckSquareOffsetIcon, CopySimpleIcon, EyeIcon, PlusIcon, StackIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
@@ -56,7 +57,7 @@ export function ApprovalsBoard({ approvals, projects }: { approvals: ApprovalLis
 
   return (
     <div className={styles.board}>
-      <PageToolbar search={{ value: search, onChange: setSearch, label: "Buscar aprovação", placeholder: "Buscar por entrega, projeto ou referência" }} action={<Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setOpen(true)}>Nova aprovação</Button>} />
+      <PageToolbar search={{ value: search, onChange: setSearch, label: "Buscar aprovação", placeholder: "Buscar por entrega, projeto ou referência" }} action={<HeaderAction label="Nova aprovação" onClick={() => setOpen(true)} />} />
       {items.length === 0 ? (
         <EmptyState icon={CheckSquareOffsetIcon} title={search ? "Nenhuma aprovação encontrada" : "Nenhuma aprovação por aqui"} description={search ? "Tente outro termo." : "Envie uma URL ou imagens e acompanhe cada versão até a decisão do cliente."}>
           {!search && <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setOpen(true)}>Criar aprovação</Button>}

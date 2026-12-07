@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { TagIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { TagIcon } from "@/components/ui/icon";
 import { remapPage } from "@/lib/utils/paging";
 import { contractKinds, contractSources, contractStatuses } from "./labels";
 import type { Contract, ContractKind, ContractSource, ContractStatus } from "./summary";

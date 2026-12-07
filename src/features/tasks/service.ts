@@ -902,7 +902,7 @@ export async function applyTaskChange(
           actor_id: userId,
           action: change.text || ATTACHMENT_ONLY,
           kind: "comment",
-          mentions: change.mentions as unknown as Json,
+          mentions: change.mentions as unknown as NonNullable<Json>,
           audio_url: change.audio ? stored(change.audio.path) : null,
           audio_seconds: change.audio?.seconds ?? null,
         })

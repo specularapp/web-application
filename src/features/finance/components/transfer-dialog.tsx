@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowsLeftRightIcon, CheckIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowsLeftRightIcon, CheckIcon, XIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";

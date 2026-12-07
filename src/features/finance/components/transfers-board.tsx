@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, ArrowUUpLeftIcon, ArrowsLeftRightIcon, BankIcon, CheckCircleIcon, PlusIcon, PulseIcon, ReceiptIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, ArrowUUpLeftIcon, ArrowsLeftRightIcon, BankIcon, CheckCircleIcon, PlusIcon, PulseIcon, ReceiptIcon } from "@/components/ui/icon";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,6 @@ import { DataTable, DataTableDate, DataTableEmptyValue, DataTableMoney, DataTabl
 import { Pagination } from "@/components/ui/pagination";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { IconButton } from "@/components/ui/icon-button";
 import { callAction } from "@/lib/action";
 import { formatMoney } from "@/lib/utils/format";
 import { undoTransferAction } from "../accounts-actions";
@@ -199,20 +199,7 @@ export function TransfersBoard({ accounts, transfers, today, view }: TransfersSc
         filters={filterSections}
         activeFilters={activeFilters}
         view={toolbar}
-        action={
-          <>
-            <span className={styles.wide}>
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} disabled={active.length < 2} onClick={openNew}>
-                Nova transferência
-              </Button>
-            </span>
-            <span className={styles.narrow}>
-              <IconButton label="Nova transferência" size="sm" radius="md" disabled={active.length < 2} onClick={openNew}>
-                <PlusIcon />
-              </IconButton>
-            </span>
-          </>
-        }
+        action={<HeaderAction label="Nova transferência" disabled={active.length < 2} onClick={openNew} />}
       />
 
       {asTable ? (

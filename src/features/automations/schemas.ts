@@ -78,4 +78,6 @@ export const createAutomationSchema = z.object({
 
 export const automationIdSchema = z.object({ id: automationId });
 
+export const automationStepSchema = z.object({ id: automationId, nodeId: idSchema });
+
 export const automationStatusSchema = z.object({ id: automationId, status: z.enum(["active", "paused"]) });

@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyIcon, EnvelopeSimpleIcon, LinkIcon, PaperPlaneTiltIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { CopyIcon, EnvelopeSimpleIcon, LinkIcon, PaperPlaneTiltIcon, WhatsappLogoIcon } from "@/components/ui/icon";
 import { useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";

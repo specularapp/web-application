@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, CopySimpleIcon } from "@phosphor-icons/react";
+import { CheckIcon, CopySimpleIcon } from "../icon";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";

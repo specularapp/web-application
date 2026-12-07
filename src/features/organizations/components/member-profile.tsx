@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import {
   BriefcaseIcon,
   CalendarBlankIcon,
@@ -11,7 +11,7 @@ import {
   StarIcon,
   ListChecksIcon, UserIcon,
   WhatsappLogoIcon,
-} from "@phosphor-icons/react/ssr";
+} from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { Route } from "next";

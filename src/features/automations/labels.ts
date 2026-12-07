@@ -1,5 +1,5 @@
-import type { Icon } from "@phosphor-icons/react";
-import { CheckCircleIcon, FileDashedIcon, HourglassMediumIcon, LightningIcon, PauseCircleIcon, WarningCircleIcon } from "@phosphor-icons/react/ssr";
+import type { Icon } from "@/components/ui/icon";
+import { CheckCircleIcon, FileDashedIcon, HourglassMediumIcon, LightningIcon, PauseCircleIcon, WarningCircleIcon } from "@/components/ui/icon";
 import { format, formatDistanceToNowStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { BadgeTone } from "@/components/ui/badge";

@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import {
   CheckCircleIcon,
   ClockIcon,
@@ -8,7 +8,7 @@ import {
   PencilLineIcon,
   SignatureIcon,
   XCircleIcon,
-} from "@phosphor-icons/react/ssr";
+} from "@/components/ui/icon";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { BadgeTone } from "@/components/ui/badge";

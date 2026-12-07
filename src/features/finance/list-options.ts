@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import type { Icon } from "@/components/ui/icon";
 import { gridPageSize as pageSizeForGrid, remapPage } from "@/lib/utils/paging";
 import { chargeDirections, chargeMethods, chargeStatuses } from "./labels";
 import type { Charge, ChargeDirection, ChargeMethod, ChargeStatus } from "./summary";
