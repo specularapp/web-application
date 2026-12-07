@@ -16,6 +16,10 @@ import {
   type SaveTeamInput,
 } from "./schemas";
 import { sendInviteEmail } from "./emails";
+import { roleLabels } from "@/features/onboarding/labels";
+import { dropTags } from "@/lib/cache";
+import { cacheTags } from "@/lib/cache/tags";
+import { createAdminClient } from "@/lib/supabase/server";
 
 export type TeamClient = SupabaseClient<Database>;
 
@@ -499,6 +503,50 @@ async function memberLimitBlock(client: TeamClient, organizationId: string, emai
   return `O plano em vigor é de ${room} na equipe, contando os convites pendentes. Mude de plano para convidar mais gente.`;
 }
 
+/**
+ * Quem já tem conta recebe o convite também no sino do sistema (2026-12-07, a pedido: "quando eu convidar algum
+ * membro que já tem conta para equipe, precisa chegar o convite para ele na notificação do sistema"), com o mesmo
+ * link de aceite do e-mail. A notificação é de uma equipe, e a pessoa ainda não é da que convida: ela entra na
+ * equipe em que a pessoa está agora (ou na mais recente dela), que é onde o sino vai mostrar. Sem equipe nenhuma
+ * não há onde mostrar, e o e-mail segue sendo o caminho. Falhar aqui não derruba o convite, que já foi gravado.
+ */
+async function notifyInvitee(input: CreateInviteInput, token: string, context: { teamName: string; inviterName: string | null }) {
+  try {
+    const admin = createAdminClient();
+    const { data: profile } = await admin.from("profiles").select("id, current_organization_id").eq("email", input.email).maybeSingle();
+    if (!profile) return;
+
+    const { data: memberships } = await admin
+      .from("organization_members")
+      .select("organization_id")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false });
+    const teams = (memberships ?? []).map((row) => row.organization_id);
+    const organizationId = teams.find((id) => id === profile.current_organization_id) ?? teams[0];
+    if (!organizationId) return;
+
+    const inviter = context.inviterName?.trim() || null;
+    const { error } = await admin.rpc("notify_member", {
+      p_organization_id: organizationId,
+      p_user_id: profile.id,
+      p_kind: "acao",
+      p_title: `Convite para a equipe ${context.teamName}`.slice(0, 120),
+      p_description: `${inviter ?? "Alguém"} chamou você para a equipe no papel de ${roleLabels[input.role]}.`.slice(0, 300),
+      p_action_label: "Ver convite",
+      p_action_href: `/convite/${token}`,
+      p_actor_name: inviter?.slice(0, 120) ?? undefined,
+    });
+    if (error) {
+      console.error("notificação do convite falhou:", error.code ?? error.message);
+      return;
+    }
+
+    await dropTags(organizationId, [cacheTags.shell]);
+  } catch (error) {
+    console.error("notificação do convite falhou:", error instanceof Error ? error.message : error);
+  }
+}
+
 export async function inviteMember(
   client: TeamClient,
   input: CreateInviteInput,
@@ -524,13 +572,16 @@ export async function inviteMember(
     .is("accepted_at", null)
     .maybeSingle();
 
-  await sendInviteEmail({
-    to: input.email,
-    name: input.name,
-    teamName: context.teamName,
-    inviterName: context.inviterName,
-    url: `${context.origin}/convite/${token}`,
-  });
+  await Promise.all([
+    sendInviteEmail({
+      to: input.email,
+      name: input.name,
+      teamName: context.teamName,
+      inviterName: context.inviterName,
+      url: `${context.origin}/convite/${token}`,
+    }),
+    notifyInvitee(input, token, context),
+  ]);
 
   return {
     ok: true,
