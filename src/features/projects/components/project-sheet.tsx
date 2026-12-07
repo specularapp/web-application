@@ -4,8 +4,6 @@ import {
   AddressBookIcon,
   CalendarBlankIcon,
   CurrencyCircleDollarIcon,
-  EyeIcon,
-  EyeSlashIcon,
   FolderSimpleIcon,
   GlobeSimpleIcon,
   IdentificationCardIcon,
@@ -119,11 +117,6 @@ export function ProjectSheet({ project, details = null, onEdit, preview = false 
             <Badge tone={status.tone} size="sm">
               {status.label}
             </Badge>
-            {project.isPublic && (
-              <Badge tone="info" variant="soft" size="sm" icon={<EyeIcon />}>
-                Público
-              </Badge>
-            )}
           </div>
           <Text variant="footnote" tone="secondary" truncate>
             {project.client ? `${project.client.company ?? project.client.name}, ` : "Projeto independente, "}
@@ -245,11 +238,6 @@ export function ProjectSheet({ project, details = null, onEdit, preview = false 
                 )}
               </ProfileFact>
             )}
-            <ProfileFact icon={project.isPublic ? EyeIcon : EyeSlashIcon} label="Portfólio">
-              <Text as="span" variant="subheadline" weight="medium">
-                {project.isPublic ? "Público" : "Só a equipe"}
-              </Text>
-            </ProfileFact>
             <ProfileFact icon={IdentificationCardIcon} label="Identificador">
               <Text as="span" variant="subheadline" weight="medium">
                 {preview ? "Ao salvar" : project.reference}

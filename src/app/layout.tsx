@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { EmotionRegistry } from "@/components/providers/emotion-registry";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -19,10 +19,6 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swa
    a Inter cada linha começava num lugar. Vale também para a tecla do atalho e para o `code` no meio do
    texto, que são os outros lugares que já pediam `--font-code`. Só o latino e com `swap`, como a de texto. */
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
-
-/* A serifada de vitrine (2026-12-06, a pedido, para o nome do usuário no perfil, sobre um print de referência): só o
-   peso 400, que é o único da família, e com `swap`. Fica como variável e só pinta quem pede `--font-serif`. */
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif-face", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
@@ -84,7 +80,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pt-BR"
-      className={`${inter.variable} ${mono.variable} ${serif.variable}`}
+      className={`${inter.variable} ${mono.variable}`}
       data-theme={theme}
       data-scroll={authScreen ? "locked" : undefined}
     >

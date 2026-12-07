@@ -150,7 +150,6 @@ export const projectFormSchema = z
        segurança contra envio forjado, e não regra de produto. */
     memberIds: z.array(z.uuid("Escolha alguém da equipe")).max(MAX_MEMBERS, `No máximo ${MAX_MEMBERS} colaboradores`),
     status: z.enum(projectStatusValues),
-    isPublic: z.boolean(),
     /* Etiqueta é escolha da gama do domínio, e não texto livre (regra de `lib/tags.ts`): o leque só oferece
        essas, e o servidor recusa o resto, que é o que mantém nome e cor iguais em toda a base. */
     tags: z.array(z.enum(projectTagValues, { message: "Escolha uma etiqueta da lista" })).max(MAX_TAGS, `No máximo ${MAX_TAGS} etiquetas`),
@@ -191,4 +190,3 @@ export const projectAppearanceSchema = z.object({
 });
 
 /** Entra ou sai da vitrine pública, pelo interruptor da página do portfólio. */
-export const projectPublicSchema = z.object({ id: z.uuid(), isPublic: z.boolean() });

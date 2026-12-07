@@ -126,13 +126,13 @@ export async function getNotificationsSettings(): Promise<AppNotification[]> {
   }));
 }
 
-/* Os domínios do portfólio (2026-10-29): a lista, o plano (o leque de cadastrar é do Pro) e se quem lê pode mexer,
-   que é de dono ou administrador; a RLS confere de novo na escrita. */
-export type DomainSettings = { overview: DomainsOverview; billing: BillingState | null; canManage: boolean };
+/* Os domínios do portfólio (2026-10-29; da pessoa desde 2026-12-07): a lista dela e o plano da equipe em vigor, que é
+   quem libera o domínio próprio (Pro). */
+export type DomainSettings = { overview: DomainsOverview; billing: BillingState | null };
 
 export async function getDomainSettings(): Promise<DomainSettings | null> {
-  const { supabase, organizationId, role } = await requireOrganization("/configuracoes/dominio");
-  const [overview, billing] = await Promise.all([listPortfolioDomains(supabase, organizationId), getBillingState(supabase, organizationId).catch(() => null)]);
+  const { supabase, organizationId, user } = await requireOrganization("/configuracoes/dominio");
+  const [overview, billing] = await Promise.all([listPortfolioDomains(supabase, user.id), getBillingState(supabase, organizationId).catch(() => null)]);
   if (!overview) return null;
-  return { overview, billing, canManage: role === "owner" || role === "admin" };
+  return { overview, billing };
 }

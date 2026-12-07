@@ -2,6 +2,7 @@ import "server-only";
 import { promises as dns } from "node:dns";
 import { dbMessage } from "@/lib/db/message";
 import { isHouseHost } from "@/features/portfolio/domain";
+import { ensurePortfolioSlug, portfolioUrl } from "@/features/portfolio/service";
 import { siteConfig } from "@/lib/metadata";
 import { DOMAIN_APEX_IP, DOMAIN_CNAME_TARGET, MAX_DOMAINS, recordOf, type DomainsOverview, type PortfolioDomain } from "./domains";
 import type { ServiceResult, SettingsClient } from "./service";
@@ -23,34 +24,34 @@ const toDomain = (row: DomainRow): PortfolioDomain => ({
   record: recordOf(row.domain),
 });
 
-/** Os domínios da equipe, do mais antigo ao mais novo, com o endereço da casa que sempre funciona. */
-export async function listPortfolioDomains(client: SettingsClient, organizationId: string): Promise<DomainsOverview | null> {
-  const [{ data: organization }, { data: rows }] = await Promise.all([
-    client.from("organizations").select("slug").eq("id", organizationId).maybeSingle(),
-    client.from("organization_domains").select(COLUMNS).eq("organization_id", organizationId).order("created_at"),
+/** Os domínios da pessoa, do mais antigo ao mais novo, com o endereço da casa que sempre funciona. */
+export async function listPortfolioDomains(client: SettingsClient, userId: string): Promise<DomainsOverview | null> {
+  const [slug, { data: rows }] = await Promise.all([
+    ensurePortfolioSlug(client, userId),
+    client.from("portfolio_domains").select(COLUMNS).eq("user_id", userId).order("created_at"),
   ]);
-  if (!organization) return null;
-  return { domains: (rows ?? []).map(toDomain), fallbackUrl: `${siteConfig.url}/p/${organization.slug}` };
+  if (!slug) return null;
+  return { domains: (rows ?? []).map(toDomain), fallbackUrl: portfolioUrl(slug) };
 }
 
 /**
  * Cadastra um domínio: no banco, e no projeto da Vercel quando a casa tem a chave dela. Se a Vercel recusar, a
  * linha sai de novo, para a lista não mostrar um domínio que nunca vai chegar até a casa.
  */
-export async function addPortfolioDomain(client: SettingsClient, organizationId: string, userId: string, domain: string): Promise<ServiceResult<PortfolioDomain>> {
+export async function addPortfolioDomain(client: SettingsClient, userId: string, domain: string): Promise<ServiceResult<PortfolioDomain>> {
   if (isHouseHost(domain)) return { ok: false, error: "Esse é um endereço da Specular. Use um domínio seu, como portfolio.seusite.com.br." };
-  const { count } = await client.from("organization_domains").select("id", { count: "exact", head: true }).eq("organization_id", organizationId);
-  if ((count ?? 0) >= MAX_DOMAINS) return { ok: false, error: `Cada equipe cadastra até ${MAX_DOMAINS} domínios. Tire um para cadastrar outro.` };
+  const { count } = await client.from("portfolio_domains").select("id", { count: "exact", head: true }).eq("user_id", userId);
+  if ((count ?? 0) >= MAX_DOMAINS) return { ok: false, error: `Cada conta cadastra até ${MAX_DOMAINS} domínios. Tire um para cadastrar outro.` };
 
-  const { data, error } = await client.from("organization_domains").insert({ organization_id: organizationId, domain, created_by: userId }).select(COLUMNS).single();
+  const { data, error } = await client.from("portfolio_domains").insert({ user_id: userId, domain }).select(COLUMNS).single();
   if (error || !data) {
-    if (error?.code === "23505") return { ok: false, error: "Esse domínio já está cadastrado aqui ou em outra equipe." };
+    if (error?.code === "23505") return { ok: false, error: "Esse domínio já está cadastrado aqui ou em outra conta." };
     return { ok: false, error: error ? dbMessage(error, SAVE_FAILED) : SAVE_FAILED };
   }
 
   const attached = await attachVercelDomain(domain);
   if (!attached.ok) {
-    await client.from("organization_domains").delete().eq("id", data.id).eq("organization_id", organizationId);
+    await client.from("portfolio_domains").delete().eq("id", data.id).eq("user_id", userId);
     return attached;
   }
 
@@ -58,8 +59,8 @@ export async function addPortfolioDomain(client: SettingsClient, organizationId:
 }
 
 /** Tira o domínio da lista e da Vercel. Dali em diante o endereço não serve mais o portfólio. */
-export async function removePortfolioDomain(client: SettingsClient, organizationId: string, id: string): Promise<ServiceResult<{ id: string }>> {
-  const { data, error } = await client.from("organization_domains").delete().eq("id", id).eq("organization_id", organizationId).select("domain").maybeSingle();
+export async function removePortfolioDomain(client: SettingsClient, userId: string, id: string): Promise<ServiceResult<{ id: string }>> {
+  const { data, error } = await client.from("portfolio_domains").delete().eq("id", id).eq("user_id", userId).select("domain").maybeSingle();
   if (error) return { ok: false, error: dbMessage(error, SAVE_FAILED) };
   if (!data) return { ok: false, error: "Esse domínio já não está na lista." };
   await detachVercelDomain(data.domain);
@@ -104,17 +105,17 @@ async function dnsProblem(domain: string): Promise<string | null> {
  * o que achou: conferido, ou o motivo de ainda não conferir. Um domínio já conferido que deixou de apontar volta
  * a aguardar, para não servir o portfólio de quem não tem mais o endereço.
  */
-export async function verifyPortfolioDomain(client: SettingsClient, organizationId: string, id: string): Promise<ServiceResult<PortfolioDomain>> {
-  const { data: current } = await client.from("organization_domains").select("domain").eq("id", id).eq("organization_id", organizationId).maybeSingle();
+export async function verifyPortfolioDomain(client: SettingsClient, userId: string, id: string): Promise<ServiceResult<PortfolioDomain>> {
+  const { data: current } = await client.from("portfolio_domains").select("domain").eq("id", id).eq("user_id", userId).maybeSingle();
   if (!current) return { ok: false, error: "Esse domínio não está mais na lista." };
 
   const problem = await dnsProblem(current.domain);
   const now = new Date().toISOString();
   const { data, error } = await client
-    .from("organization_domains")
+    .from("portfolio_domains")
     .update(problem ? { verified_at: null, checked_at: now, check_error: problem } : { verified_at: now, checked_at: now, check_error: null })
     .eq("id", id)
-    .eq("organization_id", organizationId)
+    .eq("user_id", userId)
     .select(COLUMNS)
     .single();
 

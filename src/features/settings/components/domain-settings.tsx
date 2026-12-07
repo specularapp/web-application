@@ -62,7 +62,7 @@ const dateTimeLabel = (iso: string) => format(parseISO(iso), "dd/MM/yyyy, HH:mm"
  * domínio (o registro para copiar, o que a última conferência achou e o botão de conferir); o leque confere,
  * abre e tira.
  */
-export function DomainSettings({ overview, canManage, ai }: { overview: DomainsOverview; canManage: boolean; ai: AiUsage }) {
+export function DomainSettings({ overview, ai }: { overview: DomainsOverview; ai: AiUsage }) {
   const { toast } = useToast();
   const gate = usePlanGate();
   const [domains, setDomains] = useState(overview.domains);
@@ -196,12 +196,12 @@ export function DomainSettings({ overview, canManage, ai }: { overview: DomainsO
           id: "actions",
           items: [
             { id: "config", label: "Ver configuração de DNS", icon: ListMagnifyingGlassIcon, onSelect: () => setOpenId(domain.id) },
-            ...(canManage ? [{ id: "verify", label: "Conferir agora", icon: ArrowClockwiseIcon, onSelect: () => void verify(domain) }] : []),
+            { id: "verify", label: "Conferir agora", icon: ArrowClockwiseIcon, onSelect: () => void verify(domain) },
             { id: "open", label: "Abrir no navegador", icon: ArrowSquareOutIcon, onSelect: () => window.open(`https://${domain.domain}`, "_blank", "noopener") },
             { id: "copy", label: "Copiar endereço", icon: CopySimpleIcon, onSelect: () => void copy(`https://${domain.domain}`) },
           ],
         },
-        ...(canManage ? [{ id: "danger", items: [{ id: "remove", label: "Tirar domínio", icon: TrashIcon, tone: "danger" as const, onSelect: () => setRemoving(domain) }] }] : []),
+        { id: "danger", items: [{ id: "remove", label: "Tirar domínio", icon: TrashIcon, tone: "danger" as const, onSelect: () => setRemoving(domain) }] },
       ]}
     />
   );
@@ -239,7 +239,7 @@ export function DomainSettings({ overview, canManage, ai }: { overview: DomainsO
           secundária, que leva à página do portfólio, e "Adicionar", a principal, para quem administra. */}
       <HeaderSlot position="action">
         <HeaderAction variant="secondary" label="Portfólio" icon={BriefcaseIcon} href="/portfolio" />
-        {canManage && <HeaderAction label="Adicionar" icon={PlusIcon} disabled={full} onClick={startAdding} />}
+        <HeaderAction label="Adicionar" icon={PlusIcon} disabled={full} onClick={startAdding} />
       </HeaderSlot>
 
       {domains.length === 0 ? (
@@ -249,11 +249,9 @@ export function DomainSettings({ overview, canManage, ai }: { overview: DomainsO
             title="Nenhum domínio ainda"
             description="Cadastre o seu domínio, aponte o DNS para a casa e o portfólio passa a abrir nele, com certificado e tudo."
           >
-            {canManage && (
-              <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={startAdding}>
-                Adicionar domínio
-              </Button>
-            )}
+            <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={startAdding}>
+              Adicionar domínio
+            </Button>
           </EmptyState>
         </div>
       ) : (
@@ -274,16 +272,10 @@ export function DomainSettings({ overview, canManage, ai }: { overview: DomainsO
           />
           {full && (
             <Text variant="footnote" tone="secondary">
-              Cada equipe cadastra até {MAX_DOMAINS} domínios.
+              Cada conta cadastra até {MAX_DOMAINS} domínios.
             </Text>
           )}
         </>
-      )}
-
-      {!canManage && (
-        <Text variant="footnote" tone="secondary">
-          Só o dono e os administradores do time cadastram e tiram domínios.
-        </Text>
       )}
 
       {adding && (
@@ -300,7 +292,6 @@ export function DomainSettings({ overview, canManage, ai }: { overview: DomainsO
 
       <DomainDialog
         domain={opened}
-        canManage={canManage}
         checking={opened !== null && checking === opened.id}
         onClose={() => setOpenId(null)}
         onVerify={() => opened && void verify(opened)}
@@ -389,7 +380,6 @@ function AddDomainDialog({ onClose, onAdded, onPlan }: { onClose: () => void; on
  */
 function DomainDialog({
   domain,
-  canManage,
   checking,
   onClose,
   onVerify,
@@ -397,7 +387,6 @@ function DomainDialog({
   onCopy,
 }: {
   domain: PortfolioDomain | null;
-  canManage: boolean;
   checking: boolean;
   onClose: () => void;
   onVerify: () => void;
@@ -491,9 +480,9 @@ function DomainDialog({
         { id: "info", label: "Informações", icon: InfoIcon, content: information },
       ]}
       actions={[
-        ...(canManage ? [{ label: checking ? "Conferindo" : "Conferir agora", icon: ArrowClockwiseIcon, onClick: onVerify, disabled: checking }] : []),
+        { label: checking ? "Conferindo" : "Conferir agora", icon: ArrowClockwiseIcon, onClick: onVerify, disabled: checking },
         ...(state === "active" ? [{ label: "Abrir no navegador", icon: ArrowSquareOutIcon, onClick: () => window.open(`https://${domain.domain}`, "_blank", "noopener") }] : []),
-        ...(canManage ? [{ label: "Tirar domínio", icon: TrashIcon, onClick: onRemove, tone: "danger" as const }] : []),
+        { label: "Tirar domínio", icon: TrashIcon, onClick: onRemove, tone: "danger" as const },
       ]}
     />
   );

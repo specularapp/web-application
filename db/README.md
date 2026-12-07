@@ -62,6 +62,7 @@ No ledger gerado o nome vira `<versao>_<dominio>_<acao>.sql`. O Supabase só reg
 - Toda tabela em `public` nasce com RLS ativa e policies explícitas. Sem policy, ninguém acessa.
 - Policies usam `(select auth.uid())` e as funções `is_member`, `has_role`, `mfa_satisfied`.
 - Toda tabela de domínio tem `organization_id` e policy baseada em `public.is_member(organization_id)`.
+- Exceção: o que é da pessoa e vai com ela entre equipes (`profiles`, `portfolio_domains`) tem `user_id` no lugar e policy por `(select auth.uid())`; a escrita que pede o segundo fator usa a definer `can_write_own()`. `portfolio_projects` é da pessoa, mas guarda `organization_id` para a policy conferir a equipe.
 - Funções `security definer` sempre com `set search_path = ''` e tudo qualificado com schema.
 - `anon` não executa função nenhuma por padrão (migração `security/…revoke_anon…`). Se uma página pública precisar, faça `grant execute` explícito naquela função.
 - Tokens (convites, links públicos) são salvos como hash, nunca em claro.

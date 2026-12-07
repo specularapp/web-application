@@ -8,7 +8,6 @@
      trecho de código ser legível, e com a Inter cada linha começava num lugar. */
   --font-code: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
   --font-display: var(--font-body);
-  --font-serif: var(--font-serif-face), Georgia, "Times New Roman", serif;
 
   --text-caption-2: 0.6875rem;
   --text-caption-1: 0.75rem;

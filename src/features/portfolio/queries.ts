@@ -1,9 +1,10 @@
 import "server-only";
-import { requireOrganization } from "@/features/organizations/context";
+import { requireUser } from "@/features/auth/session";
+import { createClient } from "@/lib/supabase/server";
 import { getPortfolioSettings, type PortfolioSettings } from "./service";
 
-/** A página interna do portfólio: a lista de projetos com o interruptor de público e o endereço da vitrine. */
+/** A página interna do portfólio: o endereço da pessoa e os projetos das equipes dela com o interruptor. */
 export async function getPortfolioPage(): Promise<PortfolioSettings | null> {
-  const { supabase, organizationId } = await requireOrganization("/portfolio");
-  return getPortfolioSettings(supabase, organizationId);
+  const user = await requireUser("/portfolio");
+  return getPortfolioSettings(await createClient(), user.id);
 }

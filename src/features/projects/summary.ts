@@ -158,8 +158,6 @@ export type Project = {
   url: string | null;
   /** O que o projeto é, em até cem caracteres: é a linha que o cartão mostra sob o nome (a pedido, 2026-09-13). */
   description: string;
-  /** Aparece no portfólio público da equipe. */
-  isPublic: boolean;
   /** A marca quadrada do projeto. Nula cai na do cliente, e sem cliente na arte gerada (`ProjectMark`). */
   logoUrl: string | null;
   /** De quem é o projeto. **Nulo é projeto independente** (2026-09-16, a pedido): estudo, projeto próprio,

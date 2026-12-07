@@ -58,8 +58,6 @@ export type ProfileProps = {
    * ter um efeito de brilho com cores igual shine"), do azul claro ao tom do texto, como no print de referência.
    */
   titleEffect?: "shine";
-  /** `serif` desenha o nome na serifada de vitrine da casa (`--font-serif`), maior e sem negrito (a pedido, na conta). */
-  titleFont?: "sans" | "serif";
   /** Etiquetas ao lado do nome. */
   badges?: ReactNode;
   /** O menu de opções, na outra ponta da linha do nome. */
@@ -103,7 +101,7 @@ const external = { target: "_blank", rel: "noreferrer" };
 // passando por cima da borda da capa, o nome com etiquetas e menu, a linha apagada e o que ela faz; os
 // números da relação em linha; os botões de contato; e as seções que quem chama montar com as peças
 // abaixo. Sem diretiva de cliente: é estático, e serve tanto ao servidor quanto a quem já é cliente.
-export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded", photoAction, photoEdit, photoBorder = false, title, titleEffect, titleFont = "sans", badges, menu, handle, subtitle, subtitleTone = "default", meta, stats = [], statsLayout = "grid", actions, children }: ProfileProps) {
+export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded", photoAction, photoEdit, photoBorder = false, title, titleEffect, badges, menu, handle, subtitle, subtitleTone = "default", meta, stats = [], statsLayout = "grid", actions, children }: ProfileProps) {
   const vars = { "--cover-hue": `var(--sys-${hue})` } as CSSProperties;
   const numbers = stats.length > 0 && (
     <dl className={styles.stats} data-layout={statsLayout}>
@@ -142,7 +140,7 @@ export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded
           <div className={styles.heading}>
             <div className={styles.identity}>
               <div className={styles.naming}>
-                <Text as="h2" variant="title2" weight="semibold" truncate data-collapse="title" className={cx(styles.titleText, titleEffect === "shine" && styles.shine, titleFont === "serif" && styles.serifTitle)}>
+                <Text as="h2" variant="title2" weight="semibold" truncate data-collapse="title" className={cx(styles.titleText, titleEffect === "shine" && styles.shine)}>
                   {title}
                 </Text>
                 {badges && <span className={cx(styles.badges, styles.fade)}>{badges}</span>}

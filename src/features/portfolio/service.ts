@@ -1,21 +1,24 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ProjectHue, ProjectStatus, ProjectTool } from "@/features/projects/summary";
+import { dbMessage } from "@/lib/db/message";
 import { siteConfig } from "@/lib/metadata";
+import { slugify } from "@/lib/utils/slug";
 import type { Database } from "@/types/database";
 
 /**
- * O portfólio: a vitrine pública dos projetos que a equipe marcou como públicos. A leitura pública passa
- * pela função `public_portfolio` com a chave secreta, como toda leitura sem sessão da casa; a leitura interna
- * (a página que escolhe o que entra) é a lista de projetos da equipe com o interruptor de público.
+ * O portfólio é da pessoa (2026-12-07, a pedido: "faça o portfólio ser por conta pessoal e não por equipe, só puxar
+ * os projetos das equipes"). Cada pessoa escolhe, entre os projetos das equipes de que faz parte, o que entra no
+ * dela (`portfolio_projects`), sem mexer no dos colegas. A leitura pública passa pela função `public_portfolio` com a
+ * chave secreta, como toda leitura sem sessão da casa.
  */
 export type PortfolioClient = SupabaseClient<Database>;
 
-/**
- * Um projeto como a vitrine o mostra. Desde 2026-12-06, a pedido, entram também o cliente (nome e empresa, nunca
- * contato), a faixa de valor e o prazo, como no cartão de referência. Os três são opcionais: chegam pela função
- * `public_portfolio` nova, e a vitrine segue de pé num banco que ainda não a tem.
- */
+export type ServiceResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+const SAVE_FAILED = "Não foi possível salvar. Tente de novo em instantes.";
+
+/** Um projeto como a vitrine o mostra: do cliente, só nome e empresa, nunca contato. */
 export type PortfolioProject = {
   id: string;
   name: string;
@@ -30,49 +33,50 @@ export type PortfolioProject = {
   startedAt: string;
   status: ProjectStatus;
   /** Em centavos, como no resto da casa. */
-  budgetMin?: number | null;
-  budgetMax?: number | null;
+  budgetMin: number | null;
+  budgetMax: number | null;
   /** `yyyy-MM-dd`. */
-  dueAt?: string | null;
-  client?: { name: string; company: string | null; logoUrl: string | null } | null;
+  dueAt: string | null;
+  /** A equipe em que o projeto foi feito. */
+  team: { name: string; logoUrl: string | null } | null;
+  client: { name: string; company: string | null; logoUrl: string | null } | null;
 };
 
-export type PortfolioTeam = {
+export type PortfolioLink = { label: string; url: string };
+
+/** Quem é dono do portfólio, como está na conta. Telefone e e-mail nunca saem daqui: são da conta, não da vitrine. */
+export type PortfolioOwner = {
   name: string;
   slug: string;
-  logoUrl: string | null;
-  bannerUrl: string | null;
-  website: string | null;
-  industry: string | null;
-  /** O perfil de quem é dono da equipe, como está na conta (2026-12-06); só o que já é de vitrine, nunca contato. */
-  person?: PortfolioPerson | null;
-};
-
-export type PortfolioPerson = {
-  name: string;
+  avatarUrl: string | null;
+  coverUrl: string | null;
   headline: string;
   bio: string;
   location: string;
-  links: { label: string; url: string }[];
+  links: PortfolioLink[];
+  /** O ramo da equipe em que a pessoa está, para a apresentação quando ela não escreveu o sobre. */
+  industry: string | null;
 };
 
-export type Portfolio = { team: PortfolioTeam; projects: PortfolioProject[] };
+export type Portfolio = { owner: PortfolioOwner; projects: PortfolioProject[] };
 
-/** A leitura pública, por slug da equipe ou por domínio conferido. Nulo quando não há vitrine nesse endereço. */
-export async function getPublicPortfolio(admin: PortfolioClient, slug: string): Promise<Portfolio | null> {
-  const { data } = await admin.rpc("public_portfolio", { p_slug: slug });
-  if (!data || typeof data !== "object") return null;
-  const portfolio = data as unknown as Portfolio;
-  const owner = await ownerOf(admin, portfolio.team.slug);
-  if (!owner) return portfolio;
-  return {
-    ...portfolio,
-    team: { ...portfolio.team, logoUrl: owner.avatarUrl ?? portfolio.team.logoUrl, bannerUrl: owner.coverUrl ?? portfolio.team.bannerUrl, person: owner.person },
+type PublicRow = {
+  owner: {
+    name: string | null;
+    slug: string | null;
+    avatarUrl: string | null;
+    coverUrl: string | null;
+    headline: string | null;
+    bio: string | null;
+    location: string | null;
+    links: unknown;
+    industry: string | null;
   };
-}
+  projects: PortfolioProject[];
+};
 
 /* Os links vêm do jsonb da conta: confere a forma de novo, e só endereço http(s) entra na vitrine. */
-function publicLinks(value: unknown): PortfolioPerson["links"] {
+function publicLinks(value: unknown): PortfolioLink[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
     if (!entry || typeof entry !== "object") return [];
@@ -82,40 +86,27 @@ function publicLinks(value: unknown): PortfolioPerson["links"] {
 }
 
 /**
- * O perfil da conta de quem é dono da equipe (2026-12-06, a pedido: "faça o portfólio usar o banner e a foto de
- * perfil que tem na conta", "coloque as infos de acordo com a conta"): a vitrine mostra a pessoa, com a foto, a capa,
- * o nome, o título, o sobre, a cidade e os links que ela mantém na página da conta. O dono é o primeiro membro com
- * papel `owner` (ou quem criou a equipe, se não houver); o que faltar na conta segue com o da equipe. Telefone e
- * e-mail nunca saem daqui: são da conta, não da vitrine.
+ * A leitura pública, pelo endereço da pessoa, por um domínio dela já conferido ou, para os links de antes do
+ * portfólio pessoal, pelo slug de uma equipe, que leva ao dono dela. Nulo quando não há portfólio nesse endereço.
  */
-async function ownerOf(
-  admin: PortfolioClient,
-  teamSlug: string,
-): Promise<{ avatarUrl: string | null; coverUrl: string | null; person: PortfolioPerson } | null> {
-  const { data: team } = await admin.from("organizations").select("id, created_by").eq("slug", teamSlug).maybeSingle();
-  if (!team) return null;
-  const { data: member } = await admin
-    .from("organization_members")
-    .select("user_id")
-    .eq("organization_id", team.id)
-    .eq("role", "owner")
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  const ownerId = member?.user_id ?? team.created_by;
-  if (!ownerId) return null;
-  const { data: profile } = await admin.from("profiles").select("avatar_url, cover_url, full_name, headline, bio, location, links").eq("id", ownerId).maybeSingle();
-  if (!profile) return null;
+export async function getPublicPortfolio(admin: PortfolioClient, slug: string): Promise<Portfolio | null> {
+  const { data } = await admin.rpc("public_portfolio", { p_slug: slug });
+  if (!data || typeof data !== "object") return null;
+  const row = data as unknown as PublicRow;
+
   return {
-    avatarUrl: profile.avatar_url,
-    coverUrl: profile.cover_url,
-    person: {
-      name: profile.full_name?.trim() ?? "",
-      headline: profile.headline?.trim() ?? "",
-      bio: profile.bio?.trim() ?? "",
-      location: profile.location?.trim() ?? "",
-      links: publicLinks(profile.links),
+    owner: {
+      name: row.owner.name?.trim() ?? "",
+      slug: row.owner.slug ?? slug,
+      avatarUrl: row.owner.avatarUrl,
+      coverUrl: row.owner.coverUrl,
+      headline: row.owner.headline?.trim() ?? "",
+      bio: row.owner.bio?.trim() ?? "",
+      location: row.owner.location?.trim() ?? "",
+      links: publicLinks(row.owner.links),
+      industry: row.owner.industry,
     },
+    projects: row.projects,
   };
 }
 
@@ -128,48 +119,103 @@ export type PortfolioPick = {
   logoUrl: string | null;
   hue: ProjectHue;
   status: ProjectStatus;
-  isPublic: boolean;
+  /** Está no portfólio de quem lê. */
+  shown: boolean;
+  team: string;
   client: { name: string; company: string | null } | null;
 };
 
 export type PortfolioSettings = {
   publicUrl: string;
   slug: string;
-  /** Quantos estão na vitrine. */
-  shown: number;
   projects: PortfolioPick[];
 };
 
-/** A lista interna: todos os projetos da equipe, com o que já está público marcado, para ligar e desligar. */
-export async function getPortfolioSettings(client: PortfolioClient, organizationId: string): Promise<PortfolioSettings | null> {
-  const [{ data: team }, { data: projects }] = await Promise.all([
-    client.from("organizations").select("slug").eq("id", organizationId).maybeSingle(),
+export const portfolioUrl = (slug: string) => `${siteConfig.url}/p/${slug}`;
+
+const SLUG_TAKEN = "Esse endereço já é de outra pessoa. Escolha outro.";
+
+/* Grava o endereço; o `unique` do banco é quem diz se ele já tem dono, porque a pessoa não enxerga os perfis de fora
+   das equipes dela. */
+async function writeSlug(client: PortfolioClient, userId: string, slug: string): Promise<ServiceResult<string>> {
+  const { error } = await client.from("profiles").update({ portfolio_slug: slug }).eq("id", userId);
+  if (!error) return { ok: true, data: slug };
+  if (error.code === "23505") return { ok: false, error: SLUG_TAKEN };
+  return { ok: false, error: dbMessage(error, SAVE_FAILED) };
+}
+
+/**
+ * O endereço de quem ainda não tem um: o nome (ou o começo do e-mail) em slug, com um número na ponta quando já tem
+ * dono. Quem chega ao portfólio sempre sai com um endereço, para o link existir desde a primeira visita.
+ */
+export async function ensurePortfolioSlug(client: PortfolioClient, userId: string): Promise<string | null> {
+  const { data: profile } = await client.from("profiles").select("portfolio_slug, full_name, email").eq("id", userId).maybeSingle();
+  if (!profile) return null;
+  if (profile.portfolio_slug) return profile.portfolio_slug;
+
+  const named = slugify(profile.full_name ?? "", 34) || slugify((profile.email ?? "").split("@")[0], 34);
+  const base = named.length >= 3 ? named : `portfolio-${named || "pessoal"}`.slice(0, 34);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const candidate = attempt === 0 ? base : `${base}-${attempt < 3 ? attempt + 1 : crypto.randomUUID().slice(0, 4)}`;
+    const saved = await writeSlug(client, userId, candidate);
+    if (saved.ok) return candidate;
+    if (saved.error !== SLUG_TAKEN) return null;
+  }
+  return null;
+}
+
+/**
+ * A lista interna: os projetos de todas as equipes da pessoa (a RLS de `projects` já limita ao que ela enxerga), com
+ * o que está no portfólio dela marcado, para ligar e desligar.
+ */
+export async function getPortfolioSettings(client: PortfolioClient, userId: string): Promise<PortfolioSettings | null> {
+  const [slug, { data: projects }, { data: chosen }] = await Promise.all([
+    ensurePortfolioSlug(client, userId),
     client
       .from("projects")
-      .select("id, name, description, cover_url, logo_url, hue, status, is_public, clients(name, company)")
-      .eq("organization_id", organizationId).eq("board_only", false)
+      .select("id, name, description, cover_url, logo_url, hue, status, organizations(name), clients(name, company)")
+      .eq("board_only", false)
       .order("started_at", { ascending: false })
-      .limit(200),
+      .limit(300),
+    client.from("portfolio_projects").select("project_id").eq("user_id", userId),
   ]);
+  if (!slug) return null;
 
-  if (!team) return null;
-
-  const picks: PortfolioPick[] = (projects ?? []).map((row) => ({
-    id: row.id,
-    name: row.name,
-    description: row.description,
-    coverUrl: row.cover_url,
-    logoUrl: row.logo_url,
-    hue: row.hue as ProjectHue,
-    status: row.status,
-    isPublic: row.is_public,
-    client: row.clients ? { name: row.clients.name, company: row.clients.company } : null,
-  }));
-
+  const shown = new Set((chosen ?? []).map((row) => row.project_id));
   return {
-    slug: team.slug,
-    publicUrl: `${siteConfig.url}/p/${team.slug}`,
-    shown: picks.filter((pick) => pick.isPublic).length,
-    projects: picks,
+    slug,
+    publicUrl: portfolioUrl(slug),
+    projects: (projects ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      coverUrl: row.cover_url,
+      logoUrl: row.logo_url,
+      hue: row.hue as ProjectHue,
+      status: row.status,
+      shown: shown.has(row.id),
+      team: row.organizations?.name ?? "",
+      client: row.clients ? { name: row.clients.name, company: row.clients.company } : null,
+    })),
   };
+}
+
+/** Põe ou tira um projeto do portfólio da pessoa. A policy confere que ela é da equipe do projeto e o enxerga. */
+export async function setPortfolioProject(client: PortfolioClient, userId: string, projectId: string, shown: boolean): Promise<ServiceResult<{ id: string; shown: boolean }>> {
+  if (!shown) {
+    const { error } = await client.from("portfolio_projects").delete().eq("user_id", userId).eq("project_id", projectId);
+    return error ? { ok: false, error: dbMessage(error, SAVE_FAILED) } : { ok: true, data: { id: projectId, shown } };
+  }
+
+  const { data: project } = await client.from("projects").select("organization_id").eq("id", projectId).eq("board_only", false).maybeSingle();
+  if (!project) return { ok: false, error: "Esse projeto não está mais nas suas equipes." };
+
+  const { error } = await client.from("portfolio_projects").upsert({ user_id: userId, project_id: projectId, organization_id: project.organization_id }, { onConflict: "user_id,project_id", ignoreDuplicates: true });
+  return error ? { ok: false, error: dbMessage(error, SAVE_FAILED) } : { ok: true, data: { id: projectId, shown } };
+}
+
+/** Troca o endereço público da pessoa. O antigo deixa de funcionar na hora. */
+export async function setPortfolioSlug(client: PortfolioClient, userId: string, slug: string): Promise<ServiceResult<{ slug: string; publicUrl: string }>> {
+  const saved = await writeSlug(client, userId, slug);
+  return saved.ok ? { ok: true, data: { slug: saved.data, publicUrl: portfolioUrl(saved.data) } } : saved;
 }

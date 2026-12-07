@@ -17,7 +17,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Switch } from "@/components/ui/switch";
 import { TagPicker } from "@/components/ui/tag-picker";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,7 +79,6 @@ function valuesOf(project?: Project) {
     ownerId: project?.ownerId ?? "",
     memberIds: project?.memberIds ?? [],
     status: project?.status ?? ("active" as ProjectStatus),
-    isPublic: project?.isPublic ?? false,
     tags: project?.tags ?? [],
     tools: project?.tools ?? [],
     budgetMin: digits(project?.budget?.min),
@@ -200,7 +198,6 @@ export function ProjectForm({ project, clients, owners, onClose, onSaved, frame 
   }, [logoPreview]);
   const editing = Boolean(project);
   const titleId = useId();
-  const publicId = useId();
   const ownForm = useRef<HTMLFormElement>(null);
   const form = formRef ?? ownForm;
   const fileInput = useRef<HTMLInputElement>(null);
@@ -301,7 +298,6 @@ export function ProjectForm({ project, clients, owners, onClose, onSaved, frame 
       ownerId: values.ownerId,
       memberIds: values.memberIds,
       status: values.status,
-      isPublic: values.isPublic,
       tags: values.tags,
       tools: values.tools,
       budgetMin: intOrNull(values.budgetMin),
@@ -515,18 +511,6 @@ export function ProjectForm({ project, clients, owners, onClose, onSaved, frame 
             <Select<ProjectStatus> label="Situação do projeto" options={statusOptions} value={values.status} disabled={saving} onChange={(status) => set("status", status)} />
           </Field>
 
-          {/* Público é escolha da pessoa, e não situação: mora no formulário, à vista, como interruptor. */}
-          <label htmlFor={publicId} className={styles.toggle}>
-            <span className={styles.toggleCopy}>
-              <Text as="span" variant="subheadline" weight="medium">
-                Projeto público
-              </Text>
-              <Text as="span" variant="footnote" tone="secondary">
-                Aparece no portfólio público da equipe
-              </Text>
-            </span>
-            <Switch id={publicId} size="sm" name="isPublic" checked={values.isPublic} disabled={saving} onChange={(event) => set("isPublic", event.target.checked)} />
-          </label>
         </Section>
 
         <Separator className={styles.divider} />

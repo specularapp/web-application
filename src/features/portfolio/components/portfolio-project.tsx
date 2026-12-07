@@ -19,19 +19,21 @@ const accent = { background: "var(--color-accent)", foreground: "var(--color-on-
 
 /**
  * A página de um projeto da vitrine (2026-12-06, a pedido), no desenho da página de site da galeria da Framer em tema
- * claro: o nome, a equipe e o botão do site no alto; a capa grande; e embaixo duas colunas, à esquerda o "Sobre" e os
- * outros projetos da equipe, à direita o cartão da equipe com os dados do projeto e os cartões de etiquetas e
- * ferramentas. A equipe leva de volta à vitrine.
+ * claro: o nome, a pessoa e o botão do site no alto; a capa grande; e embaixo duas colunas, à esquerda o "Sobre" e os
+ * outros projetos do portfólio, à direita o cartão da pessoa com os dados do projeto (a equipe em que foi feito entre
+ * eles) e os cartões de etiquetas e ferramentas. A pessoa leva de volta ao portfólio.
  */
-export function PortfolioProject({ team, project, related, basePath }: PublicProject & { basePath: string }) {
+export function PortfolioProject({ owner: person, project, related, basePath }: PublicProject & { basePath: string }) {
   const home = (basePath || "/") as Route;
   const hue = { "--project-hue": `var(--sys-${project.hue})` } as CSSProperties;
   const budget = project.budgetMin != null || project.budgetMax != null ? { min: project.budgetMin ?? project.budgetMax ?? 0, max: project.budgetMax ?? project.budgetMin ?? 0 } : null;
   const client = project.client ?? null;
-  /* O nome da conta de quem é dono da equipe, como na vitrine (a pedido, 2026-12-06); sem ele, o da equipe. */
-  const owner = team.person?.name || team.name;
+  /* O nome da conta de quem é dono do portfólio, como na vitrine (a pedido, 2026-12-06). */
+  const owner = person.name || `@${person.slug}`;
+  const site = person.links.find((link) => link.label.trim().toLowerCase() === "site")?.url ?? null;
 
   const facts = [
+    project.team && { label: "Equipe", value: project.team.name },
     client && { label: "Cliente", value: client.company ?? client.name },
     { label: "Início", value: shortDate(project.startedAt) },
     project.dueAt && { label: "Entrega", value: shortDate(project.dueAt) },
@@ -95,15 +97,15 @@ export function PortfolioProject({ team, project, related, basePath }: PublicPro
           <section className={styles.card}>
             <Link href={home} className={styles.creator}>
               <span className={styles.creatorAvatar}>
-                {team.logoUrl ? (
-                  <StoredImage src={team.logoUrl} alt="" fill sizes="2.125rem" quality={90} className={styles.creatorImage} />
+                {person.avatarUrl ? (
+                  <StoredImage src={person.avatarUrl} alt="" fill sizes="2.125rem" quality={90} className={styles.creatorImage} />
                 ) : (
                   <span aria-hidden="true">{owner.trim().charAt(0).toUpperCase()}</span>
                 )}
               </span>
               <span className={styles.creatorText}>
                 <span className={styles.creatorName}>{owner}</span>
-                <span className={styles.creatorHandle}>{team.website ? siteLabel(team.website) : `@${team.slug}`}</span>
+                <span className={styles.creatorHandle}>{site ? siteLabel(site) : `@${person.slug}`}</span>
               </span>
             </Link>
 

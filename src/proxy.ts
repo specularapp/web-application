@@ -20,7 +20,7 @@ function isPublic(pathname: string) {
   );
 }
 
-/* Qualquer nome que não seja da casa é o domínio próprio de uma equipe. */
+/* Qualquer nome que não seja da casa é o domínio próprio de uma pessoa. */
 function portfolioHost(request: NextRequest) {
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(":")[0].toLowerCase();
   if (!host || isHouseHost(host)) return null;
@@ -54,7 +54,7 @@ function withNext(request: NextRequest, pathname: string, next: string) {
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  // O domínio próprio de uma equipe (2026-10-29, a pedido: "o cliente acessar o portfólio direto pela URL dele"):
+  // O domínio próprio de uma pessoa (2026-10-29; da pessoa desde 2026-12-07, a pedido: "o cliente acessar o portfólio direto pela URL dele"):
   // qualquer página que chega por ele mostra o portfólio daquele domínio, sem login. Arquivo com extensão segue
   // o caminho dele. A página só aparece se o domínio estiver conferido; senão cai no 404, como todo link público
   // inválido, e a casa não serve o portfólio de quem só apontou um domínio sem ser dono dele.

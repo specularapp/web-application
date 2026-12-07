@@ -894,6 +894,51 @@ export type Database = {
           },
         ]
       }
+      channel_connections: {
+        Row: {
+          channel: Database["public"]["Enums"]["channel_kind"]
+          connected_by: string | null
+          created_at: string
+          display_name: string
+          external_id: string
+          id: string
+          organization_id: string
+          token_cipher: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: Database["public"]["Enums"]["channel_kind"]
+          connected_by?: string | null
+          created_at?: string
+          display_name?: string
+          external_id: string
+          id?: string
+          organization_id: string
+          token_cipher: string
+          updated_at?: string
+        }
+        Update: {
+          channel?: Database["public"]["Enums"]["channel_kind"]
+          connected_by?: string | null
+          created_at?: string
+          display_name?: string
+          external_id?: string
+          id?: string
+          organization_id?: string
+          token_cipher?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_connections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       charge_events: {
         Row: {
           actor: string | null
@@ -1004,42 +1049,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      channel_connections: {
-        Row: {
-          channel: Database["public"]["Enums"]["channel_kind"]
-          connected_by: string | null
-          created_at: string
-          display_name: string
-          external_id: string
-          id: string
-          organization_id: string
-          token_cipher: string
-          updated_at: string
-        }
-        Insert: {
-          channel: Database["public"]["Enums"]["channel_kind"]
-          connected_by?: string | null
-          created_at?: string
-          display_name?: string
-          external_id: string
-          id?: string
-          organization_id: string
-          token_cipher: string
-          updated_at?: string
-        }
-        Update: {
-          channel?: Database["public"]["Enums"]["channel_kind"]
-          connected_by?: string | null
-          created_at?: string
-          display_name?: string
-          external_id?: string
-          id?: string
-          organization_id?: string
-          token_cipher?: string
-          updated_at?: string
-        }
-        Relationships: []
       }
       charges: {
         Row: {
@@ -2727,48 +2736,6 @@ export type Database = {
           },
         ]
       }
-      organization_domains: {
-        Row: {
-          check_error: string | null
-          checked_at: string | null
-          created_at: string
-          created_by: string | null
-          domain: string
-          id: string
-          organization_id: string
-          verified_at: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          check_error?: string | null
-          checked_at?: string | null
-          created_at?: string
-          created_by?: string | null
-          domain: string
-          id?: string
-          organization_id: string
-          verified_at?: string | null
-        }
-        Update: {
-          check_error?: string | null
-          checked_at?: string | null
-          created_at?: string
-          created_by?: string | null
-          domain?: string
-          id?: string
-          organization_id?: string
-          verified_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "organization_domains_organization_id_fkey"
-            columns: ["organization_id"]
-            isOneToOne: false
-            referencedRelation: "organizations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       organization_invites: {
         Row: {
           accepted_at: string | null
@@ -3080,6 +3047,74 @@ export type Database = {
         }
         Relationships: []
       }
+      portfolio_domains: {
+        Row: {
+          check_error: string | null
+          checked_at: string | null
+          created_at: string
+          domain: string
+          id: string
+          user_id: string
+          verified_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          check_error?: string | null
+          checked_at?: string | null
+          created_at?: string
+          domain: string
+          id?: string
+          user_id: string
+          verified_at?: string | null
+        }
+        Update: {
+          check_error?: string | null
+          checked_at?: string | null
+          created_at?: string
+          domain?: string
+          id?: string
+          user_id?: string
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
+      portfolio_projects: {
+        Row: {
+          created_at: string
+          organization_id: string
+          project_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          organization_id: string
+          project_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          organization_id?: string
+          project_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "portfolio_projects_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "portfolio_projects_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -3094,8 +3129,7 @@ export type Database = {
           links: NonNullable<Json>
           location: string | null
           phone: string | null
-          resume_public: boolean
-          resume_slug: string | null
+          portfolio_slug: string | null
           skills: string[]
           updated_at: string
         }
@@ -3113,8 +3147,7 @@ export type Database = {
           links?: NonNullable<Json>
           location?: string | null
           phone?: string | null
-          resume_public?: boolean
-          resume_slug?: string | null
+          portfolio_slug?: string | null
           skills?: string[]
           updated_at?: string
         }
@@ -3131,8 +3164,7 @@ export type Database = {
           links?: NonNullable<Json>
           location?: string | null
           phone?: string | null
-          resume_public?: boolean
-          resume_slug?: string | null
+          portfolio_slug?: string | null
           skills?: string[]
           updated_at?: string
         }
@@ -3345,7 +3377,6 @@ export type Database = {
           glyph: Database["public"]["Enums"]["project_glyph"]
           hue: Database["public"]["Enums"]["palette_hue"]
           id: string
-          is_public: boolean
           logo_url: string | null
           name: string
           organization_id: string
@@ -3378,7 +3409,6 @@ export type Database = {
           glyph?: Database["public"]["Enums"]["project_glyph"]
           hue?: Database["public"]["Enums"]["palette_hue"]
           id?: string
-          is_public?: boolean
           logo_url?: string | null
           name: string
           organization_id: string
@@ -3410,7 +3440,6 @@ export type Database = {
           glyph?: Database["public"]["Enums"]["project_glyph"]
           hue?: Database["public"]["Enums"]["palette_hue"]
           id?: string
-          is_public?: boolean
           logo_url?: string | null
           name?: string
           organization_id?: string
@@ -4539,6 +4568,7 @@ export type Database = {
       can_manage_org_file: { Args: { p_name: string }; Returns: boolean }
       can_manage_task_file: { Args: { p_name: string }; Returns: boolean }
       can_write: { Args: { p_organization_id: string }; Returns: boolean }
+      can_write_own: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_write_task: { Args: { p_task_id: string }; Returns: boolean }
       can_write_task_board: { Args: { p_project_id: string }; Returns: boolean }
       change_charge_payment: {
@@ -4729,7 +4759,6 @@ export type Database = {
         Returns: Json
       }
       public_portfolio: { Args: { p_slug: string }; Returns: Json }
-      public_resume: { Args: { p_slug: string }; Returns: Json }
       quote_by_token: { Args: { p_token_hash: string }; Returns: Json }
       record_access: { Args: { p_minutes?: number }; Returns: undefined }
       record_automation_run: {
@@ -4882,6 +4911,7 @@ export type Database = {
       billing_plan: "free" | "pro" | "alliance"
       catalog_kind: "product" | "service"
       catalog_unit: "project" | "hour" | "month" | "unit"
+      channel_kind: "whatsapp" | "instagram"
       charge_direction: "incoming" | "outgoing"
       charge_event_kind:
         | "created"
@@ -4916,7 +4946,6 @@ export type Database = {
       contract_source: "pdf" | "template" | "scratch"
       contract_status: "draft" | "sent" | "partial" | "signed" | "cancelled"
       contract_theme: "plain" | "blue" | "green" | "yellow" | "purple"
-      channel_kind: "whatsapp" | "instagram"
       credential_kind: "bearer" | "basic" | "header" | "query"
       crm_stage:
         | "lead"
@@ -5275,6 +5304,7 @@ export const Constants = {
       billing_plan: ["free", "pro", "alliance"],
       catalog_kind: ["product", "service"],
       catalog_unit: ["project", "hour", "month", "unit"],
+      channel_kind: ["whatsapp", "instagram"],
       charge_direction: ["incoming", "outgoing"],
       charge_event_kind: [
         "created",
@@ -5312,7 +5342,6 @@ export const Constants = {
       contract_source: ["pdf", "template", "scratch"],
       contract_status: ["draft", "sent", "partial", "signed", "cancelled"],
       contract_theme: ["plain", "blue", "green", "yellow", "purple"],
-      channel_kind: ["whatsapp", "instagram"],
       credential_kind: ["bearer", "basic", "header", "query"],
       crm_stage: [
         "lead",

@@ -12,14 +12,14 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (!data) return createMetadata({ title: "Projeto", description: "Este projeto não está disponível.", noIndex: true });
 
   return createMetadata({
-    title: `${data.project.name}: ${data.team.name}`,
-    description: data.project.description || `${data.project.name}, um projeto de ${data.team.name}.`,
+    title: `${data.project.name}: ${data.owner.name || `@${data.owner.slug}`}`,
+    description: data.project.description || `${data.project.name}, um projeto de ${data.owner.name || `@${data.owner.slug}`}.`,
     path: `/p/${slug}/${projeto}`,
     absoluteTitle: true,
   });
 }
 
-// Um projeto da vitrine pública (2026-12-06): só existe enquanto está na vitrine da equipe; fora dela, 404.
+// Um projeto do portfólio público (2026-12-06): só existe enquanto está no portfólio da pessoa; fora dele, 404.
 export default async function PublicProjectPage({ params }: { params: Promise<Params> }) {
   const { slug, projeto } = await params;
   const data = await loadPublicProject(slug, projeto);

@@ -39,11 +39,9 @@ export type Resume = {
   location: string;
   skills: string[];
   links: ResumeLink[];
-  resumeSlug: string;
-  resumePublic: boolean;
 };
 
-const profileColumns = "id, full_name, email, phone, avatar_url, cover_url, headline, bio, location, skills, links, resume_slug, resume_public";
+const profileColumns = "id, full_name, email, phone, avatar_url, cover_url, headline, bio, location, skills, links";
 
 type ProfileRow = {
   id: string;
@@ -57,8 +55,6 @@ type ProfileRow = {
   location: string | null;
   skills: string[];
   links: unknown;
-  resume_slug: string | null;
-  resume_public: boolean;
 };
 
 /* Os links vêm do jsonb: o zod fechou a forma na entrada, mas quem lê confere de novo, porque a coluna aceita
@@ -195,15 +191,10 @@ export async function getResume(client: SettingsClient, userId: string): Promise
     location: row.location ?? "",
     skills: row.skills ?? [],
     links: linksOf(row.links),
-    resumeSlug: row.resume_slug ?? "",
-    resumePublic: row.resume_public,
   };
 }
 
 export async function saveResume(client: SettingsClient, userId: string, input: SaveResumeInput): Promise<ServiceResult<Resume>> {
-  /* Sem endereço não há currículo público: a chave desliga sozinha em vez de guardar um "público" sem porta. */
-  const slug = input.resumeSlug || null;
-
   const { error } = await client
     .from("profiles")
     .update({
@@ -212,15 +203,10 @@ export async function saveResume(client: SettingsClient, userId: string, input: 
       location: input.location || null,
       skills: input.skills,
       links: input.links,
-      resume_slug: slug,
-      resume_public: Boolean(slug) && input.resumePublic,
     })
     .eq("id", userId);
 
-  if (error) {
-    if (error.code === "23505") return { ok: false, error: "Esse endereço já é de outra pessoa. Escolha outro." };
-    return { ok: false, error: dbMessage(error, SAVE_FAILED) };
-  }
+  if (error) return { ok: false, error: dbMessage(error, SAVE_FAILED) };
 
   const resume = await getResume(client, userId);
   return resume ? { ok: true, data: resume } : { ok: false, error: SAVE_FAILED };

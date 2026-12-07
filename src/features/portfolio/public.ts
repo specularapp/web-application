@@ -4,9 +4,9 @@ import { headers } from "next/headers";
 import { checkRateLimit, clientIp } from "@/lib/security/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
 import { PORTFOLIO_DOMAIN_HEADER } from "./domain";
-import { getPublicPortfolio, type Portfolio, type PortfolioProject, type PortfolioTeam } from "./service";
+import { getPublicPortfolio, type Portfolio, type PortfolioOwner, type PortfolioProject } from "./service";
 
-/** O slug de equipe da casa, ou um nome de domínio: nada além disso chega à função do banco. */
+/** O endereço de uma pessoa (ou o slug de equipe dos links antigos), ou um nome de domínio: nada além disso chega à função do banco. */
 const SLUG_OR_HOST = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 
 const PROJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,15 +27,15 @@ export const loadPublicPortfolio = cache(async (slug: string): Promise<Portfolio
   return getPublicPortfolio(createAdminClient(), value);
 });
 
-export type PublicProject = { team: PortfolioTeam; project: PortfolioProject; related: PortfolioProject[] };
+export type PublicProject = { owner: PortfolioOwner; project: PortfolioProject; related: PortfolioProject[] };
 
-/** Um projeto da vitrine, com até quatro outros da mesma equipe. Nulo quando ele não está na vitrine. */
+/** Um projeto do portfólio, com até quatro outros da mesma pessoa. Nulo quando ele não está no portfólio. */
 export async function loadPublicProject(slug: string, id: string): Promise<PublicProject | null> {
   if (!PROJECT_ID.test(id)) return null;
   const portfolio = await loadPublicPortfolio(slug);
   const project = portfolio?.projects.find((item) => item.id === id);
   if (!portfolio || !project) return null;
-  return { team: portfolio.team, project, related: portfolio.projects.filter((item) => item.id !== id).slice(0, 4) };
+  return { owner: portfolio.owner, project, related: portfolio.projects.filter((item) => item.id !== id).slice(0, 4) };
 }
 
 /** Onde a vitrine mora no endereço visitado: na raiz do domínio próprio, ou em `/p/<slug>` na casa. */

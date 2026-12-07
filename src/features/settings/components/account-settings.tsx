@@ -89,8 +89,6 @@ type Values = {
   bio: string;
   skills: string[];
   links: ResumeLink[];
-  resumeSlug: string;
-  resumePublic: boolean;
 };
 
 const resumeValuesOf = (resume: Resume | null) => ({
@@ -99,8 +97,6 @@ const resumeValuesOf = (resume: Resume | null) => ({
   bio: resume?.bio ?? "",
   skills: resume?.skills ?? [],
   links: resume?.links ?? [],
-  resumeSlug: resume?.resumeSlug ?? "",
-  resumePublic: resume?.resumePublic ?? false,
 });
 
 const valuesOf = (account: Account, resume: Resume | null): Values => ({
@@ -122,14 +118,12 @@ const normalize = (values: Values): Values => ({
   links: values.links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })).filter((link) => link.label || link.url),
 });
 
-const resumeOf = ({ headline, location, bio, skills, links, resumeSlug, resumePublic }: Values) => ({
+const resumeOf = ({ headline, location, bio, skills, links }: Values) => ({
   headline,
   location,
   bio,
   skills,
   links,
-  resumeSlug,
-  resumePublic,
 });
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -604,7 +598,6 @@ export function AccountSettings({ account, resume: initialResume, viewer, team, 
             /* O nome como usuário, com o @ e sem espaços (a pedido, 2026-12-06), no gradiente com brilho. */
             title={`@${name.replace(/\s+/g, "")}`}
             titleEffect="shine"
-            titleFont="serif"
             badges={
               <>
                 <Badge tone={access.tone} size="sm" icon={<access.icon />}>

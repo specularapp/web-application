@@ -60,7 +60,7 @@ try {
   const refreshedClients = await (await fetch(`${base}/clientes`, { headers: pageHeaders() })).text();
   check("Edição pela API atualiza a página em cache", refreshedClients.includes("Contato revisado"));
   const item = await api("catalogo", "POST", { kind: "service", name: "Serviço da auditoria", description: "Descrição de teste do serviço", category: "Sites", price: 10000, unit: "project", cost: null, maxDiscount: 0, supportDays: null, duration: null, revisions: null, stock: null, deliverables: [], requirements: [], tags: [], notes: "", active: true });
-  const project = await api("projetos", "POST", { name: "Projeto da auditoria", url: "", description: "", clientId: contactId, ownerId: userId, memberIds: [], status: "active", isPublic: false, tags: [], tools: [], budgetMin: null, budgetMax: null, startedAt: "2026-09-20", dueAt: "", progress: 0, coverUrl: "" });
+  const project = await api("projetos", "POST", { name: "Projeto da auditoria", url: "", description: "", clientId: contactId, ownerId: userId, memberIds: [], status: "active", tags: [], tools: [], budgetMin: null, budgetMax: null, startedAt: "2026-09-20", dueAt: "", progress: 0, coverUrl: "" });
   // A etapa da tarefa e linha de tabela da equipe desde 2026-09-21: a sonda le o id em vez de mandar o codigo antigo.
   const stages = await api(`tarefas/etapas?projeto=${project?.id ?? ""}`);
   const stageId = stages?.stages?.[0]?.id ?? null;

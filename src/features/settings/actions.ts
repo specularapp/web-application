@@ -162,15 +162,15 @@ export async function saveResumeAction(input: unknown): Promise<{ ok: true; resu
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
 
   const saved = await saveResume(guard.context.supabase, guard.context.user.id, parsed.data);
-  if (!saved.ok) return { ok: false, error: saved.error, field: saved.error.includes("endereço") ? "resumeSlug" : undefined };
+  if (!saved.ok) return { ok: false, error: saved.error };
 
   return { ok: true, resume: saved.data };
 }
 
 /**
- * Os domínios do portfólio (2026-10-29). Domínio próprio é do plano Pro (`custom_domain` em `plan_entitlements`),
- * e a conferência é aqui, porque o leque é desenho e desenho se contorna; tirar e conferir são sempre permitidos.
- * Quem pode mexer (dono ou administrador) a RLS decide.
+ * Os domínios do portfólio (2026-10-29; da pessoa desde 2026-12-07). Domínio próprio é do plano Pro da equipe em vigor
+ * (`custom_domain` em `plan_entitlements`), e a conferência é aqui, porque o leque é desenho e desenho se contorna;
+ * tirar e conferir são sempre permitidos. A RLS deixa cada pessoa mexer só nos dela.
  */
 export async function addDomainAction(input: unknown): Promise<{ ok: true; domain: PortfolioDomain } | ActionError | { ok: false; error: string; plan: true }> {
   const guard = await guardAction("domain-add");
@@ -182,7 +182,7 @@ export async function addDomainAction(input: unknown): Promise<{ ok: true; domai
   const { supabase, organizationId, user } = guard.context;
   if (!(await planAllows(supabase, organizationId, "custom_domain"))) return { ok: false, error: "Domínio próprio é do plano Pro.", plan: true };
 
-  const saved = await addPortfolioDomain(supabase, organizationId, user.id, parsed.data.domain);
+  const saved = await addPortfolioDomain(supabase, user.id, parsed.data.domain);
   if (!saved.ok) return { ok: false, error: saved.error, field: "domain" };
 
   await revalidateDomain(organizationId, [cacheTags.organization], ["/configuracoes/dominio"]);
@@ -196,7 +196,7 @@ export async function verifyDomainAction(input: unknown): Promise<{ ok: true; do
   const parsed = domainIdSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Domínio inválido." };
 
-  const verified = await verifyPortfolioDomain(guard.context.supabase, guard.context.organizationId, parsed.data.id);
+  const verified = await verifyPortfolioDomain(guard.context.supabase, guard.context.user.id, parsed.data.id);
   if (!verified.ok) return { ok: false, error: verified.error };
 
   await revalidateDomain(guard.context.organizationId, [cacheTags.organization], ["/configuracoes/dominio"]);
@@ -210,7 +210,7 @@ export async function removeDomainAction(input: unknown): Promise<{ ok: true } |
   const parsed = domainIdSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Domínio inválido." };
 
-  const removed = await removePortfolioDomain(guard.context.supabase, guard.context.organizationId, parsed.data.id);
+  const removed = await removePortfolioDomain(guard.context.supabase, guard.context.user.id, parsed.data.id);
   if (!removed.ok) return { ok: false, error: removed.error };
 
   await revalidateDomain(guard.context.organizationId, [cacheTags.organization], ["/configuracoes/dominio"]);
@@ -221,7 +221,7 @@ export async function removeDomainAction(input: unknown): Promise<{ ok: true } |
 export async function loadDomainsAction(): Promise<DomainsOverview | null> {
   const guard = await guardAction("domain-load");
   if (!guard.ok) return null;
-  return listPortfolioDomains(guard.context.supabase, guard.context.organizationId);
+  return listPortfolioDomains(guard.context.supabase, guard.context.user.id);
 }
 
 /** Marca como lidas as notificações da lista, ou todas as que a página mostra. Derruba a concha, que conta as não lidas. */

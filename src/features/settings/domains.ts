@@ -8,7 +8,7 @@
 export const DOMAIN_APEX_IP = "76.76.21.21";
 export const DOMAIN_CNAME_TARGET = "cname.vercel-dns.com";
 
-/** Quantos domínios uma equipe cadastra: o raiz, o `www` e alguma folga para campanha. */
+/** Quantos domínios uma conta cadastra: o raiz, o `www` e alguma folga para campanha. */
 export const MAX_DOMAINS = 5;
 
 export type DomainRecord = { type: "A" | "CNAME"; name: string; value: string };

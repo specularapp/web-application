@@ -8,7 +8,6 @@ import {
   moveProjectSchema,
   projectFormSchema,
   projectIdSchema,
-  projectPublicSchema,
   projectAppearanceSchema,
   projectStatusSchema,
   saveBoardSchema,
@@ -24,7 +23,6 @@ import {
   saveProject,
   saveProjectFolder,
   saveTaskBoard,
-  setProjectPublic,
   setProjectAppearance,
   setProjectStatus,
 } from "./service";
@@ -245,17 +243,3 @@ export async function setProjectAppearanceAction(input: unknown): Promise<Folder
   return { ok: true };
 }
 
-/** Entra ou sai da vitrine pública. Derruba `projects`, que leva a lista e o portfólio junto. */
-export async function setProjectPublicAction(input: unknown): Promise<FolderResult> {
-  const guard = await guardAction("project-public");
-  if (!guard.ok) return { ok: false, error: guard.error };
-
-  const parsed = projectPublicSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Projeto inválido." };
-
-  const saved = await setProjectPublic(guard.context.supabase, guard.context.organizationId, parsed.data.id, parsed.data.isPublic);
-  if (!saved.ok) return { ok: false, error: saved.error };
-
-  await revalidateDomain(guard.context.organizationId, [cacheTags.projects], ["/projetos", "/portfolio"]);
-  return { ok: true };
-}

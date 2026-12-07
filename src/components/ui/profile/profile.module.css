@@ -225,18 +225,6 @@
   min-width: 0;
 }
 
-/* O nome na serifada de vitrine (`titleFont="serif"`), sempre em itálico (a pedido): o peso único da família, um degrau maior que o título do
-   cartão, porque a serifada desenha menor que a Inter no mesmo corpo, e sem o espaçamento fechado da casa, que
-   nesta fonte embola as letras (a pedido). Duas classes, para vencer o tamanho e o peso do `Text`. */
-.profile .serifTitle {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 2rem;
-  font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: 0;
-}
-
 /* O nome com brilho (`titleEffect="shine"`, 2026-12-06, a pedido: "por padrão ele é branco padrão, e com o efeito
    shine que passa ele fica colorido"): parado, o nome tem a cor do texto; de tempos em tempos uma faixa atravessa da
    esquerda para a direita e, por onde passa, o nome ganha as cores do print de referência, do azul claro ao roxo.

@@ -35,7 +35,7 @@ export type ServiceResult<T> = { ok: true; data: T } | { ok: false; error: strin
 const SAVE_FAILED = "Não foi possível salvar o projeto. Tente de novo em instantes.";
 
 const columns = `
-  id, slug, reference, name, url, description, is_public, status, tags, tools, glyph, hue,
+  id, slug, reference, name, url, description, status, tags, tools, glyph, hue,
   budget_min, budget_max, started_at, due_at, progress, cover_url, logo_url, owner_id, folder_id,
   clients(id, name, company, avatar_url, company_logo_url)
 `;
@@ -47,7 +47,6 @@ type Row = {
   name: string;
   url: string | null;
   description: string;
-  is_public: boolean;
   logo_url: string | null;
   status: ProjectStatus;
   tags: string[];
@@ -76,7 +75,6 @@ function toProject(row: Row, owner: Person, memberIds: string[] = []): Project {
     name: row.name,
     url: row.url,
     description: row.description,
-    isPublic: row.is_public,
     logoUrl: row.logo_url,
     client: row.clients
       ? {
@@ -430,7 +428,6 @@ export async function saveProject(
     name: input.name,
     url: normalizeWebsite(input.url),
     description: input.description,
-    is_public: input.isPublic,
     client_id: input.clientId || null,
     owner_id: input.ownerId || null,
     status: input.status,
@@ -448,7 +445,7 @@ export async function saveProject(
     /* O que estava, para o histórico dizer o de e o para. Uma leitura a mais só na edição. */
     const { data: before } = await client
       .from("projects")
-      .select("name, url, description, is_public, client_id, owner_id, status, tags, tools, budget_min, budget_max, started_at, due_at, progress")
+      .select("name, url, description, client_id, owner_id, status, tags, tools, budget_min, budget_max, started_at, due_at, progress")
       .eq("organization_id", organizationId)
       .eq("id", input.id)
       .maybeSingle();
@@ -499,7 +496,6 @@ const projectHistoryLabels = {
   name: "nome",
   url: "site",
   description: "descrição",
-  is_public: "público",
   client_id: "cliente",
   owner_id: "responsável",
   status: "situação",
@@ -804,34 +800,6 @@ export async function setProjectStatus(
     action: "updated",
     summary: status === "paused" ? "Pausou o projeto" : status === "done" ? "Concluiu o projeto" : status === "cancelled" ? "Cancelou o projeto" : "Retomou o projeto",
     changes: [{ field: "status", label: "situação", from: null, to: status }],
-  });
-
-  return { ok: true, data: undefined };
-}
-
-/** Entra ou sai da vitrine pública. Escrita própria, porque a página do portfólio não tem a ficha em mãos. */
-export async function setProjectPublic(
-  client: ProjectsClient,
-  organizationId: string,
-  id: string,
-  isPublic: boolean,
-): Promise<ServiceResult<undefined>> {
-  const { data, error } = await client
-    .from("projects")
-    .update({ is_public: isPublic })
-    .eq("id", id)
-    .eq("organization_id", organizationId)
-    .select("id")
-    .maybeSingle();
-
-  if (error || !data) return { ok: false, error: dbMessage(error, SAVE_FAILED) };
-
-  await logRecordEvent(client, organizationId, {
-    recordType: "project",
-    recordId: id,
-    action: "updated",
-    summary: isPublic ? "Colocou no portfólio" : "Tirou do portfólio",
-    changes: [{ field: "is_public", label: "público", from: isPublic ? "não" : "sim", to: isPublic ? "sim" : "não" }],
   });
 
   return { ok: true, data: undefined };

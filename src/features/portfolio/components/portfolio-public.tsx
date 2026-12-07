@@ -23,7 +23,7 @@ import styles from "./portfolio-public.module.css";
 
 const external = { target: "_blank", rel: "noreferrer" } as const;
 
-/** A apresentação da equipe, no lugar da bio do perfil de referência: sai do ramo dela. */
+/** A apresentação de quem não escreveu o sobre na conta: sai do ramo da equipe em que a pessoa está. */
 const pitches: Record<OrganizationIndustry, string> = {
   web_development: "Desenvolvimento web sob medida, de sites institucionais a sistemas completos.",
   mobile_development: "Apps para iOS e Android pensados para quem usa, do protótipo à loja.",
@@ -35,7 +35,7 @@ const pitches: Record<OrganizationIndustry, string> = {
 
 const isIndustry = (value: string | null): value is OrganizationIndustry => value !== null && value in pitches;
 
-/** As duas etiquetas mais usadas nos projetos, para a apresentação dizer o que a equipe mais entrega. */
+/** As duas etiquetas mais usadas nos projetos, para a apresentação dizer o que a pessoa mais entrega. */
 function topTags(projects: readonly PortfolioProject[]) {
   const count = new Map<string, number>();
   for (const project of projects) for (const tag of project.tags) count.set(tag, (count.get(tag) ?? 0) + 1);
@@ -73,27 +73,26 @@ function sortProjects(projects: readonly PortfolioProject[], sort: Sort) {
 
 /**
  * A vitrine pública (2026-09-17; refeita em 2026-12-06 sobre o perfil de criador da Framer, a pedido, em tema claro).
- * No alto, de ponta a ponta, a faixa da equipe e, logo abaixo dela, a logo que sobe sobre a faixa, os links à
+ * Pessoal desde 2026-12-07: no alto, de ponta a ponta, a capa da conta e, logo abaixo dela, a foto que sobe sobre ela, os links à
  * direita, o nome, a apresentação, a linha de dados e a chamada. Embaixo, as abas por etiqueta, a ordem e a grade de
  * projetos em capa 4 por 3 com o nome e o botão de abrir. Quem chega por aqui não tem conta, e a página não pede.
  */
-export function PortfolioPublic({ team, projects, basePath }: Portfolio & { basePath: string }) {
+export function PortfolioPublic({ owner, projects, basePath }: Portfolio & { basePath: string }) {
   const { toast } = useToast();
   const tags = [...new Set(projects.flatMap((project) => project.tags))];
   const [tag, setTag] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("recent");
   const shown = sortProjects(tag ? projects.filter((project) => project.tags.includes(tag)) : projects, sort);
 
-  /* O que a conta do dono diz vem primeiro (2026-12-06, a pedido: "coloque as infos de acordo com a conta"): o nome,
-     o título, o sobre, a cidade, o site e as redes; o que faltar na conta segue com o da equipe. */
-  const person = team.person ?? null;
-  const name = person?.name || team.name;
-  const site = person?.links.find((link) => link.label.trim().toLowerCase() === "site")?.url ?? team.website;
-  const socials = (person?.links ?? []).filter((link) => link.url !== site);
-  const area = isIndustry(team.industry) && team.industry !== "other" ? industryLabels[team.industry] : null;
+  /* Tudo vem da conta da pessoa (2026-12-06, a pedido: "coloque as infos de acordo com a conta"): o nome, o título,
+     o sobre, a cidade, o site e as redes. */
+  const name = owner.name || `@${owner.slug}`;
+  const site = owner.links.find((link) => link.label.trim().toLowerCase() === "site")?.url ?? null;
+  const socials = owner.links.filter((link) => link.url !== site);
+  const area = isIndustry(owner.industry) && owner.industry !== "other" ? industryLabels[owner.industry] : null;
   const price = startingPrice(projects);
   const meta = [
-    person?.location || area,
+    owner.location || area,
     `${projects.length} ${projects.length === 1 ? "projeto" : "projetos"}`,
     price,
   ].filter((item): item is string => item !== null);
@@ -122,7 +121,7 @@ export function PortfolioPublic({ team, projects, basePath }: Portfolio & { base
     <main className={styles.root}>
       <header className={styles.hero}>
         <div className={styles.cover}>
-          {team.bannerUrl && <StoredImage src={team.bannerUrl} alt="" fill sizes="100vw" quality={90} className={styles.coverImage} priority />}
+          {owner.coverUrl && <StoredImage src={owner.coverUrl} alt="" fill sizes="100vw" quality={90} className={styles.coverImage} priority />}
         </div>
 
         <div className={styles.band}>
@@ -130,8 +129,8 @@ export function PortfolioPublic({ team, projects, basePath }: Portfolio & { base
             <div className={styles.avatarRow}>
               <span className={styles.avatarSlot}>
                 <span className={styles.avatar}>
-                  {team.logoUrl ? (
-                    <StoredImage src={team.logoUrl} alt="" fill sizes="5rem" quality={90} className={styles.avatarImage} priority />
+                  {owner.avatarUrl ? (
+                    <StoredImage src={owner.avatarUrl} alt="" fill sizes="5rem" quality={90} className={styles.avatarImage} priority />
                   ) : (
                     <span aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span>
                   )}
@@ -167,8 +166,8 @@ export function PortfolioPublic({ team, projects, basePath }: Portfolio & { base
             <div className={styles.info}>
               <div className={styles.identity}>
                 <h1 className={styles.name}>{name}</h1>
-                {person?.headline && <p className={styles.headline}>{person.headline}</p>}
-                <p className={styles.pitch}>{person?.bio || pitchOf(team.industry, projects)}</p>
+                {owner.headline && <p className={styles.headline}>{owner.headline}</p>}
+                <p className={styles.pitch}>{owner.bio || pitchOf(owner.industry, projects)}</p>
               </div>
 
               <ul className={styles.meta}>

@@ -142,26 +142,6 @@
   white-space: nowrap;
 }
 
-/* A linha do interruptor de público: o nome e a explicação de um lado, o interruptor na outra ponta, tudo
-   numa caixa com o fio da casa; a linha inteira é o rótulo, então alterna ao toque em qualquer ponto. */
-.toggle {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-  padding: var(--space-3);
-  cursor: pointer;
-  border: var(--panel-line) solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.toggleCopy {
-  display: grid;
-  gap: var(--space-half);
-  min-width: 0;
-}
-
 /* O que já foi escolhido em fichas, com o botão de somar no fim da fila, quebrando linha: é o desenho dos
    dois seletores da ficha, o de ferramentas e o de etiquetas. O anel do azulejo sai aqui, porque dentro da
    ficha não há vizinha para separar. */

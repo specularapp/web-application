@@ -10,5 +10,5 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const parsed = domainIdSchema.safeParse(await params);
   if (!parsed.success) return Response.json({ error: "Domínio inválido" }, { status: 400 });
 
-  return fromMutation(await removePortfolioDomain(auth.session.supabase, auth.session.organizationId, parsed.data.id), auth.session.organizationId, ["organization"]);
+  return fromMutation(await removePortfolioDomain(auth.session.supabase, auth.session.userId, parsed.data.id), auth.session.organizationId, ["organization"]);
 }

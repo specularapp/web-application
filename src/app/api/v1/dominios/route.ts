@@ -1,7 +1,7 @@
 /**
- * Os domínios do portfólio para o aplicativo (2026-10-29). Mesma regra da web, pelo mesmo serviço: aqui só muda a
- * casca, que autentica por Bearer em vez de sessão em cookie. A RLS continua decidindo quem mexe, e o plano é
- * conferido aqui como na action.
+ * Os domínios do portfólio para o aplicativo (2026-10-29; da pessoa desde 2026-12-07). Mesma regra da web, pelo mesmo
+ * serviço: aqui só muda a casca, que autentica por Bearer em vez de sessão em cookie. A RLS deixa cada pessoa mexer só
+ * nos dela, e o plano da equipe em vigor é conferido aqui como na action.
  */
 import { planAllows } from "@/features/billing/service";
 import { addPortfolioDomain, listPortfolioDomains } from "@/features/settings/domains-service";
@@ -12,8 +12,8 @@ export async function GET(request: Request) {
   const auth = await authorizeDomain(request, "domain-load");
   if ("response" in auth) return auth.response;
 
-  const overview = await listPortfolioDomains(auth.session.supabase, auth.session.organizationId);
-  if (!overview) return Response.json({ error: "Time não encontrado" }, { status: 404 });
+  const overview = await listPortfolioDomains(auth.session.supabase, auth.session.userId);
+  if (!overview) return Response.json({ error: "Perfil não encontrado" }, { status: 404 });
   return Response.json(overview);
 }
 
@@ -27,5 +27,5 @@ export async function POST(request: Request) {
   const { supabase, organizationId, userId } = auth.session;
   if (!(await planAllows(supabase, organizationId, "custom_domain"))) return Response.json({ error: "Domínio próprio é do plano Pro." }, { status: 402 });
 
-  return fromMutation(await addPortfolioDomain(supabase, organizationId, userId, body.data.domain), organizationId, ["organization"]);
+  return fromMutation(await addPortfolioDomain(supabase, userId, body.data.domain), organizationId, ["organization"]);
 }

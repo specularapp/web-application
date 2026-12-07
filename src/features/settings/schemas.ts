@@ -60,18 +60,6 @@ export const saveResumeSchema = z.object({
     .array(z.string().trim().min(1).max(resumeLimits.skill, "Habilidade longa demais"))
     .max(resumeLimits.skills, `No máximo ${resumeLimits.skills} habilidades`),
   links: z.array(linkSchema).max(resumeLimits.links, `No máximo ${resumeLimits.links} links`),
-  /** O endereço público: vazio é sem endereço, e sem endereço o currículo não fica público. */
-  resumeSlug: z.union([
-    z.literal(""),
-    z
-      .string()
-      .trim()
-      .toLowerCase()
-      .min(3, "O endereço precisa de ao menos 3 caracteres")
-      .max(40, "Endereço longo demais")
-      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Só letras minúsculas, números e hifens"),
-  ]),
-  resumePublic: z.boolean(),
 });
 
 export type SaveResumeInput = z.infer<typeof saveResumeSchema>;

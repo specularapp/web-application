@@ -10,5 +10,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = domainIdSchema.safeParse(await params);
   if (!parsed.success) return Response.json({ error: "Domínio inválido" }, { status: 400 });
 
-  return fromMutation(await verifyPortfolioDomain(auth.session.supabase, auth.session.organizationId, parsed.data.id), auth.session.organizationId, ["organization"]);
+  return fromMutation(await verifyPortfolioDomain(auth.session.supabase, auth.session.userId, parsed.data.id), auth.session.organizationId, ["organization"]);
 }
