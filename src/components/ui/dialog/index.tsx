@@ -3,7 +3,7 @@
 import { keyframes } from "@emotion/react";
 import { XIcon } from "../icon";
 import styled from "@emotion/styled";
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { isTopLayer, useLayer } from "@/hooks/use-layer";
 import { FloatingLayer, useFloatingCloseFallback } from "@/components/layout/floating-actions";
@@ -551,8 +551,13 @@ export function Dialog({
             />
           )}
           {/* O conteúdo é uma camada acima de quem abriu esta janela: é assim que a barra flutuante sabe
-              que, com uma bandeja aberta por dentro de outra, quem manda nela é a de cima. */}
-          <FloatingLayer>{children}</FloatingLayer>
+              que, com uma bandeja aberta por dentro de outra, quem manda nela é a de cima. A fronteira de
+              espera fica aqui dentro: um pedaço carregado sob demanda que suspende na primeira abertura
+              esperaria só aqui, e não subiria até o `loading.tsx` da rota, que esconde a página inteira e lia
+              como recarga. */}
+          <FloatingLayer>
+            <Suspense fallback={null}>{children}</Suspense>
+          </FloatingLayer>
         </Panel>
       </Frame>
     </>,

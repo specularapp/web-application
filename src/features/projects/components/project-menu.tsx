@@ -22,7 +22,7 @@ import { projectTrackingLinkAction, setProjectStatusAction } from "../actions";
 import type { Project, ProjectStatus } from "../summary";
 
 /* A janela do histórico chega só quando alguém a abre: o leque aparece em cada cartão da grade. */
-const HistoryDialog = dynamic(() => import("@/features/records/components/history-dialog").then((module) => module.HistoryDialog));
+const HistoryDialog = dynamic(() => import("@/features/records/components/history-dialog").then((module) => module.HistoryDialog), { loading: () => null });
 
 export type ProjectMenuProps = {
   /** Só o que o menu usa: o cartão carrega o projeto inteiro, mas o menu não precisa dele. */

@@ -67,8 +67,8 @@ import styles from "./clients-board.module.css";
 /* A ficha e o formulário entram por importação dinâmica, e só são montados depois da primeira abertura
    (varredura de peso de 2026-09-21): juntos são mais de setecentas linhas com máscara, seletor de data e
    etiquetas, e a listagem abria carregando os dois sem ninguém ter clicado em nada. */
-const ClientDrawer = dynamic(() => import("./client-drawer").then((module) => module.ClientDrawer));
-const ClientFormDialog = dynamic(() => import("./client-form-dialog").then((module) => module.ClientFormDialog));
+const ClientDrawer = dynamic(() => import("./client-drawer").then((module) => module.ClientDrawer), { loading: () => null });
+const ClientFormDialog = dynamic(() => import("./client-form-dialog").then((module) => module.ClientFormDialog), { loading: () => null });
 
 export type ClientsBoardProps = {
   page: ClientsListPage;

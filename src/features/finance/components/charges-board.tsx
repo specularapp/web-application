@@ -55,8 +55,8 @@ import styles from "./charges-board.module.css";
 /* A ficha da cobrança e a nova cobrança entram por importação dinâmica, montadas só na primeira abertura
    (varredura de peso de 2026-09-21): juntas são mais de seiscentas linhas com parcelas, seletor de cliente e
    seletor de data, e a listagem abria carregando as duas sem ninguém ter clicado. */
-const ChargeDialog = dynamic(() => import("./charge-dialog").then((module) => module.ChargeDialog));
-const NewChargeDialog = dynamic(() => import("./new-charge-dialog").then((module) => module.NewChargeDialog));
+const ChargeDialog = dynamic(() => import("./charge-dialog").then((module) => module.ChargeDialog), { loading: () => null });
+const NewChargeDialog = dynamic(() => import("./new-charge-dialog").then((module) => module.NewChargeDialog), { loading: () => null });
 
 export type ChargesBoardProps = {
   page: ChargesListPage;

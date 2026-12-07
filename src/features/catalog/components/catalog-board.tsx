@@ -50,8 +50,8 @@ import styles from "./catalog-board.module.css";
 
 /* A ficha do item e o formulário entram por importação dinâmica, montados só na primeira abertura
    (varredura de peso de 2026-09-21): o catálogo abre para ler a lista, e não para editar um item. */
-const CatalogDrawer = dynamic(() => import("./catalog-drawer").then((module) => module.CatalogDrawer));
-const CatalogFormDialog = dynamic(() => import("./catalog-form-dialog").then((module) => module.CatalogFormDialog));
+const CatalogDrawer = dynamic(() => import("./catalog-drawer").then((module) => module.CatalogDrawer), { loading: () => null });
+const CatalogFormDialog = dynamic(() => import("./catalog-form-dialog").then((module) => module.CatalogFormDialog), { loading: () => null });
 
 export type CatalogBoardProps = {
   page: CatalogListPage;

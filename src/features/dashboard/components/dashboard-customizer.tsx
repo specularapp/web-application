@@ -18,7 +18,7 @@ export type DashboardCustomizerProps = { layout: DashboardLayout };
    No topo deste arquivo tudo isso viajava em toda carga do painel por causa de uma gaveta que nasce
    fechada. A `Dialog` não renderiza o conteúdo enquanto está fechada, então o pedaço só é buscado
    quando a engrenagem é apertada. */
-const DashboardBlocksList = dynamic(() => import("./dashboard-blocks-list").then((module) => module.DashboardBlocksList));
+const DashboardBlocksList = dynamic(() => import("./dashboard-blocks-list").then((module) => module.DashboardBlocksList), { loading: () => null });
 
 const Drawer = styled(Dialog)`
   --panel-line: 0.0375rem;

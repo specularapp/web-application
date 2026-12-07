@@ -34,6 +34,7 @@ import { ArchiveTeamDialog } from "./archive-team-dialog";
 
 const CreateTeamPanel = dynamic(() =>
   import("@/features/organizations/components/create-team-panel").then((module) => module.CreateTeamPanel),
+  { loading: () => null },
 );
 
 /** O plano chega como rótulo pronto: quem traduz o código do banco é o painel que monta o menu. */

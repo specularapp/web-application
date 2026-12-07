@@ -44,8 +44,8 @@ const MAP_PLAN = "pro" as const;
 /* As duas janelas chegam só quando alguém as abre. O mapa carrega o React Flow inteiro, e o leque aparece em
    seis telas, o painel entre elas: trazer o motor de fluxo na carga do painel seria pagar o desenho do mapa
    em toda visita para o caso de alguém talvez abri-lo. */
-const HistoryDialog = dynamic(() => import("@/features/records/components/history-dialog").then((module) => module.HistoryDialog));
-const RelationMapDialog = dynamic(() => import("@/features/records/components/relation-map-dialog").then((module) => module.RelationMapDialog));
+const HistoryDialog = dynamic(() => import("@/features/records/components/history-dialog").then((module) => module.HistoryDialog), { loading: () => null });
+const RelationMapDialog = dynamic(() => import("@/features/records/components/relation-map-dialog").then((module) => module.RelationMapDialog), { loading: () => null });
 
 // As opções de um cliente, todas funcionando: ver e editar, gerar orçamento, cobrança e contrato já
 // preenchidos com ele (com o plano que libera, que abre o modal central quando falta), chamar no WhatsApp,

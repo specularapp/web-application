@@ -26,10 +26,13 @@
     min-height: 0;
   }
 
+  /* A canaleta da barra fica reservada: sem ela, a barra que aparece com uma página cheia estreitava a grade,
+     a grade media uma coluna a menos, pedia uma página menor ao servidor, a barra sumia e o ciclo voltava. */
   .scrollArea {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    scrollbar-gutter: stable;
   }
 }
 

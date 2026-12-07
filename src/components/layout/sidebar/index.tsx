@@ -62,7 +62,7 @@ import styles from "./sidebar.module.css";
 
 /* A busca entra por importação dinâmica, montada só na primeira abertura (varredura de peso de 2026-09-21):
    ela desce em toda página da aplicação por morar na moldura, e quase ninguém a abre na primeira visita. */
-const CommandPalette = dynamic(() => import("../command-palette").then((module) => module.CommandPalette));
+const CommandPalette = dynamic(() => import("../command-palette").then((module) => module.CommandPalette), { loading: () => null });
 
 export type SidebarTeam = {
   name: string;

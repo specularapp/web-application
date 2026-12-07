@@ -21,6 +21,7 @@ import { compactMoney } from "@/lib/utils/format";
    junto com o cartão de perfil da casa e onze ícones, tudo para uma janela que nasce fechada. */
 const MemberProfile = dynamic(() =>
   import("@/features/organizations/components/member-profile").then((module) => module.MemberProfile),
+  { loading: () => null },
 );
 
 export type TeamBlockProps = { summary: TeamSummary };

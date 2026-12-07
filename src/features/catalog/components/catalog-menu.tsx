@@ -15,7 +15,7 @@ import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-men
 import type { CatalogItem } from "../summary";
 
 /* A janela chega só quando alguém a abre: o leque aparece em cada cartão da grade. */
-const HistoryDialog = dynamic(() => import("@/features/records/components/history-dialog").then((module) => module.HistoryDialog));
+const HistoryDialog = dynamic(() => import("@/features/records/components/history-dialog").then((module) => module.HistoryDialog), { loading: () => null });
 
 export type CatalogMenuProps = {
   /** Só o que o menu usa: o cartão carrega o item inteiro, mas o menu não precisa dele. */

@@ -75,7 +75,7 @@ import { randomId } from "@/lib/utils/id";
 /* A janela da tarefa entra por importação dinâmica, montada só na primeira abertura (varredura de peso de
    2026-09-21): o quadro desenha as colunas e os cartões sem ela. */
 const loadTaskDialog = () => import("./task-dialog");
-const TaskDialog = dynamic(() => loadTaskDialog().then((module) => module.TaskDialog));
+const TaskDialog = dynamic(() => loadTaskDialog().then((module) => module.TaskDialog), { loading: () => null });
 
 export type TasksBoardProps = {
   board: TasksBoardData;

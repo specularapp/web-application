@@ -51,7 +51,7 @@ import styles from "./projects-board.module.css";
 
 /* A ficha do projeto entra por importação dinâmica, montada só na primeira abertura (varredura de peso de
    2026-09-21): a grade desenha os cartões sem ela. */
-const ProjectDialog = dynamic(() => import("./project-dialog").then((module) => module.ProjectDialog));
+const ProjectDialog = dynamic(() => import("./project-dialog").then((module) => module.ProjectDialog), { loading: () => null });
 
 export type ProjectsBoardProps = {
   page: ProjectsListPage;

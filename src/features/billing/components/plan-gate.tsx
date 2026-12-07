@@ -10,7 +10,7 @@ import type { BillingState } from "../service";
 
 /* O modal carrega o carrossel de planos e o checkout do Stripe por dentro: quem nunca esbarra num bloqueio
    não paga por esse peso no pacote inicial (varredura de peso de 2026-09-22). */
-const PlanDialog = dynamic(() => import("./plan-dialog").then((module) => module.PlanDialog));
+const PlanDialog = dynamic(() => import("./plan-dialog").then((module) => module.PlanDialog), { loading: () => null });
 
 /**
  * O portão de plano da aplicação inteira.

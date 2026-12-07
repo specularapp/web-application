@@ -32,7 +32,7 @@ export type QuoteMenuProps = {
 
 /* A janela do histórico chega só quando alguém a abre: o leque aparece em cada cartão da grade e em cada
    linha da tabela, e trazê-la na carga da lista seria pagar por ela vinte e quatro vezes por página. */
-const HistoryDialog = dynamic(() => import("@/features/records/components/history-dialog").then((module) => module.HistoryDialog));
+const HistoryDialog = dynamic(() => import("@/features/records/components/history-dialog").then((module) => module.HistoryDialog), { loading: () => null });
 
 // As opções de um orçamento, todas funcionando: abrir o documento como o cliente vê, editar, enviar pelo
 // WhatsApp com a mensagem pronta, copiar o link público; o histórico em janela; marcar como enviado ou

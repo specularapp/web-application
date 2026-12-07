@@ -25,8 +25,8 @@ import styles from "./automations-board.module.css";
 
 /* A automação nova e o registro de execuções entram por importação dinâmica, montados só na primeira
    abertura (varredura de peso de 2026-09-21). */
-const NewAutomationDialog = dynamic(() => import("./new-automation-dialog").then((module) => module.NewAutomationDialog));
-const RunLogDialog = dynamic(() => import("./run-log-dialog").then((module) => module.RunLogDialog));
+const NewAutomationDialog = dynamic(() => import("./new-automation-dialog").then((module) => module.NewAutomationDialog), { loading: () => null });
+const RunLogDialog = dynamic(() => import("./run-log-dialog").then((module) => module.RunLogDialog), { loading: () => null });
 import { callAction } from "@/lib/action";
 
 export type AutomationsBoardProps = {

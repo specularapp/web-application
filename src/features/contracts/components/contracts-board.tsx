@@ -51,9 +51,9 @@ import styles from "./contracts-board.module.css";
 /* A ficha, o editor e o novo contrato entram por importação dinâmica, montados só na primeira abertura
    (varredura de peso de 2026-09-21): a listagem não precisa do visualizador de documento nem do Tiptap para
    desenhar a lista. */
-const ContractDialog = dynamic(() => import("./contract-dialog").then((module) => module.ContractDialog));
-const ContractEditor = dynamic(() => import("./contract-editor").then((module) => module.ContractEditor));
-const NewContractDialog = dynamic(() => import("./new-contract-dialog").then((module) => module.NewContractDialog));
+const ContractDialog = dynamic(() => import("./contract-dialog").then((module) => module.ContractDialog), { loading: () => null });
+const ContractEditor = dynamic(() => import("./contract-editor").then((module) => module.ContractEditor), { loading: () => null });
+const NewContractDialog = dynamic(() => import("./new-contract-dialog").then((module) => module.NewContractDialog), { loading: () => null });
 
 export type ContractsBoardProps = {
   page: ContractsListPage;

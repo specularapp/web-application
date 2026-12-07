@@ -10,7 +10,7 @@ import styles from "./task-opener.module.css";
    (varredura de peso de 2026-09-21): ela tem mais de mil e seiscentas linhas, e uma lista de vinte tarefas
    carregava e instanciava todas as vinte sem ninguém ter clicado em nenhuma. */
 const loadTaskDialog = () => import("./task-dialog");
-const TaskDialog = dynamic(() => loadTaskDialog().then((module) => module.TaskDialog));
+const TaskDialog = dynamic(() => loadTaskDialog().then((module) => module.TaskDialog), { loading: () => null });
 
 /* O código da janela começa a descer quando o ponteiro chega na linha ou ela ganha foco (2026-10-25): sem
    isso a primeira abertura esperava quase dois segundos pelo arquivo, e a linha parecia não responder. */
