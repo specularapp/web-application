@@ -4,17 +4,14 @@ import { CalendarBlankIcon, CheckIcon, ClockIcon, CopySimpleIcon, InfoIcon, KeyI
 import { formatDistanceStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import { useEffect, useState, type FormEvent } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
-import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { Field } from "@/components/ui/field";
-import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -89,7 +86,7 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
   const router = useRouter();
   const { toast } = useToast();
   const [openChannel, setOpenChannel] = useState<ChannelKind | null>(null);
-  const [editing, setEditing] = useState<ChannelInfo | null>(null);
+  const [segment, setSegment] = useState("account");
   const [removing, setRemoving] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const [redirecting, setRedirecting] = useState<ChannelKind | null>(null);
@@ -116,6 +113,11 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
     window.location.assign(result.url);
   };
 
+  const open = (row: Row, to = "account") => {
+    setSegment(to);
+    setOpenChannel(row.channel);
+  };
+
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -140,7 +142,7 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
     router.refresh();
   };
 
-  /* As mesmas ações no "…" da linha e na coluna da janela. */
+  /* As ações da coluna da janela: o login da Meta e o desconectar. O token mora na aba Conectar da própria janela. */
   const actionsOf = (row: Row): WindowAction[] => {
     if (!canManage) return [];
     const connectLabel = row.connection ? "Reconectar" : "Conectar";
@@ -148,13 +150,16 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
       ...(loginReady[row.channel]
         ? [{ label: redirecting === row.channel ? "Abrindo a Meta" : `${connectLabel} com a Meta`, icon: LinkIcon, disabled: redirecting !== null, onClick: () => void login(row) }]
         : []),
-      { label: loginReady[row.channel] ? "Usar token" : connectLabel, icon: KeyIcon, disabled: redirecting !== null, onClick: () => setEditing(row) },
       ...(row.connection ? [{ label: "Desconectar", icon: XIcon, tone: "danger" as const, onClick: () => setRemoving(row) }] : []),
     ];
   };
 
+  /* No "…" da linha, as mesmas ações, e o token abre a janela já na aba Conectar. */
   const menuOf = (row: Row) => {
-    const actions = actionsOf(row);
+    if (!canManage) return null;
+    const [first, ...rest] = actionsOf(row);
+    const token: WindowAction = { label: loginReady[row.channel] ? "Usar token" : row.connection ? "Reconectar" : "Conectar", icon: KeyIcon, disabled: redirecting !== null, onClick: () => open(row, "connect") };
+    const actions = first && first.tone !== "danger" ? [first, token, ...rest] : [token, ...(first ? [first] : []), ...rest];
     if (actions.length === 0) return null;
     const sections: DropdownSection[] = [
       { id: "actions", items: actions.filter((action) => action.tone !== "danger").map((action) => ({ id: action.label, label: action.label, icon: action.icon, disabled: action.disabled, onSelect: action.onClick })) },
@@ -172,7 +177,7 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
 
   return (
     <SettingsPage ai={ai}>
-      <DataTable label="Canais de mensagem" rows={rows} rowKey={(row) => row.channel} columns={columns} onRowClick={(row) => setOpenChannel(row.channel)} actions={menuOf} />
+      <DataTable label="Canais de mensagem" rows={rows} rowKey={(row) => row.channel} columns={columns} onRowClick={(row) => open(row)} actions={menuOf} />
       {!canManage && (
         <Text variant="footnote" tone="secondary">
           Só o dono e os administradores conectam canais.
@@ -186,20 +191,15 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
           oauthRedirectUrl={oauthRedirectUrl}
           metaReady={metaReady}
           loginReady={loginReady[opened.channel]}
+          canManage={canManage}
           actions={actionsOf(opened)}
+          segment={segment}
+          onSegmentChange={setSegment}
           onClose={() => setOpenChannel(null)}
           onCopy={(text) => void copy(text)}
-        />
-      )}
-
-      {editing && (
-        <ConnectDialog
-          info={editing}
-          connected={rows.find((row) => row.channel === editing.channel)?.connection ?? null}
-          onClose={() => setEditing(null)}
           onSaved={(connection) => {
-            setEditing(null);
-            toast({ title: `${editing.label} conectado`, description: connection.displayName, tone: "success" });
+            toast({ title: `${opened.label} conectado`, description: connection.displayName, tone: "success" });
+            setSegment("account");
             router.refresh();
           }}
         />
@@ -222,7 +222,9 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
 
 /**
  * Um canal na janela em segmentos, como o domínio e a chave de API: a identidade (a logo, o canal, a conta e a situação)
- * e dois segmentos, **Conta**, com o que está conectado, e **Meta**, com os dois endereços para colar no painel do app.
+ * e os segmentos **Conta**, com o que está conectado, **Meta**, com os dois endereços para colar no painel do app, e,
+ * para quem gerencia, **Conectar**, com o ID e o token (2026-12-07, a pedido: "o conectar não precisa abrir um modal
+ * novo, precisa ser apenas uma nova aba"). Conectado, a janela volta para a Conta.
  */
 function ChannelWindow({
   row,
@@ -230,18 +232,26 @@ function ChannelWindow({
   oauthRedirectUrl,
   metaReady,
   loginReady,
+  canManage,
   actions,
+  segment,
+  onSegmentChange,
   onClose,
   onCopy,
+  onSaved,
 }: {
   row: Row;
   webhookUrl: string;
   oauthRedirectUrl: string;
   metaReady: boolean;
   loginReady: boolean;
+  canManage: boolean;
   actions: WindowAction[];
+  segment: string;
+  onSegmentChange: (id: string) => void;
   onClose: () => void;
   onCopy: (text: string) => void;
+  onSaved: (connection: ChannelConnection) => void;
 }) {
   const { connection } = row;
 
@@ -318,32 +328,27 @@ function ChannelWindow({
       segments={[
         { id: "account", label: "Conta", icon: InfoIcon, content: account },
         { id: "meta", label: "Meta", icon: WebhooksLogoIcon, content: meta },
+        ...(canManage
+          ? [{ id: "connect", label: connection ? "Reconectar" : "Conectar", icon: KeyIcon, content: <ConnectForm info={row} connected={connection} onSaved={onSaved} /> }]
+          : []),
       ]}
+      segment={segment}
+      onSegmentChange={onSegmentChange}
       actions={actions.length > 0 ? actions : undefined}
     />
   );
 }
 
-function ConnectDialog({ info, connected, onClose, onSaved }: { info: ChannelInfo; connected: ChannelConnection | null; onClose: () => void; onSaved: (connection: ChannelConnection) => void }) {
-  const title = `${connected ? "Reconectar" : "Conectar"} ${info.label}`;
-  return (
-    <Dialog open onClose={onClose} label={title} size="xl" surface="solid" focusOnOpen={false} className={formWindow.window}>
-      <ConnectForm info={info} connected={connected} title={title} onClose={onClose} onSaved={onSaved} />
-    </Dialog>
-  );
-}
-
-function ConnectForm({ info, connected, title, onClose, onSaved }: { info: ChannelInfo; connected: ChannelConnection | null; title: string; onClose: () => void; onSaved: (connection: ChannelConnection) => void }) {
-  const titleId = useId();
-  const form = useRef<HTMLFormElement>(null);
+/** O ID e o token do canal na aba Conectar da janela. O token é conferido na Meta antes de ser guardado. */
+function ConnectForm({ info, connected, onSaved }: { info: ChannelInfo; connected: ChannelConnection | null; onSaved: (connection: ChannelConnection) => void }) {
   const [externalId, setExternalId] = useState(connected?.externalId ?? "");
   const [accountId, setAccountId] = useState("");
   const [token, setToken] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
 
-  const save = async (event?: FormEvent) => {
-    event?.preventDefault();
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
     if (saving) return;
     setSaving(true);
     setError(null);
@@ -353,66 +358,37 @@ function ConnectForm({ info, connected, title, onClose, onSaved }: { info: Chann
     onSaved(result.connection);
   };
 
-  useFloatingActionsRegistration({
-    primary: { label: saving ? "Conferindo" : "Conectar", loading: saving, onClick: () => form.current?.requestSubmit() },
-    cancel: { label: "Cancelar", onClick: onClose },
-  });
-
   const fieldError = (field: string) => (error?.field === field ? error.message : undefined);
 
   return (
-    <form ref={form} className={formWindow.formCard} aria-labelledby={titleId} noValidate onSubmit={(event) => void save(event)}>
-      <div className={formWindow.head}>
-        <header className={formWindow.cardHead}>
-          <BrandIcon name={info.logo} color className={styles.logo} />
-          <Text as="h2" id={titleId} variant="callout" weight="semibold" truncate className={formWindow.cardTitle}>
-            {title}
-          </Text>
-          <IconButton label="Fechar" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
-            <XIcon />
-          </IconButton>
-        </header>
-      </div>
-
-      <div className={formWindow.body}>
-        <Part number={1} title="Conta" hint="Qual número ou conta da Meta">
-          <Field label={info.idLabel} required error={fieldError("externalId")}>
-            <Input size="sm" inputMode="numeric" value={externalId} maxLength={30} placeholder="Ex.: 109876543210987" autoComplete="off" disabled={saving} invalid={Boolean(fieldError("externalId"))} onChange={(event) => setExternalId(event.target.value.replace(/\D/g, ""))} />
-          </Field>
-          <Text variant="caption1" tone="secondary">
-            {info.idHint}
-          </Text>
-          {info.channel === "whatsapp" && (
-            <>
-              <Field label="ID da conta do WhatsApp Business" error={fieldError("accountId")}>
-                <Input size="sm" inputMode="numeric" value={accountId} maxLength={30} placeholder="Opcional, para os modelos aprovados" autoComplete="off" disabled={saving} invalid={Boolean(fieldError("accountId"))} onChange={(event) => setAccountId(event.target.value.replace(/\D/g, ""))} />
-              </Field>
-            </>
-          )}
-        </Part>
-        <Part number={2} title="Acesso" hint="Conferido na Meta antes de guardar">
-          <Field label="Token de acesso" required error={fieldError("token")}>
-            <PasswordInput size="sm" value={token} autoComplete="off" placeholder={connected ? "Cole um token novo para reconectar" : "Cole o token"} disabled={saving} invalid={Boolean(fieldError("token"))} onChange={(event) => setToken(event.target.value)} />
-          </Field>
-          <Text variant="caption1" tone="secondary">
-            {info.tokenHint} Fica guardado cifrado.
-          </Text>
-        </Part>
-        {error && !error.field && (
-          <Text variant="footnote" tone="danger" role="alert" className={formWindow.alert}>
-            {error.message}
-          </Text>
-        )}
-      </div>
-
-      <footer className={formWindow.cardFoot}>
-        <Button type="button" variant="ghost" size="sm" radius="md" disabled={saving} onClick={onClose}>
-          Cancelar
-        </Button>
+    <form className={styles.connect} aria-label={`${connected ? "Reconectar" : "Conectar"} ${info.label}`} noValidate onSubmit={(event) => void save(event)}>
+      <Field label={info.idLabel} required error={fieldError("externalId")}>
+        <Input size="sm" inputMode="numeric" value={externalId} maxLength={30} placeholder="Ex.: 109876543210987" autoComplete="off" disabled={saving} invalid={Boolean(fieldError("externalId"))} onChange={(event) => setExternalId(event.target.value.replace(/\D/g, ""))} />
+      </Field>
+      <Text variant="caption1" tone="secondary">
+        {info.idHint}
+      </Text>
+      {info.channel === "whatsapp" && (
+        <Field label="ID da conta do WhatsApp Business" error={fieldError("accountId")}>
+          <Input size="sm" inputMode="numeric" value={accountId} maxLength={30} placeholder="Opcional, para os modelos aprovados" autoComplete="off" disabled={saving} invalid={Boolean(fieldError("accountId"))} onChange={(event) => setAccountId(event.target.value.replace(/\D/g, ""))} />
+        </Field>
+      )}
+      <Field label="Token de acesso" required error={fieldError("token")}>
+        <PasswordInput size="sm" value={token} autoComplete="off" placeholder={connected ? "Cole um token novo para reconectar" : "Cole o token"} disabled={saving} invalid={Boolean(fieldError("token"))} onChange={(event) => setToken(event.target.value)} />
+      </Field>
+      <Text variant="caption1" tone="secondary">
+        {info.tokenHint} Fica guardado cifrado.
+      </Text>
+      {error && !error.field && (
+        <Text variant="footnote" tone="danger" role="alert">
+          {error.message}
+        </Text>
+      )}
+      <div className={styles.connectFoot}>
         <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />} loading={saving} disabled={!externalId || token.trim().length < 20}>
           {saving ? "Conferindo" : "Conectar"}
         </Button>
-      </footer>
+      </div>
     </form>
   );
 }

@@ -1,4 +1,4 @@
-/* A logo do canal na linha da tabela, na identidade da janela e no formulário de token. */
+/* A logo do canal na linha da tabela, e na identidade da janela. */
 .logo.logo {
   width: 1.5rem;
   height: 1.5rem;
@@ -7,4 +7,17 @@
 /* O traço de quem ainda não tem conta conectada. */
 .muted {
   color: var(--color-label-tertiary);
+}
+
+/* O formulário da aba Conectar, dentro do quadro da janela. */
+.connect {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.connectFoot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-2);
 }

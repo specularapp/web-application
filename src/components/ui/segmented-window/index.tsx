@@ -34,6 +34,8 @@ export type SegmentedWindowProps = {
   onSegmentChange?: (id: string) => void;
   /** O segmento aberto ao abrir a janela; sem ele, o primeiro. */
   initialSegment?: string;
+  /** O segmento escolhido por quem usa a janela, para trocar de aba por fora (com `onSegmentChange`); sem ele, a janela cuida sozinha. */
+  segment?: string;
 };
 
 /**
@@ -43,23 +45,24 @@ export type SegmentedWindowProps = {
  * contagem, o escolhido em branco com o fio, e as ações no pé; à direita, o quadro branco com o X no canto, a
  * identidade fixa, a linha pontilhada e o segmento escolhido, que rola. No celular a coluna sobe e vira uma fila.
  */
-export function SegmentedWindow({ open, onClose, eyebrow, title, segments, identity, actions, onSegmentChange, initialSegment }: SegmentedWindowProps) {
+export function SegmentedWindow({ open, onClose, eyebrow, title, segments, identity, actions, onSegmentChange, initialSegment, segment }: SegmentedWindowProps) {
   return (
     <Dialog open={open} onClose={onClose} label={`${eyebrow}: ${title}`} size="xl" surface="solid" focusOnOpen={false} className={styles.window}>
-      {open && <WindowBody onClose={onClose} eyebrow={eyebrow} title={title} segments={segments} identity={identity} actions={actions} onSegmentChange={onSegmentChange} initialSegment={initialSegment} />}
+      {open && <WindowBody onClose={onClose} eyebrow={eyebrow} title={title} segments={segments} identity={identity} actions={actions} onSegmentChange={onSegmentChange} initialSegment={initialSegment} segment={segment} />}
     </Dialog>
   );
 }
 
-function WindowBody({ onClose, eyebrow, title, segments, identity, actions, onSegmentChange, initialSegment }: Omit<SegmentedWindowProps, "open">) {
-  const [active, setActive] = useState(initialSegment ?? segments[0]?.id ?? "");
-  const current = segments.find((segment) => segment.id === active) ?? segments[0];
+function WindowBody({ onClose, eyebrow, title, segments, identity, actions, onSegmentChange, initialSegment, segment }: Omit<SegmentedWindowProps, "open">) {
+  const [own, setOwn] = useState(initialSegment ?? segments[0]?.id ?? "");
+  const active = segment ?? own;
+  const current = segments.find((entry) => entry.id === active) ?? segments[0];
   const choose = (id: string) => {
-    setActive(id);
+    setOwn(id);
     onSegmentChange?.(id);
   };
   const tabs = useTabList(
-    segments.map((segment) => segment.id),
+    segments.map((entry) => entry.id),
     current?.id ?? "",
     choose,
   );
