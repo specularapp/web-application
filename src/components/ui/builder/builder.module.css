@@ -273,6 +273,63 @@
   color: var(--color-label-secondary);
 }
 
+/* Os lugares do que se constrói (páginas, telas): um por linha, com o nome, uma legenda e o que se faz com ele. */
+.list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.listItem {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  border: var(--line);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.listItem[data-current] {
+  border-color: var(--color-label);
+}
+
+.listOpen {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.listOpen:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.0625rem;
+}
+
+.listOpen strong {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.listOpen small {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------- Palco ---------- */
 
 /* A área rola por dentro e a barra flutuante fica presa no pé, por cima. */

@@ -10,9 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
-import { eventLabels, fillSurveyText, serviceLabels, services } from "../labels";
+import { eventLabels, serviceLabels, services } from "../labels";
 import type { DispatchEvent, DispatchRule, Survey } from "../types";
-import { EmailMockup, WhatsAppMockup } from "./message-mockup";
+import type { MockSender } from "./message-mockup";
+import { RuleMessage, ruleSentence } from "./rule-message";
 import styles from "./dispatch.module.css";
 import { Segmented } from "./segmented";
 
@@ -37,10 +38,6 @@ const reminders = [
 
 const cooldowns = [30, 60, 90, 120, 180].map((days) => ({ value: days, label: `${days} dias` }));
 const hours = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`).map((value) => ({ value, label: value }));
-
-const SAMPLE = { name: "Helena Prado", project: "Rebranding Atelier Prado" };
-
-export const delayLabel = (hoursAfter: number) => delays.find((delay) => delay.value === hoursAfter)?.label ?? `${hoursAfter} horas depois`;
 
 export function blankRule(surveys: Survey[], index: number): DispatchRule {
   return {
@@ -73,7 +70,7 @@ function ruleProblem(rule: DispatchRule) {
  * A regra de disparo numa janela com a prévia ao lado: quando dispara, por onde, o texto, o lembrete e a
  * janela de silêncio; à direita a mensagem como chega ao cliente, no canal escolhido.
  */
-export function RuleDialog({ open, rule: initial, surveys, onClose, onSave }: { open: boolean; rule: DispatchRule; surveys: Survey[]; onClose: () => void; onSave: (rule: DispatchRule) => void }) {
+export function RuleDialog({ open, rule: initial, surveys, sender, onClose, onSave }: { open: boolean; rule: DispatchRule; surveys: Survey[]; sender: MockSender; onClose: () => void; onSave: (rule: DispatchRule) => void }) {
   const [rule, setRule] = useState(initial);
   const [error, setError] = useState("");
   const set = <K extends keyof DispatchRule>(key: K, value: DispatchRule[K]) => {
@@ -81,7 +78,6 @@ export function RuleDialog({ open, rule: initial, surveys, onClose, onSave }: { 
     setRule((current) => ({ ...current, [key]: value }));
   };
   const usable = surveys.filter((survey) => survey.status !== "archived");
-  const message = fillSurveyText(rule.message, SAMPLE);
   const save = () => {
     const problem = ruleProblem(rule);
     if (problem) return setError(problem);
@@ -162,20 +158,9 @@ export function RuleDialog({ open, rule: initial, surveys, onClose, onSave }: { 
 
         <aside className={styles.rulePreview} aria-label="Prévia da mensagem">
           <Text variant="footnote" tone="secondary" className={styles.ruleSentence}>
-            {delayLabel(rule.delayHours)} {eventLabels[rule.event].after}, fora da janela das {rule.quietFrom} às {rule.quietTo}
-            {rule.reminderHours ? `, com lembrete ${rule.reminderHours / 24 === 1 ? "um dia" : `${rule.reminderHours / 24} dias`} depois sem resposta` : ", sem lembrete"}.
+            {ruleSentence(rule)}
           </Text>
-          {rule.channel === "whatsapp" ? (
-            <WhatsAppMockup
-              button="Responder a pesquisa"
-              messages={[
-                { day: "Hoje", time: "10:12", text: message || "Mensagem sem texto" },
-                ...(rule.reminderHours ? [{ day: rule.reminderHours <= 24 ? "Amanhã" : `Em ${rule.reminderHours / 24} dias`, time: "10:12", text: `Oi, ${SAMPLE.name.split(" ")[0]}! Ainda dá tempo de responder, leva um minuto.`, note: "Lembrete" }] : []),
-              ]}
-            />
-          ) : (
-            <EmailMockup subject={message || "Assunto do e-mail"} greeting={`Oi, ${SAMPLE.name.split(" ")[0]}! O ${SAMPLE.project} foi entregue. Conta para a gente como foi trabalhar conosco?`} time="10:12" button="Responder em um minuto" />
-          )}
+          <RuleMessage rule={rule} sender={sender} />
         </aside>
       </div>
       <DialogFooter mobile="always">

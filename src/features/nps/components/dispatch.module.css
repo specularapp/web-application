@@ -146,8 +146,9 @@
 }
 
 @media (min-width: 60rem) {
+  /* A coluna da prévia tem a largura do celular da casa mais o respiro. */
   .ruleBody {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+    grid-template-columns: minmax(0, 1fr) 28rem;
   }
 }
 
@@ -199,4 +200,15 @@
   margin-block-end: var(--space-2);
   font-size: var(--text-footnote);
   font-weight: var(--weight-medium);
+}
+
+/* ---------- Janela da regra ---------- */
+
+/* O segmento da mensagem: o texto, a regra em uma frase e a mensagem como chega, no meio. */
+.windowMessage,
+.windowSends {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
 }

@@ -1,27 +1,22 @@
-/* O aparelho da prévia: moldura fina, tela que rola por dentro e a página pública da pesquisa nela. */
-.device {
-  width: min(100%, 24rem);
-  height: min(46rem, 100%);
-  min-height: 32rem;
-  padding: var(--space-2);
-  margin-inline: auto;
-  background-color: var(--color-fill-tertiary);
-  border: 0.0375rem solid var(--color-border);
-  border-radius: var(--radius-3xl);
-  box-shadow: var(--shadow-md);
-}
+/*
+ * A página da pesquisa, para caber dentro do aparelho da casa (`components/ui/device-frame`): o progresso na
+ * cor de destaque, a identidade da equipe (`components/layout/team-brand`), o miolo numa coluna estreita e o rodapé. Ocupa a tela do aparelho inteira.
+ */
+.page {
+  --column: 30rem;
 
-.screen {
+  position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
-  height: 100%;
-  overflow: hidden;
+  width: 100%;
+  min-height: 100%;
+  color: var(--color-label);
   background-color: var(--color-bg);
-  border-radius: calc(var(--radius-3xl) - var(--space-2));
 }
 
 .progress {
-  height: 0.25rem;
+  height: 0.1875rem;
   background-color: var(--color-fill-quaternary);
 }
 
@@ -38,36 +33,31 @@
   }
 }
 
-.header {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+/* O recomeçar, quando se responde como o cliente: na quina de cima, por cima do banner. */
+.restart {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
 }
 
-.brand {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-semibold);
-}
-
-.brandMark {
-  width: 1.25rem;
-  height: 1.25rem;
-  background-color: var(--accent);
-  border-radius: var(--radius-sm);
+.stage {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding: var(--space-6) var(--space-4) var(--space-8);
 }
 
 .body,
 .thanks {
   display: grid;
-  grid-auto-rows: min-content;
-  gap: var(--space-5);
-  padding: var(--space-3) var(--space-5) var(--space-6);
-  overflow-y: auto;
+  gap: var(--space-6);
+  width: min(100%, var(--column));
+}
+
+.opening {
+  display: grid;
+  gap: var(--space-1);
 }
 
 .eyebrow {
@@ -75,25 +65,34 @@
   font-size: var(--text-caption-1);
   font-weight: var(--weight-semibold);
   color: var(--accent);
-  text-transform: uppercase;
 }
 
 .intro {
-  margin: calc(var(--space-4) * -1) 0 0;
-  font-size: var(--text-callout);
-  line-height: var(--leading-normal);
-  color: var(--color-label-secondary);
-}
-
-.thanks .intro {
   margin: 0;
-  text-align: center;
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
 }
 
-.hint {
+.questions {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.slot {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.empty {
+  padding: var(--space-6) var(--space-4);
   margin: 0;
   font-size: var(--text-footnote);
   color: var(--color-label-tertiary);
+  text-align: center;
+  border: 0.0625rem dashed var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .question {
@@ -104,9 +103,9 @@
 .questionTitle {
   margin: 0;
   font-size: var(--text-headline);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tighter);
+  letter-spacing: var(--tracking-tight);
 }
 
 .required {
@@ -122,7 +121,7 @@
 .scale {
   display: grid;
   grid-template-columns: repeat(11, minmax(0, 1fr));
-  gap: 0.125rem;
+  gap: var(--space-half);
 }
 
 .scaleLegend {
@@ -151,12 +150,17 @@
 
 .yesNo {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
 .thanks {
-  align-content: center;
+  padding-block: var(--space-6);
+}
+
+.thanksBody {
+  display: grid;
+  gap: var(--space-3);
   justify-items: center;
   text-align: center;
 }
@@ -169,14 +173,23 @@
 
 .thanksTitle {
   margin: 0;
-  font-size: var(--text-title-3);
+  font-size: var(--text-title-2);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-tightest);
 }
 
+.thanksText {
+  max-width: 26rem;
+  margin: 0;
+  font-size: var(--text-callout);
+  line-height: var(--leading-relaxed);
+  color: var(--color-label-secondary);
+}
+
 .thanksActions {
   display: grid;
-  width: 100%;
+  width: min(100%, 20rem);
+  margin-block-start: var(--space-2);
 }
 
 .footer {
@@ -184,7 +197,7 @@
   gap: var(--space-1);
   align-items: center;
   justify-content: center;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   font-size: var(--text-caption-2);
   color: var(--color-label-tertiary);
   border-block-start: 0.0375rem solid var(--color-border);

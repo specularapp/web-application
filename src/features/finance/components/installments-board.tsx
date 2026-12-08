@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, CalendarBlankIcon, CheckCircleIcon, EyeIcon, HandCoinsIcon, PulseIcon, TagIcon } from "@/components/ui/icon";
+import { ArrowCounterClockwiseIcon, CalendarBlankIcon, CheckCircleIcon, EyeIcon, HandCoinsIcon, PulseIcon, ReceiptIcon, TagIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type CSSProperties } from "react";
@@ -24,6 +24,7 @@ import { AccountMark } from "./account-mark";
 import { useFinanceView } from "./finance-view";
 import { InstallmentCard } from "./installment-card";
 import { dayBefore, dayMonth, type Opened } from "./money";
+import { InstallmentWindow } from "./installment-window";
 import { SettleDialog } from "./settle-dialog";
 import cards from "./finance-cards.module.css";
 import styles from "./installments-board.module.css";
@@ -53,6 +54,7 @@ export function InstallmentsBoard({ direction, entries, accounts, categories, to
   const [category, setCategory] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [counter, setCounter] = useState(0);
+  const [viewing, setViewing] = useState<InstallmentEntry | null>(null);
   const [settling, setSettling] = useState<Opened<InstallmentEntry>>(null);
   const [reopening, setReopening] = useState<InstallmentEntry | null>(null);
   const [pending, setPending] = useState(false);
@@ -95,7 +97,8 @@ export function InstallmentsBoard({ direction, entries, accounts, categories, to
     setSettling({ key: counter + 1, value: entry });
   };
 
-  const openRow = (entry: InstallmentEntry) => (isPending(entry.status) ? openSettle(entry) : router.push(chargePath(entry)));
+  // Clicar abre sempre a janela de detalhe da casa; dar baixa, abrir a cobrança e reabrir são ações dela.
+  const openRow = setViewing;
 
   const reopen = async () => {
     if (!reopening) return;
@@ -203,7 +206,7 @@ export function InstallmentsBoard({ direction, entries, accounts, categories, to
       sortValue: (entry) => entry.amount,
       cell: (entry) => (
         <span className={styles.amount}>
-          <DataTableMoney cents={entry.amount} size="lg" />
+          <DataTableMoney cents={entry.amount} />
           {entry.count > 1 && (
             <Text as="span" variant="caption1" tone="tertiary" numeric>
               {entry.number}/{entry.count}
@@ -273,6 +276,7 @@ export function InstallmentsBoard({ direction, entries, accounts, categories, to
         {
           id: "actions",
           items: [
+            { id: "view", label: "Ver a parcela", icon: ReceiptIcon, onSelect: () => setViewing(entry) },
             ...(isPending(entry.status) ? [{ id: "settle", label: side.settleTitle, icon: direction === "outgoing" ? CheckCircleIcon : HandCoinsIcon, onSelect: () => openSettle(entry) }] : []),
             { id: "open", label: direction === "outgoing" ? "Abrir a despesa" : "Abrir a cobrança", icon: EyeIcon, onSelect: () => router.push(chargePath(entry)) },
           ],
@@ -346,6 +350,19 @@ export function InstallmentsBoard({ direction, entries, accounts, categories, to
         </div>
       )}
 
+      {viewing && (
+        <InstallmentWindow
+          key={viewing.id}
+          entry={viewing}
+          account={accountOf(viewing.accountId) ?? accounts.find((candidate) => candidate.isDefault) ?? null}
+          category={categoryOf(viewing.categoryId)}
+          today={today}
+          onClose={() => setViewing(null)}
+          onSettle={() => (openSettle(viewing), setViewing(null))}
+          onOpenCharge={() => router.push(chargePath(viewing))}
+          onReopen={() => (setReopening(viewing), setViewing(null))}
+        />
+      )}
       <SettleDialog opened={settling} accounts={accounts} categories={categories} today={today} onClose={() => setSettling(null)} />
       <ConfirmDialog
         open={reopening !== null}

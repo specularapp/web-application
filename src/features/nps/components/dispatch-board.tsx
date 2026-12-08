@@ -2,12 +2,13 @@
 
 import styled from "@emotion/styled";
 import {
-  CardsIcon,
   ArrowClockwiseIcon,
+  CardsIcon,
   ChatTextIcon,
   CopyIcon,
   CopySimpleIcon,
   EnvelopeSimpleIcon,
+  EyeIcon,
   FlagIcon,
   LightningIcon,
   LinkIcon,
@@ -17,9 +18,9 @@ import {
   PowerIcon,
   TableIcon,
   TrashIcon,
+  type Icon,
   WhatsappLogoIcon,
   XCircleIcon,
-  type Icon,
 } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useMemo, useState, type CSSProperties } from "react";
@@ -41,7 +42,10 @@ import { DAY, channelLabels, dateTimeLabel, eventLabels, fillSurveyText, formatC
 import type { DispatchRule, NpsChannel, NpsData, NpsSend, SendStatus } from "../types";
 import styles from "./dispatch.module.css";
 import { NPS_BASE, surveyLink } from "./parts";
-import { blankRule, delayLabel, RuleDialog } from "./rule-dialog";
+import type { MockSender } from "./message-mockup";
+import { blankRule, RuleDialog } from "./rule-dialog";
+import { delayLabel } from "./rule-message";
+import { RuleWindow } from "./rule-window";
 import { SendDialog } from "./send-dialog";
 
 type View = "rules" | "sends";
@@ -88,7 +92,7 @@ const share = (part: number, total: number) => (total > 0 ? (part / total) * 100
  * saíram e os da fila numa lista só, com a situação no filtro. As métricas saíram, porque os números moram em
  * Resultados, e a ação de cada parte fica no topo fixo.
  */
-export function DispatchBoard({ data, part: view }: { data: NpsData; part: View }) {
+export function DispatchBoard({ data, part: view, sender }: { data: NpsData; part: View; sender: MockSender }) {
   const { toast } = useToast();
   const [rulesView, setRulesView] = useState<"table" | "cards">("table");
   const [rules, setRules] = useState(data.rules);
@@ -98,6 +102,7 @@ export function DispatchBoard({ data, part: view }: { data: NpsData; part: View 
   const [channel, setChannel] = useState<NpsChannel | "all">("all");
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<DispatchRule | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
   const [editorKey, setEditorKey] = useState(0);
   const [sending, setSending] = useState(false);
   const [removing, setRemoving] = useState<DispatchRule | null>(null);
@@ -136,6 +141,9 @@ export function DispatchBoard({ data, part: view }: { data: NpsData; part: View 
   };
 
 
+  const viewing = viewingId ? (rules.find((rule) => rule.id === viewingId) ?? null) : null;
+  const duplicateOf = (rule: DispatchRule): DispatchRule => ({ ...rule, id: `${rule.id}-copia-${rules.length + 1}`, name: `${rule.name} (cópia)`, active: false });
+
   const openEditor = (rule: DispatchRule) => {
     setEditorKey((key) => key + 1);
     setEditing(rule);
@@ -166,9 +174,15 @@ export function DispatchBoard({ data, part: view }: { data: NpsData; part: View 
   const updateSend = (id: string, patch: Partial<NpsSend>) => setSends((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)));
 
   const ruleMenu = (rule: DispatchRule): DropdownSection[] => [
-    { id: "open", items: [{ id: "edit", label: "Editar regra", icon: PencilSimpleIcon, onSelect: () => openEditor(rule) }] },
+    {
+      id: "open",
+      items: [
+        { id: "view", label: "Ver regra", icon: EyeIcon, onSelect: () => setViewingId(rule.id) },
+        { id: "edit", label: "Editar regra", icon: PencilSimpleIcon, onSelect: () => openEditor(rule) },
+      ],
+    },
     { id: "state", label: "Situação", items: [{ id: "toggle", label: rule.active ? "Desligar" : "Ligar", icon: PowerIcon, onSelect: () => toggleRule(rule) }] },
-    { id: "more", label: "Mais ações", items: [{ id: "duplicate", label: "Duplicar", icon: CopyIcon, onSelect: () => openEditor({ ...rule, id: `${rule.id}-copia-${rules.length + 1}`, name: `${rule.name} (cópia)`, active: false }) }] },
+    { id: "more", label: "Mais ações", items: [{ id: "duplicate", label: "Duplicar", icon: CopyIcon, onSelect: () => openEditor(duplicateOf(rule)) }] },
     { id: "danger", items: [{ id: "delete", label: "Excluir regra", icon: TrashIcon, tone: "danger", onSelect: () => setRemoving(rule) }] },
   ];
 
@@ -271,7 +285,7 @@ export function DispatchBoard({ data, part: view }: { data: NpsData; part: View 
       header: "Regra",
       sortable: true,
       sortValue: (rule) => rule.name,
-      cell: (rule) => <DataTableTitle title={rule.name} caption={`${delayLabel(rule.delayHours)} ${eventLabels[rule.event].after}`} onClick={() => openEditor(rule)} />,
+      cell: (rule) => <DataTableTitle title={rule.name} caption={`${delayLabel(rule.delayHours)} ${eventLabels[rule.event].after}`} onClick={() => setViewingId(rule.id)} />,
     },
     {
       id: "channel",
@@ -364,7 +378,7 @@ export function DispatchBoard({ data, part: view }: { data: NpsData; part: View 
               rows={visibleRules}
               rowKey={(rule) => rule.id}
               columns={ruleColumns}
-              onRowClick={openEditor}
+              onRowClick={(rule) => setViewingId(rule.id)}
               actions={(rule) => <DropdownMenu label={`Ações de ${rule.name}`} triggerLabel={`Abrir ações de ${rule.name}`} sections={ruleMenu(rule)} />}
             />
           ) : (
@@ -384,7 +398,7 @@ export function DispatchBoard({ data, part: view }: { data: NpsData; part: View 
                       }
                       action={<DropdownMenu label={`Ações de ${rule.name}`} triggerLabel={`Abrir ações de ${rule.name}`} sections={ruleMenu(rule)} />}
                     >
-                      <CardButton type="button" onClick={() => openEditor(rule)} aria-label={`Editar ${rule.name}`}>
+                      <CardButton type="button" onClick={() => setViewingId(rule.id)} aria-label={`Ver ${rule.name}`}>
                         <span className={styles.sentence}>
                           {delayLabel(rule.delayHours)} {eventLabels[rule.event].after}, por {rule.channel === "email" ? "e-mail" : "WhatsApp"}.
                         </span>
@@ -445,7 +459,24 @@ export function DispatchBoard({ data, part: view }: { data: NpsData; part: View 
 
       </div>
 
-      {editing && <RuleDialog key={editorKey} open rule={editing} surveys={data.surveys} onClose={() => setEditing(null)} onSave={saveRule} />}
+      {viewing && (
+        <RuleWindow
+          rule={viewing}
+          surveyName={surveyName(viewing.surveyId)}
+          sends={sends.filter((send) => send.ruleId === viewing.id).toSorted((a, b) => (b.sentAt ?? b.scheduledAt).localeCompare(a.sentAt ?? a.scheduledAt))}
+          clients={clientsById}
+          sender={sender}
+          onClose={() => setViewingId(null)}
+          onEdit={() => openEditor(viewing)}
+          onToggle={() => toggleRule(viewing)}
+          onDuplicate={() => {
+            setViewingId(null);
+            openEditor(duplicateOf(viewing));
+          }}
+          onRemove={() => setRemoving(viewing)}
+        />
+      )}
+      {editing && <RuleDialog key={editorKey} open rule={editing} surveys={data.surveys} sender={sender} onClose={() => setEditing(null)} onSave={saveRule} />}
       {sending && (
         <SendDialog
           open

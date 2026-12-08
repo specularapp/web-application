@@ -100,7 +100,7 @@ export function ChargesTable({ charges, onOpen, actionsOf, footer, range, fill =
       sortValue: (charge) => charge.amount,
       cell: (charge) => (
         <Line>
-          <DataTableMoney cents={charge.amount} size="lg" />
+          <DataTableMoney cents={charge.amount} />
           {charge.installments.length > 1 && (
             <Text as="span" variant="caption1" tone="tertiary" numeric>
               {charge.installments.length}x

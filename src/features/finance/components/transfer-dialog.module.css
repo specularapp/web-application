@@ -13,9 +13,3 @@
   height: auto;
   max-height: calc(100dvh - var(--space-12));
 }
-
-/* O comprovante: o cabeçalho, a folha no palco e o rodapé. */
-.receipt {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-}

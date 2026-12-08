@@ -1,6 +1,7 @@
 import { getAiUsageData } from "@/features/ai/queries";
 import { DispatchBoard } from "@/features/nps/components/dispatch-board";
 import { NpsScreen } from "@/features/nps/components/nps-screen";
+import { getSurveyBrand } from "@/features/nps/queries";
 import { npsSample } from "@/features/nps/sample";
 import { createMetadata } from "@/lib/metadata";
 
@@ -12,10 +13,10 @@ export const metadata = createMetadata({
 });
 
 export default async function NpsDispatchPage() {
-  const ai = await getAiUsageData();
+  const [ai, sender] = await Promise.all([getAiUsageData(), getSurveyBrand("/nps/disparos")]);
   return (
     <NpsScreen title="Disparos do NPS" ai={ai}>
-      <DispatchBoard data={npsSample()} part="rules" />
+      <DispatchBoard data={npsSample()} part="rules" sender={sender} />
     </NpsScreen>
   );
 }

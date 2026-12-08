@@ -8,7 +8,7 @@ import { useFloatingActionsRegistration } from "@/components/layout/floating-act
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
 import { IconButton } from "@/components/ui/icon-button";
@@ -19,12 +19,11 @@ import { callAction } from "@/lib/action";
 import { onlyDigits } from "@/lib/masks";
 import { formatMoney } from "@/lib/utils/format";
 import { createTransferAction } from "../accounts-actions";
-import type { FinanceAccount, FinanceTransfer } from "../accounts";
+import type { FinanceAccount } from "../accounts";
 import { accountLimits } from "../schemas";
 import { AccountMark } from "./account-mark";
-import { dateBr, type Opened } from "./money";
+import type { Opened } from "./money";
 import { TransferSheet } from "./transfer-sheet";
-import sheet from "./transfer-sheet.module.css";
 import styles from "./transfer-dialog.module.css";
 
 const accountOptions = (accounts: FinanceAccount[]) =>
@@ -181,27 +180,5 @@ function TransferForm({ fromId, accounts, today, onClose }: { fromId: string | n
         />
       </aside>
     </>
-  );
-}
-
-/** O comprovante de uma transferência feita, na folha do recibo. */
-export function TransferReceiptDialog({ transfer, accounts, onClose }: { transfer: FinanceTransfer | null; accounts: FinanceAccount[]; onClose: () => void }) {
-  const accountOf = (id: string) => accounts.find((account) => account.id === id) ?? null;
-  return (
-    <Dialog open={transfer !== null} onClose={onClose} label={transfer ? `Transferência ${transfer.reference}` : "Transferência"} size="md" surface="solid" focusOnOpen={false} className={styles.receipt}>
-      {transfer && (
-        <>
-          <DialogHeader title={`Transferência ${transfer.reference}`} description={transfer.undone ? "Desfeita: o dinheiro voltou para a conta de onde saiu." : dateBr(transfer.date)} onClose={onClose} />
-          <div className={sheet.stage}>
-            <TransferSheet draft={{ reference: transfer.reference, date: transfer.date, amount: transfer.amount, note: transfer.note, from: accountOf(transfer.fromId), to: accountOf(transfer.toId), undone: transfer.undone }} />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" radius="md" onClick={onClose}>
-              Fechar
-            </Button>
-          </DialogFooter>
-        </>
-      )}
-    </Dialog>
   );
 }

@@ -138,6 +138,23 @@ export function BuilderSwitchRow({ title, description, checked, onChange }: { ti
   );
 }
 
+/** Uma lista de lugares do que se constrói (páginas, telas): cada linha abre um e leva as ações dela. */
+export function BuilderList({ children }: { children: ReactNode }) {
+  return <ol className={styles.list}>{children}</ol>;
+}
+
+export function BuilderListItem({ title, caption, current = false, onOpen, actions }: { title: string; caption?: string; current?: boolean; onOpen: () => void; actions?: ReactNode }) {
+  return (
+    <li className={styles.listItem} data-current={current || undefined}>
+      <button type="button" className={styles.listOpen} aria-current={current ? "page" : undefined} onClick={onOpen}>
+        <strong>{title}</strong>
+        {caption && <small>{caption}</small>}
+      </button>
+      {actions}
+    </li>
+  );
+}
+
 export type BuilderDevice = "desktop" | "mobile" | "bare";
 
 /** O palco: o que se constrói, dentro do aparelho, e a barra flutuante no pé. */

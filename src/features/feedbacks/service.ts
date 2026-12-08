@@ -129,8 +129,17 @@ export async function ensureClientFeedback(
 }
 
 export async function getPublicClientFeedback(admin: FeedbackClient, token: string): Promise<PublicClientFeedback | null> {
-  const { data } = await admin.rpc("client_feedback_by_token", { p_token_hash: shareTokenHash(token) });
-  return data ? (data as unknown as PublicClientFeedback) : null;
+  const hash = shareTokenHash(token);
+  /* O banner da equipe não vem na função do link: ele é lido à parte, pela mesma chave, para o topo da página
+     pública levar a identidade da equipe (2026-12-08, a pedido), sem mexer na função do banco. */
+  const [{ data }, { data: owner }] = await Promise.all([
+    admin.rpc("client_feedback_by_token", { p_token_hash: hash }),
+    admin.from("client_feedback").select("id, organizations(banner_url, logo_url)").eq("share_token_hash", hash).maybeSingle(),
+  ]);
+  if (!data) return null;
+  const feedback = data as unknown as PublicClientFeedback;
+  const team = (owner as { organizations?: { banner_url: string | null; logo_url: string | null } | null } | null)?.organizations ?? null;
+  return { ...feedback, organization: { ...feedback.organization, logoUrl: feedback.organization.logoUrl ?? team?.logo_url ?? null, bannerUrl: team?.banner_url ?? null } };
 }
 
 export async function submitPublicClientFeedback(admin: FeedbackClient, token: string, input: SubmitFeedbackInput): Promise<ServiceResult<string>> {

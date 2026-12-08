@@ -1,16 +1,16 @@
 "use client";
 
-import { ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, EnvelopeSimpleIcon, LockKeyIcon } from "@/components/ui/icon";
+import { ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, EnvelopeSimpleIcon } from "@/components/ui/icon";
 import { format, isValid, parseISO } from "date-fns";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
-import { avatarHue } from "@/components/ui/avatar";
+import { PublicShell } from "@/components/layout/public-shell";
+import type { TeamBrandOrganization } from "@/components/layout/team-brand";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { Profile } from "@/components/ui/profile";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { callAction } from "@/lib/action";
@@ -50,7 +50,7 @@ function validateQuestion(question: PublicIntakeQuestion, value: Answer | undefi
   return null;
 }
 
-export type FormFrameOrganization = { name: string; logoUrl: string | null; bannerUrl?: string | null; website?: string | null };
+export type FormFrameOrganization = TeamBrandOrganization;
 
 export type FormFrameProps = {
   /** O matiz do projeto, que pinta o progresso e os números das perguntas. */
@@ -65,48 +65,25 @@ export type FormFrameProps = {
   children: ReactNode;
 };
 
-const siteOf = (website?: string | null) => (website ? website.replace(/^https?:\/\//, "").replace(/\/$/, "") : undefined);
-
-// A moldura da página do formulário: o progresso, a identidade da equipe (o perfil da casa, com o banner de ponta
-// a ponta, o recorte em volta da logo e tudo ao centro), o miolo numa coluna e o rodapé. A mesma para quem
-// responde e para a prévia de quem monta.
+// A moldura da página do formulário: a das páginas públicas da casa (`PublicShell`), com o progresso colado no
+// topo e o matiz do projeto. A mesma para quem responde e para a prévia de quem monta.
 export function FormFrame({ hue, progress, organization, footer, embedded = false, contentRef, children }: FormFrameProps) {
-  const Root = embedded ? "div" : "main";
   return (
-    <Root className={styles.page} data-embedded={embedded || undefined} style={{ "--form-hue": `var(--sys-${hue})` } as CSSProperties}>
-      <div className={styles.progress} role="progressbar" aria-label="Progresso do formulário" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
-        <span style={{ width: `${progress}%` }} />
-      </div>
-
-      <div className={styles.brand}>
-        <Profile
-          hue={avatarHue(organization.name)}
-          cover={organization.bannerUrl ?? null}
-          avatar={{ name: organization.name, src: organization.logoUrl ?? undefined, seed: organization.name }}
-          photoShape="circle"
-          photoBorder
-          title={organization.name}
-          subtitle={siteOf(organization.website)}
-          subtitleTone="muted"
-          statsLayout="aside"
-          align="center"
-        />
-      </div>
-
-      <section className={styles.stage}>
-        <div ref={contentRef} className={styles.content} tabIndex={-1}>
-          {children}
+    <PublicShell
+      organization={organization}
+      note="Suas respostas são enviadas com segurança"
+      footer={footer}
+      embedded={embedded}
+      contentRef={contentRef}
+      style={{ "--form-hue": `var(--sys-${hue})` } as CSSProperties}
+      top={
+        <div className={styles.progress} role="progressbar" aria-label="Progresso do formulário" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
+          <span style={{ width: `${progress}%` }} />
         </div>
-      </section>
-
-      <footer className={styles.footer}>
-        <span>
-          <LockKeyIcon aria-hidden="true" />
-          Suas respostas são enviadas com segurança
-        </span>
-        {footer}
-      </footer>
-    </Root>
+      }
+    >
+      {children}
+    </PublicShell>
   );
 }
 

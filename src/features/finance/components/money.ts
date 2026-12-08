@@ -1,9 +1,13 @@
 import { formatMoney } from "@/lib/utils/format";
+import { shortDate } from "../labels";
 
 /*
  * As miudezas de dinheiro e data das telas de contas e transferências (2026-10-27): o valor com sinal, a data
  * curta e o par de chave e valor com que cada janela abre.
  */
+
+/** A data curta com o ano, como "8 dez. 2026": cabe na identidade das janelas. */
+export const dayYear = (iso: string) => `${shortDate(iso)} ${iso.slice(0, 4)}`;
 
 /** "+R$ 120,00" e "−R$ 80,00", com o sinal de menos tipográfico. */
 export const signedMoney = (cents: number) => `${cents > 0 ? "+" : cents < 0 ? "−" : ""}${formatMoney(Math.abs(cents))}`;

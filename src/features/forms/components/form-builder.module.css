@@ -46,63 +46,6 @@
 
 /* ---------- Painel ---------- */
 
-/* As páginas: uma por linha, com o número, quantas perguntas tem e o que se faz com ela. */
-.pages {
-  display: grid;
-  gap: var(--space-2);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.page {
-  display: flex;
-  gap: var(--space-1);
-  align-items: center;
-  min-width: 0;
-  padding: var(--space-1) var(--space-1) var(--space-1) 0;
-  border: 0.0375rem solid var(--color-border);
-  border-radius: var(--radius-lg);
-  transition: border-color var(--duration-fast) var(--ease-standard);
-}
-
-.page[data-current] {
-  border-color: var(--color-label);
-}
-
-.pageOpen {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  min-height: 2.5rem;
-  padding: var(--space-1) var(--space-3);
-  font: inherit;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-radius: var(--radius-md);
-}
-
-.pageOpen:focus-visible {
-  outline: 0.125rem solid var(--color-focus);
-  outline-offset: 0.0625rem;
-}
-
-.pageOpen strong {
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-semibold);
-}
-
-.pageOpen small {
-  overflow: hidden;
-  font-size: var(--text-caption-1);
-  color: var(--color-label-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* As opções de uma pergunta de escolha: um campo por opção, com o tirar no fim. */
 .options {
   display: grid;

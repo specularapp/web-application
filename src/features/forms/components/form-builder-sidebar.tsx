@@ -2,7 +2,7 @@
 
 import { useDraggable } from "@dnd-kit/core";
 import { ArrowDownIcon, ArrowUpIcon, CalendarDotsIcon, EnvelopeSimpleIcon, ListChecksIcon, ParagraphIcon, PhoneIcon, PlusIcon, RadioButtonIcon, SquaresFourIcon, StackIcon, TextTIcon, TrashIcon, type Icon } from "@/components/ui/icon";
-import { BuilderBody, BuilderHint, BuilderListRow, BuilderPalette, BuilderPaletteItem, BuilderProps, BuilderPropsHead, BuilderSection, BuilderSidebar, BuilderSwitchRow, BuilderTabs } from "@/components/ui/builder";
+import { BuilderBody, BuilderHint, BuilderList, BuilderListItem, BuilderListRow, BuilderPalette, BuilderPaletteItem, BuilderProps, BuilderPropsHead, BuilderSection, BuilderSidebar, BuilderSwitchRow, BuilderTabs } from "@/components/ui/builder";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
@@ -202,8 +202,6 @@ export type FormSidebarProps = {
   onClose: () => void;
 };
 
-const countLabel = (count: number) => (count === 0 ? "Sem perguntas" : count === 1 ? "1 pergunta" : `${count} perguntas`);
-
 // O painel do construtor de formulário: as abas Campos (os tipos de pergunta para arrastar ou clicar) e Páginas
 // (a ordem das páginas e a tela de depois do envio). Com algo selecionado no palco, o painel vira as
 // propriedades dele.
@@ -255,34 +253,34 @@ export function FormSidebar(props: FormSidebarProps) {
           </>
         ) : (
           <>
-            <ol className={styles.pages}>
+            <BuilderList>
               {Array.from({ length: draft.pageCount }, (_, page) => {
                 const questions = pageQuestions(draft, page);
                 return (
-                  <li key={page} className={styles.page} data-current={view === page || undefined}>
-                    <button type="button" className={styles.pageOpen} aria-current={view === page ? "page" : undefined} onClick={() => props.onView(page)}>
-                      <strong>Página {page + 1}</strong>
-                      <small>{questions.length > 0 ? questions.map((entry) => entry.label || "Pergunta sem texto").join(", ") : countLabel(0)}</small>
-                    </button>
-                    <IconButton label={`Subir a página ${page + 1}`} variant="ghost" size="sm" disabled={page === 0} onClick={() => props.onMovePage(page, -1)}>
-                      <ArrowUpIcon />
-                    </IconButton>
-                    <IconButton label={`Descer a página ${page + 1}`} variant="ghost" size="sm" disabled={page === draft.pageCount - 1} onClick={() => props.onMovePage(page, 1)}>
-                      <ArrowDownIcon />
-                    </IconButton>
-                    <IconButton label={`Tirar a página ${page + 1}`} variant="ghost" size="sm" disabled={draft.pageCount <= 1} onClick={() => props.onRemovePage(page)}>
-                      <TrashIcon />
-                    </IconButton>
-                  </li>
+                  <BuilderListItem
+                    key={page}
+                    title={`Página ${page + 1}`}
+                    caption={questions.length > 0 ? questions.map((entry) => entry.label || "Pergunta sem texto").join(", ") : "Sem perguntas"}
+                    current={view === page}
+                    onOpen={() => props.onView(page)}
+                    actions={
+                      <>
+                        <IconButton label={`Subir a página ${page + 1}`} variant="ghost" size="sm" disabled={page === 0} onClick={() => props.onMovePage(page, -1)}>
+                          <ArrowUpIcon />
+                        </IconButton>
+                        <IconButton label={`Descer a página ${page + 1}`} variant="ghost" size="sm" disabled={page === draft.pageCount - 1} onClick={() => props.onMovePage(page, 1)}>
+                          <ArrowDownIcon />
+                        </IconButton>
+                        <IconButton label={`Tirar a página ${page + 1}`} variant="ghost" size="sm" disabled={draft.pageCount <= 1} onClick={() => props.onRemovePage(page)}>
+                          <TrashIcon />
+                        </IconButton>
+                      </>
+                    }
+                  />
                 );
               })}
-              <li className={styles.page} data-current={view === "success" || undefined}>
-                <button type="button" className={styles.pageOpen} aria-current={view === "success" ? "page" : undefined} onClick={() => props.onView("success")}>
-                  <strong>Depois do envio</strong>
-                  <small>{draft.successTitle || "Confirmação"}</small>
-                </button>
-              </li>
-            </ol>
+              <BuilderListItem title="Depois do envio" caption={draft.successTitle || "Confirmação"} current={view === "success"} onOpen={() => props.onView("success")} />
+            </BuilderList>
             {draft.pageCount < FORM_LIMITS.pages && (
               <Button size="sm" radius="md" variant="outline" iconStart={<PlusIcon />} onClick={props.onAddPage}>
                 Nova página

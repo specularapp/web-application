@@ -25,12 +25,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableEmptyValue, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
-import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
-import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import { callAction } from "@/lib/action";
 import { formatMoney } from "@/lib/utils/format";
 import { deleteTransactionAction, reverseTransactionAction } from "../accounts-actions";
@@ -40,10 +38,9 @@ import type { ChargesView } from "../view-cookie";
 import { AccountMark } from "./account-mark";
 import { useFinanceView } from "./finance-view";
 import { MovementCard } from "./movement-card";
+import { MovementWindow } from "./movement-window";
 import { dayBefore, signedMoney } from "./money";
-import { PaymentSheet } from "./payment-sheet";
 import { TransactionFormDialog } from "./transaction-form-dialog";
-import ticket from "./payment-sheet.module.css";
 import cards from "./finance-cards.module.css";
 import styles from "./movements-board.module.css";
 
@@ -60,7 +57,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, ""
 /**
  * As movimentações (2026-10-27, fase 4 da vinda do financeiro da Le Ange, no lugar da aba Pagamentos de lá):
  * todo dinheiro que entrou ou saiu da empresa, lançamento avulso ou baixa de parcela, na tabela da casa. Clicar
- * abre o recibo. O leque edita e exclui a avulsa, estorna as duas (a avulsa fica riscada na lista; a baixa reabre
+ * abre a janela de detalhe da casa, com o resumo e o recibo. O leque edita e exclui a avulsa, estorna as duas (a avulsa fica riscada na lista; a baixa reabre
  * a parcela) e abre a cobrança de onde a baixa veio.
  */
 export function MovementsBoard({ movements, accounts, categories, today, view }: MovementsScreenData & { view: ChargesView }) {
@@ -214,7 +211,7 @@ export function MovementsBoard({ movements, accounts, categories, today, view }:
       sortable: true,
       sortValue: (entry) => (entry.kind === "income" ? entry.amount : -entry.amount),
       cell: (entry) => (
-        <Text as="span" variant="subheadline" weight="semibold" className={styles.amount} data-kind={entry.kind} data-reversed={entry.status === "cancelled" || undefined}>
+        <Text as="span" variant="footnote" weight="semibold" className={styles.amount} data-kind={entry.kind} data-reversed={entry.status === "cancelled" || undefined}>
           {signedMoney(entry.kind === "income" ? entry.amount : -entry.amount)}
         </Text>
       ),
@@ -285,7 +282,6 @@ export function MovementsBoard({ movements, accounts, categories, today, view }:
     },
   ];
 
-  const receiptAccount = receipt ? accountOf(receipt.accountId) : null;
   const filtered = query !== "" || activeFilters.length > 0;
 
   // O leque e o vazio, os mesmos na tabela e nos cartões
@@ -298,7 +294,7 @@ export function MovementsBoard({ movements, accounts, categories, today, view }:
         {
           id: "actions",
           items: [
-            { id: "receipt", label: "Ver o recibo", icon: ReceiptIcon, onSelect: () => setReceipt(entry) },
+            { id: "receipt", label: "Ver a movimentação", icon: ReceiptIcon, onSelect: () => setReceipt(entry) },
             ...(entry.origin === "manual" && entry.status === "confirmed" ? [{ id: "edit", label: "Editar", icon: PencilSimpleIcon, onSelect: () => setEditing(entry) }] : []),
             ...(entry.chargeId ? [{ id: "charge", label: entry.kind === "expense" ? "Abrir a despesa" : "Abrir a cobrança", icon: EyeIcon, onSelect: () => router.push(`${entry.kind === "expense" ? "/despesas" : "/cobrancas"}/${entry.chargeId}` as Route) }] : []),
           ],
@@ -383,45 +379,19 @@ export function MovementsBoard({ movements, accounts, categories, today, view }:
         }}
       />
 
-      {/* O recibo: só o ticket no palco e as ações no pé, sem cabeçalho (2026-10-27, a pedido: "a mesma pegada") */}
-      <Dialog open={receipt !== null} onClose={() => setReceipt(null)} label={receipt ? `Recibo de ${receipt.title}` : "Recibo"} size="sm" surface="solid" focusOnOpen={false} className={styles.receipt}>
-        {receipt && (
-          <>
-            <VisuallyHidden as="h2">{`Recibo ${receipt.reference}`}</VisuallyHidden>
-            <div className={`${ticket.ticketStage} ${styles.receiptStage}`}>
-              <PaymentSheet
-                draft={{
-                  direction: receipt.kind === "expense" ? "outgoing" : "incoming",
-                  party: receipt.title,
-                  description: receipt.description || (receipt.origin === "charge" ? "Baixa de parcela" : "Lançamento avulso"),
-                  reference: receipt.reference,
-                  amount: receipt.amount,
-                  method: receipt.method,
-                  date: receipt.date,
-                  account: receiptAccount,
-                  reversed: receipt.status === "cancelled",
-                }}
-              />
-            </div>
-            <footer className={styles.receiptFoot}>
-              {receipt.status === "confirmed" && (
-                <Button variant="ghost" size="sm" radius="md" iconStart={<ArrowUUpLeftIcon />} onClick={() => (setReversing(receipt), setReceipt(null))}>
-                  Estornar
-                </Button>
-              )}
-              <span className={styles.spacer} />
-              {receipt.origin === "manual" && receipt.status === "confirmed" && (
-                <Button variant="outline" size="sm" radius="md" iconStart={<PencilSimpleIcon />} onClick={() => (setEditing(receipt), setReceipt(null))}>
-                  Editar
-                </Button>
-              )}
-              <Button size="sm" radius="md" onClick={() => setReceipt(null)}>
-                Fechar
-              </Button>
-            </footer>
-          </>
-        )}
-      </Dialog>
+      {receipt && (
+        <MovementWindow
+          key={receipt.id}
+          entry={receipt}
+          account={accountOf(receipt.accountId)}
+          category={categoryOf(receipt.categoryId)}
+          onClose={() => setReceipt(null)}
+          onEdit={receipt.origin === "manual" && receipt.status === "confirmed" ? () => (setEditing(receipt), setReceipt(null)) : undefined}
+          onOpenCharge={receipt.chargeId ? () => router.push(`${receipt.kind === "expense" ? "/despesas" : "/cobrancas"}/${receipt.chargeId}` as Route) : undefined}
+          onReverse={receipt.status === "confirmed" ? () => (setReversing(receipt), setReceipt(null)) : undefined}
+          onRemove={receipt.origin === "manual" ? () => (setRemoving(receipt), setReceipt(null)) : undefined}
+        />
+      )}
 
       <ConfirmDialog
         open={reversing !== null}

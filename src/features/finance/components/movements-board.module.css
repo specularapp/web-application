@@ -81,29 +81,6 @@
   text-decoration: line-through;
 }
 
-/* O recibo: o ticket no palco, que ocupa a janela, e as ações no pé. */
-.receipt {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  padding: 0;
-}
-
-.receiptStage {
-  padding: var(--space-6) var(--space-5);
-}
-
-.receiptFoot {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  padding: var(--space-3) var(--space-4);
-  border-block-start: 0.0375rem solid var(--color-border);
-}
-
-.spacer {
-  flex: 1;
-}
-
 .wide {
   display: contents;
 }

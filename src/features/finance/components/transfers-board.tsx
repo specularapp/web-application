@@ -22,7 +22,8 @@ import { AccountMark } from "./account-mark";
 import { useFinanceView } from "./finance-view";
 import { TransferCard } from "./transfer-card";
 import type { Opened } from "./money";
-import { TransferDialog, TransferReceiptDialog } from "./transfer-dialog";
+import { TransferDialog } from "./transfer-dialog";
+import { TransferWindow } from "./transfer-window";
 import cards from "./finance-cards.module.css";
 import styles from "./transfers-board.module.css";
 
@@ -144,7 +145,7 @@ export function TransfersBoard({ accounts, transfers, today, view }: TransfersSc
     },
     { id: "from", header: "De", hideBelow: "md", cell: (transfer) => accountCell(transfer.fromId) },
     { id: "to", header: "Para", hideBelow: "md", cell: (transfer) => accountCell(transfer.toId) },
-    { id: "amount", header: "Valor", align: "end", sortable: true, sortValue: (transfer) => transfer.amount, cell: (transfer) => <DataTableMoney cents={transfer.amount} size="lg" /> },
+    { id: "amount", header: "Valor", align: "end", sortable: true, sortValue: (transfer) => transfer.amount, cell: (transfer) => <DataTableMoney cents={transfer.amount} /> },
     { id: "date", header: "Data", sortable: true, sortValue: (transfer) => `${transfer.date}${transfer.createdAt}`, cell: (transfer) => <DataTableDate iso={transfer.date} /> },
     {
       id: "status",
@@ -170,7 +171,7 @@ export function TransfersBoard({ accounts, transfers, today, view }: TransfersSc
       triggerLabel={`Abrir ações de ${transfer.reference}`}
       size="sm"
       sections={[
-        { id: "actions", items: [{ id: "receipt", label: "Ver o comprovante", icon: ReceiptIcon, onSelect: () => setReceipt(transfer) }] },
+        { id: "actions", items: [{ id: "receipt", label: "Ver a transferência", icon: ReceiptIcon, onSelect: () => setReceipt(transfer) }] },
         ...(transfer.undone ? [] : [{ id: "danger", items: [{ id: "undo", label: "Desfazer transferência", icon: ArrowUUpLeftIcon, tone: "danger" as const, onSelect: () => setUndoing(transfer) }] }]),
       ]}
     />
@@ -235,7 +236,16 @@ export function TransfersBoard({ accounts, transfers, today, view }: TransfersSc
       )}
 
       <TransferDialog opened={creating} accounts={accounts} today={today} onClose={() => setCreating(null)} />
-      <TransferReceiptDialog transfer={receipt} accounts={accounts} onClose={() => setReceipt(null)} />
+      {receipt && (
+        <TransferWindow
+          key={receipt.id}
+          transfer={receipt}
+          from={accountOf(receipt.fromId)}
+          to={accountOf(receipt.toId)}
+          onClose={() => setReceipt(null)}
+          onUndo={receipt.undone ? undefined : () => (setUndoing(receipt), setReceipt(null))}
+        />
+      )}
       <ConfirmDialog
         open={undoing !== null}
         pending={pending}

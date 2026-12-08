@@ -360,13 +360,13 @@ export function DataTableDate({ iso }: { iso: string }) {
 }
 
 /**
- * Dinheiro em centavos, por extenso e em algarismos tabulares, para as colunas alinharem à direita. O
- * tamanho `lg` sobe um degrau na escala (2026-09-10, a pedido, no total do orçamento): numa tabela em que o
- * valor é o que se compara ao correr a lista, ele lê melhor um pouco maior que o resto da linha.
+ * Dinheiro em centavos, por extenso, no tamanho do resto da linha. O degrau maior que ele já teve (`size="lg"`,
+ * de 2026-09-10) saiu em 2026-12-08: nas tabelas do comercial e do financeiro o valor ficava grande demais ao lado
+ * das outras colunas ("a coluna valor está com a fonte gigante"), e quem destaca o valor é o peso, não o tamanho.
  */
-export function DataTableMoney({ cents, weight = "semibold", size = "md" }: { cents: number; weight?: "medium" | "semibold"; size?: "md" | "lg" }) {
+export function DataTableMoney({ cents, weight = "semibold" }: { cents: number; weight?: "medium" | "semibold" }) {
   return (
-    <Text as="span" variant={size === "lg" ? "subheadline" : "footnote"} weight={weight}>
+    <Text as="span" variant="footnote" weight={weight}>
       {formatMoney(cents)}
     </Text>
   );

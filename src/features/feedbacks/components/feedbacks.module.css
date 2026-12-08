@@ -1,12 +1,123 @@
-.screen { min-height: 100%; }
-.board { display: grid; gap: var(--space-5); padding: var(--space-5); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4); }
-.cardBody { display: grid; gap: var(--space-3); padding: var(--space-4); }
-.row, .meta { display: flex; gap: var(--space-2); align-items: center; justify-content: space-between; min-width: 0; color: var(--color-label-secondary); font-size: var(--text-footnote); }
-.rating { display: flex; gap: var(--space-1); color: var(--sys-yellow); }
-.rating svg { width: 1.1rem; height: 1.1rem; }
-.comment { display: -webkit-box; max-width: 24rem; overflow: hidden; color: var(--color-label-secondary); font-size: var(--text-footnote); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.cardBody p, .cardBody blockquote { margin: 0; color: var(--color-label-secondary); font-size: var(--text-subheadline); line-height: var(--leading-normal); }
-.cardBody blockquote { padding-inline-start: var(--space-3); border-inline-start: 0.125rem solid var(--color-border); }
-.form { display: grid; gap: var(--space-4); overflow-y: auto; padding: var(--space-5); }
-@media (max-width: 47.9375rem) { .board { padding: var(--space-3); } }
+.screen {
+  min-height: 100%;
+}
+
+.board {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+@media (max-width: 47.9375rem) {
+  .board {
+    padding: var(--space-3);
+  }
+}
+
+/* ---------- Tabela ---------- */
+
+.rating {
+  display: inline-flex;
+  gap: var(--space-half);
+  color: var(--sys-yellow);
+}
+
+.rating svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* Se recomenda: o polegar e a palavra, verde no sim e apagado no não. */
+.recommend {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.recommend svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.recommend[data-yes] {
+  color: var(--color-success);
+}
+
+.comment {
+  display: -webkit-box;
+  max-width: 22rem;
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.person {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-footnote);
+}
+
+.person > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reference {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+/* ---------- Cartões ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+}
+
+.cardBody {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.row,
+.meta {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.cardBody p,
+.cardBody blockquote {
+  margin: 0;
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+  color: var(--color-label-secondary);
+}
+
+.cardBody blockquote {
+  padding-inline-start: var(--space-3);
+  border-inline-start: 0.125rem solid var(--color-border);
+}
+
+/* ---------- Nova avaliação ---------- */
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  overflow-y: auto;
+}

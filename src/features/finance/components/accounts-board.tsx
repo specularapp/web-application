@@ -30,11 +30,11 @@ import { accountDigits, accountIdentity, accountKinds, accountKindValues, signed
 import { AccountEditor } from "./account-editor";
 import type { ChargesView } from "../view-cookie";
 import { AccountMark, accountTone } from "./account-mark";
+import { AccountWindow } from "./account-window";
 import { AccountsTable } from "./accounts-table";
 import { useFinanceView } from "./finance-view";
 import { AdjustDialog } from "./adjust-dialog";
 import { Sparkline } from "./sparkline";
-import { StatementDialog } from "./statement-dialog";
 import { TransferDialog } from "./transfer-dialog";
 import type { Opened } from "./money";
 import styles from "./accounts-board.module.css";
@@ -51,7 +51,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, ""
 /**
  * As contas bancárias (2026-10-27, da Le Ange): onde o dinheiro da empresa está. Cada conta é um cartão: a marca
  * do banco, o saldo de agora com a curva dos últimos 30 dias, o que entrou e saiu, o último movimento e os atalhos
- * para o extrato e a transferência. O saldo nunca é digitado: é a abertura mais os movimentos, e "Ajustar saldo"
+ * para o extrato e a transferência. Clicar na conta abre a janela de detalhe da casa, com o resumo e o extrato. O saldo nunca é digitado: é a abertura mais os movimentos, e "Ajustar saldo"
  * lança a diferença para bater com o banco.
  */
 export function AccountsBoard({ accounts, movements, today, view: saved }: AccountsScreenData & { view: ChargesView }) {
@@ -66,11 +66,14 @@ export function AccountsBoard({ accounts, movements, today, view: saved }: Accou
   const [editing, setEditing] = useState<Opened<FinanceAccount | null>>(null);
   const [transferring, setTransferring] = useState<Opened<string | null>>(null);
   const [adjusting, setAdjusting] = useState<Opened<FinanceAccount>>(null);
-  const [statement, setStatement] = useState<FinanceAccount | null>(null);
+  // A conta aberta na janela de detalhe, pelo id, para ela acompanhar a lista quando o saldo ou a situação mudam.
+  const [viewing, setViewing] = useState<{ id: string; segment: "resumo" | "extrato" } | null>(null);
   const [removing, setRemoving] = useState<FinanceAccount | null>(null);
   const [pending, setPending] = useState(false);
 
   const active = accounts.filter((account) => account.active);
+  const viewed = viewing ? (accounts.find((account) => account.id === viewing.id) ?? null) : null;
+  const view = (account: FinanceAccount, segment: "resumo" | "extrato" = "resumo") => setViewing({ id: account.id, segment });
 
   const open = <T,>(set: (value: Opened<T>) => void, value: T) => {
     setCounter((current) => current + 1);
@@ -179,7 +182,8 @@ export function AccountsBoard({ accounts, movements, today, view: saved }: Accou
         {
           id: "actions",
           items: [
-            { id: "statement", label: "Ver extrato", icon: ListBulletsIcon, onSelect: () => setStatement(account) },
+            { id: "view", label: "Ver a conta", icon: BankIcon, onSelect: () => view(account) },
+            { id: "statement", label: "Ver extrato", icon: ListBulletsIcon, onSelect: () => view(account, "extrato") },
             ...(account.active && active.length > 1 ? [{ id: "transfer", label: "Transferir daqui", icon: ArrowsLeftRightIcon, onSelect: () => open(setTransferring, account.id) }] : []),
             ...(account.active ? [{ id: "adjust", label: "Ajustar saldo", icon: ScalesIcon, onSelect: () => open(setAdjusting, account) }] : []),
             { id: "edit", label: "Editar conta", icon: PencilSimpleIcon, onSelect: () => open(setEditing, account) },
@@ -232,7 +236,7 @@ export function AccountsBoard({ accounts, movements, today, view: saved }: Accou
 
       {asTable && visible.length > 0 ? (
         <div className={styles.tableArea}>
-          <AccountsTable accounts={visible} lastOf={(account) => history.get(account.id)?.last ?? null} onOpen={setStatement} actionsOf={menuOf} />
+          <AccountsTable accounts={visible} lastOf={(account) => history.get(account.id)?.last ?? null} onOpen={view} actionsOf={menuOf} />
         </div>
       ) : (
         <div className={styles.scroll}>
@@ -261,10 +265,10 @@ export function AccountsBoard({ accounts, movements, today, view: saved }: Accou
                     <div className={styles.face}>
                       <header className={styles.faceHead}>
                         <AccountMark account={account} size="lg" />
-                        <span className={styles.ident}>
+                        <button type="button" className={styles.ident} onClick={() => view(account)} aria-label={`Abrir ${account.name}`}>
                           <strong>{title}</strong>
                           <small>{subtitle}</small>
-                        </span>
+                        </button>
                         {menuOf(account)}
                       </header>
                       <div className={styles.balance}>
@@ -327,7 +331,7 @@ export function AccountsBoard({ accounts, movements, today, view: saved }: Accou
                     </div>
 
                     <footer className={styles.actions}>
-                      <Button variant="outline" size="sm" radius="md" iconStart={<ListBulletsIcon />} onClick={() => setStatement(account)}>
+                      <Button variant="outline" size="sm" radius="md" iconStart={<ListBulletsIcon />} onClick={() => view(account, "extrato")}>
                         Extrato
                       </Button>
                       <Button variant="outline" size="sm" radius="md" iconStart={<ArrowsLeftRightIcon />} disabled={!account.active || active.length < 2} onClick={() => open(setTransferring, account.id)}>
@@ -345,7 +349,21 @@ export function AccountsBoard({ accounts, movements, today, view: saved }: Accou
       <AccountEditor opened={editing} today={today} onClose={() => setEditing(null)} />
       <TransferDialog opened={transferring} accounts={accounts} today={today} onClose={() => setTransferring(null)} />
       <AdjustDialog opened={adjusting} today={today} onClose={() => setAdjusting(null)} />
-      <StatementDialog account={statement} movements={movements} today={today} onClose={() => setStatement(null)} />
+      {viewed && viewing && (
+        <AccountWindow
+          key={viewed.id}
+          account={viewed}
+          movements={movements}
+          today={today}
+          initialSegment={viewing.segment}
+          onClose={() => setViewing(null)}
+          onTransfer={viewed.active && active.length > 1 ? () => (open(setTransferring, viewed.id), setViewing(null)) : undefined}
+          onAdjust={viewed.active ? () => (open(setAdjusting, viewed), setViewing(null)) : undefined}
+          onEdit={() => (open(setEditing, viewed), setViewing(null))}
+          onToggle={viewed.isDefault ? undefined : () => void toggle(viewed)}
+          onRemove={viewed.isDefault ? undefined : () => (setRemoving(viewed), setViewing(null))}
+        />
+      )}
       <ConfirmDialog
         open={removing !== null}
         pending={pending}

@@ -55,7 +55,7 @@ import styles from "./charges-board.module.css";
 /* A ficha da cobrança e a nova cobrança entram por importação dinâmica, montadas só na primeira abertura
    (varredura de peso de 2026-09-21): juntas são mais de seiscentas linhas com parcelas, seletor de cliente e
    seletor de data, e a listagem abria carregando as duas sem ninguém ter clicado. */
-const ChargeDialog = dynamic(() => import("./charge-dialog").then((module) => module.ChargeDialog), { loading: () => null });
+const ChargeWindow = dynamic(() => import("./charge-window").then((module) => module.ChargeWindow), { loading: () => null });
 const NewChargeDialog = dynamic(() => import("./new-charge-dialog").then((module) => module.NewChargeDialog), { loading: () => null });
 
 export type ChargesBoardProps = {
@@ -437,7 +437,17 @@ export function ChargesBoard({ page, query, view: saved, lookups, direction, vie
       )}
 
       {viewReady && (
-        <ChargeDialog charge={viewing} onClose={() => show(null, false)} onSend={viewing ? () => void send(viewing) : undefined} onCopyLink={viewing ? () => void copyLink(viewing) : undefined} onCancel={viewing ? () => setCancelling(viewing) : undefined} onPay={viewing ? (installment) => void pay(viewing, installment) : undefined} onReopen={viewing ? (installment) => void reopen(viewing, installment) : undefined} busyInstallment={busyInstallment} />
+        <ChargeWindow
+          charge={viewing}
+          onClose={() => show(null, false)}
+          onSend={viewing ? () => void send(viewing) : undefined}
+          onCopyLink={viewing ? () => void copyLink(viewing) : undefined}
+          onStopRecurrence={viewing && viewing.recurrence !== "none" ? () => void stopRecurrence(viewing) : undefined}
+          onCancel={viewing ? () => setCancelling(viewing) : undefined}
+          onPay={viewing ? (installment) => void pay(viewing, installment) : undefined}
+          onReopen={viewing ? (installment) => void reopen(viewing, installment) : undefined}
+          busyInstallment={busyInstallment}
+        />
       )}
 
       {createReady && (

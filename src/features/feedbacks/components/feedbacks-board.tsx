@@ -1,20 +1,22 @@
 "use client";
 
-import { CardsIcon, ChatCircleTextIcon, CopySimpleIcon, FlagIcon, PlusIcon, StarIcon, TableIcon } from "@/components/ui/icon";
+import { ArrowSquareOutIcon, CardsIcon, ChatCircleTextIcon, CopySimpleIcon, FlagIcon, PlusIcon, StarIcon, TableIcon, ThumbsDownIcon, ThumbsUpIcon } from "@/components/ui/icon";
 import { useMemo, useState } from "react";
 import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
-import { Badge } from "@/components/ui/badge";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DataTable, DataTableDate, DataTableEmptyValue, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
+import { DataTable, DataTableDate, DataTableEmptyValue, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ProjectMark } from "@/features/projects/components/project-mark";
 import { callAction } from "@/lib/action";
 import { createFeedbackAction } from "../actions";
 import { feedbackUrl } from "../share";
@@ -85,28 +87,58 @@ export function FeedbacksBoard({ initialFeedbacks, projects }: { initialFeedback
     await copy(result.feedback, result.url);
   };
 
-  const copyButton = (item: ClientFeedback) => (
-    <Button size="sm" variant="ghost" iconStart={<CopySimpleIcon />} onClick={() => void copy(item)}>
-      Copiar link
-    </Button>
-  );
+  /* As ações de cada avaliação moram no leque da linha e do cartão, como nas outras listas da casa. */
+  const menuOf = (item: ClientFeedback): DropdownSection[] => [
+    {
+      id: "link",
+      label: "Link de avaliação",
+      items: [
+        { id: "copy", label: "Copiar link", icon: CopySimpleIcon, onSelect: () => void copy(item) },
+        { id: "open", label: "Abrir a página", icon: ArrowSquareOutIcon, onSelect: () => window.open(feedbackUrl(item.shareToken), "_blank", "noopener,noreferrer") },
+      ],
+    },
+  ];
+  const actionsOf = (item: ClientFeedback) => <DropdownMenu label={`Ações de ${item.project.name}`} triggerLabel={`Abrir ações da avaliação de ${item.project.name}`} searchable={false} sections={menuOf(item)} />;
+
+  const recommends = (item: ClientFeedback) =>
+    item.wouldRecommend === null ? (
+      <DataTableEmptyValue />
+    ) : (
+      <span className={styles.recommend} data-yes={item.wouldRecommend || undefined}>
+        {item.wouldRecommend ? <ThumbsUpIcon aria-hidden="true" /> : <ThumbsDownIcon aria-hidden="true" />}
+        {item.wouldRecommend ? "Sim" : "Não"}
+      </span>
+    );
 
   const columns: DataTableColumn<ClientFeedback>[] = [
-    { id: "project", header: "Projeto", sortable: true, sortValue: (item) => item.project.name, cell: (item) => <DataTableTitle title={item.project.name} caption={item.project.reference} /> },
     {
-      id: "status",
-      header: "Situação",
-      cell: (item) => (
-        <Badge tone={status[item.status].tone} size="sm">
-          {status[item.status].label}
-        </Badge>
-      ),
+      id: "project",
+      header: "Projeto",
+      width: "16rem",
+      sortable: true,
+      sortValue: (item) => item.project.name,
+      cell: (item) => <DataTableTitle title={item.project.name} caption={item.project.clientName ?? item.project.reference} media={<ProjectMark project={{ ...item.project, hue: item.project.hue as never }} size="sm" />} />,
     },
+    { id: "status", header: "Situação", sortable: true, sortValue: (item) => statusOrder.indexOf(item.status), cell: (item) => <DataTableStatus tone={status[item.status].tone}>{status[item.status].label}</DataTableStatus> },
     { id: "rating", header: "Nota", sortable: true, sortValue: (item) => item.rating ?? -1, cell: (item) => (item.rating ? <Stars rating={item.rating} className={styles.rating} /> : <DataTableEmptyValue />) },
-    { id: "comment", header: "Comentário", hideBelow: "md", cell: (item) => (item.comment ? <span className={styles.comment}>{item.comment}</span> : <DataTableEmptyValue />) },
-    { id: "respondent", header: "Respondido por", hideBelow: "lg", cell: (item) => item.respondentName ?? <DataTableEmptyValue /> },
-    { id: "submittedAt", header: "Respondido em", sortable: true, hideBelow: "lg", sortValue: (item) => item.submittedAt, cell: (item) => (item.submittedAt ? <DataTableDate iso={item.submittedAt} /> : <DataTableEmptyValue />) },
-    { id: "reference", header: "Referência", hideBelow: "lg", cell: (item) => item.reference },
+    { id: "recommend", header: "Recomenda", hideBelow: "md", cell: recommends },
+    { id: "comment", header: "Comentário", hideBelow: "md", cell: (item) => (item.comment ? <span className={styles.comment} title={item.comment}>{item.comment}</span> : <DataTableEmptyValue />) },
+    {
+      id: "respondent",
+      header: "Respondido por",
+      hideBelow: "lg",
+      cell: (item) =>
+        item.respondentName ? (
+          <span className={styles.person}>
+            <Avatar name={item.respondentName} size="xs" />
+            <span>{item.respondentName}</span>
+          </span>
+        ) : (
+          <DataTableEmptyValue />
+        ),
+    },
+    { id: "submittedAt", header: "Respondido em", sortable: true, hideBelow: "lg", sortValue: (item) => item.submittedAt ?? "", cell: (item) => (item.submittedAt ? <DataTableDate iso={item.submittedAt} /> : <DataTableEmptyValue />) },
+    { id: "reference", header: "Referência", hideBelow: "lg", cell: (item) => <span className={styles.reference}>{item.reference}</span> },
   ];
 
   return (
@@ -148,16 +180,29 @@ export function FeedbacksBoard({ initialFeedbacks, projects }: { initialFeedback
           {!filtering && <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setOpen(true)}>Criar avaliação</Button>}
         </EmptyState>
       ) : view === "table" ? (
-        <DataTable label="Avaliações" rows={filtered} rowKey={(item) => item.id} columns={columns} actions={copyButton} />
+        <DataTable label="Avaliações" rows={filtered} rowKey={(item) => item.id} columns={columns} actions={actionsOf} />
       ) : (
         <div className={styles.grid}>
           {filtered.map((item) => (
-            <Card key={item.id} as="article" title={item.project.name} icon={<ChatCircleTextIcon />} action={copyButton(item)}>
+            <Card key={item.id} as="article" title={item.project.name} icon={<ProjectMark project={{ ...item.project, hue: item.project.hue as never }} size="sm" />} action={actionsOf(item)}>
               <div className={styles.cardBody}>
-                <div className={styles.row}><span>{item.project.reference}</span><Badge tone={status[item.status].tone} size="sm">{status[item.status].label}</Badge></div>
-                {item.rating ? <Stars rating={item.rating} className={styles.rating} /> : <p>Aguardando a avaliação do cliente.</p>}
+                <div className={styles.row}>
+                  <span>{item.project.clientName ?? item.project.reference}</span>
+                  <DataTableStatus tone={status[item.status].tone}>{status[item.status].label}</DataTableStatus>
+                </div>
+                {item.rating ? (
+                  <div className={styles.row}>
+                    <Stars rating={item.rating} className={styles.rating} />
+                    {recommends(item)}
+                  </div>
+                ) : (
+                  <p>Aguardando a avaliação do cliente.</p>
+                )}
                 {item.comment && <blockquote>{item.comment}</blockquote>}
-                <div className={styles.meta}><span>{item.reference}</span>{item.respondentName && <span>Por {item.respondentName}</span>}</div>
+                <div className={styles.meta}>
+                  <span>{item.reference}</span>
+                  {item.respondentName && <span>Por {item.respondentName}</span>}
+                </div>
               </div>
             </Card>
           ))}

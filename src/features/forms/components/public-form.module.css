@@ -1,27 +1,8 @@
 /*
- * A página pública do formulário: o progresso no topo, a identidade da equipe (o perfil da casa, com o banner de
- * ponta a ponta e a logo ao centro), as perguntas numa coluna e o rodapé. A página é o próprio contêiner das
- * regras de tela estreita: assim ela se ajusta igual no navegador de quem responde e dentro da moldura de celular
- * da prévia, que é estreita numa janela larga.
+ * O miolo da página pública do formulário, dentro da moldura das páginas públicas da casa
+ * (`components/layout/public-shell`, que é o contêiner das regras de tela estreita daqui): o progresso, a abertura
+ * de cada página, as perguntas, o consentimento e a confirmação.
  */
-.page {
-  --column: 40rem;
-
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  min-height: 100dvh;
-  color: var(--color-label);
-  background: var(--color-bg);
-}
-
-/* Dentro da moldura do aparelho a página ocupa a tela dele, e não a do navegador. */
-.page[data-embedded] {
-  width: 100%;
-  min-height: 100%;
-}
-
 .progress {
   height: 0.1875rem;
   overflow: hidden;
@@ -39,39 +20,6 @@
   .progress span {
     transition: none;
   }
-}
-
-/* O perfil da casa com o banner na largura toda e o recorte em volta da logo, ao centro. O recuo dele aqui é só o
-   respiro dos lados, e o de baixo fica curto para o fio encostar na identidade. */
-.brand {
-  --profile-cover-height: 9rem;
-
-  border-block-end: 0.0375rem solid var(--color-border);
-}
-
-.brand > div {
-  --inset: var(--space-4);
-
-  padding-block-end: var(--space-5);
-}
-
-@container (min-width: 48rem) {
-  .brand {
-    --profile-cover-height: 13rem;
-  }
-}
-
-.stage {
-  display: grid;
-  align-content: start;
-  justify-items: center;
-  min-height: 0;
-  padding: var(--space-8) var(--space-4) var(--space-10);
-}
-
-.content {
-  width: min(100%, var(--column));
-  outline: none;
 }
 
 .form {
@@ -231,28 +179,10 @@
   color: var(--color-label-tertiary);
 }
 
-/* O rodapé fica na mesma coluna das perguntas, depois de um fio de ponta a ponta. */
-.footer {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-  padding: var(--space-3) max(var(--space-4), calc((100% - var(--column)) / 2));
-  font-size: var(--text-caption-1);
-  color: var(--color-label-secondary);
-  border-block-start: 0.0375rem solid var(--color-border);
-}
-
-.footer > span,
 .pageActions {
   display: flex;
   gap: var(--space-2);
   align-items: center;
-}
-
-.footer svg {
-  flex: 0 0 auto;
 }
 
 .success {
@@ -291,10 +221,6 @@
 }
 
 @container (max-width: 47.9375rem) {
-  .stage {
-    padding-block: var(--space-6) var(--space-8);
-  }
-
   .formTitle {
     font-size: var(--text-title-3);
   }
@@ -308,12 +234,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .primaryAction > span,
-  .footer > span {
+  .primaryAction > span {
     display: none;
-  }
-
-  .footer {
-    justify-content: flex-end;
   }
 }

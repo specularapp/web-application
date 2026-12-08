@@ -1,0 +1,68 @@
+/* Uma coluna: o que vai no topo, a identidade, o miolo (que cresce, para o rodapé ficar no pé) e o rodapé. */
+.page {
+  --column: 40rem;
+
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  color: var(--color-label);
+  background: var(--color-bg);
+}
+
+/* Dentro da moldura do aparelho a página ocupa a tela dele, e não a do navegador. */
+.page[data-embedded] {
+  width: 100%;
+  min-height: 100%;
+}
+
+.stage {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  justify-items: center;
+  padding: var(--space-8) var(--space-4) var(--space-10);
+}
+
+.content {
+  width: min(100%, var(--column));
+  outline: none;
+}
+
+/* O rodapé fica na mesma coluna do miolo, depois de um fio de ponta a ponta. */
+.footer {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding: var(--space-3) max(var(--space-4), calc((100% - var(--column)) / 2));
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.footer > span {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.footer svg {
+  flex: 0 0 auto;
+}
+
+@container (max-width: 47.9375rem) {
+  .stage {
+    padding-block: var(--space-6) var(--space-8);
+  }
+
+  /* Em tela estreita, quando o rodapé tem ações, a frase sai e elas ficam no canto. */
+  .footer:has(> :nth-child(2)) {
+    justify-content: flex-end;
+  }
+
+  .footer:has(> :nth-child(2)) > span {
+    display: none;
+  }
+}

@@ -1,0 +1,127 @@
+/*
+ * O que as janelas de detalhe do financeiro têm de próprio dentro da `SegmentedWindow` da casa: o recibo ou o
+ * comprovante num segmento, as parcelas de uma cobrança e os valores com sinal.
+ */
+
+/* O recibo e o comprovante: a folha no palco dela (que dá o fundo dos recortes), com os cantos da casa e sem
+   rolagem própria, porque quem rola é o segmento. */
+.sheet {
+  justify-items: center;
+  overflow: visible;
+  border-radius: var(--radius-lg);
+}
+
+.sheet > * {
+  width: min(100%, 24rem);
+}
+
+/* A saída em vermelho, como na coluna de valor das tabelas. */
+.out {
+  color: var(--color-danger);
+}
+
+.reversed {
+  color: var(--color-label-tertiary);
+  text-decoration: line-through;
+}
+
+/* Um valor com a marca ao lado: a conta, quem paga, o responsável. */
+.who {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.who > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pre {
+  white-space: pre-wrap;
+}
+
+/* O número da parcela num círculo, na primeira coluna da tabela: verde na paga, vermelho na vencida. */
+.installmentNumber {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-secondary);
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.installmentNumber[data-status="paid"] {
+  color: var(--color-success);
+  background-color: color-mix(in oklab, var(--color-success) 14%, transparent);
+}
+
+.installmentNumber[data-status="overdue"] {
+  color: var(--color-danger);
+  background-color: color-mix(in oklab, var(--color-danger) 14%, transparent);
+}
+
+/* As instruções de pagamento com o copiar na ponta. */
+.copy {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .link:hover {
+    text-decoration: underline;
+  }
+}
+
+/* A seta do lado de cada movimento do extrato, verde na entrada e vermelha na saída. */
+.direction {
+  --tone: var(--color-success);
+
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--tone);
+  background-color: color-mix(in oklab, var(--tone) 14%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.direction[data-kind="out"] {
+  --tone: var(--color-danger);
+}
+
+.direction svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.amount {
+  white-space: nowrap;
+}
+
+.amount[data-kind="out"] {
+  color: var(--color-danger);
+}
+
+/* O extrato dentro do segmento: a barra de busca e filtros da casa e a tabela embaixo. */
+.statement {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
+}

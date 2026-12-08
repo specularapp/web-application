@@ -43,5 +43,5 @@ export type PublicClientFeedback = {
     hue: string;
     clientName: string | null;
   };
-  organization: { name: string; logoUrl: string | null; website: string | null };
+  organization: { name: string; logoUrl: string | null; bannerUrl?: string | null; website: string | null };
 };

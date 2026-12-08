@@ -1,12 +1,15 @@
 "use client";
 
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import styled from "@emotion/styled";
 import { ArrowClockwiseIcon, CheckCircleIcon, LockKeyIcon, QuotesIcon, StarIcon, WhatsappLogoIcon } from "@/components/ui/icon";
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { TeamBrand, type TeamBrandOrganization } from "@/components/layout/team-brand";
+import { BuilderBlock, BuilderDropLine } from "@/components/ui/builder";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Textarea } from "@/components/ui/textarea";
-import { fillSurveyText, groupOf } from "../labels";
+import { fillSurveyText, groupLabels, groupOf } from "../labels";
 import type { Answer, NpsGroup, Question, Survey } from "../types";
 import styles from "./survey-preview.module.css";
 
@@ -15,7 +18,9 @@ const starWords = ["Ruim", "Regular", "Bom", "Muito bom", "Excelente"];
 
 const visibleTo = (question: Question, group: NpsGroup | null) => question.showTo.length === 0 || (group !== null && question.showTo.includes(group));
 
-/* As peças que respondem ao toque dentro da prévia: a escala de 0 a 10, as estrelas e as alternativas. */
+const text = (value: string) => fillSurveyText(value, SAMPLE);
+
+/* As peças que respondem ao toque dentro da pesquisa: a escala de 0 a 10, as estrelas e as alternativas. */
 const ScaleButton = styled.button`
   display: grid;
   place-items: center;
@@ -27,15 +32,17 @@ const ScaleButton = styled.button`
   font-weight: var(--weight-semibold);
   color: var(--color-label);
   cursor: pointer;
-  background-color: var(--color-fill-quaternary);
-  border: 1px solid var(--color-border);
+  background-color: transparent;
+  border: 0.0375rem solid var(--color-border);
   border-radius: var(--radius-sm);
   transition:
     background-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard);
 
-  &:hover {
-    background-color: var(--color-fill-tertiary);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-fill-quaternary);
+    }
   }
 
   &[aria-pressed="true"] {
@@ -45,8 +52,8 @@ const ScaleButton = styled.button`
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline: 0.125rem solid var(--color-focus);
+    outline-offset: 0.125rem;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -76,8 +83,8 @@ const StarButton = styled.button`
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline: 0.125rem solid var(--color-focus);
+    outline-offset: 0.125rem;
   }
 `;
 
@@ -93,8 +100,8 @@ const OptionButton = styled.button`
   color: var(--color-label);
   text-align: start;
   cursor: pointer;
-  background-color: var(--color-bg);
-  border: 1px solid var(--color-border);
+  background-color: transparent;
+  border: 0.0375rem solid var(--color-border);
   border-radius: var(--radius-md);
 
   &::before {
@@ -102,13 +109,12 @@ const OptionButton = styled.button`
     width: 0.875rem;
     height: 0.875rem;
     content: "";
-    border: 1.5px solid var(--color-label-tertiary);
+    border: 0.09375rem solid var(--color-label-tertiary);
     border-radius: var(--option-mark, var(--radius-full));
   }
 
   &[aria-pressed="true"] {
     border-color: var(--accent);
-    box-shadow: inset 0 0 0 1px var(--accent);
   }
 
   &[aria-pressed="true"]::before {
@@ -117,156 +123,264 @@ const OptionButton = styled.button`
   }
 
   &:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    outline: 0.125rem solid var(--color-focus);
+    outline-offset: 0.125rem;
   }
 `;
 
 export type SurveyPreviewScreen = "form" | NpsGroup;
 
-/**
- * A pesquisa como o cliente vê, num aparelho desenhado: a barra de progresso na cor de destaque, a saudação,
- * as perguntas que valem para a nota escolhida e, ao enviar, o agradecimento da faixa. Responder aqui não
- * grava nada; é para quem edita sentir o caminho do cliente.
- */
-export function SurveyPreview({ survey, screen, onScreen }: { survey: Survey; screen: SurveyPreviewScreen; onScreen: (screen: SurveyPreviewScreen) => void }) {
+/** O que está selecionado no construtor: uma pergunta, a saudação ou o agradecimento da faixa à vista. */
+export type SurveySelection = { kind: "question"; id: string } | { kind: "intro" } | { kind: "thanks" } | null;
+
+export type SurveyPageEditing = {
+  selection: SurveySelection;
+  /** A posição onde o que está sendo arrastado vai cair. */
+  target: number | null;
+  onSelect: (selection: SurveySelection) => void;
+  onDuplicate: (id: string) => void;
+  onRemove: (id: string) => void;
+};
+
+const noop = () => undefined;
+
+type FieldProps = { question: Question; value: Answer | undefined; onChange: (value: Answer) => void };
+
+/** Uma pergunta como o cliente vê: o enunciado, a explicação e o controle do tipo dela. */
+function QuestionField({ question, value, onChange }: FieldProps) {
+  return (
+    <>
+      <p className={styles.questionTitle}>
+        {text(question.title) || "Pergunta sem enunciado"}
+        {question.required && question.kind !== "nps" && <span className={styles.required}> *</span>}
+      </p>
+      {question.help && <p className={styles.help}>{text(question.help)}</p>}
+      {question.kind === "nps" && (
+        <>
+          <div className={styles.scale}>
+            {Array.from({ length: 11 }, (_, score) => (
+              <ScaleButton key={score} type="button" aria-pressed={value === score} aria-label={`Nota ${score}`} onClick={() => onChange(score)}>
+                {score}
+              </ScaleButton>
+            ))}
+          </div>
+          <span className={styles.scaleLegend} aria-hidden="true">
+            <span>Nada provável</span>
+            <span>Muito provável</span>
+          </span>
+        </>
+      )}
+      {question.kind === "stars" && (
+        <div className={styles.stars}>
+          {starWords.map((word, star) => {
+            const current = typeof value === "number" ? value : 0;
+            return (
+              <StarButton key={word} type="button" data-on={star < current || undefined} aria-pressed={current === star + 1} aria-label={`${star + 1} de 5, ${word}`} onClick={() => onChange(star + 1)}>
+                <StarIcon weight="fill" />
+              </StarButton>
+            );
+          })}
+          {typeof value === "number" && <span className={styles.starWord}>{starWords[value - 1]}</span>}
+        </div>
+      )}
+      {(question.kind === "choice" || question.kind === "multiple") && (
+        <div className={styles.options} style={question.kind === "multiple" ? ({ "--option-mark": "var(--radius-xs)" } as CSSProperties) : undefined}>
+          {question.options.map((option, index) => {
+            const on = question.kind === "multiple" ? Array.isArray(value) && value.includes(option) : value === option;
+            return (
+              <OptionButton
+                key={index}
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  if (question.kind === "choice") return onChange(option);
+                  const list = Array.isArray(value) ? value : [];
+                  onChange(on ? list.filter((item) => item !== option) : [...list, option]);
+                }}
+              >
+                {option || "Alternativa sem texto"}
+              </OptionButton>
+            );
+          })}
+        </div>
+      )}
+      {question.kind === "yesNo" && (
+        <div className={styles.yesNo}>
+          {[true, false].map((answer) => (
+            <OptionButton key={String(answer)} type="button" aria-pressed={value === answer} onClick={() => onChange(answer)}>
+              {answer ? "Sim" : "Não"}
+            </OptionButton>
+          ))}
+        </div>
+      )}
+      {question.kind === "text" && <Textarea rows={3} aria-label={text(question.title)} placeholder="Escreva aqui" value={typeof value === "string" ? value : ""} onChange={(event) => onChange(event.target.value)} />}
+    </>
+  );
+}
+
+const questionTag = (question: Question, number: number) => (question.showTo.length > 0 ? `Pergunta ${number}, só ${question.showTo.map((group) => groupLabels[group].plural.toLowerCase()).join(" e ")}` : `Pergunta ${number}`);
+
+function QuestionBlock({ question, number, index, editing }: { question: Question; number: number; index: number; editing: SurveyPageEditing }) {
+  const locked = question.kind === "nps";
+  const { setNodeRef: dragRef, listeners, attributes, isDragging } = useDraggable({ id: `question:${question.id}`, disabled: locked, data: { type: "question", id: question.id, label: `Pergunta ${number}` } });
+  const { setNodeRef: dropRef } = useDroppable({ id: `drop-question:${question.id}`, data: { index } });
+  const selected = editing.selection?.kind === "question" && editing.selection.id === question.id;
+
+  return (
+    <BuilderBlock
+      ref={dropRef}
+      tag={questionTag(question, number)}
+      selected={selected}
+      dragging={isDragging}
+      onSelect={() => editing.onSelect({ kind: "question", id: question.id })}
+      handle={locked ? undefined : { ref: dragRef, ...listeners, ...attributes }}
+      onDuplicate={locked ? undefined : () => editing.onDuplicate(question.id)}
+      onRemove={locked ? undefined : () => editing.onRemove(question.id)}
+    >
+      <section className={styles.question} inert>
+        <QuestionField question={question} value={undefined} onChange={noop} />
+      </section>
+    </BuilderBlock>
+  );
+}
+
+function QuestionSlots({ survey, editing }: { survey: Survey; editing: SurveyPageEditing }) {
+  const { setNodeRef } = useDroppable({ id: "drop-end", data: { index: survey.questions.length } });
+  return (
+    <div ref={setNodeRef} className={styles.questions}>
+      {survey.questions.map((question, index) => (
+        <div key={question.id} className={styles.slot}>
+          {editing.target === index && <BuilderDropLine />}
+          <QuestionBlock question={question} number={index + 1} index={index} editing={editing} />
+        </div>
+      ))}
+      {editing.target === survey.questions.length && <BuilderDropLine label={survey.questions.length === 0 ? "Solte aqui" : undefined} />}
+      {survey.questions.length === 0 && editing.target === null && <p className={styles.empty}>Sem perguntas. Comece pela nota de 0 a 10, no painel.</p>}
+    </div>
+  );
+}
+
+export type SurveyPageProps = {
+  survey: Survey;
+  screen: SurveyPreviewScreen;
+  onScreen: (screen: SurveyPreviewScreen) => void;
+  /** A equipe que assina a pesquisa, no topo. */
+  organization: TeamBrandOrganization;
+  /** Com ele a pesquisa vira o palco do construtor; sem ele dá para responder, e nada é gravado. */
+  editing?: SurveyPageEditing;
+};
+
+// A pesquisa como o cliente vê, para caber dentro do aparelho da casa: o progresso na cor de destaque, a
+// identidade da equipe (banner e logo ao centro, como no formulário), a saudação, as perguntas e, ao enviar, o agradecimento da faixa. No construtor a saudação, cada
+// pergunta e o agradecimento viram blocos selecionáveis, e todas as perguntas ficam à vista, com a faixa de quem
+// as vê na etiqueta. Fora dele dá para responder e sentir o caminho do cliente: as perguntas de cada faixa só
+// aparecem depois da nota, e nada é gravado.
+export function SurveyPage({ survey, screen, onScreen, organization, editing }: SurveyPageProps) {
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const npsQuestion = survey.questions.find((question) => question.kind === "nps");
-  const score = npsQuestion && typeof answers[npsQuestion.id] === "number" ? (answers[npsQuestion.id] as number) : null;
+  const scoreQuestion = survey.questions.find((question) => question.kind === "nps");
+  const score = scoreQuestion && typeof answers[scoreQuestion.id] === "number" ? (answers[scoreQuestion.id] as number) : null;
   const group = score === null ? null : groupOf(score);
   const shown = survey.questions.filter((question) => question.kind === "nps" || visibleTo(question, group));
   const answered = shown.filter((question) => answers[question.id] !== undefined && answers[question.id] !== "").length;
-  const progress = screen === "form" ? (shown.length > 0 ? (answered / shown.length) * 100 : 0) : 100;
-  const text = (value: string) => fillSurveyText(value, SAMPLE);
+  const progress = screen !== "form" ? 100 : editing ? 0 : shown.length > 0 ? (answered / shown.length) * 100 : 0;
   const set = (id: string, value: Answer) => setAnswers((current) => ({ ...current, [id]: value }));
   const restart = () => {
     setAnswers({});
     onScreen("form");
   };
 
-  return (
-    <div className={styles.device} style={{ "--accent": survey.accent } as CSSProperties}>
-      <div className={styles.screen}>
-        <div className={styles.progress} aria-hidden="true">
-          <span style={{ width: `${progress}%` }} />
+  const intro: ReactNode = (
+    <div className={styles.opening}>
+      <p className={styles.eyebrow}>{survey.name || "Pesquisa sem nome"}</p>
+      <p className={styles.intro}>{text(survey.intro) || (editing ? "Escreva a saudação" : "")}</p>
+    </div>
+  );
+
+  const thanks: ReactNode = screen !== "form" && (
+    <>
+      <CheckCircleIcon weight="fill" aria-hidden="true" className={styles.thanksIcon} />
+      <p className={styles.thanksTitle}>{text(survey.thanks[screen].title) || "Agradecimento sem título"}</p>
+      <p className={styles.thanksText}>{text(survey.thanks[screen].text)}</p>
+      {((screen === "promoter" && survey.testimonial) || screen === "detractor") && (
+        <div className={styles.thanksActions} inert>
+          {screen === "promoter" ? (
+            <Button fullWidth radius="md" iconStart={<QuotesIcon />} background="var(--accent)" foreground="var(--color-on-accent)">
+              Deixar um depoimento
+            </Button>
+          ) : (
+            <Button fullWidth radius="md" variant="outline" iconStart={<WhatsappLogoIcon />}>
+              Falar agora pelo WhatsApp
+            </Button>
+          )}
         </div>
-        <header className={styles.header}>
-          <span className={styles.brand}>
-            <span className={styles.brandMark} aria-hidden="true" />
-            Estúdio Norte
-          </span>
-          <IconButton label="Recomeçar a prévia" variant="ghost" size="sm" onClick={restart}>
+      )}
+    </>
+  );
+
+  return (
+    <div className={styles.page} style={{ "--accent": survey.accent } as CSSProperties}>
+      <div className={styles.progress} aria-hidden="true">
+        <span style={{ width: `${progress}%` }} />
+      </div>
+      <TeamBrand organization={organization} />
+      {!editing && (
+        <span className={styles.restart}>
+          <IconButton label="Recomeçar a pesquisa" variant="secondary" size="sm" onClick={restart}>
             <ArrowClockwiseIcon />
           </IconButton>
-        </header>
+        </span>
+      )}
 
+      <div className={styles.stage}>
         {screen === "form" ? (
           <div className={styles.body}>
-            <p className={styles.eyebrow}>{survey.name}</p>
-            <p className={styles.intro}>{text(survey.intro) || "Sem saudação."}</p>
-            {shown.length === 0 && <p className={styles.hint}>Adicione uma pergunta para ver como ela aparece.</p>}
-            {shown.map((question, index) => (
-              <section key={question.id} className={styles.question} aria-label={`Pergunta ${index + 1}`}>
-                <p className={styles.questionTitle}>
-                  {text(question.title) || "Pergunta sem enunciado"}
-                  {question.required && question.kind !== "nps" && <span className={styles.required}> *</span>}
-                </p>
-                {question.help && <p className={styles.help}>{text(question.help)}</p>}
-                {question.kind === "nps" && (
-                  <>
-                    <div className={styles.scale}>
-                      {Array.from({ length: 11 }, (_, value) => (
-                        <ScaleButton key={value} type="button" aria-pressed={answers[question.id] === value} aria-label={`Nota ${value}`} onClick={() => set(question.id, value)}>
-                          {value}
-                        </ScaleButton>
-                      ))}
-                    </div>
-                    <span className={styles.scaleLegend} aria-hidden="true">
-                      <span>Nada provável</span>
-                      <span>Muito provável</span>
-                    </span>
-                  </>
-                )}
-                {question.kind === "stars" && (
-                  <div className={styles.stars}>
-                    {starWords.map((word, star) => {
-                      const value = typeof answers[question.id] === "number" ? (answers[question.id] as number) : 0;
-                      return (
-                        <StarButton key={word} type="button" data-on={star < value || undefined} aria-pressed={value === star + 1} aria-label={`${star + 1} de 5, ${word}`} onClick={() => set(question.id, star + 1)}>
-                          <StarIcon weight="fill" />
-                        </StarButton>
-                      );
-                    })}
-                    {typeof answers[question.id] === "number" && <span className={styles.starWord}>{starWords[(answers[question.id] as number) - 1]}</span>}
-                  </div>
-                )}
-                {(question.kind === "choice" || question.kind === "multiple") && (
-                  <div className={styles.options} style={question.kind === "multiple" ? ({ "--option-mark": "var(--radius-xs)" } as CSSProperties) : undefined}>
-                    {question.options.map((option) => {
-                      const current = answers[question.id];
-                      const on = question.kind === "multiple" ? Array.isArray(current) && current.includes(option) : current === option;
-                      return (
-                        <OptionButton
-                          key={option}
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => {
-                            if (question.kind === "choice") return set(question.id, option);
-                            const list = Array.isArray(current) ? current : [];
-                            set(question.id, on ? list.filter((item) => item !== option) : [...list, option]);
-                          }}
-                        >
-                          {option || "Alternativa sem texto"}
-                        </OptionButton>
-                      );
-                    })}
-                  </div>
-                )}
-                {question.kind === "yesNo" && (
-                  <div className={styles.yesNo}>
-                    {[true, false].map((value) => (
-                      <OptionButton key={String(value)} type="button" aria-pressed={answers[question.id] === value} onClick={() => set(question.id, value)}>
-                        {value ? "Sim" : "Não"}
-                      </OptionButton>
-                    ))}
-                  </div>
-                )}
-                {question.kind === "text" && <Textarea rows={3} aria-label={text(question.title)} placeholder="Escreva aqui" value={typeof answers[question.id] === "string" ? (answers[question.id] as string) : ""} onChange={(event) => set(question.id, event.target.value)} />}
-              </section>
-            ))}
-            <Button fullWidth disabled={score === null} background="var(--accent)" foreground="var(--color-on-accent)" onClick={() => group && onScreen(group)}>
-              {score === null ? "Escolha uma nota para enviar" : "Enviar resposta"}
-            </Button>
+            {editing ? (
+              <BuilderBlock tag="Saudação" selected={editing.selection?.kind === "intro"} onSelect={() => editing.onSelect({ kind: "intro" })}>
+                {intro}
+              </BuilderBlock>
+            ) : (
+              intro
+            )}
+            {editing ? (
+              <QuestionSlots survey={survey} editing={editing} />
+            ) : (
+              <div className={styles.questions}>
+                {shown.length === 0 && <p className={styles.empty}>Adicione uma pergunta para ver como ela aparece.</p>}
+                {shown.map((question, index) => (
+                  <section key={question.id} className={styles.question} aria-label={`Pergunta ${index + 1}`}>
+                    <QuestionField question={question} value={answers[question.id]} onChange={(value) => set(question.id, value)} />
+                  </section>
+                ))}
+              </div>
+            )}
+            <div inert={Boolean(editing)}>
+              <Button fullWidth radius="md" disabled={!editing && score === null} background="var(--accent)" foreground="var(--color-on-accent)" onClick={() => group && onScreen(group)}>
+                {!editing && score === null ? "Escolha uma nota para enviar" : "Enviar resposta"}
+              </Button>
+            </div>
           </div>
         ) : (
           <div className={styles.thanks}>
-            <CheckCircleIcon weight="fill" aria-hidden="true" className={styles.thanksIcon} />
-            <p className={styles.thanksTitle}>{text(survey.thanks[screen].title) || "Agradecimento sem título"}</p>
-            <p className={styles.intro}>{text(survey.thanks[screen].text)}</p>
-            {((screen === "promoter" && survey.testimonial) || screen === "detractor") && (
-              <div className={styles.thanksActions} inert>
-                {screen === "promoter" ? (
-                  <Button fullWidth iconStart={<QuotesIcon />} background="var(--accent)" foreground="var(--color-on-accent)">
-                    Deixar um depoimento
-                  </Button>
-                ) : (
-                  <Button fullWidth variant="outline" iconStart={<WhatsappLogoIcon />}>
-                    Falar agora pelo WhatsApp
-                  </Button>
-                )}
+            {editing ? (
+              <BuilderBlock tag={`Agradecimento, ${groupLabels[screen].plural.toLowerCase()}`} selected={editing.selection?.kind === "thanks"} onSelect={() => editing.onSelect({ kind: "thanks" })}>
+                <div className={styles.thanksBody}>{thanks}</div>
+              </BuilderBlock>
+            ) : (
+              <div className={styles.thanksBody}>
+                {thanks}
+                <Button variant="ghost" size="sm" radius="md" onClick={restart}>
+                  Responder de novo
+                </Button>
               </div>
             )}
-            <Button variant="ghost" size="sm" onClick={restart}>
-              Responder de novo
-            </Button>
           </div>
         )}
-
-        <footer className={styles.footer}>
-          <LockKeyIcon aria-hidden="true" />
-          Suas respostas vão só para a equipe do estúdio
-        </footer>
       </div>
+
+      <footer className={styles.footer}>
+        <LockKeyIcon aria-hidden="true" />
+        Suas respostas vão só para a equipe
+      </footer>
     </div>
   );
 }

@@ -107,7 +107,7 @@ export function AccountsTable({ accounts, lastOf, onOpen, actionsOf }: AccountsT
             {formatMoney(account.balance)}
           </Flow>
         ) : (
-          <DataTableMoney cents={account.balance} size="lg" />
+          <DataTableMoney cents={account.balance} />
         ),
     },
     {
