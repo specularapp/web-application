@@ -8,6 +8,7 @@ import {
   ArrowDown01Icon as HugeArrowDown01Icon,
   ArrowDown02Icon as HugeArrowDown02Icon,
   ArrowDownLeft01Icon as HugeArrowDownLeft01Icon,
+  ArrowDownRight01Icon as HugeArrowDownRight01Icon,
   ArrowExpand01Icon as HugeArrowExpand01Icon,
   ArrowExpandIcon as HugeArrowExpandIcon,
   ArrowLeft01Icon as HugeArrowLeft01Icon,
@@ -301,6 +302,7 @@ export const ArrowClockwiseIcon = createIcon(HugeRotate01Icon, "ArrowClockwiseIc
 export const ArrowCounterClockwiseIcon = createIcon(HugeUndoIcon, "ArrowCounterClockwiseIcon");
 export const ArrowDownIcon = createIcon(HugeArrowDown02Icon, "ArrowDownIcon");
 export const ArrowDownLeftIcon = createIcon(HugeArrowDownLeft01Icon, "ArrowDownLeftIcon");
+export const ArrowDownRightIcon = createIcon(HugeArrowDownRight01Icon, "ArrowDownRightIcon");
 export const ArrowLeftIcon = createIcon(HugeArrowLeft02Icon, "ArrowLeftIcon");
 export const ArrowRightIcon = createIcon(HugeArrowRight02Icon, "ArrowRightIcon");
 export const ArrowSquareOutIcon = createIcon(HugeLinkSquare02Icon, "ArrowSquareOutIcon");

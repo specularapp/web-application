@@ -79,28 +79,3 @@ export function PlanSkeleton() {
     </PageSkeleton>
   );
 }
-
-/** As notificações: a caixa com o título e os dois filtros no alto, e as linhas com o ícone e o texto. */
-export function NotificationsSkeleton() {
-  return (
-    <PageSkeleton toolbar={false} label="Carregando as notificações">
-      <div className={styles.box} data-list="">
-        <div className={styles.row}>
-          <Skeleton width="3rem" height="0.875rem" />
-          <span className={styles.spacer} />
-          <Skeleton shape="rect" className={styles.pill} width="4.5rem" />
-          <Skeleton shape="rect" className={styles.pill} width="5rem" />
-        </div>
-        {Array.from({ length: 6 }, (_, index) => (
-          <div key={index} className={styles.row} data-line="">
-            <Skeleton shape="circle" width="2rem" height="2rem" />
-            <div className={styles.names} data-grow="">
-              <Skeleton width={["62%", "48%", "70%", "40%", "56%", "66%"][index]} height="0.75rem" />
-              <Skeleton width="30%" height="0.5625rem" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </PageSkeleton>
-  );
-}

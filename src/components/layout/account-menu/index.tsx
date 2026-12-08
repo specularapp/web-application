@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { BellIcon, CaretUpDownIcon, CreditCardIcon, GearSixIcon, MoonIcon, SignOutIcon, SunIcon } from "@/components/ui/icon";
+import { CaretUpDownIcon, CreditCardIcon, GearSixIcon, MoonIcon, SignOutIcon, SunIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -18,14 +18,12 @@ export type AccountLink = {
   href: Route;
   icon: typeof GearSixIcon;
   plan?: boolean;
-  desktopOnly?: boolean;
 };
 
 /** Fonte única das opções de conta no menu compacto e na navegação móvel. */
 export const accountLinks: AccountLink[] = [
   { label: "Assinatura", href: "/configuracoes/plano", icon: CreditCardIcon, plan: true },
   { label: "Conta", href: "/configuracoes", icon: GearSixIcon },
-  { label: "Notificações", href: "/configuracoes/notificacoes", icon: BellIcon, desktopOnly: true },
 ];
 
 const themes: { value: Theme; label: string; icon: typeof SunIcon }[] = [

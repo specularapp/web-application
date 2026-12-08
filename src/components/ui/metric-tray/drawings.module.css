@@ -1,0 +1,806 @@
+/*
+ * Os desenhos das bandejas de métrica, réplica dos do Dashboard do QG do FAST ERP: as linhas do período com o balão do
+ * ponto, o desenho de uma série (cápsulas, área, curva e onda) e a meia rosca fina. As medidas são as de lá; cores,
+ * letras e raios vêm dos tokens da casa. `--tray-hue` e `--tray-card` chegam da bandeja em volta.
+ */
+
+/* ---------- As linhas do período ---------- */
+
+/* O gráfico ocupa o cartão de ponta a ponta e até o pé, sem margem dos lados. */
+.chart {
+  --axis: 2rem;
+
+  position: relative;
+  flex: 1;
+  /* O piso é a altura do bloco vizinho; quando ele é mais alto, o gráfico estica junto. */
+  min-height: 15rem;
+  margin: var(--space-1) calc(var(--space-5) * -1) calc(var(--space-4) * -1);
+}
+
+.columns {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: 0 0 calc(var(--radius-3xl) - var(--space-half) - 0.0625rem) calc(var(--radius-3xl) - var(--space-half) - 0.0625rem);
+}
+
+.column {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+  background: none;
+  border: 0;
+  border-inline-start: 0.0625rem solid var(--color-border);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.column:first-child,
+.chart[data-dense] .column {
+  border-inline-start-color: transparent;
+}
+
+/* A coluna do ponto em foco ganha o fundo claro, como o destaque da referência. */
+.column[data-focus] {
+  background-color: var(--color-fill-quaternary);
+}
+
+.column:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: -0.125rem;
+}
+
+.axis {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: var(--axis);
+  font-size: var(--text-footnote);
+  line-height: var(--axis);
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+/* Com muitos pontos a primeira coluna é estreita demais para o rótulo ao centro: ele encosta na borda. */
+.axis[data-edge="start"] {
+  left: var(--space-2);
+  translate: 0 0;
+}
+
+.column[data-focus] .axis {
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+.plane {
+  position: absolute;
+  inset: var(--space-2) 0 var(--axis);
+  pointer-events: none;
+}
+
+.svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.area {
+  fill: color-mix(in oklab, var(--hue) 12%, transparent);
+}
+
+.line {
+  fill: none;
+  stroke: var(--hue);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+
+/* A linha do zero, tracejada, quando o eixo desce abaixo dele. */
+.zero {
+  position: absolute;
+  inset-inline: 0;
+  height: 0;
+  border-block-start: 0.0625rem dashed var(--color-border);
+}
+
+/* Uma bolinha em cada ponto; a do ponto sob o ponteiro cresce e ganha o halo. */
+.dot {
+  position: absolute;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  background-color: var(--tray-card);
+  border: 0.125rem solid var(--hue);
+  border-radius: var(--radius-full);
+  translate: -50% -50%;
+  transition:
+    scale var(--duration-base) var(--ease-settle),
+    box-shadow var(--duration-base) var(--ease-settle);
+}
+
+.dot[data-focus] {
+  scale: 1.4;
+  box-shadow: 0 0 0 0.1875rem color-mix(in oklab, var(--hue) 20%, transparent);
+}
+
+/*
+ * O balão do ponto, como uma mensagem: sem borda, só sombra, e a orelha no canto de cima do lado do ponto. Entra e
+ * sai com esmaecer e um leve crescer, desliza entre os pontos e nunca quebra linha.
+ */
+.balloon {
+  --away: var(--space-4);
+  --name-column: 6.25rem;
+
+  position: absolute;
+  top: var(--space-2);
+  z-index: 3;
+  display: grid;
+  width: max-content;
+  min-width: 19.5rem;
+  color: var(--color-label);
+  white-space: nowrap;
+  background-color: var(--tray-card);
+  border-radius: var(--radius-xl);
+  border-start-start-radius: 0;
+  filter: drop-shadow(var(--shadow-sm)) drop-shadow(var(--shadow-md));
+  opacity: 0;
+  scale: 0.96;
+  translate: var(--away) 0.375rem;
+  transform-origin: left top;
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    scale var(--duration-base) var(--ease-settle),
+    translate var(--duration-slow) var(--ease-settle),
+    left var(--duration-slow) var(--ease-settle);
+}
+
+.balloon[data-side="left"] {
+  border-start-start-radius: var(--radius-xl);
+  border-start-end-radius: 0;
+  translate: calc(-100% - var(--away)) 0.375rem;
+  transform-origin: right top;
+}
+
+.balloon[data-on] {
+  opacity: 1;
+  scale: 1;
+  translate: var(--away) 0;
+}
+
+.balloon[data-on][data-side="left"] {
+  translate: calc(-100% - var(--away)) 0;
+}
+
+/* A orelha: a sombra vem do filtro, que pega o balão e ela juntos. */
+.ear {
+  position: absolute;
+  top: 0;
+  left: -0.5625rem;
+  width: 0.5625rem;
+  height: 0.875rem;
+  fill: var(--tray-card);
+}
+
+.balloon[data-side="left"] .ear {
+  right: -0.5625rem;
+  left: auto;
+  scale: -1 1;
+}
+
+.balloonTop {
+  display: flex;
+  gap: var(--space-6);
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.625rem var(--space-4);
+  border-block-end: 0.0625rem solid var(--color-border);
+}
+
+.balloonTop strong {
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+}
+
+.balloonTop small {
+  font-size: var(--text-footnote);
+  color: var(--color-label-tertiary);
+}
+
+/* Os números meio a meio, com o fio entre eles encostando no topo e na lista. */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.metrics[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.metric {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0.625rem var(--space-4);
+}
+
+.metric + .metric {
+  border-inline-start: 0.0625rem solid var(--color-border);
+}
+
+.metric small {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.metric i {
+  width: 0.5rem;
+  height: 0.5rem;
+  background-color: var(--hue);
+  border-radius: var(--radius-full);
+}
+
+.metric b {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Cada linha com a barrinha da parte dela em tom pastel e o valor à direita. */
+.balloonList {
+  display: grid;
+  gap: 0.4375rem;
+  padding: var(--space-3) var(--space-4);
+  margin: 0;
+  list-style: none;
+  border-block-start: 0.0625rem solid var(--color-border);
+}
+
+.balloonList li {
+  --pastel: color-mix(in oklab, var(--hue) 50%, var(--tray-card));
+
+  display: grid;
+  grid-template-columns: var(--name-column) minmax(5rem, 1fr) auto;
+  gap: var(--space-4);
+  align-items: center;
+  font-size: var(--text-footnote);
+}
+
+.rowName {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--color-label-secondary);
+}
+
+.rowName i {
+  width: 0.5rem;
+  height: 0.5rem;
+  background-color: var(--pastel);
+  border-radius: var(--radius-full);
+}
+
+.rowBar {
+  height: 0.375rem;
+  overflow: hidden;
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+.rowBar i {
+  display: block;
+  height: 100%;
+  background-color: var(--pastel);
+  border-radius: inherit;
+  transition: width var(--duration-slow) var(--ease-settle);
+}
+
+.balloonList b {
+  font-weight: var(--weight-medium);
+  text-align: end;
+}
+
+/* No celular o balão não cabe ao lado do ponto: fica no alto, de ponta a ponta, sem a orelha. */
+@media (max-width: 47.9375rem) {
+  .balloon,
+  .balloon[data-side="left"] {
+    inset-inline: var(--space-3);
+    width: auto;
+    min-width: 0;
+    border-radius: var(--radius-xl);
+    translate: 0 0.375rem;
+    transform-origin: center top;
+  }
+
+  .balloon[data-on],
+  .balloon[data-on][data-side="left"] {
+    translate: 0 0;
+  }
+
+  .ear {
+    display: none;
+  }
+}
+
+/* ---------- O desenho de uma série ---------- */
+
+/* O palco do desenho: um pouco mais largo que o miolo, até o meio da margem do cartão. */
+.drawing {
+  position: relative;
+  height: 8.5rem;
+  margin-inline: calc(var(--space-5) * -0.5);
+}
+
+.drawing[data-form="capsules"] {
+  margin-inline: 0;
+}
+
+/* Cada camada ocupa o desenho todo; a forte só aparece no trecho recortado, e o recorte desliza quando o ponto muda. */
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: clip-path var(--duration-slow) var(--ease-settle);
+}
+
+.areaWeak {
+  fill: color-mix(in oklab, var(--tray-hue) 6%, transparent);
+}
+
+.areaStrong {
+  fill: color-mix(in oklab, var(--tray-hue) 16%, transparent);
+}
+
+.lineWeak,
+.lineStrong {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.lineWeak {
+  stroke: color-mix(in oklab, var(--tray-hue) 28%, transparent);
+}
+
+.lineStrong {
+  stroke: var(--tray-hue);
+}
+
+/* Da bolinha da área até o pé, tracejada. */
+.guide {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  border-inline-start: 0.0625rem dashed color-mix(in oklab, var(--tray-hue) 60%, transparent);
+  translate: -0.03125rem 0;
+  transition:
+    top var(--duration-slow) var(--ease-settle),
+    left var(--duration-slow) var(--ease-settle);
+}
+
+.waveWeak,
+.waveStrong,
+.curveWeak,
+.curveStrong {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.waveWeak {
+  stroke: color-mix(in oklab, var(--tray-hue) 18%, transparent);
+  stroke-width: 7;
+}
+
+.waveStrong {
+  stroke: color-mix(in oklab, var(--tray-hue) 50%, transparent);
+  stroke-width: 7;
+}
+
+.curveWeak {
+  stroke: color-mix(in oklab, var(--tray-hue) 16%, transparent);
+  stroke-width: 4;
+}
+
+.curveStrong {
+  stroke: var(--tray-hue);
+  stroke-width: 4;
+}
+
+.spotSmall,
+.spotMedium,
+.spotLarge {
+  position: absolute;
+  background-color: var(--tray-hue);
+  border: 0.125rem solid var(--tray-card);
+  border-radius: var(--radius-full);
+  translate: -50% -50%;
+  transition:
+    top var(--duration-slow) var(--ease-settle),
+    left var(--duration-slow) var(--ease-settle);
+}
+
+.spotSmall {
+  width: 0.75rem;
+  height: 0.75rem;
+  box-shadow: 0 0 0 0.0625rem color-mix(in oklab, var(--tray-hue) 40%, transparent);
+}
+
+.spotMedium {
+  width: 1rem;
+  height: 1rem;
+  box-shadow: 0 0 0 0.0625rem color-mix(in oklab, var(--tray-hue) 40%, transparent);
+}
+
+.spotLarge {
+  width: 1.125rem;
+  height: 1.125rem;
+  box-shadow: 0 0 0 0.5rem color-mix(in oklab, var(--tray-hue) 22%, transparent);
+}
+
+/* Uma cápsula por ponto, com o trilho claro até o alto; a escolhida na cor cheia, com halo. */
+.capsules {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  justify-items: center;
+}
+
+.capsules span {
+  position: relative;
+  width: 1.375rem;
+  max-width: 70%;
+  height: 100%;
+  background-color: color-mix(in oklab, var(--tray-hue) 8%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.capsules i {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 1.375rem;
+  background-color: color-mix(in oklab, var(--tray-hue) 30%, var(--tray-card));
+  border-radius: inherit;
+  transition:
+    background-color var(--duration-base) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-settle);
+}
+
+.capsules[data-compact] i {
+  min-height: 0.75rem;
+}
+
+.capsules span[data-chosen] i {
+  background-color: var(--tray-hue);
+  box-shadow: 0 0 0 0.3125rem color-mix(in oklab, var(--tray-hue) 18%, transparent);
+}
+
+/* O rótulo curto de cada ponto, embaixo do desenho, na mesma grade das cápsulas. */
+.seriesAxis {
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  padding: 0;
+  margin: calc(var(--space-2) * -1) 0 0;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+  text-align: center;
+  list-style: none;
+}
+
+.seriesAxis li[data-chosen] {
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+/* A linha tracejada de um valor de referência, com o número em cima, à esquerda. */
+.mark {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-end;
+  padding-block-end: var(--space-half);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-tertiary);
+  text-transform: uppercase;
+  pointer-events: none;
+  border-block-end: 0.0625rem dashed color-mix(in oklab, var(--tray-hue) 45%, transparent);
+  translate: 0 -100%;
+}
+
+.mark b {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-secondary);
+  text-transform: none;
+}
+
+/* Uma faixa por ponto por cima do desenho: o ponteiro (ou o foco) nela troca o número do bloco, sem clique. */
+.zones {
+  position: absolute;
+  inset: -0.25rem 0 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+}
+
+.zones button {
+  min-width: 0;
+  padding: 0;
+  cursor: default;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.zones[data-selectable] button {
+  touch-action: pan-y;
+  cursor: pointer;
+}
+
+.zones button:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: -0.125rem;
+}
+
+/* As duas setas de passar o ponto, com o nome dele no meio; a largura fixa segura as setas no lugar. */
+.nav {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  margin-block-start: calc(var(--space-1) * -1);
+}
+
+.nav span {
+  min-width: 11rem;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Botão só de ícone, solto: o círculo claro só aparece no hover. */
+.navButton {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: var(--color-label-tertiary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.navButton svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.navButton:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+@media (hover: hover) {
+  .navButton:not(:disabled):hover {
+    color: var(--color-label);
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.navButton:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.125rem;
+}
+
+@media (pointer: coarse) {
+  .navButton {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+/* ---------- A meia rosca ---------- */
+
+/* A caixa mede a largura que a rosca tem: num bloco estreito a lista desce para baixo do desenho. */
+.donutBox {
+  display: grid;
+  margin-block: auto;
+  container-type: inline-size;
+}
+
+.donut {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12.5rem) minmax(0, 1fr);
+  gap: var(--space-4) var(--space-5);
+  align-items: center;
+}
+
+.donutChart {
+  position: relative;
+  width: 100%;
+}
+
+.donutChart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.donutPart {
+  fill: none;
+  stroke: var(--hue);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 1 2;
+  transition: opacity var(--duration-base) var(--ease-standard);
+  animation: draw-arc 900ms var(--ease-settle) var(--delay, 0ms) both;
+}
+
+@keyframes draw-arc {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* O alvo do ponteiro: o mesmo arco, largo e invisível, para não ter que mirar no traço fino. */
+.donutHit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 24;
+  pointer-events: stroke;
+}
+
+.donut[data-focus] .donutPart:not([data-focus]) {
+  opacity: 0.25;
+}
+
+.donutCenter {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  line-height: var(--leading-tight);
+  pointer-events: none;
+}
+
+.donutCenter b {
+  font-size: var(--text-title-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.donutCenter small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donutList {
+  display: grid;
+  gap: var(--space-half);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.donutList button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 2.25rem;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  min-height: 2.125rem;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-subheadline);
+  color: inherit;
+  text-align: start;
+  cursor: default;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-base) var(--ease-standard);
+}
+
+.donutList i {
+  width: 0.625rem;
+  height: 0.625rem;
+  background-color: var(--hue);
+  border-radius: var(--radius-full);
+}
+
+.donutList span {
+  overflow: hidden;
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donutList b {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.donutList small {
+  font-size: var(--text-footnote);
+  color: var(--color-label-tertiary);
+  text-align: end;
+}
+
+.donutList button[data-focus] {
+  background-color: var(--color-fill-quaternary);
+}
+
+.donutList button[data-focus] span {
+  color: var(--color-label);
+}
+
+.donut[data-focus] .donutList button:not([data-focus]) {
+  opacity: 0.55;
+}
+
+.donutList button:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: -0.125rem;
+}
+
+@container (max-width: 26rem) {
+  .donut {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .donutChart {
+    max-width: 14rem;
+    justify-self: center;
+  }
+}
+
+@media (pointer: coarse) {
+  .donutList button {
+    min-height: var(--touch-target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .column,
+  .dot,
+  .balloon,
+  .rowBar i,
+  .layer,
+  .guide,
+  .spotSmall,
+  .spotMedium,
+  .spotLarge,
+  .capsules i,
+  .navButton,
+  .donutList button {
+    transition: none;
+  }
+
+  .donutPart {
+    animation: none;
+  }
+}

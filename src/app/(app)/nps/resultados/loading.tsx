@@ -1,6 +1,6 @@
-import { PageSkeleton } from "@/components/layout/page-skeleton";
+import { ResultsSkeleton } from "@/features/nps/components/results-skeleton";
 
-/** Resultados do NPS: o filtro no alto, os três painéis (nota, dispersão e taxa de resposta) e o histórico. */
+/** Resultados do NPS: a barra de busca e filtros e as bandejas na forma da tela. */
 export default function Loading() {
-  return <PageSkeleton shape="panels" toolbar={{ search: false, outlines: 1 }} label="Carregando os resultados do NPS" />;
+  return <ResultsSkeleton />;
 }

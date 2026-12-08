@@ -89,5 +89,3 @@ export const domainNameSchema = z.object({
 });
 
 export const domainIdSchema = z.object({ id: z.uuid() });
-
-export const notificationIdsSchema = z.array(z.uuid()).min(1).max(500);

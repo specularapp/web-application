@@ -69,7 +69,7 @@ As 43 URLs autenticadas abaixo passaram pela renderização HTTP com sessão rea
 | IA | `/ia` | Carregamento da tela |
 | Presença | `/portfolio`, `/curriculo` | Carregamento e revisão do tratamento de gravação |
 | Conquistas | `/conquistas` | Carregamento |
-| Configurações | `/configuracoes`, `/configuracoes/equipe`, `/configuracoes/seguranca`, `/configuracoes/notificacoes`, `/configuracoes/dominio`, `/configuracoes/integracoes`, `/configuracoes/plano` | Carregamento, leituras de organizações e planos, revisão de erros nos formulários selecionados |
+| Configurações | `/configuracoes`, `/configuracoes/equipe`, `/configuracoes/seguranca`, `/configuracoes/dominio`, `/configuracoes/integracoes`, `/configuracoes/plano` | Carregamento, leituras de organizações e planos, revisão de erros nos formulários selecionados |
 
 Também foram conferidos por HTTP:
 

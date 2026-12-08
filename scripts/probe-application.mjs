@@ -107,7 +107,7 @@ try {
   await api("financeiro", "POST", { kind: "income", title: "Entrada avulsa de teste", description: "", amount: 5000, date: "2026-09-20", method: null });
   await api("financeiro", "POST", { kind: "expense", title: "Saída avulsa de teste", description: "", amount: 2000, date: "2026-09-20", method: "pix" });
 
-  const pages = ["dashboard", "clientes", "clientes/novo", "catalogo", "catalogo/novo", "projetos", "projetos/novo", "tarefas", "crm", "orcamentos", "orcamentos/novo", "contratos", "contratos/novo", "cobrancas", "cobrancas/nova", "despesas", "despesas/nova", "financeiro", "automacoes", "automacoes/nova", "ia", "portfolio", "curriculo", "conquistas", "configuracoes", "configuracoes/equipe", "configuracoes/seguranca", "configuracoes/notificacoes", "configuracoes/dominio", "configuracoes/integracoes", "configuracoes/plano"];
+  const pages = ["dashboard", "clientes", "clientes/novo", "catalogo", "catalogo/novo", "projetos", "projetos/novo", "tarefas", "crm", "orcamentos", "orcamentos/novo", "contratos", "contratos/novo", "cobrancas", "cobrancas/nova", "despesas", "despesas/nova", "financeiro", "automacoes", "automacoes/nova", "ia", "portfolio", "curriculo", "conquistas", "configuracoes", "configuracoes/equipe", "configuracoes/seguranca", "configuracoes/dominio", "configuracoes/integracoes", "configuracoes/plano"];
   const projectRow = project?.id ? await client.from("projects").select("slug").eq("id", project.id).single() : null;
   if (projectRow?.data?.slug) pages.push(`tarefas/${projectRow.data.slug}`);
   pages.push("crm/sem-funil");

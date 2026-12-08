@@ -626,9 +626,7 @@ export function SidebarPanel({
 
         {mobile && (
           <div className={styles.actions}>
-            {accountLinks
-              .filter((action) => !action.desktopOnly)
-              .map((action) => (
+            {accountLinks.map((action) => (
               <Link
                 key={action.href}
                 href={action.href}

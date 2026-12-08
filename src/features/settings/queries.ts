@@ -1,6 +1,5 @@
 import "server-only";
 import { AUTHENTICATOR_APPS_KEY, authenticatorAppOf, type AuthenticatorAppId } from "./authenticator-apps";
-import type { AppNotification } from "@/components/layout/notifications";
 import { listTotpFactors } from "@/features/auth/actions";
 import { getBillingState, type BillingState } from "@/features/billing/service";
 import { getPointsSummary, getWeeklyChallenge } from "@/features/gamification/service";
@@ -98,32 +97,6 @@ async function readSecurity(supabase: Awaited<ReturnType<typeof requireOrganizat
       app: authenticatorAppOf(apps[factor.id])?.id ?? null,
     })),
   };
-}
-
-/** Quantas a página mostra: bem mais que a concha, que só traz as recentes. */
-const NOTIFICATIONS_LIMIT = 200;
-
-export async function getNotificationsSettings(): Promise<AppNotification[]> {
-  const { supabase, organizationId, user } = await requireOrganization("/configuracoes/notificacoes");
-
-  const { data } = await supabase
-    .from("notifications")
-    .select("id, kind, title, description, actor_name, actor_avatar_url, action_label, action_href, read_at, created_at")
-    .eq("organization_id", organizationId)
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: false })
-    .limit(NOTIFICATIONS_LIMIT);
-
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    kind: row.kind,
-    title: row.title,
-    description: row.description,
-    at: row.created_at,
-    read: Boolean(row.read_at),
-    actor: row.actor_name ? { name: row.actor_name, avatarUrl: row.actor_avatar_url } : undefined,
-    action: row.action_label && row.action_href ? { label: row.action_label, href: row.action_href as AppNotification["action"] extends infer A ? (A extends { href: infer H } ? H : never) : never } : undefined,
-  }));
 }
 
 /* Os domínios do portfólio (2026-10-29; da pessoa desde 2026-12-07): a lista dela e o plano da equipe em vigor, que é

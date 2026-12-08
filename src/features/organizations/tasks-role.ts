@@ -9,7 +9,7 @@ export const TASKS_ROLE = "tasks";
 export const TASKS_HOME = "/tarefas";
 
 const PREFIXES = ["/tarefas", "/convite"];
-const EXACT = ["/configuracoes", "/configuracoes/notificacoes"];
+const EXACT = ["/configuracoes"];
 
 export function tasksRoleAllows(pathname: string) {
   return EXACT.includes(pathname) || PREFIXES.some((path) => pathname === path || pathname.startsWith(`${path}/`));

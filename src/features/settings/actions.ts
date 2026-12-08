@@ -3,7 +3,6 @@
 import { unenrollTotp } from "@/features/auth/actions";
 import { planAllows } from "@/features/billing/service";
 import { firstIssue, guardAction, revalidateDomain } from "@/features/organizations/context";
-import { markNotificationsRead } from "@/features/organizations/notifications";
 import { cacheTags } from "@/lib/cache/tags";
 import { siteConfig } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
@@ -14,7 +13,6 @@ import {
   changePasswordSchema,
   domainIdSchema,
   domainNameSchema,
-  notificationIdsSchema,
   saveAccountSchema,
   authenticatorAppSchema,
   saveResumeSchema,
@@ -222,17 +220,4 @@ export async function loadDomainsAction(): Promise<DomainsOverview | null> {
   const guard = await guardAction("domain-load");
   if (!guard.ok) return null;
   return listPortfolioDomains(guard.context.supabase, guard.context.user.id);
-}
-
-/** Marca como lidas as notificações da lista, ou todas as que a página mostra. Derruba a concha, que conta as não lidas. */
-export async function markNotificationsReadBatchAction(input: unknown): Promise<{ ok: true } | ActionError> {
-  const guard = await guardAction("notifications-read");
-  if (!guard.ok) return { ok: false, error: guard.error };
-
-  const parsed = notificationIdsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Nada para marcar." };
-
-  await markNotificationsRead(guard.context.supabase, guard.context.user.id, parsed.data);
-  await revalidateDomain(guard.context.organizationId, [cacheTags.shell], ["/configuracoes/notificacoes"]);
-  return { ok: true };
 }

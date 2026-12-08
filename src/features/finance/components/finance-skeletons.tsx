@@ -1,4 +1,7 @@
+import type { ReactNode } from "react";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, CalendarCheckIcon, CalendarDotsIcon, ChartBarIcon, ChartDonutIcon, ChartLineUpIcon, ScalesIcon, StackIcon, TrendUpIcon, WalletIcon, WarningCircleIcon, type Icon } from "@/components/ui/icon";
+import { MetricTray, TrayRow } from "@/components/ui/metric-tray";
 import { Skeleton } from "@/components/ui/skeleton";
 import styles from "./finance-skeletons.module.css";
 
@@ -8,52 +11,100 @@ import styles from "./finance-skeletons.module.css";
  * moldura e da barra do `PageSkeleton`.
  */
 
-/** O fluxo de caixa: o destaque do resultado com os medidores, os oito números com a curva e os gráficos. */
+/** Uma bandeja de verdade, com a aba e o nome dela, e os blocos no lugar do número e da comparação. */
+function TraySkeleton({ icon, label, value = "9rem", children }: { icon: Icon; label: string; value?: string; children?: ReactNode }) {
+  return (
+    <MetricTray icon={icon} label={label}>
+      <Skeleton width={value} height="1.75rem" />
+      <Skeleton width="70%" height="0.75rem" />
+      {children}
+    </MetricTray>
+  );
+}
+
+const TOP: [Icon, string][] = [
+  [ScalesIcon, "Resultado"],
+  [ArrowDownLeftIcon, "Entradas"],
+  [ArrowUpRightIcon, "Saídas"],
+  [WalletIcon, "Saldo"],
+];
+
+const SERIES: [Icon, string][] = [
+  [TrendUpIcon, "Projeção"],
+  [StackIcon, "Acumulado"],
+  [ChartBarIcon, "Lançamentos"],
+];
+
+const DUES: [Icon, string][] = [
+  [WarningCircleIcon, "Atrasadas"],
+  [CalendarCheckIcon, "A vencer"],
+];
+
+/** O fluxo de caixa: os controles, os quatro números, o movimento com o que vence, as três séries e as categorias com os vencimentos. */
 export function CashFlowSkeleton() {
   return (
-    <PageSkeleton label="Carregando o fluxo de caixa" toolbar={{ search: false, selects: 2, outlines: 1, action: true }}>
+    <PageSkeleton label="Carregando o fluxo de caixa" toolbar={{ search: true, filter: true, outlines: 1, action: true }}>
       <div className={styles.flow}>
-        <div className={styles.highlight}>
-          <div className={styles.result}>
-            <Skeleton width="8rem" height="0.6875rem" />
-            <Skeleton width="13rem" height="2rem" />
-            <div className={styles.line}>
-              <Skeleton width="7rem" height="0.6875rem" />
-              <Skeleton width="6rem" height="0.6875rem" />
-              <Skeleton width="5rem" height="0.6875rem" />
-            </div>
-            <Skeleton shape="rect" className={styles.bar} />
-          </div>
-          <div className={styles.gauges}>
+        <TrayRow shape="4">
+          {TOP.map(([icon, label]) => (
+            <TraySkeleton key={label} icon={icon} label={label}>
+              <Skeleton shape="rect" className={styles.rule} />
+              <Skeleton shape="rect" className={styles.mini} />
+              <Skeleton width="55%" height="0.625rem" />
+            </TraySkeleton>
+          ))}
+        </TrayRow>
+
+        <TrayRow shape="8-4">
+          <TraySkeleton icon={ChartLineUpIcon} label="Movimento">
+            <Skeleton shape="rect" className={styles.plot} />
+          </TraySkeleton>
+          <TraySkeleton icon={CalendarDotsIcon} label="Próximos 30 dias" value="10rem">
+            <Skeleton shape="rect" className={styles.rule} />
             {[0, 1].map((index) => (
               <div key={index} className={styles.gauge}>
-                <Skeleton width="7rem" height="0.6875rem" />
-                <Skeleton width="3.5rem" height="1.125rem" />
-                <Skeleton shape="rect" className={styles.bar} />
+                <Skeleton width="8rem" height="0.625rem" />
+                <Skeleton width="6rem" height="0.875rem" />
+                <Skeleton shape="rect" className={styles.stripes} />
               </div>
             ))}
-          </div>
-        </div>
+          </TraySkeleton>
+        </TrayRow>
 
-        <div className={styles.kpis}>
-          {Array.from({ length: 8 }, (_, index) => (
-            <div key={index} className={styles.kpi}>
-              <Skeleton width="5rem" height="0.6875rem" />
-              <Skeleton width={index % 3 === 1 ? "4rem" : "8rem"} height="1.25rem" />
-              {index >= 3 && <Skeleton width="6rem" height="0.625rem" />}
-              {index < 6 && <Skeleton shape="rect" className={styles.spark} />}
-            </div>
+        <TrayRow shape="3">
+          {SERIES.map(([icon, label]) => (
+            <TraySkeleton key={label} icon={icon} label={label}>
+              <Skeleton shape="rect" className={styles.drawing} />
+              <Skeleton width="55%" height="0.625rem" />
+            </TraySkeleton>
           ))}
-        </div>
+        </TrayRow>
 
-        <div className={styles.pair}>
-          {[0, 1].map((index) => (
-            <div key={index} className={styles.chart}>
-              <Skeleton width="8rem" height="0.875rem" />
-              <Skeleton shape="rect" className={styles.plot} />
-            </div>
+        <TrayRow shape="3">
+          <TraySkeleton icon={ChartDonutIcon} label="Categorias">
+            <Skeleton shape="rect" className={styles.arc} />
+            {[0, 1, 2].map((index) => (
+              <div key={index} className={styles.line}>
+                <Skeleton width={["9rem", "7rem", "8rem"][index]} height="0.75rem" />
+                <span className={styles.spacer} />
+                <Skeleton width="4rem" height="0.75rem" />
+              </div>
+            ))}
+          </TraySkeleton>
+          {DUES.map(([icon, label]) => (
+            <TraySkeleton key={label} icon={icon} label={label} value="5rem">
+              <Skeleton shape="rect" className={styles.rule} />
+              {[0, 1, 2].map((row) => (
+                <div key={row} className={styles.line}>
+                  <Skeleton shape="circle" width="1.5rem" height="1.5rem" />
+                  <Skeleton width={["9rem", "7rem", "8rem"][row]} height="0.75rem" />
+                  <span className={styles.spacer} />
+                  <Skeleton width="4rem" height="0.75rem" />
+                </div>
+              ))}
+            </TraySkeleton>
           ))}
-        </div>
+        </TrayRow>
       </div>
     </PageSkeleton>
   );
