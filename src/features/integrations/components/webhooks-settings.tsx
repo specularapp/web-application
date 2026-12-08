@@ -25,25 +25,21 @@ import {
   WarningCircleIcon,
   WebhooksLogoIcon,
   XCircleIcon,
-  XIcon,
 } from "@/components/ui/icon";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
-import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import type { FloatingActions } from "@/components/layout/floating-actions";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
-import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
-import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { SegmentedWindow, WindowFields, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
+import { SegmentedWindow, WindowFields, WindowForm, WindowFormAlert, WindowFormSection, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
@@ -384,24 +380,22 @@ export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhook
   );
 }
 
+/* Os segmentos da janela de criar e editar: para onde vão os avisos, e o que dispara um aviso com a situação. */
+type WebhookStep = "destination" | "events";
+
+/* Onde mora cada campo: um erro do servidor nele leva a pessoa para o segmento certo. */
+const webhookFieldSteps: Record<string, WebhookStep> = { url: "destination", description: "destination", events: "events" };
+
 /**
  * Cadastrar e editar (refeita em 2026-12-06, a pedido: "melhore o modal para adicionar, seguindo os padrões da
- * aplicação"), na janela dupla de criar e editar da casa, a mesma do contato, do item e da transferência: à esquerda
- * o formulário em três seções numeradas (o destino, os eventos com os atalhos de todos e limpar, e a situação), com o
- * cabeçalho e o rodapé fixos; à direita a prévia do webhook como ele vai ficar. No celular a prévia sai e salvar e
- * cancelar sobem para a barra flutuante.
+ * aplicação"), agora na janela em segmentos da casa (2026-12-08, a pedido: "precisa usar o mesmo modelo que temos para
+ * adicionar [...] igual tem do adicionar WhatsApp"), a mesma do detalhe: à esquerda os segmentos (o destino, e os
+ * eventos com os atalhos de todos e limpar e a situação), no alto do quadro a identidade do webhook vestida com o
+ * rascunho, no lugar da prévia que ficava à direita, e embaixo cancelar e salvar. No celular a coluna vira fila e
+ * salvar e cancelar moram na barra flutuante. Erro de campo leva ao segmento do campo; erro sem campo fica no pé, que
+ * aparece em qualquer segmento.
  */
 function WebhookDialog({ webhook, onClose, onSaved }: { webhook: WebhookView | null; onClose: () => void; onSaved: (webhook: WebhookView, secret?: string) => void }) {
-  const title = webhook ? "Editar webhook" : "Novo webhook";
-  return (
-    <Dialog open onClose={onClose} label={title} size="xl" surface="solid" focusOnOpen={false} className={formWindow.window}>
-      <WebhookForm webhook={webhook} title={title} onClose={onClose} onSaved={onSaved} />
-    </Dialog>
-  );
-}
-
-function WebhookForm({ webhook, title, onClose, onSaved }: { webhook: WebhookView | null; title: string; onClose: () => void; onSaved: (webhook: WebhookView, secret?: string) => void }) {
-  const titleId = useId();
   const form = useRef<HTMLFormElement>(null);
   const [description, setDescription] = useState(webhook?.description ?? "");
   const [url, setUrl] = useState(webhook?.url ?? "");
@@ -409,6 +403,18 @@ function WebhookForm({ webhook, title, onClose, onSaved }: { webhook: WebhookVie
   const [events, setEvents] = useState<string[]>(webhook?.events ?? allEvents);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState<WebhookStep>("destination");
+
+  const close = () => {
+    if (!saving) onClose();
+  };
+
+  const fail = (message: string, field?: string) => {
+    setError({ message, field });
+    /* O erro de campo abre o segmento onde o campo mora, para a pessoa ver o que corrigir. */
+    const target = field ? webhookFieldSteps[field.split(".")[0]] : undefined;
+    if (target) setStep(target);
+  };
 
   const save = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -419,174 +425,130 @@ function WebhookForm({ webhook, title, onClose, onSaved }: { webhook: WebhookVie
     if (webhook) {
       const result = await callAction(updateWebhookAction({ ...values, id: webhook.id }));
       setSaving(false);
-      if (!result.ok) return setError({ message: result.error, field: result.field });
+      if (!result.ok) return fail(result.error, result.field);
       onSaved(result.webhook);
     } else {
       const result = await callAction(createWebhookAction(values));
       setSaving(false);
-      if (!result.ok) return setError({ message: result.error, field: result.field });
+      if (!result.ok) return fail(result.error, result.field);
       onSaved(result.webhook, result.secret);
     }
   };
 
   const action = webhook ? "Salvar" : "Criar webhook";
 
-  useFloatingActionsRegistration({
+  const floating: FloatingActions = {
     primary: { label: saving ? "Salvando" : action, loading: saving, onClick: () => form.current?.requestSubmit() },
-    cancel: { label: "Cancelar", onClick: onClose },
-  });
+    cancel: { label: "Cancelar", onClick: close },
+  };
 
-  const fieldError = (field: string) => (error && (error.field === field || (field === "url" && !error.field)) ? error.message : undefined);
+  const errorField = error?.field?.split(".")[0];
+  const fieldError = (field: string) => (errorField === field ? error?.message : undefined);
+  const known = errorField !== undefined && errorField in webhookFieldSteps;
   const host = hostOf(url);
+  const eventCount = events.length === allEvents.length ? "Todos os eventos" : events.length === 0 ? "Nenhum evento" : `${events.length} ${events.length === 1 ? "evento" : "eventos"}`;
+
+  const destination = (
+    <WindowForm>
+      <WindowFormSection title="Destino">
+        <Field label="Endereço" required error={fieldError("url")}>
+          <Input
+            type="url"
+            inputMode="url"
+            value={url}
+            maxLength={500}
+            placeholder="https://seu-sistema.com/webhooks"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={saving}
+            invalid={Boolean(fieldError("url"))}
+            onChange={(event) => setUrl(event.target.value)}
+          />
+        </Field>
+        <Text variant="caption1" tone="secondary">
+          Só https e endereço público, sem usuário e senha na URL.
+        </Text>
+        <Field label="Descrição" error={fieldError("description")}>
+          <Input value={description} maxLength={80} placeholder="Ex.: planilha de vendas" disabled={saving} onChange={(event) => setDescription(event.target.value)} />
+        </Field>
+      </WindowFormSection>
+    </WindowForm>
+  );
+
+  const eventList = (
+    <WindowForm>
+      <WindowFormSection>
+        <ChoicePicker
+          label="Avisar quando"
+          menuLabel="Eventos do webhook"
+          options={webhookEvents}
+          groups={eventGroups}
+          shortcuts={eventShortcuts}
+          words={{ all: "Todos os eventos", empty: "Escolha os eventos" }}
+          value={events}
+          onChange={setEvents}
+          disabled={saving}
+          error={fieldError("events")}
+        />
+      </WindowFormSection>
+
+      {/* Ativo é situação, e não dado do destino: fica no fim, como interruptor. */}
+      <WindowFormSection title="Situação">
+        <Switch checked={active} disabled={saving} onChange={(event) => setActive(event.target.checked)}>
+          Webhook ativo
+        </Switch>
+        {!active && (
+          <Text variant="caption1" tone="secondary">
+            Pausado, o webhook não recebe nada, e o que acontecer nesse tempo não fica guardado para depois.
+          </Text>
+        )}
+      </WindowFormSection>
+    </WindowForm>
+  );
 
   return (
-    <>
-      <form ref={form} className={formWindow.formCard} aria-labelledby={titleId} noValidate onSubmit={(event) => void save(event)}>
-        <div className={formWindow.head}>
-          <header className={formWindow.cardHead}>
-            <Text as="h2" id={titleId} variant="callout" weight="semibold" truncate className={formWindow.cardTitle}>
-              {title}
-            </Text>
-            <IconButton label="Fechar" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
-              <XIcon />
-            </IconButton>
-          </header>
-        </div>
-
-        <div className={formWindow.body}>
-          <Part number={1} title="Destino" hint="Para onde vão os avisos">
-            <Field label="Endereço" required error={fieldError("url")}>
-              <Input
-                size="sm"
-                type="url"
-                inputMode="url"
-                value={url}
-                maxLength={500}
-                placeholder="https://seu-sistema.com/webhooks"
-                autoComplete="off"
-                spellCheck={false}
-                disabled={saving}
-                invalid={Boolean(fieldError("url"))}
-                onChange={(event) => setUrl(event.target.value)}
-              />
-            </Field>
-            <Text variant="caption1" tone="secondary">
-              Só https e endereço público, sem usuário e senha na URL.
-            </Text>
-            <Field label="Descrição" error={fieldError("description")}>
-              <Input size="sm" value={description} maxLength={80} placeholder="Ex.: planilha de vendas" disabled={saving} onChange={(event) => setDescription(event.target.value)} />
-            </Field>
-          </Part>
-
-          <Part number={2} title="Eventos" hint="O que dispara um aviso">
-            <ChoicePicker
-              label="Avisar quando"
-              menuLabel="Eventos do webhook"
-              options={webhookEvents}
-              groups={eventGroups}
-              shortcuts={eventShortcuts}
-              words={{ all: "Todos os eventos", empty: "Escolha os eventos" }}
-              value={events}
-              onChange={setEvents}
-              disabled={saving}
-              error={error?.field === "events" ? error.message : undefined}
-            />
-          </Part>
-
-          <Part number={3} title="Situação" hint="Pausado, nada é enviado">
-            <Switch checked={active} disabled={saving} onChange={(event) => setActive(event.target.checked)}>
-              Webhook ativo
-            </Switch>
-            {!active && (
-              <Text variant="caption1" tone="secondary">
-                Pausado, o webhook não recebe nada, e o que acontecer nesse tempo não fica guardado para depois.
-              </Text>
-            )}
-          </Part>
-
-          {error && !["url", "description", "events"].includes(error.field ?? "url") && (
-            <Text variant="footnote" tone="danger" role="alert" className={formWindow.alert}>
-              {error.message}
-            </Text>
-          )}
-        </div>
-
-        <footer className={formWindow.cardFoot}>
-          <Button type="button" variant="ghost" size="sm" radius="md" disabled={saving} onClick={onClose}>
+    <SegmentedWindow
+      open
+      onClose={close}
+      closeDisabled={saving}
+      eyebrow="Webhook"
+      title={webhook ? "Editar webhook" : "Novo webhook"}
+      formRef={form}
+      floating={floating}
+      onSubmit={(event) => void save(event)}
+      identity={
+        /* O webhook como ele vai ficar, tirado do rascunho: o nome, quantos eventos, o destino e como cada entrega sai. */
+        <WindowIdentity
+          media={<WebhooksLogoIcon />}
+          title={description.trim() || host || "Sem descrição"}
+          pills={<WindowPill icon={LightningIcon}>{eventCount}</WindowPill>}
+          lines={[
+            { icon: GlobeSimpleIcon, label: url.trim() || "https://seu-sistema.com/webhooks" },
+            { icon: PaperPlaneRightIcon, label: "POST, em JSON" },
+            { icon: ClockIcon, label: "Resposta 2xx em até 8 s" },
+            { icon: ArrowCounterClockwiseIcon, label: "Reenvio pelo detalhe" },
+          ]}
+          badges={<DataTableStatus tone={active ? "success" : "neutral"}>{active ? "Ativo" : "Pausado"}</DataTableStatus>}
+        />
+      }
+      segments={[
+        { id: "destination", label: "Destino", icon: GlobeSimpleIcon, content: destination },
+        { id: "events", label: "Eventos", icon: LightningIcon, count: events.length, content: eventList },
+      ]}
+      segment={step}
+      onSegmentChange={(id) => setStep(id as WebhookStep)}
+      footer={
+        <>
+          {error && !known && <WindowFormAlert>{error.message}</WindowFormAlert>}
+          <Button variant="ghost" size="sm" radius="md" disabled={saving} onClick={close}>
             Cancelar
           </Button>
           <Button type="submit" size="sm" radius="md" iconStart={webhook ? <CheckIcon /> : <PlusIcon />} loading={saving} disabled={!url.trim() || events.length === 0}>
             {saving ? "Salvando" : action}
           </Button>
-        </footer>
-      </form>
-
-      {/* A prévia: o webhook como ele vai ficar, tirado do rascunho */}
-      <aside className={formWindow.preview} aria-label="Prévia do webhook">
-        <div className={formWindow.block}>
-          <p className={formWindow.sheetEyebrow}>
-            <Text as="span" variant="caption2" tone="secondary" weight="semibold">
-              Webhook
-            </Text>
-          </p>
-          <div className={formWindow.sheetNaming}>
-            <Text as="p" variant="headline" weight="semibold" className={formWindow.sheetName}>
-              {description.trim() || host || "Sem descrição"}
-            </Text>
-            <Text as="p" variant="footnote" tone="secondary" className={formWindow.sheetName}>
-              {url.trim() || "https://seu-sistema.com/webhooks"}
-            </Text>
-          </div>
-          <div className={formWindow.sheetBadges}>
-            <DataTableStatus tone={active ? "success" : "neutral"}>{active ? "Ativo" : "Pausado"}</DataTableStatus>
-          </div>
-        </div>
-
-        <div className={formWindow.block}>
-          <Text as="p" variant="footnote" weight="semibold">
-            Eventos, {events.length} de {allEvents.length}
-          </Text>
-          {events.length === 0 ? (
-            <Text variant="footnote" tone="secondary">
-              Nenhum evento escolhido: sem eles o webhook não recebe nada.
-            </Text>
-          ) : (
-            <dl className={formWindow.rows}>
-              {webhookEvents
-                .filter((item) => events.includes(item.id))
-                .map((item) => (
-                  <div key={item.id}>
-                    <dt>{item.label}</dt>
-                    <dd>
-                      <code>{item.id}</code>
-                    </dd>
-                  </div>
-                ))}
-            </dl>
-          )}
-        </div>
-
-        <div className={formWindow.block}>
-          <Text as="p" variant="footnote" weight="semibold">
-            Cada entrega
-          </Text>
-          <dl className={formWindow.rows}>
-            <div>
-              <dt>Método</dt>
-              <dd>POST, em JSON</dd>
-            </div>
-            <div>
-              <dt>Resposta esperada</dt>
-              <dd>2xx em até 8 s</dd>
-            </div>
-            <div>
-              <dt>Repetição</dt>
-              <dd>Reenvio pelo detalhe</dd>
-            </div>
-          </dl>
-        </div>
-      </aside>
-    </>
+        </>
+      }
+    />
   );
 }
 
@@ -603,7 +565,7 @@ const eventShortcuts: ChoiceShortcut[] = [
   { label: "Limpar escolha", icon: XCircleIcon, ids: [] },
 ];
 
-/** O domínio do endereço, sem protocolo nem caminho, para a prévia dizer o nome quando não há descrição. */
+/** O domínio do endereço, sem protocolo nem caminho, para a identidade dizer o nome quando não há descrição. */
 function hostOf(url: string) {
   try {
     return new URL(url.trim()).host;

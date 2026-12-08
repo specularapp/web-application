@@ -1,7 +1,7 @@
 /*
- * O que é só do contato na janela dupla de criar e editar (2026-10-26): a moldura, as abas, as seções e a
- * prévia moram em `components/ui/form-window`. Aqui ficam a foto e a logo lado a lado, o rosto da capa da
- * prévia com a logo na quina, as etiquetas da prévia e o giro enquanto a ficha vem.
+ * O que é só do contato na janela de criar e editar (2026-12-08, na janela em segmentos): a moldura, os segmentos e
+ * as seções moram em `components/ui/segmented-window`. Aqui ficam a foto e a logo lado a lado e o giro enquanto a
+ * ficha vem.
  */
 
 .images {
@@ -85,38 +85,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* O rosto grande da capa da prévia, com a logo da empresa pequena na quina, como na ficha. */
-.face {
-  position: relative;
-  display: inline-grid;
-}
-
-.faceLogo {
-  position: absolute;
-  inset-block-end: -0.125rem;
-  inset-inline-end: -0.125rem;
-  display: inline-grid;
-  border-radius: var(--radius-sm);
-  box-shadow: 0 0 0 2px var(--color-bg-grouped-secondary);
-}
-
-.tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-/* O glifo de contato na ponta da linha, no lugar do valor que a linha do item tem. */
-.lineGlyph {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  color: var(--color-label-tertiary);
 }
 
 /* Enquanto a ficha vem, o giro toma o meio do formulário. */

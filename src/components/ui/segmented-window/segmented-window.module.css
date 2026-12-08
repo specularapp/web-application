@@ -1,7 +1,7 @@
 /*
  * A janela de detalhe em segmentos, medida na `PreviaLinha` do ERP (modo segmentado) e trazida para os tokens da
  * casa: 980 por 680 no máximo, o recuo de fora, a coluna de 236px dos segmentos sobre o fundo agrupado e o quadro
- * branco de fio fino à direita. A classe dobrada vence a medida da `Dialog` `xl`, como na `FormWindow`.
+ * branco de fio fino à direita. A classe dobrada vence a medida da `Dialog` `xl`.
  */
 .window.window:not([data-mode="sheet"]) {
   display: grid;
@@ -17,8 +17,11 @@
 
 /* Na bandeja do celular a coluna sobe e vira uma fila em cima do quadro. */
 .window.window[data-mode="sheet"] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  /* Coluna, e não grade de duas linhas: a bandeja põe a alça como primeiro filho, e com a grade a fila caía na
+     linha que estica e sumia com altura zero (2026-12-08). Assim a alça e a fila ficam na altura delas e só o
+     quadro cresce. */
+  display: flex;
+  flex-direction: column;
   height: 85dvh;
   padding: var(--space-2);
   background-color: var(--color-bg-secondary);
@@ -472,40 +475,157 @@
   font-weight: var(--weight-semibold);
 }
 
-/* ---------- Celular ---------- */
+/* ---------- O formulário ---------- */
+
+/* O quadro é coluna e só o segmento cresce e rola, então o pé fica preso embaixo. */
+.frame[data-form] .body {
+  padding-block-end: var(--space-5);
+}
+
+.formFields {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+  min-width: 0;
+}
+
+.formRow[data-columns="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container (max-width: 34rem) {
+  .formRow,
+  .formRow[data-columns="3"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.formAlert {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-footnote);
+  line-height: 1.3;
+  color: var(--color-danger);
+}
+
+/* No pé o recado toma o espaço à esquerda dos botões. */
+.foot .formAlert {
+  flex: 1;
+  min-width: 12rem;
+  margin: 0;
+}
+
+/* O pé do quadro: cancelar e salvar à direita, sobre o fio fino, no mesmo recuo do segmento. */
+.foot {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6);
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* ---------- Celular ----------
+
+   Na bandeja a janela é uma superfície só (2026-12-08, a pedido: "está ruim a visualização no mobile, meio feio"):
+   sem o fundo agrupado em volta nem o quadro de fio dentro dele, que no celular viravam cartão dentro de cartão. Em
+   cima, o rótulo pequeno e o título numa linha curta; embaixo deles, os segmentos como abas que rolam de lado, com o
+   traço sob a escolhida; e o quadro sem borda, no mesmo fundo. O X do quadro sai, porque a barra flutuante já tem o
+   sair (e, no formulário, o salvar). */
+.window.window[data-mode="sheet"] > .side {
+  flex-shrink: 0;
+}
+
+.window.window[data-mode="sheet"] > .frame {
+  flex: 1;
+}
 
 @media (max-width: 47.9375rem) {
+  .window.window[data-mode="sheet"] {
+    padding: 0;
+    background-color: var(--color-bg-tertiary);
+  }
+
   .side {
-    flex-flow: row wrap;
-    gap: var(--space-1);
-    align-items: center;
-    padding: var(--space-1) var(--space-1) var(--space-2);
+    flex-flow: column nowrap;
+    gap: 0;
+    padding: var(--space-1) 0 0;
     overflow: visible;
   }
 
   .sideTop {
-    flex-basis: 100%;
-    padding: var(--space-1) var(--space-2) var(--space-2);
+    flex-direction: row;
+    gap: var(--space-2);
+    align-items: baseline;
+    padding: var(--space-1) var(--space-4) var(--space-3);
+  }
+
+  .sideTop small {
+    flex-shrink: 0;
+  }
+
+  .sideTop strong {
+    font-size: var(--text-headline);
   }
 
   .sideLabel {
     display: none;
   }
 
+  /* As abas que rolam de lado, coladas umas nas outras, sobre o fio do quadro. */
   .segments {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: var(--space-4);
+    padding-inline: var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .segments::-webkit-scrollbar {
+    display: none;
   }
 
   .segment {
     width: auto;
+    min-height: var(--touch-target);
+    padding: 0;
+    border-radius: 0;
   }
 
+  .segment[aria-selected="true"] {
+    background-color: transparent;
+    box-shadow: inset 0 -2px 0 var(--color-label);
+  }
+
+  @media (hover: hover) {
+    .segment:hover {
+      background-color: transparent;
+    }
+  }
+
+  /* As ações da coluna viram uma fila de botões curtos abaixo das abas, rolando de lado quando não cabem. */
   .actions {
     flex-direction: row;
-    flex-wrap: wrap;
-    flex-basis: 100%;
-    margin-block-start: var(--space-1);
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+    order: 1;
+    padding: var(--space-2) var(--space-4);
+    margin: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-block-start: 0;
+    border-block-end: 1px solid var(--color-border);
   }
 
   .actions .sideLabel {
@@ -514,27 +634,84 @@
 
   .action {
     width: auto;
+    padding: 0 var(--space-3);
+    background-color: var(--color-fill-quaternary);
+    border-radius: var(--radius-full);
+  }
+
+  .frame {
+    background-color: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .close {
+    display: none;
   }
 
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* A identidade mais curta: a marca menor, o nome um degrau abaixo e as linhas numa coluna só, mais juntas. */
+  .identity {
+    padding: var(--space-4) 0 var(--space-3);
+    margin-inline: var(--space-4);
+  }
+
+  .who {
+    gap: var(--space-3);
+  }
+
+  .media {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .whoTitle {
+    font-size: var(--text-headline);
+  }
+
   .whoLines {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-half);
   }
 
-  .identity,
+  .whoLine {
+    font-size: var(--text-caption-1);
+  }
+
+  /* Duas linhas bastam no celular: o resto da ficha está a um toque, nas abas, e a identidade não empurra o
+     formulário para fora da tela. */
+  .whoLine:nth-child(n + 3) {
+    display: none;
+  }
+
+  .whoBadges {
+    margin-block-start: var(--space-1);
+  }
+
   .body {
-    margin-inline-start: var(--space-4);
+    padding: var(--space-4) var(--space-4) var(--space-6);
+    margin-inline: 0;
   }
 
-  .identity {
-    margin-inline-end: var(--space-4);
+  .close + .body {
+    padding-block-start: var(--space-4);
   }
 
-  .body {
-    padding-inline-end: var(--space-4);
+  /* No celular salvar e cancelar moram na barra flutuante, e o segmento leva a folga dela embaixo. */
+  .foot {
+    display: none;
+  }
+
+  .frame[data-form] .body {
+    padding-block-end: var(--floating-bar-inset);
+  }
+
+  .section + .section {
+    padding-block-start: var(--space-4);
+    margin-block-start: var(--space-4);
   }
 }
 

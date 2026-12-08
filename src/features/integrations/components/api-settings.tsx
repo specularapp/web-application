@@ -19,7 +19,8 @@ import {
   UsersIcon,
   WebhooksLogoIcon,
   XCircleIcon,
-  XIcon,
+  GlobeSimpleIcon,
+  IdentificationCardIcon,
   ArrowsClockwiseIcon,
   CopySimpleIcon,
   EyeIcon,
@@ -31,23 +32,20 @@ import {
   ProhibitIcon,
   TrashIcon,
 } from "@/components/ui/icon";
-import { useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
-import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import type { FloatingActions } from "@/components/layout/floating-actions";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
-import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
-import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
-import { SegmentedWindow, WindowFields, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
+import { SegmentedWindow, WindowFields, WindowForm, WindowFormAlert, WindowFormRow, WindowFormSection, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
@@ -405,23 +403,22 @@ const scopeAction = (scope: { label: string }) => {
   return action.charAt(0).toLocaleUpperCase("pt-BR") + action.slice(1);
 };
 
+/* Os segmentos da janela de criar e editar: quem usa a chave, o que ela abre, e por quanto tempo, quanto e de onde. */
+type ApiKeyStep = "identity" | "scopes" | "access";
+
+/* Onde mora cada campo: um erro do servidor nele leva a pessoa para o segmento certo. */
+const apiKeyFieldSteps: Record<string, ApiKeyStep> = { name: "identity", description: "identity", scopes: "scopes", expiresAt: "access", rateLimit: "access", allowedIps: "access" };
+
 /**
- * Criar e editar (refeita em 2026-12-06 nos mesmos princípios do webhook, a pedido), na janela dupla de criar e
- * editar da casa: à esquerda o formulário em cinco seções numeradas (quem usa, as permissões na lista suspensa, a
- * validade e o limite, de onde pode chamar e a situação), com o cabeçalho e o rodapé fixos; à direita a prévia da
- * chave como ela vai ficar. No celular a prévia sai e salvar e cancelar sobem para a barra flutuante.
+ * Criar e editar (refeita em 2026-12-06 nos mesmos princípios do webhook, a pedido), agora na janela em segmentos da
+ * casa (2026-12-08, a pedido: "precisa usar o mesmo modelo que temos para adicionar [...] igual tem do adicionar
+ * WhatsApp"), a mesma do detalhe: à esquerda os segmentos (a identificação, as permissões na lista suspensa, e a
+ * validade, o limite, os IPs e a situação), no alto do quadro a identidade da chave vestida com o rascunho, no lugar
+ * da prévia que ficava à direita, e embaixo cancelar e salvar. No celular a coluna vira fila e salvar e cancelar moram
+ * na barra flutuante. Erro de campo leva ao segmento do campo; erro sem campo fica no pé, que aparece em qualquer
+ * segmento.
  */
 function ApiKeyDialog({ apiKey, onClose, onSaved }: { apiKey: ApiKeyView | null; onClose: () => void; onSaved: (key: ApiKeyView, secret?: string) => void }) {
-  const title = apiKey ? "Editar chave" : "Nova chave de API";
-  return (
-    <Dialog open onClose={onClose} label={title} size="xl" surface="solid" focusOnOpen={false} className={formWindow.window}>
-      <ApiKeyForm apiKey={apiKey} title={title} onClose={onClose} onSaved={onSaved} />
-    </Dialog>
-  );
-}
-
-function ApiKeyForm({ apiKey, title, onClose, onSaved }: { apiKey: ApiKeyView | null; title: string; onClose: () => void; onSaved: (key: ApiKeyView, secret?: string) => void }) {
-  const titleId = useId();
   const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState(apiKey?.name ?? "");
   const [description, setDescription] = useState(apiKey?.description ?? "");
@@ -432,6 +429,7 @@ function ApiKeyForm({ apiKey, title, onClose, onSaved }: { apiKey: ApiKeyView | 
   const [enabled, setEnabled] = useState(apiKey?.enabled ?? true);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState<ApiKeyStep>("identity");
 
   const expiryOptions: { value: Expiry; label: string }[] = [
     ...(apiKey?.expiresAt ? [{ value: "keep" as const, label: `Manter até ${dateOnly(apiKey.expiresAt)}` }] : []),
@@ -446,6 +444,17 @@ function ApiKeyForm({ apiKey, title, onClose, onSaved }: { apiKey: ApiKeyView | 
     .map((ip) => ip.trim())
     .filter(Boolean);
 
+  const close = () => {
+    if (!saving) onClose();
+  };
+
+  const fail = (message: string, field?: string) => {
+    setError({ message, field });
+    /* O erro de campo abre o segmento onde o campo mora, para a pessoa ver o que corrigir. */
+    const target = field ? apiKeyFieldSteps[field.split(".")[0]] : undefined;
+    if (target) setStep(target);
+  };
+
   const save = async (event?: FormEvent) => {
     event?.preventDefault();
     if (saving) return;
@@ -455,182 +464,138 @@ function ApiKeyForm({ apiKey, title, onClose, onSaved }: { apiKey: ApiKeyView | 
     if (apiKey) {
       const result = await callAction(updateApiKeyAction({ ...values, id: apiKey.id }));
       setSaving(false);
-      if (!result.ok) return setError({ message: result.error, field: result.field });
+      if (!result.ok) return fail(result.error, result.field);
       onSaved(result.key);
     } else {
       const result = await callAction(createApiKeyAction(values));
       setSaving(false);
-      if (!result.ok) return setError({ message: result.error, field: result.field });
+      if (!result.ok) return fail(result.error, result.field);
       onSaved(result.key, result.secret);
     }
   };
 
   const action = apiKey ? "Salvar" : "Criar chave";
 
-  useFloatingActionsRegistration({
+  const floating: FloatingActions = {
     primary: { label: saving ? "Salvando" : action, loading: saving, onClick: () => form.current?.requestSubmit() },
-    cancel: { label: "Cancelar", onClick: onClose },
-  });
+    cancel: { label: "Cancelar", onClick: close },
+  };
 
-  const fieldError = (field: string) => (error && (error.field?.split(".")[0] === field || (field === "name" && !error.field)) ? error.message : undefined);
-  const known = ["name", "description", "scopes", "expiresAt", "rateLimit", "allowedIps"];
+  const errorField = error?.field?.split(".")[0];
+  const fieldError = (field: string) => (errorField === field ? error?.message : undefined);
+  const known = errorField !== undefined && errorField in apiKeyFieldSteps;
   const expiryLabel = expiryOptions.find((option) => option.value === expiry)?.label ?? "Sem prazo";
+  const scopeCount = scopes.length === allScopes.length ? "Todas as permissões" : scopes.length === 0 ? "Nenhuma permissão" : `${scopes.length} de ${allScopes.length} permissões`;
+
+  const identification = (
+    <WindowForm>
+      <WindowFormSection>
+        <Field label="Nome" required error={fieldError("name")}>
+          <Input value={name} maxLength={60} placeholder="Ex.: planilha financeira" disabled={saving} invalid={Boolean(fieldError("name"))} onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <Field label="Descrição" error={fieldError("description")}>
+          <Textarea value={description} rows={2} maxLength={500} placeholder="Para que serve e quem cuida dela" disabled={saving} onChange={(event) => setDescription(event.target.value)} />
+        </Field>
+      </WindowFormSection>
+    </WindowForm>
+  );
+
+  const permissions = (
+    <WindowForm>
+      <WindowFormSection>
+        <ChoicePicker
+          label="A chave pode"
+          menuLabel="Permissões da chave"
+          options={apiScopes}
+          groups={scopeGroups}
+          shortcuts={scopeShortcuts}
+          words={{ all: "Todas as permissões", empty: "Escolha as permissões" }}
+          short={scopeAction}
+          value={scopes}
+          onChange={setScopes}
+          disabled={saving}
+          error={fieldError("scopes")}
+        />
+      </WindowFormSection>
+    </WindowForm>
+  );
+
+  const access = (
+    <WindowForm>
+      <WindowFormSection title="Validade e limite">
+        <WindowFormRow>
+          <Field label="Validade" error={fieldError("expiresAt")}>
+            <Select label="Validade" value={expiry} onChange={setExpiry} options={expiryOptions} disabled={saving} />
+          </Field>
+          <Field label="Chamadas por minuto" error={fieldError("rateLimit")}>
+            <Input type="number" inputMode="numeric" min={1} max={1000} value={rateLimit} disabled={saving} onChange={(event) => setRateLimit(event.target.value)} />
+          </Field>
+        </WindowFormRow>
+      </WindowFormSection>
+
+      <WindowFormSection title="Acesso">
+        <Field label="IPs liberados" error={fieldError("allowedIps")}>
+          <Textarea value={ips} rows={2} placeholder="Ex.: 203.0.113.10" spellCheck={false} disabled={saving} onChange={(event) => setIps(event.target.value)} />
+        </Field>
+        <Text variant="caption1" tone="secondary">
+          Um por linha. Vazio libera qualquer IP.
+        </Text>
+      </WindowFormSection>
+
+      {/* Habilitada é situação, e não dado da chave: fica no fim, como interruptor, igual ao webhook. */}
+      <WindowFormSection title="Situação">
+        <Switch checked={enabled} disabled={saving} onChange={(event) => setEnabled(event.target.checked)}>
+          Chave habilitada
+        </Switch>
+      </WindowFormSection>
+    </WindowForm>
+  );
 
   return (
-    <>
-      <form ref={form} className={formWindow.formCard} aria-labelledby={titleId} noValidate onSubmit={(event) => void save(event)}>
-        <div className={formWindow.head}>
-          <header className={formWindow.cardHead}>
-            <Text as="h2" id={titleId} variant="callout" weight="semibold" truncate className={formWindow.cardTitle}>
-              {title}
-            </Text>
-            <IconButton label="Fechar" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
-              <XIcon />
-            </IconButton>
-          </header>
-        </div>
-
-        <div className={formWindow.body}>
-          <Part number={1} title="Identificação" hint="Quem usa a chave">
-            <Field label="Nome" required error={fieldError("name")}>
-              <Input size="sm" value={name} maxLength={60} placeholder="Ex.: planilha financeira" disabled={saving} invalid={Boolean(fieldError("name"))} onChange={(event) => setName(event.target.value)} />
-            </Field>
-            <Field label="Descrição" error={fieldError("description")}>
-              <Textarea value={description} rows={2} maxLength={500} placeholder="Para que serve e quem cuida dela" disabled={saving} onChange={(event) => setDescription(event.target.value)} />
-            </Field>
-          </Part>
-
-          <Part number={2} title="Permissões" hint="O que a chave abre">
-            <ChoicePicker
-              label="A chave pode"
-              menuLabel="Permissões da chave"
-              options={apiScopes}
-              groups={scopeGroups}
-              shortcuts={scopeShortcuts}
-              words={{ all: "Todas as permissões", empty: "Escolha as permissões" }}
-              short={scopeAction}
-              value={scopes}
-              onChange={setScopes}
-              disabled={saving}
-              error={fieldError("scopes")}
-            />
-          </Part>
-
-          <Part number={3} title="Validade e limite" hint="Por quanto tempo e quanto">
-            <div className={formWindow.pair}>
-              <Field label="Validade" error={fieldError("expiresAt")}>
-                <Select label="Validade" size="sm" value={expiry} onChange={setExpiry} options={expiryOptions} disabled={saving} />
-              </Field>
-              <Field label="Chamadas por minuto" error={fieldError("rateLimit")}>
-                <Input size="sm" type="number" inputMode="numeric" min={1} max={1000} value={rateLimit} disabled={saving} onChange={(event) => setRateLimit(event.target.value)} />
-              </Field>
-            </div>
-          </Part>
-
-          <Part number={4} title="Acesso" hint="De onde pode chamar">
-            <Field label="IPs liberados" error={fieldError("allowedIps")}>
-              <Textarea value={ips} rows={2} placeholder="Ex.: 203.0.113.10" spellCheck={false} disabled={saving} onChange={(event) => setIps(event.target.value)} />
-            </Field>
-            <Text variant="caption1" tone="secondary">
-              Um por linha. Vazio libera qualquer IP.
-            </Text>
-          </Part>
-
-          <Part number={5} title="Situação" hint="Desligada, recusa tudo">
-            <Switch checked={enabled} disabled={saving} onChange={(event) => setEnabled(event.target.checked)}>
-              Chave habilitada
-            </Switch>
-          </Part>
-
-          {error && error.field && !known.includes(error.field.split(".")[0]) && (
-            <Text variant="footnote" tone="danger" role="alert" className={formWindow.alert}>
-              {error.message}
-            </Text>
-          )}
-        </div>
-
-        <footer className={formWindow.cardFoot}>
-          <Button type="button" variant="ghost" size="sm" radius="md" disabled={saving} onClick={onClose}>
+    <SegmentedWindow
+      open
+      onClose={close}
+      closeDisabled={saving}
+      eyebrow="Chave de API"
+      title={apiKey ? "Editar chave" : "Nova chave de API"}
+      formRef={form}
+      floating={floating}
+      onSubmit={(event) => void save(event)}
+      identity={
+        /* A chave como ela vai ficar, tirada do rascunho: o nome, o prefixo de quem já existe, o que abre, a validade,
+           o limite e de onde pode chamar. */
+        <WindowIdentity
+          media={<KeyIcon />}
+          title={name.trim() || "Sem nome"}
+          pills={<WindowPill>{apiKey ? `${apiKey.prefix}…` : "spk_live_…"}</WindowPill>}
+          lines={[
+            { icon: ShieldCheckIcon, label: scopeCount },
+            { icon: CalendarBlankIcon, label: expiryLabel },
+            { icon: ClockIcon, label: Number(rateLimit) > 0 ? `${rateLimit} chamadas por minuto` : "Limite não informado" },
+            { icon: GlobeSimpleIcon, label: ipList.length === 0 ? "Qualquer IP" : ipList.length === 1 ? ipList[0] : `${ipList.length} IPs liberados` },
+          ]}
+          badges={<DataTableStatus tone={enabled ? "success" : "neutral"}>{enabled ? "Habilitada" : "Pausada"}</DataTableStatus>}
+        />
+      }
+      segments={[
+        { id: "identity", label: "Identificação", icon: IdentificationCardIcon, content: identification },
+        { id: "scopes", label: "Permissões", icon: ShieldCheckIcon, count: scopes.length, content: permissions },
+        { id: "access", label: "Validade e acesso", icon: ClockIcon, content: access },
+      ]}
+      segment={step}
+      onSegmentChange={(id) => setStep(id as ApiKeyStep)}
+      footer={
+        <>
+          {error && !known && <WindowFormAlert>{error.message}</WindowFormAlert>}
+          <Button variant="ghost" size="sm" radius="md" disabled={saving} onClick={close}>
             Cancelar
           </Button>
           <Button type="submit" size="sm" radius="md" iconStart={apiKey ? <CheckIcon /> : <PlusIcon />} loading={saving} disabled={!name.trim() || scopes.length === 0}>
             {saving ? "Salvando" : action}
           </Button>
-        </footer>
-      </form>
-
-      {/* A prévia: a chave como ela vai ficar, tirada do rascunho */}
-      <aside className={formWindow.preview} aria-label="Prévia da chave">
-        <div className={formWindow.block}>
-          <p className={formWindow.sheetEyebrow}>
-            <Text as="span" variant="caption2" tone="secondary" weight="semibold">
-              Chave de API
-            </Text>
-          </p>
-          <div className={formWindow.sheetNaming}>
-            <Text as="p" variant="headline" weight="semibold" className={formWindow.sheetName}>
-              {name.trim() || "Sem nome"}
-            </Text>
-            {description.trim() && (
-              <Text as="p" variant="footnote" tone="secondary" className={formWindow.sheetDescription}>
-                {description.trim()}
-              </Text>
-            )}
-          </div>
-          <div className={formWindow.sheetBadges}>
-            <DataTableStatus tone={enabled ? "success" : "neutral"}>{enabled ? "Habilitada" : "Pausada"}</DataTableStatus>
-          </div>
-        </div>
-
-        <div className={formWindow.block}>
-          <Text as="p" variant="footnote" weight="semibold">
-            Permissões, {scopes.length} de {allScopes.length}
-          </Text>
-          {scopes.length === 0 ? (
-            <Text variant="footnote" tone="secondary">
-              Nenhuma permissão escolhida: sem elas a chave não abre rota nenhuma.
-            </Text>
-          ) : (
-            <dl className={formWindow.rows}>
-              {apiScopes
-                .filter((scope) => scopes.includes(scope.id))
-                .map((scope) => (
-                  <div key={scope.id}>
-                    <dt>{scope.label}</dt>
-                    <dd>
-                      <code>{scope.id}</code>
-                    </dd>
-                  </div>
-                ))}
-            </dl>
-          )}
-        </div>
-
-        <div className={formWindow.block}>
-          <Text as="p" variant="footnote" weight="semibold">
-            Uso
-          </Text>
-          <dl className={formWindow.rows}>
-            <div>
-              <dt>Validade</dt>
-              <dd>{expiryLabel}</dd>
-            </div>
-            <div>
-              <dt>Limite</dt>
-              <dd>{Number(rateLimit) > 0 ? `${rateLimit} por minuto` : "Não informado"}</dd>
-            </div>
-            <div>
-              <dt>IPs</dt>
-              <dd>{ipList.length === 0 ? "Qualquer IP" : ipList.length === 1 ? ipList[0] : `${ipList.length} liberados`}</dd>
-            </div>
-            <div>
-              <dt>Autenticação</dt>
-              <dd>Bearer spk_live_…</dd>
-            </div>
-          </dl>
-        </div>
-      </aside>
-    </>
+        </>
+      }
+    />
   );
 }
 

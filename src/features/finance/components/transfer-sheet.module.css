@@ -187,11 +187,6 @@
   color: var(--color-label-secondary);
 }
 
-.side small[data-after] {
-  font-weight: var(--weight-medium);
-  color: var(--color-label);
-}
-
 /* O palco da folha nas janelas: o fundo agrupado da casa, que os recortes do corte imitam. */
 .stage {
   --sheet-backdrop: var(--color-bg-grouped);
@@ -202,24 +197,4 @@
   padding: var(--space-5);
   overflow-y: auto;
   background-color: var(--sheet-backdrop);
-}
-
-/* A folha deitada na prévia das janelas duplas (2026-10-27, a pedido: "tudo quebrado"): a prévia é um container
-   só, então a folha não vira um cartão dentro dele. Sem fundo, sombra nem recortes, e o corte de ponta a ponta. */
-.sheet[data-flat] {
-  max-width: none;
-  padding: var(--space-6) var(--space-5);
-  margin: 0;
-  background: none;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.sheet[data-flat] .cut {
-  margin-inline: 0;
-}
-
-.sheet[data-flat] .cut::before,
-.sheet[data-flat] .cut::after {
-  display: none;
 }

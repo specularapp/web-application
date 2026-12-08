@@ -1,16 +1,17 @@
 "use client";
 
-import { CheckIcon } from "@/components/ui/icon";
+import { BankIcon, CalendarBlankIcon, CheckIcon, CoinsIcon, HashIcon, StarIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
-import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import { useRef, useState, type FormEvent } from "react";
+import type { FloatingActions } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SegmentedWindow, WindowForm, WindowFormAlert, WindowFormRow, WindowFormSection, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
@@ -22,8 +23,7 @@ import { saveAccountAction } from "../accounts-actions";
 import { accountKinds, accountKindValues, bankKeys, bankOf, banks, type AccountHue, type AccountKind, type FinanceAccount } from "../accounts";
 import { accountLimits } from "../schemas";
 import { AccountMark } from "./account-mark";
-import type { Opened } from "./money";
-import styles from "./account-editor.module.css";
+import { dayYear, type Opened } from "./money";
 
 const kindOptions = accountKindValues.map((value) => ({ value, label: accountKinds[value].label }));
 
@@ -38,21 +38,20 @@ const bankOptions = [
  * Criar e editar uma conta (2026-10-27, da Le Ange): o nome, o tipo, o banco com agência e o fim do número, a cor
  * do cartão, a abertura e se é a conta padrão. O saldo de hoje não se digita aqui: para acertá-lo há o "Ajustar
  * saldo", que deixa o rastro no extrato.
+ *
+ * Na janela em segmentos desde 2026-12-08 (a pedido: "precisa usar o mesmo modelo que temos para adicionar [...] igual
+ * tem do adicionar WhatsApp"): a conta, com o banco e o cartão, e a abertura, com o saldo, a data e a conta padrão; a
+ * identidade no alto mostra o cartão vestido com o rascunho.
  */
 export function AccountEditor({ opened, today, onClose }: { opened: Opened<FinanceAccount | null>; today: string; onClose: () => void }) {
-  const account = opened?.value ?? null;
-  const title = account ? `Editar ${account.name}` : "Nova conta";
-  return (
-    <Dialog open={opened !== null} onClose={onClose} label={title} size="md" surface="solid" focusOnOpen={false}>
-      {opened && <AccountForm key={opened.key} account={account} title={title} today={today} onClose={onClose} />}
-    </Dialog>
-  );
+  if (!opened) return null;
+  return <AccountForm key={opened.key} account={opened.value ?? null} today={today} onClose={onClose} />;
 }
 
-function AccountForm({ account, title, today, onClose }: { account: FinanceAccount | null; title: string; today: string; onClose: () => void }) {
+function AccountForm({ account, today, onClose }: { account: FinanceAccount | null; today: string; onClose: () => void }) {
   const router = useRouter();
   const { toast } = useToast();
-  const titleId = useId();
+  const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState(account?.name ?? "");
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? "checking");
   const [bank, setBank] = useState(account?.bank ?? NO_BANK);
@@ -66,6 +65,9 @@ function AccountForm({ account, title, today, onClose }: { account: FinanceAccou
   const [error, setError] = useState<string | null>(null);
 
   const cash = kind === "cash";
+  const close = () => {
+    if (!saving) onClose();
+  };
 
   /* O banco escolhido traz a cor dele, para o cartão nascer reconhecível; a pessoa ainda pode trocar. */
   const chooseBank = (value: string) => {
@@ -74,7 +76,8 @@ function AccountForm({ account, title, today, onClose }: { account: FinanceAccou
     if (known) setHue(known.hue);
   };
 
-  const save = async () => {
+  const save = async (event?: FormEvent) => {
+    event?.preventDefault();
     if (saving) return;
     setSaving(true);
     setError(null);
@@ -102,75 +105,127 @@ function AccountForm({ account, title, today, onClose }: { account: FinanceAccou
     router.refresh();
   };
 
-  useFloatingActionsRegistration({
-    primary: { label: saving ? "Salvando" : account ? "Salvar conta" : "Criar conta", icon: <CheckIcon weight="bold" />, loading: saving, onClick: () => void save() },
-    cancel: { label: "Fechar", onClick: onClose },
-  });
+  const floating: FloatingActions = {
+    primary: { label: saving ? "Salvando" : account ? "Salvar conta" : "Criar conta", icon: <CheckIcon weight="bold" />, loading: saving, onClick: () => form.current?.requestSubmit() },
+    cancel: { label: "Fechar", onClick: close },
+  };
 
-  return (
-    <div className={styles.form} aria-labelledby={titleId}>
-      <DialogHeader id={titleId} title={title} description="Onde o dinheiro da empresa fica: bancos, maquininhas e o caixa." closeDisabled={saving} onClose={onClose} />
+  const bankLabel = cash ? "Dinheiro em caixa" : (bankOf(bank)?.label ?? "Outro banco ou sem banco");
+  const number = [agency.trim() && `Ag. ${agency.trim()}`, lastDigits.trim() && `final ${lastDigits.trim()}`].filter(Boolean).join(", ");
 
-      <div className={styles.body}>
+  const accountSegment = (
+    <WindowForm>
+      <WindowFormSection>
         <Field label="Nome da conta" required>
-          <Input size="sm" value={name} maxLength={accountLimits.name} placeholder="Ex.: Itaú da empresa" onChange={(event) => setName(event.target.value)} />
+          <Input size="sm" value={name} maxLength={accountLimits.name} placeholder="Ex.: Itaú da empresa" disabled={saving} onChange={(event) => setName(event.target.value)} />
         </Field>
-        <div className={styles.pair}>
+        <WindowFormRow>
           <Field label="Tipo" required>
-            <Select<AccountKind> label="Tipo da conta" size="sm" options={kindOptions} value={kind} onChange={setKind} />
+            <Select<AccountKind> label="Tipo da conta" size="sm" options={kindOptions} value={kind} disabled={saving} onChange={setKind} />
           </Field>
           <Field label="Cor do cartão">
-            <Select<string> label="Cor do cartão" size="sm" options={stageColorOptions} value={hue} onChange={(value) => setHue(value as AccountHue)} />
+            <Select<string> label="Cor do cartão" size="sm" options={stageColorOptions} value={hue} disabled={saving} onChange={(value) => setHue(value as AccountHue)} />
           </Field>
-        </div>
-        {!cash && (
-          <>
-            <Field label="Banco ou operadora">
-              <Select<string> label="Banco ou operadora" size="sm" searchable options={bankOptions} value={bank} onChange={chooseBank} />
+        </WindowFormRow>
+      </WindowFormSection>
+      {!cash && (
+        <WindowFormSection title="Banco">
+          <Field label="Banco ou operadora">
+            <Select<string> label="Banco ou operadora" size="sm" searchable options={bankOptions} value={bank} disabled={saving} onChange={chooseBank} />
+          </Field>
+          <WindowFormRow>
+            <Field label="Agência">
+              <Input size="sm" inputMode="numeric" value={agency} maxLength={10} placeholder="0000" disabled={saving} onChange={(event) => setAgency(event.target.value.replace(/[^0-9-]/g, ""))} />
             </Field>
-            <div className={styles.pair}>
-              <Field label="Agência">
-                <Input size="sm" inputMode="numeric" value={agency} maxLength={10} placeholder="0000" onChange={(event) => setAgency(event.target.value.replace(/[^0-9-]/g, ""))} />
-              </Field>
-              <Field label="Fim do número da conta">
-                <Input size="sm" inputMode="numeric" value={lastDigits} maxLength={6} placeholder="Os últimos 4 dígitos" onChange={(event) => setLastDigits(onlyDigits(event.target.value))} />
-              </Field>
-            </div>
-          </>
-        )}
-        <div className={styles.pair}>
+            <Field label="Fim do número da conta">
+              <Input size="sm" inputMode="numeric" value={lastDigits} maxLength={6} placeholder="Os últimos 4 dígitos" disabled={saving} onChange={(event) => setLastDigits(onlyDigits(event.target.value))} />
+            </Field>
+          </WindowFormRow>
+        </WindowFormSection>
+      )}
+    </WindowForm>
+  );
+
+  const openingSegment = (
+    <WindowForm>
+      <WindowFormSection>
+        <WindowFormRow>
           <Field label="Saldo de abertura" required>
-            <Input size="sm" mask="currency" inputMode="numeric" value={opening} placeholder="0,00" onChange={(event) => setOpening(onlyDigits(event.target.value))} />
+            <Input size="sm" mask="currency" inputMode="numeric" value={opening} placeholder="0,00" disabled={saving} onChange={(event) => setOpening(onlyDigits(event.target.value))} />
           </Field>
           <Field label="Data da abertura" required>
-            <DatePicker size="sm" value={parseISO(openingDate)} max={parseISO(today)} onChange={(date) => setOpeningDate(date ? format(date, "yyyy-MM-dd") : today)} />
+            <DatePicker size="sm" value={parseISO(openingDate)} max={parseISO(today)} disabled={saving} onChange={(date) => setOpeningDate(date ? format(date, "yyyy-MM-dd") : today)} />
           </Field>
-        </div>
+        </WindowFormRow>
         <Text as="p" variant="footnote" tone="secondary">
           {account
             ? `A abertura é de onde o extrato parte; o saldo de hoje é ${formatMoney(account.balance)}. Para acertar o de hoje, use "Ajustar saldo".`
             : "O saldo da conta no dia em que ela entra no sistema. Dali em diante, o saldo é sempre o que entrou menos o que saiu."}
         </Text>
-        {!account?.isDefault && (
-          <Switch checked={isDefault} onChange={(event) => setIsDefault(event.target.checked)}>
+      </WindowFormSection>
+      {!account?.isDefault && (
+        <WindowFormSection title="Situação">
+          <Switch checked={isDefault} disabled={saving} onChange={(event) => setIsDefault(event.target.checked)}>
             Conta padrão: recebe o que for lançado sem dizer a conta
           </Switch>
-        )}
-        {error && (
-          <Text variant="footnote" tone="danger" role="alert">
-            {error}
-          </Text>
-        )}
-      </div>
+        </WindowFormSection>
+      )}
+    </WindowForm>
+  );
 
-      <DialogFooter>
-        <Button variant="outline" size="sm" radius="md" disabled={saving} onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button size="sm" radius="md" iconStart={<CheckIcon />} loading={saving} onClick={() => void save()}>
-          {account ? "Salvar conta" : "Criar conta"}
-        </Button>
-      </DialogFooter>
-    </div>
+  return (
+    <SegmentedWindow
+      open
+      onClose={close}
+      closeDisabled={saving}
+      eyebrow="Conta"
+      title={account ? `Editar ${account.name}` : "Nova conta"}
+      formRef={form}
+      floating={floating}
+      onSubmit={(event) => void save(event)}
+      identity={
+        <WindowIdentity
+          media={<AccountMark account={{ bank: cash || bank === NO_BANK ? null : bank, kind, hue }} size="md" />}
+          title={name.trim() || "Nome da conta"}
+          pills={
+            <WindowPill tone="value" icon={CoinsIcon}>
+              {formatMoney(account ? account.balance : Number(opening || 0))}
+            </WindowPill>
+          }
+          lines={[
+            { icon: BankIcon, label: bankLabel },
+            ...(cash ? [] : [{ icon: HashIcon, label: number || "Sem agência e número" }]),
+            { icon: CalendarBlankIcon, label: `Aberta em ${dayYear(openingDate)}` },
+          ]}
+          badges={
+            <>
+              <Badge tone={accountKinds[kind].tone} size="sm">
+                {accountKinds[kind].label}
+              </Badge>
+              {(isDefault || account?.isDefault) && (
+                <Badge tone="warning" size="sm" icon={<StarIcon weight="fill" />}>
+                  Padrão
+                </Badge>
+              )}
+            </>
+          }
+        />
+      }
+      segments={[
+        { id: "account", label: "Conta", icon: BankIcon, content: accountSegment },
+        { id: "opening", label: "Abertura", icon: CalendarBlankIcon, content: openingSegment },
+      ]}
+      footer={
+        <>
+          {error && <WindowFormAlert>{error}</WindowFormAlert>}
+          <Button variant="ghost" size="sm" radius="md" disabled={saving} onClick={close}>
+            Cancelar
+          </Button>
+          <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />} loading={saving}>
+            {account ? "Salvar conta" : "Criar conta"}
+          </Button>
+        </>
+      }
+    />
   );
 }

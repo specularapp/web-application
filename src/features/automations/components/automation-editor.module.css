@@ -2163,21 +2163,3 @@
   font-size: var(--text-caption-2);
   color: var(--color-label-tertiary);
 }
-
-/* A janela da credencial numa coluna só, no meio da tela e na altura do conteúdo: a moldura de formulário da casa
-   reserva uma coluna de prévia à direita, que aqui não existe e deixava o formulário torto. */
-.credentialWindow.credentialWindow.credentialWindow:not([data-mode="sheet"]) {
-  grid-template-columns: minmax(0, 1fr);
-  width: min(34rem, calc(100vw - var(--space-8)));
-  height: auto;
-  max-height: calc(100dvh - var(--space-12));
-}
-
-.credentialGlyph {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.credentialDelete {
-  margin-inline-end: auto;
-}

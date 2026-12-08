@@ -1,32 +1,30 @@
 "use client";
 
-import { CheckIcon } from "@/components/ui/icon";
+import { ArrowsClockwiseIcon, BankIcon, BuildingsIcon, CalendarBlankIcon, CheckIcon, CoinsIcon, CreditCardIcon, ListNumbersIcon, ReceiptIcon, TagIcon } from "@/components/ui/icon";
 import { addDays, addMonths, format, parseISO } from "date-fns";
-import { useId, useRef, useState, type RefObject } from "react";
-import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import { useRef, useState, type FormEvent } from "react";
+import type { FloatingActions } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SegmentedWindow, WindowForm, WindowFormAlert, WindowFormRow, WindowFormSection, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Select } from "@/components/ui/select";
-import { Text } from "@/components/ui/text";
-import { VisuallyHidden } from "@/components/ui/visually-hidden";
-import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
 import { onlyDigits } from "@/lib/masks";
+import { formatMoney } from "@/lib/utils/format";
 import { createChargeAction } from "../actions";
-import { recurrenceLabels } from "../labels";
+import { chargeMethods, recurrenceLabels } from "../labels";
 import { chargeLimits, chargeMethodValues, chargeRecurrenceValues } from "../schemas";
 import type { ChargeLookups } from "../service";
 import { type Charge, type ChargeDirection, type ChargeMethod, type ChargeRecurrence } from "../summary";
 import { callAction } from "@/lib/action";
 import { AccountMark } from "./account-mark";
 import { ChargePreview } from "./charge-preview";
+import { dateBr } from "./money";
 import { emptyOptionMedia, installmentsMedia, methodOption, OptionIcon, optionGlyphs, recurrenceMedia } from "./option-icon";
-import local from "./settle-dialog.module.css";
-import windowStyles from "./transfer-dialog.module.css";
 
 export type NewChargeDialogProps = {
   open: boolean;
@@ -59,30 +57,41 @@ const NO_CLIENT = "__avulsa__";
 
 const recurrenceOptions = chargeRecurrenceValues.map((value) => ({ value, label: recurrenceLabels[value], media: recurrenceMedia(value) }));
 
-// A nova cobrança (2026-09-15): nasce de um orçamento aprovado, que já traz o cliente, o título, o valor e as
-// parcelas, ou do zero. Desde 2026-10-27 (a pedido: "na mesma pegada") é a janela dupla da casa, como a de
-// receber: sem cabeçalho, três seções numeradas (a cobrança, valor e vencimento, pagamento) e, à direita, o
-// resumo dela em blocos com as parcelas como vão ficar. Era uma gaveta lateral. Salva no servidor e abre a ficha.
+/* Os segmentos: a cobrança (de onde vem, do que é e de quem), valor e vencimento, o pagamento e, com mais de
+   uma parcela, as parcelas como vão ficar, só de leitura. */
+type Step = "charge" | "amount" | "payment" | "installments";
+
+/* Onde mora cada campo: um erro do servidor nele leva a pessoa para o segmento certo e aparece no campo. */
+const fieldSteps: Record<string, Step> = { quoteId: "charge", title: "charge", clientId: "charge", categoryId: "charge", partyName: "charge", amount: "amount", installments: "amount", firstDueDate: "amount", recurrence: "amount", method: "payment", accountId: "payment", paymentInfo: "payment" };
+
+/**
+ * A nova cobrança ou despesa (2026-09-15): nasce de um orçamento aprovado, que já traz o cliente, o título, o
+ * valor e as parcelas, ou do zero. Segue a janela em segmentos da casa no modo formulário (2026-12-08, a pedido:
+ * "precisa usar o mesmo modelo que temos para adicionar [...] igual tem do adicionar WhatsApp"): à esquerda os
+ * segmentos, no alto do quadro a identidade vestida com o rascunho (o valor, quem paga, o vencimento, a forma e a
+ * conta), que muda enquanto se digita e substitui a prévia da direita, e embaixo cancelar e criar. Salva no
+ * servidor e abre a ficha.
+ *
+ * Só existe aberta, e cada abertura monta o formulário de novo: ele nasce limpo, no lado e com o cliente pedidos.
+ */
 export function NewChargeDialog({ open, lookups, clientId, direction = "incoming", onClose, onCreated }: NewChargeDialogProps) {
-  const savingRef = useRef(false);
-  const close = () => {
-    if (!savingRef.current) onClose();
-  };
-  return (
-    <Dialog open={open} onClose={close} label={direction === "outgoing" ? "Nova despesa" : "Nova cobrança"} size="xl" surface="solid" focusOnOpen={false} className={`${formWindow.window} ${windowStyles.window}`}>
-      <ChargeForm lookups={lookups} clientId={clientId} direction={direction} onClose={onClose} onCreated={onCreated} savingRef={savingRef} />
-    </Dialog>
-  );
+  if (!open) return null;
+  return <ChargeForm key={`${direction}-${clientId ?? ""}`} lookups={lookups} clientId={clientId} direction={direction} onClose={onClose} onCreated={onCreated} />;
 }
 
-function ChargeForm({ lookups, clientId, direction = "incoming", onClose, onCreated, savingRef }: Omit<NewChargeDialogProps, "open"> & { savingRef: RefObject<boolean> }) {
+function ChargeForm({ lookups, clientId, direction = "incoming", onClose, onCreated }: Omit<NewChargeDialogProps, "open">) {
   const { toast } = useToast();
-  const titleId = useId();
   const [values, setValues] = useState<Values>(() => blank(clientId ?? null, direction));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
+  const [step, setStep] = useState<Step>("charge");
+  const savingRef = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
 
-  const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((current) => ({ ...current, [key]: value }));
+  const set = <K extends keyof Values>(key: K, value: Values[K]) => {
+    setValues((current) => ({ ...current, [key]: value }));
+    if (error?.field === key) setError(null);
+  };
 
   /* Uma linha por opção, sem a segunda embaixo (2026-10-27, a pedido: "tudo precisa ter o mesmo tamanho"): o
      seletor fechado fica da altura dos outros campos. */
@@ -96,9 +105,10 @@ function ChargeForm({ lookups, clientId, direction = "incoming", onClose, onCrea
   const clientOptions = availableClients.map((client) => ({
     value: client.id,
     label: client.company ?? client.name,
-    caption: client.company ? client.name : (client.email ?? undefined),
     media: <Avatar name={client.name} src={client.avatarUrl ?? undefined} size="xs" shape="rounded" />,
   }));
+  const category = lookups.categories.find((entry) => entry.id === values.categoryId) ?? null;
+  const account = values.accountId === DEFAULT_ACCOUNT ? null : (lookups.accounts.find((entry) => entry.id === values.accountId) ?? null);
 
   /* Escolher o orçamento preenche o que ele sabe; trocar para "sem orçamento" só solta o vínculo. */
   const chooseQuote = (value: string) => {
@@ -118,6 +128,7 @@ function ChargeForm({ lookups, clientId, direction = "incoming", onClose, onCrea
     amount: index === values.installments - 1 ? amount - perInstallment * (values.installments - 1) : perInstallment,
     dueDate: format(addMonths(parseISO(values.firstDueDate), index), "yyyy-MM-dd"),
   }));
+  const many = values.installments > 1;
 
   const save = async () => {
     if (savingRef.current) return;
@@ -147,6 +158,9 @@ function ChargeForm({ lookups, clientId, direction = "incoming", onClose, onCrea
       savingRef.current = false;
       setSaving(false);
       setError({ message: result.error, field: result.field });
+      /* O erro de campo abre o segmento onde o campo mora, para a pessoa ver o que corrigir. */
+      const target = result.field ? fieldSteps[result.field] : undefined;
+      if (target) setStep(target);
       return;
     }
     savingRef.current = false;
@@ -165,152 +179,199 @@ function ChargeForm({ lookups, clientId, direction = "incoming", onClose, onCrea
     onCreated(result.charge);
   };
 
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void save();
+  };
+
   const close = () => {
     if (!savingRef.current) onClose();
   };
 
-  useFloatingActionsRegistration({
-    primary: { label: saving ? "Criando" : `Criar ${outgoing ? "despesa" : "cobrança"}`, icon: <CheckIcon weight="bold" />, loading: saving, onClick: () => void save() },
+  // No celular criar e sair moram na barra flutuante do menu, e o pé some. O disparo é o mesmo envio do formulário.
+  const floating: FloatingActions = {
+    primary: { label: saving ? "Criando" : `Criar ${outgoing ? "despesa" : "cobrança"}`, icon: <CheckIcon weight="bold" />, loading: saving, onClick: () => form.current?.requestSubmit() },
     cancel: { label: "Fechar", onClick: close },
-  });
+  };
+
+  /* O erro aparece no próprio campo; o que não é de um campo à vista vai para o recado do pé. */
+  const errorOf = (field: string) => (error?.field === field ? error.message : undefined);
+  const known = Boolean(error?.field && error.field in fieldSteps);
+
+  const party = selectedClient ? (selectedClient.company ?? selectedClient.name) : values.partyName.trim() || (outgoing ? "Despesa avulsa" : "Cobrança avulsa");
+  const title = values.title.trim() || (outgoing ? "Do que é a despesa" : "Do que é a cobrança");
+  const method = chargeMethods[values.method];
+
+  const chargeSegment = (
+    <WindowForm>
+      <WindowFormSection>
+        {/* Despesa não nasce de orçamento: orçamento é o que a equipe cobra. */}
+        {!outgoing && (
+          <Field label="Orçamento aprovado" revealError error={errorOf("quoteId")}>
+            <Select<string> label="Orçamento de origem" options={quoteOptions} value={values.quoteId ?? NO_QUOTE} searchable searchPlaceholder="Buscar orçamento" disabled={saving} onChange={chooseQuote} />
+          </Field>
+        )}
+        <Field label="Título" required revealError error={errorOf("title")}>
+          <Input type="text" name="title" value={values.title} maxLength={chargeLimits.title} placeholder={outgoing ? "Do que é a despesa" : "Do que é a cobrança"} disabled={saving} onChange={(event) => set("title", event.target.value)} />
+        </Field>
+        <WindowFormRow>
+          <Field label={outgoing ? "Fornecedor" : "Quem paga"} revealError error={errorOf("clientId")}>
+            <Select<string>
+              label={outgoing ? "Fornecedor" : "Quem paga"}
+              options={[{ value: NO_CLIENT, label: outgoing ? "Despesa avulsa" : "Cobrança avulsa", media: emptyOptionMedia(optionGlyphs.standalone) }, ...clientOptions]}
+              value={values.clientId ?? NO_CLIENT}
+              searchable
+              searchPlaceholder={outgoing ? "Buscar fornecedor" : "Buscar cliente"}
+              disabled={saving}
+              onChange={(value) => {
+                setValues((current) => ({ ...current, clientId: value === NO_CLIENT ? null : value, partyName: value === NO_CLIENT ? current.partyName : "" }));
+                if (error?.field === "clientId") setError(null);
+              }}
+            />
+          </Field>
+          <Field label="Categoria" revealError error={errorOf("categoryId")}>
+            <Select<string>
+              label="Categoria"
+              options={[
+                { value: NO_CATEGORY, label: "Sem categoria", media: emptyOptionMedia() },
+                ...lookups.categories.filter((entry) => entry.kind === (outgoing ? "expense" : "income")).map((entry) => ({ value: entry.id, label: entry.name, media: <OptionIcon icon={optionGlyphs.category} hue={entry.hue} /> })),
+              ]}
+              value={values.categoryId}
+              disabled={saving}
+              onChange={(value) => set("categoryId", value)}
+            />
+          </Field>
+        </WindowFormRow>
+        {outgoing && !values.clientId && (
+          <Field label="Nome do fornecedor" revealError error={errorOf("partyName")}>
+            <Input type="text" name="partyName" value={values.partyName} maxLength={80} placeholder="Para quem a equipe paga" disabled={saving} onChange={(event) => set("partyName", event.target.value)} />
+          </Field>
+        )}
+      </WindowFormSection>
+    </WindowForm>
+  );
+
+  const amountSegment = (
+    <WindowForm>
+      <WindowFormSection title="Valor">
+        <WindowFormRow>
+          <Field label="Valor total" required revealError error={errorOf("amount")}>
+            <Input type="text" name="amount" mask="currency" inputMode="numeric" value={values.amount} placeholder="0,00" disabled={saving} onChange={(event) => set("amount", onlyDigits(event.target.value))} />
+          </Field>
+          <Field label="Parcelas" revealError error={errorOf("installments")}>
+            <Select<number> label="Quantas parcelas" options={installmentOptions} value={values.installments} disabled={saving} onChange={(installments) => set("installments", installments)} />
+          </Field>
+        </WindowFormRow>
+      </WindowFormSection>
+
+      <WindowFormSection title="Vencimento">
+        <WindowFormRow>
+          <Field label={many ? "Primeiro vencimento" : "Vencimento"} required revealError error={errorOf("firstDueDate")}>
+            <DatePicker value={parseISO(values.firstDueDate)} disabled={saving} onChange={(date) => set("firstDueDate", format(date ?? new Date(), "yyyy-MM-dd"))} />
+          </Field>
+          {/* Repetir: a próxima nasce quando esta fecha, e não por relógio. Assim ninguém acumula doze
+              cobranças abertas de uma assinatura que o pagador parou de pagar. */}
+          <Field label="Repetir" revealError error={errorOf("recurrence")}>
+            <Select<ChargeRecurrence> label="Com que frequência se repete" options={recurrenceOptions} value={values.recurrence} disabled={saving} onChange={(value) => set("recurrence", value)} />
+          </Field>
+        </WindowFormRow>
+      </WindowFormSection>
+    </WindowForm>
+  );
+
+  const paymentSegment = (
+    <WindowForm>
+      {/* A forma e a conta onde o dinheiro cai ou de onde sai (2026-10-27): a baixa de cada parcela herda a
+          conta, e é o que alimenta o extrato. As instruções só na cobrança, que tem o link do cliente. */}
+      <WindowFormSection>
+        <WindowFormRow>
+          <Field label="Forma" revealError error={errorOf("method")}>
+            <Select<ChargeMethod> label="Forma de pagamento" options={methodOptions} value={values.method} disabled={saving} onChange={(value) => set("method", value)} />
+          </Field>
+          <Field label={outgoing ? "Conta de saída" : "Conta de entrada"} revealError error={errorOf("accountId")}>
+            <Select<string>
+              label="Conta"
+              options={[
+                { value: DEFAULT_ACCOUNT, label: "A conta padrão", media: <OptionIcon icon={optionGlyphs.account} hue="gray" /> },
+                ...lookups.accounts.filter((entry) => entry.active).map((entry) => ({ value: entry.id, label: entry.name, media: <AccountMark account={entry} /> })),
+              ]}
+              value={values.accountId}
+              disabled={saving}
+              onChange={(value) => set("accountId", value)}
+            />
+          </Field>
+        </WindowFormRow>
+        {!outgoing && (
+          <Field label="Instruções para o cliente" revealError error={errorOf("paymentInfo")}>
+            <Input type="text" name="paymentInfo" value={values.paymentInfo} maxLength={chargeLimits.paymentInfo} placeholder={values.method === "pix" ? "Chave Pix: contato@empresa.com" : "O que o cliente precisa para pagar"} disabled={saving} onChange={(event) => set("paymentInfo", event.target.value)} />
+          </Field>
+        )}
+      </WindowFormSection>
+    </WindowForm>
+  );
 
   return (
-    <>
-      <div className={`${formWindow.formCard} ${local.card}`} aria-labelledby={titleId}>
-        <VisuallyHidden as="h2" id={titleId}>
-          {outgoing ? "Nova despesa" : "Nova cobrança"}
-        </VisuallyHidden>
-
-        <div className={formWindow.body}>
-          {/* Três seções, uma pergunta cada (2026-10-27, a pedido: "muita coisa inútil e mal segmentado"): a foto, a
-              descrição e as observações saíram; o que sobrou é o que a cobrança precisa para existir e ser paga. */}
-          <Part number={1} title={outgoing ? "A despesa" : "A cobrança"}>
-            {/* Despesa não nasce de orçamento: orçamento é o que a equipe cobra. */}
-            {!outgoing && (
-              <Field className={local.field} label="Orçamento aprovado">
-                <Select<string> label="Orçamento de origem" size="sm" options={quoteOptions} value={values.quoteId ?? NO_QUOTE} searchable searchPlaceholder="Buscar orçamento" onChange={chooseQuote} />
-              </Field>
-            )}
-            <Field className={local.field} label="Título" required error={error?.field === "title" ? error.message : undefined}>
-              <Input type="text" size="sm" value={values.title} maxLength={chargeLimits.title} placeholder={outgoing ? "Do que é a despesa" : "Do que é a cobrança"} invalid={error?.field === "title"} onChange={(event) => set("title", event.target.value)} />
-            </Field>
-            <div className={formWindow.pair}>
-              <Field className={local.field} label={outgoing ? "Fornecedor" : "Quem paga"} error={error?.field === "clientId" ? error.message : undefined}>
-                <Select<string>
-                  label={outgoing ? "Fornecedor" : "Quem paga"}
-                  size="sm"
-                  options={[{ value: NO_CLIENT, label: outgoing ? "Despesa avulsa" : "Cobrança avulsa", media: emptyOptionMedia(optionGlyphs.standalone) }, ...clientOptions.map(({ caption: _caption, ...option }) => option)]}
-                  value={values.clientId ?? NO_CLIENT}
-                  searchable
-                  searchPlaceholder={outgoing ? "Buscar fornecedor" : "Buscar cliente"}
-                  invalid={error?.field === "clientId"}
-                  onChange={(value) => setValues((current) => ({ ...current, clientId: value === NO_CLIENT ? null : value, partyName: value === NO_CLIENT ? current.partyName : "" }))}
-                />
-              </Field>
-              <Field className={local.field} label="Categoria">
-                <Select<string>
-                  label="Categoria"
-                  size="sm"
-                  options={[
-                    { value: NO_CATEGORY, label: "Sem categoria", media: emptyOptionMedia() },
-                    ...lookups.categories.filter((category) => category.kind === (outgoing ? "expense" : "income")).map((category) => ({ value: category.id, label: category.name, media: <OptionIcon icon={optionGlyphs.category} hue={category.hue} /> })),
-                  ]}
-                  value={values.categoryId}
-                  onChange={(value) => set("categoryId", value)}
-                />
-              </Field>
-            </div>
-            {outgoing && !values.clientId && (
-              <Field className={local.field} label="Nome do fornecedor" error={error?.field === "partyName" ? error.message : undefined}>
-                <Input type="text" size="sm" value={values.partyName} maxLength={80} placeholder="Para quem a equipe paga" invalid={error?.field === "partyName"} onChange={(event) => set("partyName", event.target.value)} />
-              </Field>
-            )}
-          </Part>
-
-          <Part number={2} title="Valor e vencimento">
-            <div className={formWindow.pair}>
-              <Field className={local.field} label="Valor total" required error={error?.field === "amount" ? error.message : undefined}>
-                <Input type="text" size="sm" mask="currency" inputMode="numeric" value={values.amount} placeholder="0,00" invalid={error?.field === "amount"} onChange={(event) => set("amount", onlyDigits(event.target.value))} />
-              </Field>
-              <Field className={local.field} label="Parcelas">
-                <Select<number> label="Quantas parcelas" size="sm" options={installmentOptions} value={values.installments} onChange={(installments) => set("installments", installments)} />
-              </Field>
-            </div>
-            <div className={formWindow.pair}>
-              <Field className={local.field} label={values.installments > 1 ? "Primeiro vencimento" : "Vencimento"} required>
-                <DatePicker size="sm" value={parseISO(values.firstDueDate)} onChange={(date) => set("firstDueDate", format(date ?? new Date(), "yyyy-MM-dd"))} />
-              </Field>
-              {/* Repetir: a próxima nasce quando esta fecha, e não por relógio. Assim ninguém acumula doze
-                  cobranças abertas de uma assinatura que o pagador parou de pagar. */}
-              <Field className={local.field} label="Repetir">
-                <Select<ChargeRecurrence> label="Com que frequência se repete" size="sm" options={recurrenceOptions} value={values.recurrence} onChange={(value) => set("recurrence", value)} />
-              </Field>
-            </div>
-          </Part>
-
-          <Part number={3} title="Pagamento">
-            {/* A forma e a conta onde o dinheiro cai ou de onde sai (2026-10-27): a baixa de cada parcela herda a
-                conta, e é o que alimenta o extrato. As instruções só na cobrança, que tem o link do cliente. */}
-            <div className={formWindow.pair}>
-              <Field className={local.field} label="Forma">
-                <Select<ChargeMethod> label="Forma de pagamento" size="sm" options={methodOptions} value={values.method} onChange={(value) => set("method", value)} />
-              </Field>
-              <Field className={local.field} label={outgoing ? "Conta de saída" : "Conta de entrada"}>
-                <Select<string>
-                  label="Conta"
-                  size="sm"
-                  options={[
-                    { value: DEFAULT_ACCOUNT, label: "A conta padrão", media: <OptionIcon icon={optionGlyphs.account} hue="gray" /> },
-                    ...lookups.accounts.filter((account) => account.active).map((account) => ({ value: account.id, label: account.name, media: <AccountMark account={account} /> })),
-                  ]}
-                  value={values.accountId}
-                  onChange={(value) => set("accountId", value)}
-                />
-              </Field>
-            </div>
-            {!outgoing && (
-              <Field className={local.field} label="Instruções para o cliente">
-                <Input type="text" size="sm" value={values.paymentInfo} maxLength={chargeLimits.paymentInfo} placeholder={values.method === "pix" ? "Chave Pix: contato@empresa.com" : "O que o cliente precisa para pagar"} onChange={(event) => set("paymentInfo", event.target.value)} />
-              </Field>
-            )}
-          </Part>
-
-          {error && (
-            <Text variant="footnote" tone="danger" role="alert" className={formWindow.alert}>
-              {error.message}
-            </Text>
-          )}
-        </div>
-
-        <footer className={formWindow.cardFoot}>
+    <SegmentedWindow
+      open
+      onClose={close}
+      closeDisabled={saving}
+      eyebrow={outgoing ? "Despesa" : "Cobrança"}
+      title={outgoing ? "Nova despesa" : "Nova cobrança"}
+      formRef={form}
+      floating={floating}
+      onSubmit={submit}
+      identity={
+        <WindowIdentity
+          media={selectedClient ? <Avatar name={selectedClient.name} src={selectedClient.avatarUrl ?? undefined} size="md" /> : <ReceiptIcon />}
+          title={title}
+          pills={
+            <WindowPill tone="value" icon={CoinsIcon}>
+              {many ? `${values.installments}x de ${formatMoney(preview[0]?.amount ?? 0)}` : formatMoney(amount)}
+            </WindowPill>
+          }
+          lines={[
+            { icon: BuildingsIcon, label: party },
+            { icon: CalendarBlankIcon, label: `${many ? "Primeira vence" : "Vence"} em ${dateBr(values.firstDueDate)}` },
+            { icon: method.icon, label: method.label },
+            { icon: BankIcon, label: `${outgoing ? "Sai de" : "Cai em"} ${account?.name ?? "a conta padrão"}` },
+            { icon: TagIcon, label: category?.name ?? "Sem categoria" },
+          ]}
+          badges={
+            <>
+              <Badge tone={outgoing ? "orange" : "blue"} size="sm">
+                {outgoing ? "Despesa" : "Cobrança"}
+              </Badge>
+              <Badge tone={many ? "warning" : "success"} size="sm">
+                {many ? `${values.installments} parcelas, ${formatMoney(amount)} no total` : "À vista"}
+              </Badge>
+              {values.recurrence !== "none" && (
+                <Badge tone="purple" size="sm" icon={<ArrowsClockwiseIcon />}>
+                  {recurrenceLabels[values.recurrence]}
+                </Badge>
+              )}
+            </>
+          }
+        />
+      }
+      segments={[
+        { id: "charge", label: outgoing ? "Despesa" : "Cobrança", icon: ReceiptIcon, content: chargeSegment },
+        { id: "amount", label: "Valor e vencimento", icon: CalendarBlankIcon, content: amountSegment },
+        { id: "payment", label: "Pagamento", icon: CreditCardIcon, content: paymentSegment },
+        ...(many ? [{ id: "installments", label: "Parcelas", icon: ListNumbersIcon, count: values.installments, content: <ChargePreview draft={{ amount, installments: preview }} /> }] : []),
+      ]}
+      segment={step}
+      onSegmentChange={(id) => setStep(id as Step)}
+      footer={
+        <>
+          {error && !known && <WindowFormAlert>{error.message}</WindowFormAlert>}
           <Button variant="ghost" size="sm" radius="md" disabled={saving} onClick={close}>
             Cancelar
           </Button>
-          <Button size="sm" radius="md" iconStart={<CheckIcon />} loading={saving} onClick={() => void save()}>
+          <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />} loading={saving}>
             {saving ? "Criando" : `Criar ${outgoing ? "despesa" : "cobrança"}`}
           </Button>
-        </footer>
-      </div>
-
-      <aside className={formWindow.preview} aria-label={outgoing ? "Prévia da despesa" : "Prévia da cobrança"}>
-        <ChargePreview
-          draft={{
-            direction: values.direction,
-            party: selectedClient ? (selectedClient.company ?? selectedClient.name) : values.partyName.trim() || (outgoing ? "Despesa avulsa" : "Cobrança avulsa"),
-            avatar: selectedClient ? { name: selectedClient.name, url: selectedClient.avatarUrl } : null,
-            title: values.title.trim() || (outgoing ? "Do que é a despesa" : "Do que é a cobrança"),
-            amount,
-            method: values.method,
-            recurrence: values.recurrence,
-            account: values.accountId === DEFAULT_ACCOUNT ? "A conta padrão" : (lookups.accounts.find((account) => account.id === values.accountId)?.name ?? "A conta padrão"),
-            category: (() => {
-              const found = lookups.categories.find((category) => category.id === values.categoryId);
-              return found ? { name: found.name, hue: found.hue } : null;
-            })(),
-            installments: preview,
-          }}
-        />
-      </aside>
-    </>
+        </>
+      }
+    />
   );
 }

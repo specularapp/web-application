@@ -197,8 +197,8 @@
   white-space: nowrap;
 }
 
-/* O palco do ticket: um fundo levemente tingido, que é o que os furos e o serrilhado mostram. Na prévia da
-   janela dupla ele é o próprio cartão da direita (pela variável do cartão); no recibo, o corpo da janela. */
+/* O palco do ticket: um fundo levemente tingido, que é o que os furos e o serrilhado mostram. Mora no segmento
+   Recibo da janela de detalhe da movimentação. */
 .ticketStage {
   --sheet-bg: light-dark(color-mix(in oklab, var(--color-label) 5%, var(--color-bg-grouped)), color-mix(in oklab, var(--color-label) 6%, var(--color-bg)));
 

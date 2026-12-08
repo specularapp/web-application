@@ -1,0 +1,74 @@
+/*
+ * O que é só da movimentação na janela de lançar e editar (2026-12-08, na janela em segmentos): a moldura, os
+ * segmentos e as seções moram em `components/ui/segmented-window`. Aqui fica o lado, entrada ou saída.
+ */
+
+/* Entrada ou saída no segmento da casa (2026-10-27, a pedido: "use os toggles"), de ponta a ponta: o fundo
+   agrupado e a escolhida na superfície com sombra, com o ponto verde no que entra e vermelho no que sai, a
+   mesma leitura das listas de cobranças. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-half);
+  padding: var(--space-half);
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-md);
+}
+
+.side {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  font-family: var(--font-body);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+.side[aria-checked="true"] {
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+  background-color: var(--color-bg-tertiary);
+  box-shadow: var(--shadow-sm);
+}
+
+.side:disabled {
+  cursor: default;
+}
+
+.side:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .side {
+    min-height: var(--touch-target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side {
+    transition: none;
+  }
+}
+
+.sideDot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background-color: var(--color-success);
+  border-radius: var(--radius-full);
+}
+
+.sideDot[data-kind="expense"] {
+  background-color: var(--color-danger);
+}

@@ -1,12 +1,14 @@
 "use client";
 
-import { EnvelopeSimpleIcon, LightningIcon, WhatsappLogoIcon } from "@/components/ui/icon";
-import { useState } from "react";
+import { CheckIcon, ClipboardTextIcon, ClockIcon, EnvelopeSimpleIcon, LightningIcon, WhatsappLogoIcon } from "@/components/ui/icon";
+import { useRef, useState, type FormEvent } from "react";
+import type { FloatingActions } from "@/components/layout/floating-actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { DataTableStatus } from "@/components/ui/data-table";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { SegmentedWindow, WindowForm, WindowFormAlert, WindowFormRow, WindowFormSection, WindowIdentity } from "@/components/ui/segmented-window";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
@@ -57,118 +59,186 @@ export function blankRule(surveys: Survey[], index: number): DispatchRule {
   };
 }
 
-/** O problema que impede salvar a regra, dito em uma frase. */
-function ruleProblem(rule: DispatchRule) {
-  if (rule.name.trim().length < 3) return "Dê um nome de pelo menos 3 letras à regra.";
-  if (!rule.surveyId) return "Escolha a pesquisa que a regra envia.";
-  if (rule.services.length === 0) return "Escolha pelo menos um tipo de projeto.";
-  if (rule.message.trim().length < 6) return rule.channel === "email" ? "Escreva o assunto do e-mail." : "Escreva a mensagem do WhatsApp.";
+type Step = "rule" | "message" | "limits";
+
+/** O problema que impede salvar a regra, dito em uma frase, e o segmento onde ele se resolve. */
+function ruleProblem(rule: DispatchRule): { message: string; step: Step } | null {
+  if (rule.name.trim().length < 3) return { message: "Dê um nome de pelo menos 3 letras à regra.", step: "rule" };
+  if (!rule.surveyId) return { message: "Escolha a pesquisa que a regra envia.", step: "rule" };
+  if (rule.services.length === 0) return { message: "Escolha pelo menos um tipo de projeto.", step: "limits" };
+  if (rule.message.trim().length < 6) return { message: rule.channel === "email" ? "Escreva o assunto do e-mail." : "Escreva a mensagem do WhatsApp.", step: "message" };
   return null;
 }
 
 /**
- * A regra de disparo numa janela com a prévia ao lado: quando dispara, por onde, o texto, o lembrete e a
- * janela de silêncio; à direita a mensagem como chega ao cliente, no canal escolhido.
+ * A regra de disparo na janela em segmentos (2026-12-08, a pedido: "precisa usar o mesmo modelo que temos para adicionar
+ * [...] igual tem do adicionar WhatsApp"), a mesma do detalhe da regra: a **regra** (o nome, a pesquisa, quando dispara,
+ * a espera e o lembrete), a **mensagem** (o canal, o texto e a mensagem como chega ao cliente, que antes era a prévia
+ * ao lado) e os **limites** (o silêncio, o intervalo entre perguntas, os tipos de projeto e se a regra está ligada). A
+ * identidade no alto diz a regra em uma frase, vestida com o rascunho.
  */
 export function RuleDialog({ open, rule: initial, surveys, sender, onClose, onSave }: { open: boolean; rule: DispatchRule; surveys: Survey[]; sender: MockSender; onClose: () => void; onSave: (rule: DispatchRule) => void }) {
   const [rule, setRule] = useState(initial);
   const [error, setError] = useState("");
+  const [step, setStep] = useState<Step>("rule");
+  const form = useRef<HTMLFormElement>(null);
   const set = <K extends keyof DispatchRule>(key: K, value: DispatchRule[K]) => {
     setError("");
     setRule((current) => ({ ...current, [key]: value }));
   };
   const usable = surveys.filter((survey) => survey.status !== "archived");
-  const save = () => {
+  const editing = Boolean(initial.name);
+  const save = (event?: FormEvent) => {
+    event?.preventDefault();
     const problem = ruleProblem(rule);
-    if (problem) return setError(problem);
+    if (problem) {
+      setError(problem.message);
+      setStep(problem.step);
+      return;
+    }
     onSave(rule);
   };
 
-  return (
-    <Dialog open={open} onClose={onClose} label={initial.name ? `Editar ${initial.name}` : "Nova regra de disparo"} size="xl" surface="solid">
-      <DialogHeader title={initial.name ? "Editar regra" : "Nova regra de disparo"} description="Quando a pesquisa sai sozinha para o cliente" before={<LightningIcon weight="duotone" aria-hidden="true" />} onClose={onClose} />
-      <div className={styles.ruleBody}>
-        <div className={styles.ruleForm}>
-          <Field label="Nome da regra" required error={error && rule.name.trim().length < 3 ? error : undefined} revealError={Boolean(error)}>
-            <Input value={rule.name} maxLength={60} placeholder="Pós-entrega por e-mail" onChange={(event) => set("name", event.target.value)} />
-          </Field>
-          <div className={styles.twoCols}>
-            <Field label="Pesquisa">
-              <Select label="Pesquisa" value={rule.surveyId} options={usable.map((survey) => ({ value: survey.id, label: survey.name }))} onChange={(surveyId) => set("surveyId", surveyId)} />
-            </Field>
-            <Field label="Quando acontece">
-              <Select<DispatchEvent> label="Quando acontece" value={rule.event} options={(Object.keys(eventLabels) as DispatchEvent[]).map((event) => ({ value: event, label: eventLabels[event].label }))} onChange={(event) => set("event", event)} />
-            </Field>
-            <Field label="Envia">
-              <Select<number> label="Envia" value={rule.delayHours} options={delays} onChange={(delayHours) => set("delayHours", delayHours)} />
-            </Field>
-            <Field label="Lembrete">
-              <Select<number> label="Lembrete" value={rule.reminderHours ?? 0} options={reminders} onChange={(value) => set("reminderHours", value === 0 ? null : value)} />
-            </Field>
-          </div>
-          <div className={styles.channelRow}>
-            <Text as="span" variant="footnote" weight="medium">
-              Canal
-            </Text>
-            <Segmented
-              as="radio"
-              label="Canal"
-              value={rule.channel}
-              onChange={(channel) => set("channel", channel)}
-              options={[
-                { value: "email", label: "E-mail", icon: <EnvelopeSimpleIcon aria-hidden="true" /> },
-                { value: "whatsapp", label: "WhatsApp", icon: <WhatsappLogoIcon aria-hidden="true" /> },
-              ]}
-            />
-          </div>
-          <Field label={rule.channel === "email" ? "Assunto do e-mail" : "Mensagem"} required>
-            <Input value={rule.message} maxLength={160} onChange={(event) => set("message", event.target.value)} />
-          </Field>
-          <Text variant="caption1" tone="secondary">
-            Use {"{nome}"} para o primeiro nome do cliente e {"{projeto}"} para o nome do projeto.
-          </Text>
-          <div className={styles.twoCols}>
-            <Field label="Não envia a partir de">
-              <Select label="Não envia a partir de" value={rule.quietFrom} options={hours} onChange={(quietFrom) => set("quietFrom", quietFrom)} />
-            </Field>
-            <Field label="Volta a enviar às">
-              <Select label="Volta a enviar às" value={rule.quietTo} options={hours} onChange={(quietTo) => set("quietTo", quietTo)} />
-            </Field>
-            <Field label="Não pergunta de novo por">
-              <Select<number> label="Não pergunta de novo por" value={rule.cooldownDays} options={cooldowns} onChange={(cooldownDays) => set("cooldownDays", cooldownDays)} />
-            </Field>
-          </div>
-          <fieldset className={styles.checks}>
-            <legend>Tipos de projeto</legend>
-            {services.map((service) => (
-              <Checkbox key={service} checked={rule.services.includes(service)} onChange={(event) => set("services", event.target.checked ? [...rule.services, service] : rule.services.filter((item) => item !== service))}>
-                {serviceLabels[service].label}
-              </Checkbox>
-            ))}
-          </fieldset>
-          <Switch checked={rule.active} onChange={(event) => set("active", event.target.checked)}>
-            Regra ligada
-          </Switch>
-          {error && rule.name.trim().length >= 3 && (
-            <Text variant="footnote" tone="danger" role="alert">
-              {error}
-            </Text>
-          )}
-        </div>
+  // No celular salvar e sair moram na barra flutuante do menu, e o pé da janela some.
+  const floating: FloatingActions = {
+    primary: { label: editing ? "Salvar regra" : "Criar regra", onClick: () => form.current?.requestSubmit() },
+    cancel: { label: "Cancelar", onClick: onClose },
+  };
 
-        <aside className={styles.rulePreview} aria-label="Prévia da mensagem">
-          <Text variant="footnote" tone="secondary" className={styles.ruleSentence}>
-            {ruleSentence(rule)}
+  const nameError = error && rule.name.trim().length < 3 ? error : undefined;
+  const survey = surveys.find((entry) => entry.id === rule.surveyId);
+
+  const ruleSegment = (
+    <WindowForm>
+      <WindowFormSection>
+        <Field label="Nome da regra" required error={nameError} revealError={Boolean(error)}>
+          <Input value={rule.name} maxLength={60} placeholder="Pós-entrega por e-mail" onChange={(event) => set("name", event.target.value)} />
+        </Field>
+        <WindowFormRow>
+          <Field label="Pesquisa">
+            <Select label="Pesquisa" value={rule.surveyId} options={usable.map((entry) => ({ value: entry.id, label: entry.name }))} onChange={(surveyId) => set("surveyId", surveyId)} />
+          </Field>
+          <Field label="Quando acontece">
+            <Select<DispatchEvent> label="Quando acontece" value={rule.event} options={(Object.keys(eventLabels) as DispatchEvent[]).map((event) => ({ value: event, label: eventLabels[event].label }))} onChange={(event) => set("event", event)} />
+          </Field>
+        </WindowFormRow>
+        <WindowFormRow>
+          <Field label="Envia">
+            <Select<number> label="Envia" value={rule.delayHours} options={delays} onChange={(delayHours) => set("delayHours", delayHours)} />
+          </Field>
+          <Field label="Lembrete">
+            <Select<number> label="Lembrete" value={rule.reminderHours ?? 0} options={reminders} onChange={(value) => set("reminderHours", value === 0 ? null : value)} />
+          </Field>
+        </WindowFormRow>
+      </WindowFormSection>
+    </WindowForm>
+  );
+
+  const messageSegment = (
+    <WindowForm>
+      <WindowFormSection>
+        <div className={styles.channelRow}>
+          <Text as="span" variant="footnote" weight="medium">
+            Canal
           </Text>
+          <Segmented
+            as="radio"
+            label="Canal"
+            value={rule.channel}
+            onChange={(channel) => set("channel", channel)}
+            options={[
+              { value: "email", label: "E-mail", icon: <EnvelopeSimpleIcon aria-hidden="true" /> },
+              { value: "whatsapp", label: "WhatsApp", icon: <WhatsappLogoIcon aria-hidden="true" /> },
+            ]}
+          />
+        </div>
+        <Field label={rule.channel === "email" ? "Assunto do e-mail" : "Mensagem"} required>
+          <Input value={rule.message} maxLength={160} onChange={(event) => set("message", event.target.value)} />
+        </Field>
+        <Text variant="caption1" tone="secondary">
+          Use {"{nome}"} para o primeiro nome do cliente e {"{projeto}"} para o nome do projeto.
+        </Text>
+      </WindowFormSection>
+      <WindowFormSection title="Como chega">
+        <div className={styles.windowMessage}>
           <RuleMessage rule={rule} sender={sender} />
-        </aside>
-      </div>
-      <DialogFooter mobile="always">
-        <Button variant="ghost" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button onClick={save}>{initial.name ? "Salvar regra" : "Criar regra"}</Button>
-      </DialogFooter>
-    </Dialog>
+        </div>
+      </WindowFormSection>
+    </WindowForm>
+  );
+
+  const limitsSegment = (
+    <WindowForm>
+      <WindowFormSection title="Silêncio">
+        <WindowFormRow columns={3}>
+          <Field label="Não envia a partir de">
+            <Select label="Não envia a partir de" value={rule.quietFrom} options={hours} onChange={(quietFrom) => set("quietFrom", quietFrom)} />
+          </Field>
+          <Field label="Volta a enviar às">
+            <Select label="Volta a enviar às" value={rule.quietTo} options={hours} onChange={(quietTo) => set("quietTo", quietTo)} />
+          </Field>
+          <Field label="Não pergunta de novo por">
+            <Select<number> label="Não pergunta de novo por" value={rule.cooldownDays} options={cooldowns} onChange={(cooldownDays) => set("cooldownDays", cooldownDays)} />
+          </Field>
+        </WindowFormRow>
+      </WindowFormSection>
+      <WindowFormSection>
+        <fieldset className={styles.checks}>
+          <legend>Tipos de projeto</legend>
+          {services.map((service) => (
+            <Checkbox key={service} checked={rule.services.includes(service)} onChange={(event) => set("services", event.target.checked ? [...rule.services, service] : rule.services.filter((item) => item !== service))}>
+              {serviceLabels[service].label}
+            </Checkbox>
+          ))}
+        </fieldset>
+      </WindowFormSection>
+      <WindowFormSection title="Situação">
+        <Switch checked={rule.active} onChange={(event) => set("active", event.target.checked)}>
+          Regra ligada
+        </Switch>
+      </WindowFormSection>
+    </WindowForm>
+  );
+
+  return (
+    <SegmentedWindow
+      open={open}
+      onClose={onClose}
+      eyebrow="Regra de disparo"
+      title={editing ? "Editar regra" : "Nova regra"}
+      formRef={form}
+      floating={floating}
+      onSubmit={save}
+      identity={
+        <WindowIdentity
+          media={<LightningIcon weight="duotone" />}
+          title={rule.name.trim() || "Nome da regra"}
+          lines={[
+            { icon: ClipboardTextIcon, label: survey?.name ?? "Sem pesquisa" },
+            { icon: rule.channel === "email" ? EnvelopeSimpleIcon : WhatsappLogoIcon, label: rule.channel === "email" ? "Por e-mail" : "Por WhatsApp" },
+            { icon: ClockIcon, label: ruleSentence(rule) },
+          ]}
+          badges={<DataTableStatus tone={rule.active ? "success" : "neutral"}>{rule.active ? "Ligada" : "Desligada"}</DataTableStatus>}
+        />
+      }
+      segments={[
+        { id: "rule", label: "Regra", icon: LightningIcon, content: ruleSegment },
+        { id: "message", label: "Mensagem", icon: rule.channel === "email" ? EnvelopeSimpleIcon : WhatsappLogoIcon, content: messageSegment },
+        { id: "limits", label: "Limites", icon: ClockIcon, content: limitsSegment },
+      ]}
+      segment={step}
+      onSegmentChange={(id) => setStep(id as Step)}
+      footer={
+        <>
+          {error && !nameError && <WindowFormAlert>{error}</WindowFormAlert>}
+          <Button variant="ghost" size="sm" radius="md" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />}>
+            {editing ? "Salvar regra" : "Criar regra"}
+          </Button>
+        </>
+      }
+    />
   );
 }

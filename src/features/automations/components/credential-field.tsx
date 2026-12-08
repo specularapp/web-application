@@ -1,21 +1,19 @@
 "use client";
 
-import { CheckIcon, KeyIcon, PencilSimpleIcon, TrashIcon, XIcon } from "@/components/ui/icon";
-import { useId, useRef, useState, type FormEvent } from "react";
-import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import { CheckIcon, KeyIcon, LockSimpleIcon, PencilSimpleIcon, ShieldCheckIcon, TagIcon, TrashIcon } from "@/components/ui/icon";
+import { useRef, useState, type FormEvent } from "react";
+import type { FloatingActions } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { formWindow, FormWindowPart as Part } from "@/components/ui/form-window";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
+import { SegmentedWindow, WindowForm, WindowFormAlert, WindowFormRow, WindowFormSection, WindowIdentity } from "@/components/ui/segmented-window";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
 import { callAction } from "@/lib/action";
-import { cx } from "@/lib/utils/cx";
 import { deleteCredentialAction, saveCredentialAction } from "@/features/credentials/actions";
 import { credentialKinds, type Credential, type CredentialKind } from "@/features/credentials/summary";
 import { useCredentials } from "./credentials-context";
@@ -87,22 +85,15 @@ export function CredentialField({ value, onChange, label, kind }: CredentialFiel
 
 type DialogProps = { credential: Credential | null; kind: CredentialKind; onClose: () => void; onSaved: (credential: Credential) => void; onDeleted: (id: string) => void };
 
-function CredentialDialog(props: DialogProps) {
-  const title = props.credential ? "Editar credencial" : "Nova credencial";
-  return (
-    <Dialog open onClose={props.onClose} label={title} size="md" surface="solid" focusOnOpen={false} className={cx(formWindow.window, styles.credentialWindow)}>
-      <CredentialForm {...props} title={title} />
-    </Dialog>
-  );
-}
-
-/* A janela da credencial no padrão das janelas de formulário da casa, numa coluna só e no meio da tela: o nome e o
-   segredo do método do passo. Na edição o segredo vem vazio e o guardado continua valendo até a pessoa digitar outro,
-   como o valor mascarado do n8n. */
-function CredentialForm({ credential, kind, title, onClose, onSaved, onDeleted }: DialogProps & { title: string }) {
+/* A janela da credencial segue a janela em segmentos no modo formulário, a de todo "adicionar" da casa (2026-12-08, a
+   pedido: "precisa usar o mesmo modelo que temos para adicionar [...] igual tem do adicionar WhatsApp"). Ela abre por
+   cima da janela do passo, e a pilha de camadas da `Dialog` faz o Escape e o toque fora fecharem só a de cima. No alto,
+   a identidade vestida com o rascunho; no segmento, o nome e o segredo do método do passo; apagar mora nas ações da
+   coluna, longe de salvar. Na edição o segredo vem vazio e o guardado continua valendo até a pessoa digitar outro, como
+   o valor mascarado do n8n. */
+function CredentialDialog({ credential, kind, onClose, onSaved, onDeleted }: DialogProps) {
   const { saved, removed } = useCredentials();
   const { toast } = useToast();
-  const titleId = useId();
   const form = useRef<HTMLFormElement>(null);
   const [name, setName] = useState(credential?.name ?? "");
   const [token, setToken] = useState("");
@@ -115,6 +106,7 @@ function CredentialForm({ credential, kind, title, onClose, onSaved, onDeleted }
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
   const keeping = credential ? "Guardado. Deixe vazio para manter." : undefined;
+  const title = credential ? "Editar credencial" : "Nova credencial";
 
   const payload = () => {
     const base = { ...(credential ? { id: credential.id } : {}), name };
@@ -148,87 +140,94 @@ function CredentialForm({ credential, kind, title, onClose, onSaved, onDeleted }
     onDeleted(credential.id);
   };
 
-  useFloatingActionsRegistration({
+  /* Escape, o toque fora e o X passam por aqui: no meio do salvamento a janela não fecha, senão a credencial nasce
+     sem ficar ligada ao passo. */
+  const close = () => {
+    if (!saving) onClose();
+  };
+
+  const floating: FloatingActions = {
     primary: { label: saving ? "Salvando" : "Salvar", loading: saving, onClick: () => form.current?.requestSubmit() },
-    cancel: { label: "Cancelar", onClick: onClose },
-  });
+    cancel: { label: "Cancelar", onClick: close },
+  };
 
   const fieldError = (field: string) => (error?.field === field ? error.message : undefined);
+  const keyLabel = kind === "header" ? "Cabeçalho" : "Parâmetro";
+
+  const content = (
+    <WindowForm>
+      <WindowFormSection>
+        <Field label="Nome" required error={fieldError("name")}>
+          <Input size="sm" value={name} maxLength={60} placeholder="Ex.: API do ERP" autoComplete="off" disabled={saving} invalid={Boolean(fieldError("name"))} onChange={(event) => setName(event.target.value)} />
+        </Field>
+      </WindowFormSection>
+
+      <WindowFormSection title="Segredo">
+        {kind === "bearer" && (
+          <Field label="Token" required={!credential} error={fieldError("token")}>
+            <PasswordInput size="sm" value={token} autoComplete="off" placeholder={keeping ?? "Cole o token"} disabled={saving} onChange={(event) => setToken(event.target.value)} />
+          </Field>
+        )}
+        {kind === "basic" && (
+          <WindowFormRow>
+            <Field label="Usuário" required={!credential} error={fieldError("user")}>
+              <Input size="sm" value={user} autoComplete="off" placeholder={keeping ?? "usuário"} disabled={saving} onChange={(event) => setUser(event.target.value)} />
+            </Field>
+            <Field label="Senha">
+              <PasswordInput size="sm" value={password} autoComplete="new-password" placeholder={keeping ?? "senha"} disabled={saving} onChange={(event) => setPassword(event.target.value)} />
+            </Field>
+          </WindowFormRow>
+        )}
+        {(kind === "header" || kind === "query") && (
+          <WindowFormRow>
+            <Field label={kind === "header" ? "Nome do cabeçalho" : "Nome do parâmetro"} required error={fieldError(kind === "header" ? "headerName" : "paramName")}>
+              <Input size="sm" value={keyName} autoComplete="off" spellCheck={false} disabled={saving} onChange={(event) => setKeyName(event.target.value)} />
+            </Field>
+            <Field label="Valor" required={!credential} error={fieldError("value")}>
+              <PasswordInput size="sm" value={value} autoComplete="off" placeholder={keeping ?? "Cole o valor"} disabled={saving} onChange={(event) => setValue(event.target.value)} />
+            </Field>
+          </WindowFormRow>
+        )}
+      </WindowFormSection>
+    </WindowForm>
+  );
 
   return (
-    <form ref={form} className={formWindow.formCard} aria-labelledby={titleId} noValidate onSubmit={(event) => void save(event)}>
-      <div className={formWindow.head}>
-        <header className={formWindow.cardHead}>
-          <KeyIcon className={styles.credentialGlyph} aria-hidden="true" />
-          <Text as="h2" id={titleId} variant="callout" weight="semibold" truncate className={formWindow.cardTitle}>
-            {title}
-          </Text>
-          <IconButton label="Fechar" variant="ghost" size="sm" disabled={saving} onClick={onClose}>
-            <XIcon />
-          </IconButton>
-        </header>
-      </div>
-
-      <div className={formWindow.body}>
-        <Part number={1} title={credentialKinds[kind].label} hint={credentialKinds[kind].description}>
-          <Field label="Nome" required error={fieldError("name")}>
-            <Input size="sm" value={name} maxLength={60} placeholder="Ex.: API do ERP" autoComplete="off" disabled={saving} invalid={Boolean(fieldError("name"))} onChange={(event) => setName(event.target.value)} />
-          </Field>
-        </Part>
-
-        <Part number={2} title="Segredo" hint="Guardado cifrado; não aparece de novo">
-          {kind === "bearer" && (
-            <Field label="Token" required={!credential} error={fieldError("token")}>
-              <PasswordInput size="sm" value={token} autoComplete="off" placeholder={keeping ?? "Cole o token"} disabled={saving} onChange={(event) => setToken(event.target.value)} />
-            </Field>
-          )}
-          {kind === "basic" && (
-            <>
-              <Field label="Usuário" required={!credential} error={fieldError("user")}>
-                <Input size="sm" value={user} autoComplete="off" placeholder={keeping ?? "usuário"} disabled={saving} onChange={(event) => setUser(event.target.value)} />
-              </Field>
-              <Field label="Senha">
-                <PasswordInput size="sm" value={password} autoComplete="new-password" placeholder={keeping ?? "senha"} disabled={saving} onChange={(event) => setPassword(event.target.value)} />
-              </Field>
-            </>
-          )}
-          {(kind === "header" || kind === "query") && (
-            <>
-              <Field label={kind === "header" ? "Nome do cabeçalho" : "Nome do parâmetro"} required error={fieldError(kind === "header" ? "headerName" : "paramName")}>
-                <Input size="sm" value={keyName} autoComplete="off" spellCheck={false} disabled={saving} onChange={(event) => setKeyName(event.target.value)} />
-              </Field>
-              <Field label="Valor" required={!credential} error={fieldError("value")}>
-                <PasswordInput size="sm" value={value} autoComplete="off" placeholder={keeping ?? "Cole o valor"} disabled={saving} onChange={(event) => setValue(event.target.value)} />
-              </Field>
-            </>
-          )}
-          {credential && (
-            <Text variant="caption1" tone="tertiary">
-              Guardado agora: {credential.hint}
-            </Text>
-          )}
-        </Part>
-
-        {error && !error.field && (
-          <Text variant="footnote" tone="danger" role="alert" className={formWindow.alert}>
-            {error.message}
-          </Text>
-        )}
-      </div>
-
-      <footer className={formWindow.cardFoot}>
-        {credential && (
-          <Button type="button" variant="ghost" size="sm" radius="md" iconStart={<TrashIcon />} disabled={saving} className={styles.credentialDelete} onClick={() => setConfirming(true)}>
-            Apagar
-          </Button>
-        )}
-        <Button type="button" variant="ghost" size="sm" radius="md" disabled={saving} onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />} loading={saving} disabled={!name.trim()}>
-          {saving ? "Salvando" : "Salvar"}
-        </Button>
-      </footer>
+    <>
+      <SegmentedWindow
+        open
+        onClose={close}
+        closeDisabled={saving}
+        eyebrow="Credencial"
+        title={title}
+        formRef={form}
+        floating={floating}
+        onSubmit={(event) => void save(event)}
+        identity={
+          <WindowIdentity
+            media={<KeyIcon />}
+            title={name.trim() || "Nome da credencial"}
+            lines={[
+              { icon: ShieldCheckIcon, label: credentialKinds[kind].label },
+              ...(kind === "header" || kind === "query" ? [{ icon: TagIcon, label: `${keyLabel} ${keyName.trim() || "sem nome"}` }] : []),
+              { icon: LockSimpleIcon, label: credential ? `Guardado agora: ${credential.hint}` : "Guardado cifrado, não aparece de novo" },
+            ]}
+          />
+        }
+        segments={[{ id: "credential", label: "Credencial", icon: KeyIcon, content }]}
+        actions={credential ? [{ label: "Apagar", icon: TrashIcon, tone: "danger", disabled: saving, onClick: () => setConfirming(true) }] : undefined}
+        footer={
+          <>
+            {error && !error.field && <WindowFormAlert>{error.message}</WindowFormAlert>}
+            <Button variant="ghost" size="sm" radius="md" disabled={saving} onClick={close}>
+              Cancelar
+            </Button>
+            <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />} loading={saving} disabled={!name.trim()}>
+              {saving ? "Salvando" : "Salvar"}
+            </Button>
+          </>
+        }
+      />
 
       {credential && (
         <ConfirmDialog
@@ -243,6 +242,6 @@ function CredentialForm({ credential, kind, title, onClose, onSaved, onDeleted }
           onConfirm={() => void remove()}
         />
       )}
-    </form>
+    </>
   );
 }

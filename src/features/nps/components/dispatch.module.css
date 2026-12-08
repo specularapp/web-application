@@ -102,7 +102,7 @@
   align-items: center;
 }
 
-/* As janelas de envio e de regra. */
+/* A janela de envio; a da regra mora na janela em segmentos. */
 .dialogBody {
   display: grid;
   gap: var(--space-4);
@@ -135,54 +135,6 @@
   font-size: var(--text-footnote);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.ruleBody {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 0;
-  overflow-y: auto;
-}
-
-@media (min-width: 60rem) {
-  /* A coluna da prévia tem a largura do celular da casa mais o respiro. */
-  .ruleBody {
-    grid-template-columns: minmax(0, 1fr) 28rem;
-  }
-}
-
-.ruleForm {
-  display: grid;
-  grid-auto-rows: min-content;
-  gap: var(--space-4);
-  padding: var(--space-5);
-}
-
-.rulePreview {
-  display: grid;
-  grid-auto-rows: min-content;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  background-color: var(--color-bg-grouped-secondary);
-  border-block-start: 0.0375rem solid var(--color-border);
-}
-
-@media (min-width: 60rem) {
-  .rulePreview {
-    border-block-start: 0;
-    border-inline-start: 0.0375rem solid var(--color-border);
-  }
-}
-
-.ruleSentence {
-  text-align: center;
-}
-
-.twoCols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: var(--space-3);
 }
 
 .checks {

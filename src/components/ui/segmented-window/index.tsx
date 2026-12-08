@@ -1,7 +1,8 @@
 "use client";
 
 import { HashIcon, XIcon, type Icon } from "../icon";
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode, type Ref } from "react";
+import { useFloatingActionsRegistration, type FloatingActions } from "@/components/layout/floating-actions";
 import { useTabList } from "@/hooks/use-tab-list";
 import { Dialog } from "../dialog";
 import { IconButton } from "../icon-button";
@@ -36,6 +37,23 @@ export type SegmentedWindowProps = {
   initialSegment?: string;
   /** O segmento escolhido por quem usa a janela, para trocar de aba por fora (com `onSegmentChange`); sem ele, a janela cuida sozinha. */
   segment?: string;
+  /**
+   * Com ele a janela vira formulário (2026-12-08, a pedido: "tudo em cadastro, nos adicionar, precisa usar o mesmo modelo
+   * que temos [...] igual tem do adicionar WhatsApp"): o quadro inteiro é um `<form>`, então os campos de todos os
+   * segmentos vão juntos no envio, e o `footer` fica preso embaixo do segmento, com cancelar e salvar.
+   */
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+  /** O formulário do quadro, para a barra flutuante do celular disparar o mesmo envio. */
+  formRef?: Ref<HTMLFormElement>;
+  /** O pé fixo do quadro, abaixo do segmento: no formulário, cancelar e salvar. No celular some, porque a barra flutuante assume. */
+  footer?: ReactNode;
+  /** Trava o X enquanto algo está sendo salvo. */
+  closeDisabled?: boolean;
+  /**
+   * Salvar e sair na barra flutuante do celular, onde o pé some. Registrado aqui dentro, e não por quem monta a janela:
+   * o registro vale pela profundidade da camada, e de fora ele ficava abaixo da bandeja, cujo "Fechar" ganhava.
+   */
+  floating?: FloatingActions;
 };
 
 /**
@@ -45,15 +63,16 @@ export type SegmentedWindowProps = {
  * contagem, o escolhido em branco com o fio, e as ações no pé; à direita, o quadro branco com o X no canto, a
  * identidade fixa, a linha pontilhada e o segmento escolhido, que rola. No celular a coluna sobe e vira uma fila.
  */
-export function SegmentedWindow({ open, onClose, eyebrow, title, segments, identity, actions, onSegmentChange, initialSegment, segment }: SegmentedWindowProps) {
+export function SegmentedWindow({ open, ...rest }: SegmentedWindowProps) {
   return (
-    <Dialog open={open} onClose={onClose} label={`${eyebrow}: ${title}`} size="xl" surface="solid" focusOnOpen={false} className={styles.window}>
-      {open && <WindowBody onClose={onClose} eyebrow={eyebrow} title={title} segments={segments} identity={identity} actions={actions} onSegmentChange={onSegmentChange} initialSegment={initialSegment} segment={segment} />}
+    <Dialog open={open} onClose={rest.onClose} label={`${rest.eyebrow}: ${rest.title}`} size="xl" surface="solid" focusOnOpen={false} className={styles.window}>
+      {open && <WindowBody {...rest} />}
     </Dialog>
   );
 }
 
-function WindowBody({ onClose, eyebrow, title, segments, identity, actions, onSegmentChange, initialSegment, segment }: Omit<SegmentedWindowProps, "open">) {
+function WindowBody({ onClose, eyebrow, title, segments, identity, actions, onSegmentChange, initialSegment, segment, onSubmit, formRef, footer, closeDisabled, floating }: Omit<SegmentedWindowProps, "open">) {
+  useFloatingActionsRegistration(floating ?? null);
   const [own, setOwn] = useState(initialSegment ?? segments[0]?.id ?? "");
   const active = segment ?? own;
   const current = segments.find((entry) => entry.id === active) ?? segments[0];
@@ -65,6 +84,20 @@ function WindowBody({ onClose, eyebrow, title, segments, identity, actions, onSe
     segments.map((entry) => entry.id),
     current?.id ?? "",
     choose,
+  );
+
+  const frame = (
+    <>
+      <span className={styles.close}>
+        <IconButton label="Fechar" variant="ghost" size="sm" disabled={closeDisabled} onClick={onClose}>
+          <XIcon />
+        </IconButton>
+      </span>
+      {identity && <div className={styles.identity}>{identity}</div>}
+      <div key={current?.id} className={styles.body} role="tabpanel" aria-label={current?.label}>
+        {current?.content}
+      </div>
+    </>
   );
 
   return (
@@ -97,17 +130,17 @@ function WindowBody({ onClose, eyebrow, title, segments, identity, actions, onSe
         )}
       </nav>
 
-      <section className={styles.frame} aria-label={title}>
-        <span className={styles.close}>
-          <IconButton label="Fechar" variant="ghost" size="sm" onClick={onClose}>
-            <XIcon />
-          </IconButton>
-        </span>
-        {identity && <div className={styles.identity}>{identity}</div>}
-        <div key={current?.id} className={styles.body} role="tabpanel" aria-label={current?.label}>
-          {current?.content}
-        </div>
-      </section>
+      {onSubmit ? (
+        <form ref={formRef} className={styles.frame} data-form="" aria-label={title} noValidate onSubmit={onSubmit}>
+          {frame}
+          {footer && <footer className={styles.foot}>{footer}</footer>}
+        </form>
+      ) : (
+        <section className={styles.frame} aria-label={title}>
+          {frame}
+          {footer && <footer className={styles.foot}>{footer}</footer>}
+        </section>
+      )}
     </>
   );
 }
@@ -187,6 +220,42 @@ export function WindowFields({ sections }: { sections: { title?: string; fields:
           </div>
         ))}
     </div>
+  );
+}
+
+/**
+ * Os campos de um formulário na janela, no desenho do conectar do WhatsApp: seções empilhadas, separadas pela mesma
+ * linha pontilhada dos campos de leitura, cada uma com o título curto quando agrupa mais de um campo e os campos
+ * soltos no quadro, sem painel por baixo e sem linha de dica, como os campos da casa.
+ */
+export function WindowForm({ children }: { children: ReactNode }) {
+  return <div className={styles.sections}>{children}</div>;
+}
+
+export function WindowFormSection({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className={styles.section} aria-label={title}>
+      {title && <p className={styles.sectionTitle}>{title}</p>}
+      <div className={styles.formFields}>{children}</div>
+    </section>
+  );
+}
+
+/** Campos lado a lado, dois ou três; abaixo de 34rem de quadro eles empilham. */
+export function WindowFormRow({ columns = 2, children }: { columns?: 2 | 3; children: ReactNode }) {
+  return (
+    <div className={styles.formRow} data-columns={columns}>
+      {children}
+    </div>
+  );
+}
+
+/** O recado do formulário que não é de um campo só, anunciado. */
+export function WindowFormAlert({ children }: { children: ReactNode }) {
+  return (
+    <p className={styles.formAlert} role="alert">
+      {children}
+    </p>
   );
 }
 

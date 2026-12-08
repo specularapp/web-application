@@ -1,0 +1,28 @@
+/*
+ * O que é só do item na janela de criar e editar (2026-12-08, na janela em segmentos): a moldura, os segmentos e as
+ * seções moram em `components/ui/segmented-window`. Aqui fica a imagem do item com enviar ou trocar ao lado.
+ */
+
+.media {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.mediaActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+/* O campo de arquivo fica fora da vista, mas não fora da árvore: o botão ao lado é quem o abre. */
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
