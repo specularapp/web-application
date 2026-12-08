@@ -1,0 +1,188 @@
+/* As páginas do contrato (2026-12-07), na moldura do editor de projeto e do orçamento: o topo da casa com as ações,
+   a área que rola na largura toda, o conteúdo numa coluna no meio pelo recuo de cada bloco e o fio entre os blocos de
+   ponta a ponta. A coluna é de 52rem, um pouco mais larga que a dos formulários, porque a folha do contrato pede. */
+/* A primeira linha é o `Topbar`, que só existe para o leitor de tela e mede 1px: com a trilha em zero ele não
+   deixa um fio de espaço entre o topo da casa e a página (2026-12-07, do relato "está ficando um pequeno espaço do
+   topo", que aparecia acima da faixa das etapas do editor). */
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0 minmax(0, 1fr);
+  height: 100%;
+}
+
+.scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 47.9375rem) {
+  .screen {
+    grid-template-rows: 0 auto;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .scroll {
+    overflow: visible;
+  }
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding-block: var(--space-4) var(--space-8);
+}
+
+@media (max-width: 47.9375rem) {
+  .page {
+    padding-block-end: var(--floating-bar-inset);
+  }
+}
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-5);
+  padding-inline: max(var(--space-5), calc((100% - 52rem) / 2));
+}
+
+.section[data-width="narrow"] {
+  padding-inline: max(var(--space-5), calc((100% - 44rem) / 2));
+}
+
+@media (max-width: 47.9375rem) {
+  .section,
+  .section[data-width="narrow"] {
+    padding-inline: var(--space-4);
+  }
+}
+
+.section + .section {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+/* O nome com o tipo e a situação, a descrição embaixo e o leque na ponta. */
+.identity {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.identityCopy {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.naming {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+/* Os quatro números em fila, sem caixa: o rótulo em cima e o valor embaixo. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.fact dd,
+.detail dd {
+  margin: 0;
+}
+
+.fact[data-tone="warning"] dd {
+  color: var(--color-warning);
+}
+
+.fact[data-tone="danger"] dd {
+  color: var(--color-danger);
+}
+
+/* A folha do contrato no fundo agrupado, como na janela de antes. */
+.paper {
+  min-width: 0;
+  padding: var(--space-4);
+  background-color: var(--color-bg-grouped-secondary);
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 47.9375rem) {
+  .paper {
+    padding: var(--space-2);
+  }
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.detail {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.person {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+/* As partes em linhas finas: o rosto, o nome com o papel, a situação da assinatura e o link pessoal. */
+.parties {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.party {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+
+.party + .party {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.partyCopy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+/* A escolha de como começar um contrato, na página própria: a janela de antes, sem moldura. */
+.chooser {
+  min-width: 0;
+}
+
+.chooser > div {
+  padding: 0;
+}

@@ -206,30 +206,32 @@ export function SkeletonCards({ card = "record", count }: { card?: "record" | "p
   );
 }
 
-/* O cartão de projeto: o cliente com a logo, a data e a situação no alto, a capa, o nome, a descrição em duas
-   linhas e o pé com o prazo. */
+/* O cartão de projeto (refeito em 2026-12-07 junto com o de verdade): a marca com o nome e o cliente, a descrição em
+   duas linhas, a barra do andamento e o pé com a situação, o prazo e quem responde. */
 function ProjectBones({ index }: { index: number }) {
   return (
     <div className={styles.card} data-card="project">
       <div className={styles.line}>
-        <Skeleton shape="rect" width="1.75rem" height="1.75rem" />
+        <Skeleton shape="rect" width="2.5rem" height="2.5rem" />
         <div className={styles.stack} data-grow="">
-          <Skeleton width="48%" height="0.75rem" />
-          <Skeleton width="30%" height="0.5625rem" />
+          <Skeleton width={WIDTHS[index % WIDTHS.length]} height="0.875rem" />
+          <Skeleton width="40%" height="0.625rem" />
         </div>
-        <Skeleton shape="rect" className={styles.pill} width="3rem" />
         <Skeleton shape="rect" width="1.25rem" height="1.25rem" />
       </div>
-      <Skeleton shape="rect" className={styles.cover} />
       <div className={styles.stack}>
-        <Skeleton width={WIDTHS[index % WIDTHS.length]} height="1rem" />
         <Skeleton width="100%" height="0.6875rem" />
         <Skeleton width="62%" height="0.6875rem" />
       </div>
       <div className={styles.line}>
-        <Skeleton shape="rect" width="1.5rem" height="1.5rem" />
+        <Skeleton shape="rect" height="0.375rem" className={styles.bar} />
+        <Skeleton width="2rem" height="0.625rem" />
+      </div>
+      <div className={styles.line} data-foot="">
+        <Skeleton shape="rect" className={styles.pill} width="3.5rem" />
         <span className={styles.spacer} />
-        <Skeleton shape="rect" className={styles.pill} width="5rem" />
+        <Skeleton width="4rem" height="0.625rem" />
+        <Skeleton shape="circle" width="1.25rem" height="1.25rem" />
       </div>
     </div>
   );
@@ -460,8 +462,8 @@ export function SkeletonPanels({ count = 3 }: { count?: number }) {
   );
 }
 
-/** O editor de página inteira (projeto, formulário): a linha com a volta e o nome, o formulário em partes
-    numeradas de um lado e a prévia no fundo agrupado do outro. */
+/** O editor de página inteira: a linha com a volta e o nome e o formulário em partes; no de projeto só a ficha, numa
+    coluna no meio (enxuto desde 2026-12-07), e no de formulário a prévia do cliente no fundo agrupado ao lado. */
 export function SkeletonEditor({ layout = "project" }: { layout?: "project" | "form" }) {
   return (
     <div className={styles.editor} data-layout={layout}>
@@ -488,7 +490,7 @@ export function SkeletonEditor({ layout = "project" }: { layout?: "project" | "f
           </div>
         ))}
       </div>
-      <div className={styles.editorPreview}>
+      <div className={styles.editorPreview} data-hidden={layout === "project" ? "" : undefined}>
         <Skeleton width="7rem" height="0.625rem" />
         <div className={styles.previewCard}>
           <Skeleton shape="rect" className={styles.cover} data-tall="" />

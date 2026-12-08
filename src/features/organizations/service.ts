@@ -291,13 +291,14 @@ export async function listTeamMembers(client: TeamClient, organizationId: string
 export async function getIssuer(client: TeamClient, organizationId: string) {
   const { data } = await client
     .from("organizations")
-    .select("name, logo_url, website, email, phone, city, state")
+    .select("name, logo_url, banner_url, website, email, phone, city, state")
     .eq("id", organizationId)
     .maybeSingle();
 
   return {
     name: data?.name ?? "Equipe",
     logoUrl: data?.logo_url ?? null,
+    bannerUrl: data?.banner_url ?? null,
     website: data?.website ?? undefined,
     email: data?.email ?? undefined,
     phone: data?.phone ?? undefined,

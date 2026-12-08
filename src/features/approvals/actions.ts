@@ -6,8 +6,8 @@ import { firstIssue, guardAction, revalidateDomain } from "@/features/organizati
 import { cacheTags } from "@/lib/cache/tags";
 import { clientIp, checkRateLimit } from "@/lib/security/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
-import { attachApprovalAssetSchema, createApprovalSchema, createApprovalVersionSchema, prepareApprovalAssetSchema, publishApprovalVersionSchema, submitApprovalDecisionSchema } from "./schemas";
-import { attachApprovalAsset, createApproval, createApprovalVersion, prepareApprovalAsset, publishApprovalVersion, submitPublicApprovalDecision } from "./service";
+import { addApprovalCommentSchema, attachApprovalAssetSchema, createApprovalSchema, createApprovalVersionSchema, prepareApprovalAssetSchema, publishApprovalVersionSchema, submitApprovalDecisionSchema } from "./schemas";
+import { addPublicApprovalComment, attachApprovalAsset, createApproval, createApprovalVersion, prepareApprovalAsset, publishApprovalVersion, submitPublicApprovalDecision } from "./service";
 
 export async function createApprovalAction(input: unknown) {
   const guard = await guardAction("approval-create");
@@ -71,4 +71,17 @@ export async function submitPublicApprovalAction(token: string, input: unknown) 
   if (!result.ok) return { ok: false as const, error: result.error };
   revalidatePath("/aprovacoes");
   return { ok: true as const, id: result.data };
+}
+
+/** A sugestão do cliente pela página pública, com o mesmo limite por link e por endereço da decisão. */
+export async function addPublicApprovalCommentAction(token: string, input: unknown) {
+  const parsed = addApprovalCommentSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, ...firstIssue(parsed.error) };
+  const ip = clientIp(await headers());
+  const limit = await checkRateLimit("publicForm", `approval-comment:${token.slice(0, 12)}:${ip}`, crypto.randomUUID());
+  if (!limit.allowed) return { ok: false as const, error: "Muitas sugestões seguidas. Aguarde alguns minutos." };
+  const result = await addPublicApprovalComment(createAdminClient(), token, parsed.data);
+  if (!result.ok) return { ok: false as const, error: result.error };
+  revalidatePath("/aprovacoes");
+  return { ok: true as const, comment: result.data };
 }

@@ -2,13 +2,12 @@
 
 import { ArrowLeftIcon, ArrowRightIcon, CalendarBlankIcon, CurrencyCircleDollarIcon, FilePdfIcon, ListNumbersIcon, UploadSimpleIcon, XIcon } from "@/components/ui/icon";
 import { format } from "date-fns";
-import { useId, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useId, useState, type CSSProperties, type RefObject } from "react";
 import { useDropzone } from "react-dropzone";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/text";
@@ -23,7 +22,6 @@ import { contractTemplates, plainText, type ContractTemplate } from "../template
 import styles from "./new-contract-dialog.module.css";
 
 export type NewContractDialogProps = {
-  open: boolean;
   onClose: () => void;
   /** De quem é o contrato, quando ele nasce da ficha de um cliente: o rascunho já sai com ele. */
   clientId?: string;
@@ -80,19 +78,11 @@ const previews = new Map(contractTemplates.map((template) => [template.id, previ
 // organizados): a folha em miniatura do documento de verdade, em pé como uma A4, e ao lado o tipo, o nome, a
 // frase e, no pé, o prazo, o pagamento e as cláusulas. No celular é a bandeja da casa, com o sair na barra flutuante. Tem
 // endereço (`/contratos/novo`).
-export function NewContractDialog({ open, onClose, clientId, onCreated }: NewContractDialogProps) {
-  const workingRef = useRef(false);
-  const close = () => {
-    if (!workingRef.current) onClose();
-  };
-  return (
-    <Dialog open={open} onClose={close} label="Novo contrato" size="lg" focusOnOpen={false}>
-      <Chooser onClose={onClose} clientId={clientId} onCreated={onCreated} workingRef={workingRef} />
-    </Dialog>
-  );
-}
-
-function Chooser({ onClose, clientId, onCreated, workingRef }: Pick<NewContractDialogProps, "onClose" | "clientId" | "onCreated"> & { workingRef: RefObject<boolean> }) {
+/**
+ * A escolha de como começar um contrato. Na janela ela tem o título com o fechar; em página própria (`page`,
+ * 2026-12-07) o fechar sai, porque o Cancelar mora no topo da casa.
+ */
+export function Chooser({ onClose, clientId, onCreated, workingRef, page = false }: Pick<NewContractDialogProps, "onClose" | "clientId" | "onCreated"> & { workingRef: RefObject<boolean>; page?: boolean }) {
   const { toast } = useToast();
   const titleId = useId();
   const [step, setStep] = useState<Step>("choose");
@@ -192,9 +182,11 @@ function Chooser({ onClose, clientId, onCreated, workingRef }: Pick<NewContractD
             {subheading}
           </Text>
         </div>
-        <IconButton label="Fechar" variant="ghost" size="sm" disabled={working} onClick={close}>
-          <XIcon />
-        </IconButton>
+        {!page && (
+          <IconButton label="Fechar" variant="ghost" size="sm" disabled={working} onClick={close}>
+            <XIcon />
+          </IconButton>
+        )}
       </header>
 
       {step === "choose" && (

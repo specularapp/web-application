@@ -1,20 +1,8 @@
+import type { EmailDocument } from "./email-document";
+
 /* ------------------------------------------------ e-mail ----------------------------------------------- */
 
 export type EmailStatus = "draft" | "scheduled" | "sent";
-
-/** A cor do e-mail, sempre um matiz da paleta do sistema, para a prévia valer nos dois temas. */
-export type EmailHue = "blue" | "green" | "orange" | "purple" | "pink" | "teal" | "indigo";
-
-export type EmailBlock =
-  | { id: string; kind: "heading"; text: string }
-  | { id: string; kind: "text"; text: string }
-  | { id: string; kind: "button"; label: string; href: string }
-  | { id: string; kind: "image"; caption: string }
-  | { id: string; kind: "list"; items: string[] }
-  | { id: string; kind: "quote"; text: string; author: string }
-  | { id: string; kind: "divider" };
-
-export type EmailBlockKind = EmailBlock["kind"];
 
 export type EmailTemplateCategory = "boas-vindas" | "newsletter" | "oferta" | "relacionamento" | "evento" | "simples";
 
@@ -23,10 +11,11 @@ export type EmailTemplate = {
   name: string;
   description: string;
   category: EmailTemplateCategory;
-  hue: EmailHue;
+  /** A cor de destaque do modelo, em hexadecimal: pinta a etiqueta dele na galeria. */
+  accent: string;
   subject: string;
   preheader: string;
-  blocks: EmailBlock[];
+  doc: EmailDocument;
   /** Salvo pela equipe a partir de um e-mail, e não um dos modelos prontos. */
   custom?: boolean;
 };
@@ -69,8 +58,7 @@ export type EmailCampaign = {
   updatedAt: string;
   createdBy: string;
   templateId: string | null;
-  hue: EmailHue;
-  blocks: EmailBlock[];
+  doc: EmailDocument;
   stats: EmailStats | null;
 };
 

@@ -62,7 +62,7 @@ function QuotesTableBase({ quotes, onOpen, footer, range }: QuotesTableProps) {
         const totals = quoteTotals(quote);
         return (
           <Line>
-            <DataTableMoney cents={totals.total} size="lg" />
+            <DataTableMoney cents={totals.total} />
             {quote.installments > 1 && (
               <Text as="span" variant="caption1" tone="tertiary">
                 {quote.installments}x

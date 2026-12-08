@@ -354,3 +354,9 @@
   color: var(--color-label-secondary);
   white-space: nowrap;
 }
+
+/* O aparelho com o e-mail como saiu, no tamanho de verdade: a coluna rola quando ele não cabe. */
+.device {
+  display: flex;
+  justify-content: center;
+}

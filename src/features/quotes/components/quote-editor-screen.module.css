@@ -1,0 +1,16 @@
+/* A página do gerar orçamento, na moldura do editor de projeto: o topo e o editor tomando a altura que sobra. No
+   celular quem rola é a coluna de conteúdo da concha. */
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+@media (max-width: 47.9375rem) {
+  .screen {
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 100%;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, BriefcaseIcon, PlusIcon } from "@/components/ui/icon";
+import { ArrowCounterClockwiseIcon, BriefcaseIcon, CalendarBlankIcon, CardsIcon, PlusIcon, TableIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -8,7 +8,11 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useFloatingPagerRegistration } from "@/components/layout/floating-actions";
 import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
+import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
 import { Pagination } from "@/components/ui/pagination";
@@ -17,7 +21,7 @@ import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { callAction } from "@/lib/action";
 import { SCROLL_CONTAINER } from "@/lib/scroll";
 import { saveProjectsGridSize } from "../grid-cookie";
-import { projectStatuses } from "../labels";
+import { dueOf, projectStatuses } from "../labels";
 import {
   DEFAULT_TAG,
   DUE_PARAM,
@@ -40,11 +44,13 @@ import {
   type ProjectsListPage,
   type ProjectsQuery,
 } from "../list-options";
-import type { Project, ProjectClient, ProjectOwnerOption } from "../summary";
+import { clientFace, type Project, type ProjectClient, type ProjectOwnerOption } from "../summary";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/providers/toast-provider";
 import { deleteProjectAction } from "../actions";
 import { ProjectCard } from "./project-card";
+import { ProjectMark } from "./project-mark";
+import { ProjectMenu } from "./project-menu";
 import type { ProjectEditor } from "./project-form-dialog";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
 import styles from "./projects-board.module.css";
@@ -221,6 +227,9 @@ export function ProjectsBoard({ page, query, viewing: initialViewing, editing: i
   // receita do catálogo. A medida entra no cookie para a próxima visita já vir do tamanho certo, e só pede
   // outra página quando o tamanho muda de verdade, depois de a janela parar de mudar.
   const gridRef = useRef<HTMLUListElement>(null);
+  /* Cartões ou tabela (2026-12-07, a pedido: "todas as páginas que têm visualização em card precisam ter em tabela").
+     A tabela mostra a mesma página que a grade mediu. */
+  const [view, setView] = useState<"cards" | "table">("cards");
   const showing = items.length;
   const currentSize = live.pageSize;
   const currentPage = live.page;
@@ -245,7 +254,7 @@ export function ProjectsBoard({ page, query, viewing: initialViewing, editing: i
       observer.disconnect();
       window.clearTimeout(timer);
     };
-  }, [mobile, showing, currentSize, currentPage, go]);
+  }, [mobile, showing, currentSize, currentPage, go, view]);
 
   const pages = Math.max(1, Math.ceil(total / live.pageSize));
   const from = (live.page - 1) * live.pageSize + 1;
@@ -328,6 +337,71 @@ export function ProjectsBoard({ page, query, viewing: initialViewing, editing: i
       : []),
   ];
 
+  const columns: DataTableColumn<Project>[] = [
+    {
+      id: "name",
+      header: "Projeto",
+      sortable: true,
+      sortValue: (project) => project.name,
+      cell: (project) => <DataTableTitle title={project.name} caption={project.reference} media={<ProjectMark project={project} size="sm" />} />,
+    },
+    {
+      id: "client",
+      header: "Cliente",
+      hideBelow: "md",
+      sortable: true,
+      sortValue: (project) => project.client?.company ?? project.client?.name ?? "",
+      cell: (project) =>
+        project.client ? (
+          <DataTableTitle title={project.client.company ?? project.client.name} caption={project.client.company ? project.client.name : undefined} media={<Avatar name={project.client.name} src={clientFace(project.client)} size="xs" />} />
+        ) : (
+          <span className={styles.muted}>Independente</span>
+        ),
+    },
+    {
+      id: "status",
+      header: "Situação",
+      sortable: true,
+      sortValue: (project) => projectStatuses[project.status].label,
+      cell: (project) => <DataTableStatus tone={projectStatuses[project.status].tone}>{projectStatuses[project.status].label}</DataTableStatus>,
+    },
+    {
+      id: "progress",
+      header: "Andamento",
+      hideBelow: "md",
+      sortable: true,
+      sortValue: (project) => project.progress,
+      cell: (project) => (
+        <span className={styles.progress}>
+          <Progress value={project.progress} size="xs" variant="bar" tone={project.status === "done" ? "success" : "accent"} aria-label={`Andamento de ${project.name}`} />
+          <span>{project.progress}%</span>
+        </span>
+      ),
+    },
+    {
+      id: "due",
+      header: "Entrega",
+      sortable: true,
+      sortValue: (project) => project.dueAt ?? "9999",
+      cell: (project) => {
+        const due = dueOf(project);
+        return (
+          <Badge tone={due.tone} size="sm" icon={<CalendarBlankIcon />}>
+            {due.label}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "owner",
+      header: "Responsável",
+      hideBelow: "lg",
+      sortable: true,
+      sortValue: (project) => project.owner.name,
+      cell: (project) => <DataTableTitle title={project.owner.name} media={<Avatar name={project.owner.name} src={project.owner.avatarUrl ?? undefined} size="xs" />} />,
+    },
+  ];
+
   return (
     <div className={styles.board}>
       <PageToolbar
@@ -344,6 +418,15 @@ export function ProjectsBoard({ page, query, viewing: initialViewing, editing: i
           icon: filter.icon,
           onClear: () => go({ ...filter.clear, page: 1 }),
         }))}
+        view={{
+          value: view,
+          onChange: (next) => setView(next === "table" ? "table" : "cards"),
+          label: "Jeito de ver os projetos",
+          options: [
+            { value: "cards", label: "Cartões", icon: <CardsIcon /> },
+            { value: "table", label: "Tabela", icon: <TableIcon /> },
+          ],
+        }}
         action={<HeaderAction label="Novo projeto" onClick={create} />}
       />
 
@@ -366,6 +449,15 @@ export function ProjectsBoard({ page, query, viewing: initialViewing, editing: i
             Novo projeto
           </Button>
         </EmptyState>
+      ) : view === "table" ? (
+        <DataTable
+          label="Projetos"
+          rows={items}
+          rowKey={(project) => project.id}
+          columns={columns}
+          onRowClick={(project) => show(project, null)}
+          actions={(project) => <ProjectMenu project={project} onOpen={() => show(project, null)} onEdit={() => edit(project)} onDelete={() => setDeleting(project)} />}
+        />
       ) : (
         <div ref={scrollArea} className={styles.scrollArea}>
           <ul ref={gridRef} className={styles.grid}>

@@ -1,0 +1,314 @@
+/* A criação e a página da aprovação (2026-12-07), na moldura do editor de projeto: o topo da casa com as ações, a
+   área que rola na largura toda, o conteúdo numa coluna de 44rem no meio pelo recuo de cada bloco e o fio entre os
+   blocos de ponta a ponta. */
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* No celular quem rola é a coluna de conteúdo da concha, como no editor de projeto. */
+@media (max-width: 47.9375rem) {
+  .screen {
+    grid-template-rows: auto auto;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .scroll {
+    overflow: visible;
+  }
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding-block: var(--space-4) var(--space-8);
+}
+
+@media (max-width: 47.9375rem) {
+  .page {
+    padding-block-end: var(--floating-bar-inset);
+  }
+}
+
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-5);
+  padding-inline: max(var(--space-5), calc((100% - 44rem) / 2));
+}
+
+@media (max-width: 47.9375rem) {
+  .section {
+    padding-inline: var(--space-4);
+  }
+}
+
+.section + .section {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.sectionHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding-block-end: var(--space-1);
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (max-width: 47.9375rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* As imagens escolhidas em miniatura, com o tirar em vidro na quina, e o botão de escolher no fim da fila. */
+.images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.image {
+  position: relative;
+  width: 5.5rem;
+  height: 4.125rem;
+  overflow: hidden;
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-md);
+}
+
+.image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.imageRemove.imageRemove {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  -webkit-backdrop-filter: var(--glass-layer-blur);
+  backdrop-filter: var(--glass-layer-blur);
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.alert {
+  margin: 0;
+}
+
+/* A identidade da aprovação no alto da página: a marca do projeto, o nome com a situação e a linha de apoio. */
+.identity {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
+}
+
+.identityCopy {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.naming {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-label-secondary);
+}
+
+.fact {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+.fact svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* As versões numa linha do tempo enxuta: o número na pílula, o nome, a data e a decisão, com a entrega embaixo. */
+.versions {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
+
+.version + .version {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.versionNumber {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-label-secondary);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+.version[data-latest] .versionNumber {
+  color: var(--color-on-accent);
+  background-color: var(--color-accent);
+}
+
+.versionBody {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.versionHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.versionTitle {
+  display: grid;
+  min-width: 0;
+}
+
+.link {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  color: var(--color-link);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.link svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: var(--space-2);
+}
+
+.thumb {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-md);
+}
+
+.thumb img {
+  object-fit: cover;
+}
+
+/* A decisão do cliente num bloco no preenchimento da casa, com o glifo no tom dela. */
+.decision {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-3);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-md);
+}
+
+.decision > svg {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.decision[data-tone="success"] > svg {
+  color: var(--color-success);
+}
+
+.decision[data-tone="danger"] > svg {
+  color: var(--color-danger);
+}
+
+.decision[data-tone="info"] > svg {
+  color: var(--color-info);
+}
+
+.decisionCopy {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.empty {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+/* O formulário da nova versão na janela. */
+.dialogBody {
+  padding: var(--space-5);
+}

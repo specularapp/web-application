@@ -152,6 +152,7 @@ const Popover = styled.div`
   & > [data-scroll] {
     flex: 1;
     min-height: 0;
+    overflow-x: hidden;
     overflow-y: auto;
     overflow-anchor: none;
     overscroll-behavior: contain;
@@ -179,6 +180,7 @@ const Sheet = styled.div`
   flex-direction: column;
   min-height: 0;
   padding: var(--space-2) var(--space-2) var(--space-4);
+  overflow-x: hidden;
   overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior: contain;
@@ -208,8 +210,12 @@ const Sheet = styled.div`
   }
 `;
 
+/* A coluna é `minmax(0, 1fr)`, e não a automática (correção de 2026-12-07, do seletor de colaboradores quebrado): a
+   trilha automática crescia até o nome mais comprido, a linha passava da largura do painel, a lista rolava de lado e o
+   interruptor saía de vista. Presa à largura, o nome fecha em reticências e o interruptor fica sempre na ponta. */
 const Section = styled.div`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-half);
   padding: var(--space-2);
 

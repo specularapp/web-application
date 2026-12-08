@@ -1,5 +1,4 @@
 import {
-  ArrowBendDownRightIcon,
   ArrowsSplitIcon,
   BellRingingIcon,
   ChatCircleTextIcon,
@@ -9,27 +8,21 @@ import {
   HandWavingIcon,
   HeartIcon,
   HourglassIcon,
-  ImageSquareIcon,
   InstagramLogoIcon,
   LightningIcon,
-  ListBulletsIcon,
   MegaphoneIcon,
-  MinusIcon,
   NewspaperIcon,
   QuestionIcon,
-  QuotesIcon,
   RobotIcon,
   ShuffleIcon,
   TagIcon,
-  TextAaIcon,
   TextboxIcon,
-  TextTIcon,
   UserSwitchIcon,
   VideoConferenceIcon,
   WhatsappLogoIcon,
   type Icon,
 } from "@/components/ui/icon";
-import type { EmailBlockKind, EmailTemplateCategory, FlowActionKind, FlowChannel, FlowStepKind } from "../types";
+import type { EmailTemplateCategory, FlowActionKind, FlowChannel, FlowStepKind } from "../types";
 
 export const stepIcons: Record<FlowStepKind, Icon> = {
   trigger: LightningIcon,
@@ -56,16 +49,6 @@ export const actionIcons: Record<FlowActionKind, Icon> = {
   assign: UserSwitchIcon,
   "set-field": TextboxIcon,
   "notify-team": BellRingingIcon,
-};
-
-export const blockIcons: Record<EmailBlockKind, Icon> = {
-  heading: TextTIcon,
-  text: TextAaIcon,
-  button: ArrowBendDownRightIcon,
-  image: ImageSquareIcon,
-  list: ListBulletsIcon,
-  quote: QuotesIcon,
-  divider: MinusIcon,
 };
 
 export const categoryIcons: Record<EmailTemplateCategory, Icon> = {

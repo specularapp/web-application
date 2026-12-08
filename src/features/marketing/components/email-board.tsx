@@ -35,9 +35,10 @@ import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { slugify } from "@/lib/utils/slug";
-import { emailHues, estimateReach, formatCount, formatRate, formatWhen, newBlockId, ratio } from "../email-catalog";
+import { allBlocks, cloneWithIds, emptyDoc, uid } from "../email-blocks";
+import { estimateReach, formatCount, formatRate, formatWhen, ratio } from "../email-catalog";
 import type { EmailCampaign, EmailData, EmailStatus, EmailTemplate } from "../types";
-import { EmailComposer } from "./email-composer";
+import { EmailEditor } from "./email-editor";
 import { EmailReport } from "./email-report";
 import { TemplateGrid } from "./email-templates";
 import styles from "./email-board.module.css";
@@ -135,7 +136,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
   const upsert = (campaign: EmailCampaign) => setCampaigns((current) => (current.some((item) => item.id === campaign.id) ? current.map((item) => (item.id === campaign.id ? campaign : item)) : [campaign, ...current]));
 
   const fromTemplate = (template: EmailTemplate | null): EmailCampaign => ({
-    id: `em-${newBlockId()}`,
+    id: `em-${uid()}`,
     name: template ? template.name : "Novo e-mail",
     subject: template?.subject ?? "",
     preheader: template?.preheader ?? "",
@@ -148,10 +149,15 @@ export function EmailBoard({ data }: EmailBoardProps) {
     updatedAt: now(),
     createdBy: data.author,
     templateId: template?.id ?? null,
-    hue: template?.hue ?? "blue",
-    blocks: (template?.blocks ?? []).map((block) => ({ ...block, id: newBlockId() })),
+    doc: template ? cloneWithIds(template.doc) : emptyDoc(data.sender),
     stats: null,
   });
+
+  const saveTemplate = (campaign: EmailCampaign, name: string) => {
+    const saved: EmailTemplate = { id: `tpl-${uid()}`, name, description: `Salvo a partir de ${campaign.name}`, category: "simples", accent: campaign.doc.settings.linkColor, subject: campaign.subject, preheader: campaign.preheader, doc: cloneWithIds(campaign.doc), custom: true };
+    setTemplates((current) => [saved, ...current]);
+    toast({ title: "Modelo salvo", description: `${name} está entre os modelos de Criar e-mail.`, tone: "success", feedback: false });
+  };
 
   const compose = (template: EmailTemplate | null) => {
     setPicking(false);
@@ -161,7 +167,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
   const open = (campaign: EmailCampaign) => (campaign.status === "sent" ? setReport(campaign) : setComposing(campaign));
 
   const duplicate = (targets: EmailCampaign[]) => {
-    const copies = targets.map((campaign) => ({ ...campaign, id: `em-${newBlockId()}`, name: `${campaign.name} (cópia)`, status: "draft" as const, sentAt: null, scheduledAt: null, stats: null, updatedAt: now(), createdBy: data.author }));
+    const copies = targets.map((campaign) => ({ ...campaign, id: `em-${uid()}`, name: `${campaign.name} (cópia)`, status: "draft" as const, sentAt: null, scheduledAt: null, stats: null, updatedAt: now(), createdBy: data.author }));
     setCampaigns((current) => [...copies, ...current]);
     setSelected([]);
     toast({ title: copies.length === 1 ? "E-mail duplicado" : `${copies.length} e-mails duplicados`, description: "A cópia entrou como rascunho, pronta para editar.", tone: "success", feedback: false });
@@ -206,7 +212,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
       <DataTableTitle
         title={campaign.name}
         caption={campaign.subject.replace(/\{\{primeiro_nome\}\}/g, "Nome")}
-        media={<span className={styles.hue} style={{ "--hue": emailHues[campaign.hue].value } as CSSProperties} aria-hidden="true" />}
+        media={<span className={styles.hue} style={{ "--hue": campaign.doc.settings.linkColor } as CSSProperties} aria-hidden="true" />}
         onClick={() => open(campaign)}
       />
     ),
@@ -360,7 +366,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
 
   if (composing)
     return (
-      <EmailComposer
+      <EmailEditor
         key={composing.id}
         campaign={composing}
         lists={data.lists}
@@ -369,6 +375,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
           upsert({ ...campaign, updatedAt: now() });
           toast({ title: "Rascunho salvo", description: `${campaign.name} ficou como rascunho.`, tone: "success", feedback: false });
         }}
+        onSaveAsTemplate={(campaign, name) => saveTemplate(campaign, name)}
         onSchedule={(campaign, at) => {
           upsert({ ...campaign, status: "scheduled", scheduledAt: at, updatedAt: now() });
           setComposing(null);
@@ -376,7 +383,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
         }}
         onSend={(campaign) => {
           const recipients = estimateReach(data.lists, campaign.audience);
-          const links = campaign.blocks.flatMap((block) => (block.kind === "button" ? [{ label: block.label, url: block.href, clicks: 0 }] : []));
+          const links = allBlocks(campaign.doc).flatMap((block) => (block.kind === "button" ? [{ label: block.label, url: block.href, clicks: 0 }] : []));
           upsert({ ...campaign, status: "sent", sentAt: now(), scheduledAt: null, updatedAt: now(), stats: { recipients, delivered: recipients, opens: 0, clicks: 0, bounces: 0, unsubscribes: 0, spam: 0, links, hourly: [] } });
           setComposing(null);
           toast({ title: "E-mail na fila de envio", description: "Aberturas e cliques aparecem no relatório conforme chegam.", tone: "success" });
@@ -469,7 +476,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
         <div className={styles.picker}>
           <DialogHeader title="Criar e-mail" description="Escolha um modelo pronto ou comece em branco" onClose={() => setPicking(false)} />
           <div className={styles.pickerBody}>
-            <TemplateGrid templates={templates} sender={data.sender} onPick={compose} onBlank={() => compose(null)} pickLabel={(template) => `Criar a partir de ${template.name}`} />
+            <TemplateGrid templates={templates} onPick={compose} onBlank={() => compose(null)} pickLabel={(template) => `Criar a partir de ${template.name}`} />
           </div>
         </div>
       </Dialog>
@@ -506,9 +513,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
           confirmLabel="Salvar modelo"
           onClose={() => setTemplating(null)}
           onSubmit={async (value) => {
-            const saved: EmailTemplate = { id: `tpl-${newBlockId()}`, name: value, description: `Salvo a partir de ${templating.name}`, category: "simples", hue: templating.hue, subject: templating.subject, preheader: templating.preheader, blocks: templating.blocks, custom: true };
-            setTemplates((current) => [saved, ...current]);
-            toast({ title: "Modelo salvo", description: `${value} está entre os modelos de Criar e-mail.`, tone: "success", feedback: false });
+            saveTemplate(templating, value);
             setTemplating(null);
             return undefined;
           }}

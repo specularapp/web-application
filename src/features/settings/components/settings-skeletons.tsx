@@ -8,10 +8,11 @@ import styles from "./settings-skeletons.module.css";
  * plano, com o cartão da assinatura e a tabela das faturas; e as notificações, com a caixa da lista.
  */
 
-/** A conta: a capa na largura toda, a foto sobre a borda dela, o nome, as tecnologias e as partes em duas colunas. */
-export function AccountSkeleton() {
+/** A conta (e o perfil da equipe, no mesmo desenho): a capa na largura toda, a foto sobre a borda dela, o nome, as
+    tecnologias e as partes em duas colunas. */
+export function AccountSkeleton({ label = "Carregando a sua conta" }: { label?: string }) {
   return (
-    <PageSkeleton toolbar={false} bleed label="Carregando a sua conta">
+    <PageSkeleton toolbar={false} bleed label={label}>
       <div className={styles.account}>
         <div className={styles.profile}>
           <Skeleton shape="rect" className={styles.cover} />

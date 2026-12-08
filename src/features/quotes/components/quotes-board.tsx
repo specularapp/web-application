@@ -8,7 +8,6 @@ import { useFloatingPagerRegistration } from "@/components/layout/floating-actio
 import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
 import { Pagination } from "@/components/ui/pagination";
@@ -35,7 +34,6 @@ import {
 } from "../list-options";
 import type { Quote } from "../summary";
 import { saveQuotesView, type QuotesView } from "../view-cookie";
-import { QuoteEditor, type QuoteEditorProps, type QuotePrefill } from "./quote-editor";
 import { QuotesFunnel } from "./quotes-funnel";
 import { QuotesTable } from "./quotes-table";
 import styles from "./quotes-board.module.css";
@@ -45,26 +43,7 @@ export type QuotesBoardProps = {
   query: QuotesQuery;
   /** O jeito de ver que o cookie guardou: tabela ou grade de cartões. */
   view: QuotesView;
-  /** O que o editor precisa para gerar um orçamento na janela, sem sair da lista. */
-  editor: QuoteEditorData;
-  /** A janela de gerar já aberta, quando a URL é `/orcamentos/novo`. */
-  creating?: boolean;
-  /** A janela de editar já aberta neste orçamento, quando a URL é `/orcamentos/<id>`. */
-  editing?: Quote;
-  /** O que chega preenchido de outra tela (`?item=` do catálogo, `?cliente=` da base de clientes). */
-  prefill?: QuotePrefill;
 };
-
-export type QuoteEditorData = {
-  clients: QuoteEditorProps["clients"];
-  catalog: QuoteEditorProps["catalog"];
-  issuer: QuoteEditorProps["issuer"];
-  owner: QuoteEditorProps["owner"];
-  nextNumber: string;
-};
-
-const LIST_PATH = "/orcamentos";
-const NEW_PATH = "/orcamentos/novo";
 
 /** Quanto o campo espera parar de digitar antes de refazer a busca no servidor. */
 const TYPING_PAUSE = 320;
@@ -85,45 +64,8 @@ const viewOptions = [
 // quem faz o trabalho é o servidor; aqui ficam a espera do campo de busca, o filtro adiantado, o jeito de ver,
 // o tamanho da página da grade e o orçamento aberto no editor, que tem endereço (`/orcamentos/novo`,
 // `/orcamentos/<id>`) como a ficha do cliente. Trocar qualquer filtro leva de volta para a primeira página.
-export function QuotesBoard({ page, query, view: saved, editor, creating = false, editing, prefill }: QuotesBoardProps) {
+export function QuotesBoard({ page, query, view: saved }: QuotesBoardProps) {
   const router = useRouter();
-  /* Gerar e editar abrem o editor numa janela longa sobre a lista (2026-10-26, a pedido: primeiro o gerar, "ao
-     invés de abrir página, um modal longo no mesmo padrão da edição", e depois o editar, "igual a parte de criar
-     novo"), na receita da ficha do cliente: a URL vira `/orcamentos/novo` ou `/orcamentos/<id>` por `pushState`,
-     que o roteador acompanha sem refazer nada no servidor, e o voltar do navegador fecha pelo `popstate`. Aberta
-     direto, a URL cai nas páginas de novo e do orçamento, que montam a mesma lista com a janela já aberta. */
-  const routeTarget: Quote | "new" | null = editing ?? (creating ? "new" : null);
-  const routeKey = routeTarget === "new" ? "novo" : (routeTarget?.id ?? "");
-  const [target, setTarget] = useState<Quote | "new" | null>(routeTarget);
-  const [seenRoute, setSeenRoute] = useState(routeKey);
-  if (seenRoute !== routeKey) {
-    setSeenRoute(routeKey);
-    setTarget(routeTarget);
-  }
-  const closeEditorRef = useRef<(() => void) | null>(null);
-
-  const pathOf = (next: Quote | "new" | null) => (next === null ? LIST_PATH : next === "new" ? NEW_PATH : `${LIST_PATH}/${next.id}`);
-
-  const showEditor = useCallback((next: Quote | "new" | null) => {
-    setTarget(next);
-    window.history.pushState(null, "", `${pathOf(next)}${window.location.search}`);
-  }, []);
-
-  const items = page.items;
-  useEffect(() => {
-    const onPopState = () => {
-      const path = window.location.pathname;
-      if (path === NEW_PATH) return setTarget("new");
-      if (path === LIST_PATH) return setTarget(null);
-      const id = path.slice(LIST_PATH.length + 1);
-      const quote = items.find((entry) => entry.id === id) ?? (editing?.id === id ? editing : undefined);
-      // O orçamento que não está na página da lista vem do servidor, pela página dele.
-      if (quote) setTarget(quote);
-      else router.refresh();
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, [items, editing, router]);
 
   const [search, setSearch] = useState(query.search);
   const [live, setLive] = useState(query);
@@ -141,8 +83,9 @@ export function QuotesBoard({ page, query, view: saved, editor, creating = false
 
   useEffect(() => () => window.clearTimeout(typing.current), []);
 
-  /* Abrir um orçamento, ou gerar um novo, é abrir a janela do editor sobre a lista (2026-10-26). */
-  const openEditor = useCallback((next: Quote | "new") => showEditor(next), [showEditor]);
+  /* Abrir um orçamento leva para a página dele (2026-12-07, a pedido: "dentro de uma subpágina, igual temos em
+     projeto"), no lugar da janela sobre a lista. */
+  const openEditor = useCallback((quote: Quote) => router.push(`/orcamentos/${quote.id}` as Route), [router]);
 
   /* `go` lê `live` por uma ref, e não pela variável do fechamento: a busca com espera agenda uma chamada
      num `setTimeout` que só dispara depois, e se `live` mudasse nesse intervalo (por exemplo, a pessoa
@@ -168,10 +111,7 @@ export function QuotesBoard({ page, query, view: saved, editor, creating = false
       if (merged.pageSize !== QUOTES_PER_PAGE && merged.pageSize !== FUNNEL_PER_PAGE) params.set(PAGE_SIZE_PARAM, String(merged.pageSize));
 
       const search = params.toString();
-      /* O filtro mantém o endereço em que a pessoa está: com a janela do editor aberta ele é `/orcamentos/novo`
-         ou `/orcamentos/<id>`, e trocar para `/orcamentos` fechava a janela junto (2026-10-26, correção: no
-         celular a troca do tamanho da página fechava o gerar assim que ele abria). */
-      const base = window.location.pathname.startsWith(LIST_PATH) ? window.location.pathname : LIST_PATH;
+      const base = "/orcamentos";
       startTransition(() => router.replace((search ? `${base}?${search}` : base) as Route, { scroll: false }));
     },
     [router],
@@ -307,7 +247,8 @@ export function QuotesBoard({ page, query, view: saved, editor, creating = false
           onChange: (next) => changeView(next === "grade" ? "grade" : "tabela"),
           label: "Jeito de ver a lista",
         }}
-        action={<HeaderAction label="Novo orçamento" onClick={() => openEditor("new")} />}
+        /* Gerar um orçamento vai para a página própria (2026-12-07), como o criar projeto; abrir um segue na janela. */
+        action={<HeaderAction label="Novo orçamento" href="/orcamentos/novo" />}
       />
 
       {asTable ? (
@@ -330,7 +271,7 @@ export function QuotesBoard({ page, query, view: saved, editor, creating = false
             </Button>
           )}
           {!pastEnd && (
-            <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => openEditor("new")}>
+            <Button href="/orcamentos/novo" size="sm" radius="md" iconStart={<PlusIcon />}>
               Novo orçamento
             </Button>
           )}
@@ -346,36 +287,6 @@ export function QuotesBoard({ page, query, view: saved, editor, creating = false
           pé da tela. Na tabela as páginas moram no pé da própria tabela. A página que ficou para trás do fim
           (`pastEnd`) mantém a barra, para a pessoa não ficar presa numa tela sem paginação. */}
       {!asTable && (pages > 1 || pastEnd) && <div className={styles.foot}>{pagination}</div>}
-
-      {/* A janela de gerar: a de trabalho da casa, quase a tela inteira, com o editor de sempre por dentro. O
-          Escape e o toque fora passam pela pergunta do editor, que só fecha direto quando nada foi mexido. */}
-      <Dialog
-        open={target !== null}
-        onClose={() => (closeEditorRef.current ? closeEditorRef.current() : showEditor(null))}
-        label={target && target !== "new" ? `Orçamento ${target.number}` : "Novo orçamento"}
-        size="xl"
-        surface="solid"
-        focusOnOpen={false}
-      >
-        {target !== null && (
-          <QuoteEditor
-            key={target === "new" ? "new" : target.id}
-            quote={target === "new" ? undefined : target}
-            clients={editor.clients}
-            catalog={editor.catalog}
-            issuer={editor.issuer}
-            owner={editor.owner}
-            nextNumber={editor.nextNumber}
-            prefill={target === "new" ? prefill : undefined}
-            closeRef={closeEditorRef}
-            onLeave={() => showEditor(null)}
-            onSaved={() => {
-              showEditor(null);
-              router.refresh();
-            }}
-          />
-        )}
-      </Dialog>
     </div>
   );
 }

@@ -91,12 +91,10 @@
 }
 
 @media (min-width: 64rem) {
-  .work {
-    grid-template-columns: 22rem minmax(0, 1fr);
-  }
-
+  /* A etapa do documento: a folha toma a largura e, no PDF, os campos de assinatura ficam ao lado. A ficha saiu da
+     lateral em 2026-12-07, quando as informações viraram a primeira etapa. */
   .work[data-tools] {
-    grid-template-columns: 22rem minmax(0, 1fr) 17rem;
+    grid-template-columns: minmax(0, 1fr) 17rem;
   }
 
   .panel,
@@ -399,5 +397,66 @@
 @media (max-width: 47.9375rem) {
   .drawerBody {
     padding: var(--space-4) var(--space-4) var(--floating-bar-inset);
+  }
+}
+
+/* ---------- As duas etapas (2026-12-07) ---------- */
+
+/* A primeira etapa: os blocos numa coluna de 44rem no meio, separados pelo fio de ponta a ponta, como no criar
+   projeto e no criar orçamento. */
+.infoScroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  padding-block-end: var(--space-8);
+}
+
+.infoSection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-5);
+  padding-inline: max(var(--space-5), calc((100% - 44rem) / 2));
+}
+
+.infoSection + .infoSection {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+/* A marca do ChatGPT no botão da barra, na cor do texto. */
+.brand.brand {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (max-width: 47.9375rem) {
+  .infoScroll {
+    overflow: visible;
+  }
+
+  .info {
+    padding-block-end: var(--floating-bar-inset);
+  }
+
+  .infoSection {
+    padding-inline: var(--space-4);
+  }
+
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

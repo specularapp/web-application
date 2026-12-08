@@ -4,7 +4,6 @@ import { CheckCircleIcon, DownloadSimpleIcon, SignatureIcon, XIcon } from "@/com
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useId, useState } from "react";
-import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -129,7 +128,9 @@ export function ContractPublicView({ contract: initial, party: initialParty }: C
         )}
       </div>
 
-      {/* O container flutuante, na receita da página pública do orçamento: baixar o PDF e assinar. */}
+      {/* O container flutuante, na receita da página pública do orçamento: baixar o PDF e assinar. Com a janela de
+          assinar aberta ele sai, porque ficava por cima dela e cobria o confirmar. */}
+      {!signing && (
       <div className={styles.toolbar} role="toolbar" aria-label="Ações do contrato">
         <Button variant="ghost" size="sm" radius="md" iconStart={<DownloadSimpleIcon />} href={downloadUrl}>
           Baixar PDF
@@ -140,6 +141,7 @@ export function ContractPublicView({ contract: initial, party: initialParty }: C
           </Button>
         )}
       </div>
+      )}
 
       <Dialog open={signing} onClose={() => !pending && setSigning(false)} label="Assinar o contrato" size="md" focusOnOpen={false}>
         <SignSheet
@@ -170,14 +172,9 @@ type SignSheetProps = {
   signedAtPreview: string | null;
 };
 
-/* O miolo da janela de assinar: o nome como assina, o quadro do traço e o aviso do que a assinatura vale. No
-   celular confirmar e sair moram na barra flutuante. */
+/* O miolo da janela de assinar: o nome como assina, o quadro do traço e o aviso do que a assinatura vale. Os
+   botões ficam no rodapé em toda largura de tela: a página pública não tem a barra flutuante do aplicativo. */
 function SignSheet({ titleId, party, name, pending, onName, onTrace, onClose, onConfirm, signedAtPreview }: SignSheetProps) {
-  useFloatingActionsRegistration({
-    primary: { label: pending ? "Assinando" : "Confirmar assinatura", icon: <SignatureIcon weight="bold" />, loading: pending, onClick: onConfirm },
-    cancel: { label: "Cancelar", onClick: onClose },
-  });
-
   return (
     <div className={styles.sheet} aria-labelledby={titleId}>
       <header className={styles.sheetHead}>

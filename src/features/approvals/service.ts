@@ -1,8 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { shareCredentials, shareToken, shareTokenHash } from "@/lib/security/share-token";
 import type { Database } from "@/types/database";
-import type { CreateApprovalInput, CreateApprovalVersionInput, SubmitApprovalDecisionInput } from "./schemas";
-import type { ApprovalAsset, ApprovalDecision, ApprovalListItem, ApprovalProjectOption, ApprovalRequest, ApprovalVersion, PublicApproval } from "./summary";
+import type { AddApprovalCommentInput, CreateApprovalInput, CreateApprovalVersionInput, SubmitApprovalDecisionInput } from "./schemas";
+import type { ApprovalAsset, ApprovalComment, ApprovalDecision, ApprovalListItem, ApprovalProjectOption, ApprovalRequest, ApprovalVersion, PublicApproval } from "./summary";
 
 type ApprovalClient = SupabaseClient<Database>;
 type ServiceResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -59,6 +59,7 @@ const requestOf = (row: JoinedRequest, versions: ApprovalVersion[]): ApprovalReq
   project: projectOf(row.projects),
   task: row.tasks,
   versions,
+  comments: [],
   createdAt: row.created_at,
   expiresAt: row.expires_at,
   shareToken: shareToken("approval", row.id, row.share_token_version),
@@ -71,7 +72,7 @@ export async function listApprovals(client: ApprovalClient, organizationId: stri
   return rows.map((row) => {
     const versions = maps.versions.get(row.id) ?? [];
     const request = requestOf(row, versions);
-    const { versions: _versions, ...base } = request;
+    const { versions: _versions, comments: _comments, ...base } = request;
     return { ...base, latestVersion: versions[0] ?? null, versionCount: versions.length };
   });
 }
@@ -79,8 +80,21 @@ export async function listApprovals(client: ApprovalClient, organizationId: stri
 export async function getApproval(client: ApprovalClient, organizationId: string, id: string): Promise<ApprovalRequest | null> {
   const { data } = await client.from("approval_requests").select("*, projects(id, reference, name, client_id, hue, logo_url, clients(name)), tasks(id, reference, title)").eq("organization_id", organizationId).eq("id", id).maybeSingle();
   if (!data) return null;
-  const maps = await versionMaps(client, organizationId, [id]);
-  return requestOf(data as unknown as JoinedRequest, maps.versions.get(id) ?? []);
+  const [maps, comments] = await Promise.all([versionMaps(client, organizationId, [id]), listApprovalComments(client, id)]);
+  return { ...requestOf(data as unknown as JoinedRequest, maps.versions.get(id) ?? []), comments };
+}
+
+type CommentRow = { id: string; version_id: string | null; author_name: string | null; body: string; created_at: string };
+const commentOf = (row: CommentRow): ApprovalComment => ({ id: row.id, versionId: row.version_id, authorName: row.author_name, body: row.body, createdAt: row.created_at });
+
+/**
+ * As sugestões do cliente numa aprovação, da mais nova para a mais antiga. Quem pode ler é a RLS (membros) ou o
+ * cliente administrativo da página pública; sem a tabela (antes da migração) a lista vem vazia, sem quebrar a página.
+ */
+async function listApprovalComments(client: ApprovalClient, approvalId: string): Promise<ApprovalComment[]> {
+  const { data, error } = await client.from("approval_comments").select("id, version_id, author_name, body, created_at").eq("approval_id", approvalId).order("created_at", { ascending: false }).limit(200);
+  if (error) return [];
+  return (data ?? []).map(commentOf);
 }
 
 export async function createApproval(client: ApprovalClient, organizationId: string, userId: string, input: CreateApprovalInput): Promise<ServiceResult<{ id: string }>> {
@@ -160,12 +174,33 @@ export async function publishApprovalVersion(client: ApprovalClient, organizatio
 }
 
 export async function getPublicApproval(admin: ApprovalClient, token: string): Promise<PublicApproval | null> {
-  const { data } = await admin.rpc("approval_by_token", { p_token_hash: shareTokenHash(token) });
-  return data ? (data as unknown as PublicApproval) : null;
+  const hash = shareTokenHash(token);
+  /* O banner da equipe não vem na função do link: ele é lido à parte, pela mesma chave, para o topo da página pública
+     levar a identidade da equipe (2026-12-07, a pedido), sem mexer na função do banco. */
+  const [{ data }, { data: owner }] = await Promise.all([
+    admin.rpc("approval_by_token", { p_token_hash: hash }),
+    admin.from("approval_requests").select("id, organizations(banner_url, logo_url)").eq("share_token_hash", hash).maybeSingle(),
+  ]);
+  if (!data) return null;
+  const approval = data as unknown as PublicApproval;
+  const team = owner?.organizations ?? null;
+  const comments = owner ? await listApprovalComments(admin, owner.id) : [];
+  return { ...approval, comments, organization: { ...approval.organization, logoUrl: approval.organization.logoUrl ?? team?.logo_url ?? null, bannerUrl: team?.banner_url ?? null } };
 }
 
 export async function submitPublicApprovalDecision(admin: ApprovalClient, token: string, input: SubmitApprovalDecisionInput): Promise<ServiceResult<string>> {
   const { data, error } = await admin.rpc("submit_approval_decision", { p_token_hash: shareTokenHash(token), p_version_id: input.versionId, p_decision: input.decision, p_feedback: input.feedback, p_respondent_name: input.respondentName });
   if (error || !data) return { ok: false, error: error?.message ?? "Não foi possível registrar a decisão." };
   return { ok: true, data: (data as { approvalId: string }).approvalId };
+}
+
+/**
+ * Grava uma sugestão do cliente pela página pública. A função do banco confere a chave do link, a validade e a versão,
+ * como a da decisão; aqui só passa adiante e devolve a sugestão no formato da página.
+ */
+export async function addPublicApprovalComment(admin: ApprovalClient, token: string, input: AddApprovalCommentInput): Promise<ServiceResult<ApprovalComment>> {
+  const { data, error } = await admin.rpc("add_approval_comment", { p_token_hash: shareTokenHash(token), p_version_id: input.versionId as string, p_body: input.body, p_author_name: input.authorName });
+  if (error || !data) return { ok: false, error: error?.message ?? "Não foi possível enviar a sugestão." };
+  const id = (data as { id: string }).id;
+  return { ok: true, data: { id, versionId: input.versionId, authorName: input.authorName || null, body: input.body, createdAt: new Date().toISOString() } };
 }

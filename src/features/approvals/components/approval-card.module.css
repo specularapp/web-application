@@ -1,0 +1,173 @@
+/* O cartão da aprovação, na receita dos cartões de projeto e de orçamento: o fio em duas camadas recortadas pelo
+   sistema de cantos, o recuo de cartão de funil e quatro degraus, a identidade, o que se aprova, a última versão e o
+   pé depois do fio. */
+.card {
+  --card-corner: var(--radius-xl);
+  --card-line: 1px;
+
+  display: grid;
+  min-width: 0;
+  padding: var(--card-line);
+  background-color: var(--color-border);
+  border-radius: var(--card-corner);
+}
+
+@media (max-width: 47.9375rem) {
+  .card {
+    --card-corner: var(--radius-lg);
+  }
+}
+
+.inner {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  cursor: pointer;
+  background-color: var(--color-bg);
+  border-radius: var(--card-corner);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .inner:hover {
+    background-color: var(--color-bg-secondary);
+  }
+
+  .inner:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+  }
+}
+
+.inner:active {
+  background-color: var(--color-fill-quaternary);
+}
+
+/* Encerrada, a aprovação apaga o que é dela e deixa a identidade e o leque inteiros. */
+.card[data-status="closed"] .copy,
+.card[data-status="closed"] .version {
+  opacity: 0.55;
+}
+
+.head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  min-height: 2rem;
+}
+
+.reference {
+  flex: 1;
+  min-width: 0;
+}
+
+.number {
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+}
+
+.end {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title,
+.description {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* A última versão numa faixa no preenchimento da casa: as miniaturas ou o glifo, o nome e o endereço. */
+.version {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-lg);
+}
+
+.thumbs {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.thumb {
+  position: relative;
+  width: 2.25rem;
+  height: 2.25rem;
+  overflow: hidden;
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 2px var(--color-bg);
+}
+
+.thumb + .thumb {
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+
+.thumbImage {
+  object-fit: cover;
+}
+
+.glyph {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--color-label-secondary);
+  background-color: var(--color-bg);
+  border-radius: var(--radius-md);
+}
+
+.glyph svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.versionCopy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.foot {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.count {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--color-label-secondary);
+}
+
+.count svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}

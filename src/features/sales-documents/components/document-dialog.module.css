@@ -1,59 +1,46 @@
-/* O corpo da ficha: os fatos em grade de duas colunas no desktop e os itens com o total embaixo, rolando por dentro
-   quando a janela não cabe. */
-.body {
-  display: grid;
-  gap: var(--space-6);
-  min-height: 0;
-  padding: var(--space-5);
-  overflow-y: auto;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4) var(--space-6);
-  margin: 0;
-}
-
-@media (min-width: 48rem) {
-  .facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.fact {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.fact dt {
-  font-size: var(--text-caption-1);
-  font-weight: var(--weight-medium);
-  color: var(--color-label-secondary);
-}
-
-.fact dd {
-  margin: 0;
-  font-size: var(--text-subheadline);
-  color: var(--color-label);
-}
+/* O miolo dos segmentos da ficha de pedido e de nota (refeita em 2026-12-07 na janela em segmentos das configurações).
+   A moldura, a coluna e a identidade são da `SegmentedWindow`; aqui só os itens e o andamento. */
 
 .person {
-  display: flex;
+  display: inline-flex;
   gap: var(--space-2);
   align-items: center;
   min-width: 0;
 }
 
-.person > span:last-child {
+/* Os itens em tabela, na receita da tabela de itens do orçamento: o fio em volta, o cabeçalho e uma linha por item. */
+.items {
   display: grid;
+  gap: var(--space-4);
   min-width: 0;
 }
 
-.items {
+.table {
+  --cols: minmax(0, 1fr) 3.5rem 7rem 7rem;
+
   display: grid;
-  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.head,
+.line {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding-inline: var(--space-3);
+}
+
+.head {
+  min-height: 2.25rem;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  border-block-end: 0.0375rem solid var(--color-border);
 }
 
 .lines {
@@ -61,55 +48,118 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
 }
 
 .line {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
+  min-height: 2.75rem;
 }
 
 .line + .line {
-  border-block-start: 1px solid var(--color-border);
+  border-block-start: 0.0375rem solid var(--color-border);
 }
 
-.lineName {
-  display: grid;
-  min-width: 0;
-}
-
-.money {
-  font-variant-numeric: tabular-nums;
+.head [data-num],
+.line [data-num] {
+  text-align: end;
   white-space: nowrap;
 }
 
+/* O fechamento na ponta direita: subtotal e desconto quando há, e o total em destaque. */
 .totals {
   display: grid;
   gap: var(--space-1);
-  justify-items: end;
+  justify-self: end;
+  width: min(100%, 16rem);
   margin: 0;
-  padding-inline: var(--space-4);
 }
 
 .totals > div {
   display: flex;
   gap: var(--space-4);
+  justify-content: space-between;
   font-size: var(--text-footnote);
   color: var(--color-label-secondary);
 }
 
-.totals dt,
 .totals dd {
   margin: 0;
 }
 
-.totals > div[data-total] {
-  padding-block-start: var(--space-1);
+.totals > [data-total] {
+  padding-block-start: var(--space-2);
   font-size: var(--text-headline);
   font-weight: var(--weight-semibold);
   color: var(--color-label);
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+@media (max-width: 47.9375rem) {
+  .table {
+    --cols: minmax(0, 1fr) 2.5rem 6rem;
+  }
+
+  .head > :nth-child(3),
+  .line > :nth-child(3) {
+    display: none;
+  }
+}
+
+/* O andamento: o caminho das situações em passos, com o fio ligando um ao outro; o feito leva o visto, o atual o
+   acento, e o que vem depois fica apagado. */
+.path {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-block-end: var(--space-5);
+}
+
+.step:last-child {
+  padding-block-end: 0;
+}
+
+.step:not(:last-child)::after {
+  position: absolute;
+  inset-block: 2.125rem 0.375rem;
+  inset-inline-start: calc(0.875rem - 0.5px);
+  width: 1px;
+  content: "";
+  background-color: var(--color-border);
+}
+
+.stepMark {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-label-tertiary);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+.stepMark svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.step[data-state="done"] .stepMark {
+  color: var(--color-success);
+  background-color: color-mix(in oklab, var(--color-success) 14%, transparent);
+}
+
+.step[data-state="current"] .stepMark {
+  color: var(--color-on-accent);
+  background-color: var(--color-accent);
+}
+
+.stepCopy {
+  display: grid;
+  min-width: 0;
 }

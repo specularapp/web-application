@@ -2,6 +2,7 @@
 
 import {
   ArrowLeftIcon,
+  CaretRightIcon,
   FloppyDiskIcon,
   LinkIcon,
   PaperPlaneTiltIcon,
@@ -18,6 +19,7 @@ import {
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -163,7 +165,8 @@ function Section({
   summary,
   children,
 }: {
-  icon: Icon;
+  /** Sem glifo no modo página (2026-12-07): o título em uma palavra basta. */
+  icon?: Icon;
   title: string;
   open: boolean;
   onOpen: () => void;
@@ -175,7 +178,7 @@ function Section({
   return (
     <section className={styles.section} data-open={open || undefined} aria-labelledby={id}>
       <div className={styles.sectionHead}>
-        <Glyph aria-hidden="true" />
+        {Glyph && <Glyph aria-hidden="true" />}
         <Text as="h3" id={id} variant="subheadline" weight="semibold">
           {title}
         </Text>
@@ -278,7 +281,7 @@ function InstallmentsInfo({ onOpen, ...plan }: InstallmentPlanProps & { onOpen?:
  * toque fora e disputa a altura com a lista atrás. Aqui o editor é o destino, com endereço próprio, voltar
  * de verdade e a tela inteira para o documento.
  */
-export function QuoteEditor({ quote, clients, catalog, issuer, owner, nextNumber, prefill, onLeave, onSaved, closeRef }: QuoteEditorProps) {
+export function QuoteEditor({ quote, clients, catalog, issuer, owner, nextNumber, prefill, onLeave, onSaved, closeRef, layout = "window" }: QuoteEditorProps) {
   const mobile = useMediaQuery(MOBILE_QUERY);
 
   return (
@@ -295,6 +298,7 @@ export function QuoteEditor({ quote, clients, catalog, issuer, owner, nextNumber
       onClose={onLeave}
       onSaved={onSaved}
       closeRef={closeRef}
+      layout={layout}
     />
   );
 }
@@ -317,6 +321,12 @@ export type QuoteEditorProps = {
    * o toque fora passam pela mesma pergunta do X, e não fecham por cima de um orçamento mexido.
    */
   closeRef?: RefObject<(() => void) | null>;
+  /**
+   * `page` é o gerar orçamento em página própria (2026-12-07, a pedido: "a parte de criar um novo igual ao criar novo
+   * projeto, sem o preview, otimize ao máximo"): as ações no topo da casa, as três partes abertas numa coluna no meio,
+   * sem glifo e separadas pelo fio de ponta a ponta, e sem a prévia. `window` segue a janela da edição.
+   */
+  layout?: "window" | "page";
 };
 
 type QuoteFormProps = {
@@ -332,9 +342,11 @@ type QuoteFormProps = {
   onClose: () => void;
   onSaved: () => void;
   closeRef?: RefObject<(() => void) | null>;
+  layout: "window" | "page";
 };
 
-function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill, mobile, onClose, onSaved, closeRef }: QuoteFormProps) {
+function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill, mobile, onClose, onSaved, closeRef, layout }: QuoteFormProps) {
+  const page = layout === "page";
   const { toast } = useToast();
   const [values, setValues] = useState<Values>(() => valuesOf(quote, catalog, prefill));
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
@@ -768,17 +780,29 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
   const infoTarget = shownInfoLine === null ? undefined : values.lines.find((line) => line.id === shownInfoLine);
   const infoSource = infoTarget ? catalogOf(infoTarget.catalogItemId) : undefined;
 
-  const showForm = !mobile || tab === "form";
-  // No desktop a prévia não é opcional (a pedido, 2026-09-09): ver o documento é o trabalho.
-  const showPreview = !mobile || tab === "preview";
+  const showForm = page || !mobile || tab === "form";
+  // No desktop a prévia não é opcional na janela (a pedido, 2026-09-09); na página ela saiu (2026-12-07).
+  const showPreview = !page && (!mobile || tab === "preview");
 
   const methodNames = values.paymentMethods.map((method) => paymentMethods[method].label).join(", ");
 
   return (
-    <form ref={form} className={styles.editor} onSubmit={submit} noValidate aria-labelledby={titleId}>
+    <form ref={form} className={styles.editor} data-layout={layout} onSubmit={submit} noValidate aria-labelledby={titleId}>
+      {/* Na página, Cancelar, o link e Gerar ou Salvar moram no topo da casa, como no criar projeto; no celular, na
+          barra flutuante. */}
+      {page && !mobile && (
+        <HeaderSlot position="action">
+          <HeaderAction variant="secondary" label="Cancelar" icon={XIcon} disabled={saving !== null} onClick={() => void requestClose()} />
+          {/* O link do que já foi gerado, ao lado do salvar (2026-12-07, a pedido: "o salvar no header, o link também"). */}
+          {quote && quote.status !== "draft" && <HeaderAction variant="secondary" label="Copiar link" icon={LinkIcon} onClick={() => void copyLink()} />}
+          <HeaderAction label={primary.label} icon={primary.intent === "send" ? PaperPlaneTiltIcon : FloppyDiskIcon} loading={saving === primary.intent} disabled={saving !== null} onClick={() => submitWith(primary.intent)} />
+        </HeaderSlot>
+      )}
+      {page && <VisuallyHidden><span id={titleId}>{editing ? `Orçamento ${values.title || draft.number}` : "Novo orçamento"}</span></VisuallyHidden>}
       {/* A barra do editor, a mesma do contrato: o voltar, a rota até o orçamento com o número na etiqueta, e
           as ações na ponta. O total e a contagem de itens ficam ao lado do nome, porque aqui eles são o que a
           pessoa confere enquanto monta. */}
+      {!page && (
       <header className={styles.head}>
         <IconButton label="Voltar aos orçamentos" variant="ghost" size="sm" disabled={saving !== null} onClick={() => void requestClose()}>
           <ArrowLeftIcon />
@@ -836,14 +860,15 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
           )}
         </div>
       </header>
+      )}
 
       <div className={styles.body} data-preview={showPreview || undefined} data-form={showForm || undefined}>
         {showForm && (
           <div className={styles.form}>
             <Section
-              icon={UserIcon}
+              icon={page ? undefined : UserIcon}
               title="Informações"
-              open={step === "info"}
+              open={page || step === "info"}
               onOpen={() => setStep("info")}
               summary={
                 /* O resumo fica no lugar exato dos campos (pedido de 2026-09-09): rótulo em cima, valor
@@ -918,11 +943,11 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
             <span className={styles.divider} aria-hidden="true" />
 
             <Section
-              icon={ShoppingBagIcon}
+              icon={page ? undefined : ShoppingBagIcon}
               title="Itens"
               /* No celular a parte fica sempre aberta (pedido de 2026-09-10): os cartões já são o resumo, cada
                  um abre a própria bandeja, e um lápis para chegar neles seria um toque a mais. */
-              open={step === "items" || mobile}
+              open={page || step === "items" || mobile}
               onOpen={() => setStep("items")}
               aside={
                 <Text as="span" variant="footnote" weight="medium">
@@ -968,68 +993,92 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
                   {errorOf("lines")}
                 </Text>
               )}
-              <div className={styles.lines}>
+              {/* Os itens em tabela que expande (2026-12-07, a pedido: "tire esse bg feio dos itens, coloque tipo tabela
+                  que expande, mais visível em maior quantidade"): o cabeçalho com as colunas, uma linha por item com a
+                  arte, o nome, a quantidade, o unitário e o total, e o clique na linha abre os campos dela ali mesmo.
+                  Adicionar item é a última linha da tabela. No celular a linha abre a bandeja com os campos. */}
+              <div className={styles.table}>
+                <div className={styles.tableHead} aria-hidden="true">
+                  <span className={styles.tableCols}>
+                    <span />
+                    <span>Item</span>
+                    <span data-num="">Qtd.</span>
+                    <span data-num="">Unitário</span>
+                    <span data-num="">Total</span>
+                  </span>
+                  <span className={styles.tableActions} />
+                </div>
                 {values.lines.map((line, index) => {
                   const source = catalogOf(line.catalogItemId);
                   const quantity = Number(line.quantity || 0);
                   const unitPrice = Number(line.unitPrice || 0);
-
-                  // Fechado, o item é o mesmo cartão do resumo, e clicar nele abre. No celular todo item é um
-                  // cartão, e o toque abre a bandeja com os campos (pedido de 2026-09-10).
-                  if (mobile || (values.lines.length > 1 && openLine !== line.id)) {
-                    return (
-                      <button key={line.id} type="button" className={styles.lineCard} data-open-line onClick={() => (mobile ? setLineSheet(line.id) : setOpenLine(line.id))}>
-                        <CatalogArtwork item={source ?? { ...FREE_ITEM_ART, name: line.name || "Item" }} size="sm" />
-                        <span className={styles.lineCardCopy}>
-                          <Text as="span" variant="footnote" weight="medium" truncate>
-                            {line.name || `Item ${String(index + 1).padStart(2, "0")}`}
-                          </Text>
-                          <Text as="span" variant="caption1" tone="secondary" truncate>
-                            {source ? kindLabels[source.kind] : "Item avulso"}
-                            {isCourtesy(line) ? (line.courtesy === "today" ? ", cortesia hoje" : ", cortesia") : ""}
-                          </Text>
-                        </span>
-                        <span className={styles.lineCardEnd}>
-                          <Text as="span" variant="footnote" weight="semibold">
-                            {formatMoney(lineTotal({ quantity, unitPrice, courtesy: line.courtesy }))}
-                          </Text>
-                          <Text as="span" variant="caption1" tone="secondary">
-                            {quantity}× {unitLabels[line.unit]}
-                          </Text>
-                        </span>
-                      </button>
-                    );
-                  }
+                  const open = !mobile && openLine === line.id;
+                  const bodyId = `${titleId}-fields-${line.id}`;
+                  const name = line.name || `Item ${String(index + 1).padStart(2, "0")}`;
 
                   return (
-                    <div key={line.id} className={styles.line}>
-                      {/* O cabeçalho da linha (pedido de 2026-09-09): a contagem à esquerda e, na ponta, o
-                          botão de informação e a lixeira, os dois miúdos, com o fio separando do resto. */}
-                      {lineHead(line, index, source)}
-                      {lineFields(line, index)}
+                    <div key={line.id} className={styles.tableItem} data-open={open || undefined}>
+                      <div className={styles.tableRow}>
+                        <button
+                          type="button"
+                          className={styles.tableCols}
+                          aria-expanded={mobile ? undefined : open}
+                          aria-controls={mobile ? undefined : bodyId}
+                          onClick={() => (mobile ? setLineSheet(line.id) : setOpenLine(open ? "" : line.id))}
+                        >
+                          <CaretRightIcon aria-hidden="true" weight="bold" className={styles.tableCaret} />
+                          <span className={styles.tableName}>
+                            <CatalogArtwork item={source ?? { ...FREE_ITEM_ART, name: line.name || "Item" }} size="sm" />
+                            <span className={styles.lineCardCopy}>
+                              <Text as="span" variant="footnote" weight="medium" truncate>
+                                {name}
+                              </Text>
+                              <Text as="span" variant="caption1" tone="secondary" truncate>
+                                {source ? kindLabels[source.kind] : "Item avulso"}
+                                {isCourtesy(line) ? (line.courtesy === "today" ? ", cortesia hoje" : ", cortesia") : ""}
+                              </Text>
+                            </span>
+                          </span>
+                          <Text as="span" variant="footnote" tone="secondary" data-num="">
+                            {quantity}× {unitLabels[line.unit]}
+                          </Text>
+                          <Text as="span" variant="footnote" tone="secondary" data-num="">
+                            {formatMoney(unitPrice)}
+                          </Text>
+                          <Text as="span" variant="footnote" weight="semibold" data-num="">
+                            {formatMoney(lineTotal({ quantity, unitPrice, courtesy: line.courtesy }))}
+                          </Text>
+                        </button>
+                        <span className={styles.tableActions}>
+                          {source && (
+                            <QuoteLineInfo item={source} unitPrice={unitPrice} quantity={quantity} className={styles.tiny} onOpen={mobile ? () => setInfoLine(line.id) : undefined} />
+                          )}
+                          <IconButton label={`Remover ${name}`} variant="ghost" size="sm" radius="md" className={styles.tiny} disabled={saving !== null || values.lines.length === 1} onClick={() => removeLine(line.id)}>
+                            <TrashIcon />
+                          </IconButton>
+                        </span>
+                      </div>
+                      {open && (
+                        <div id={bodyId} className={styles.tableBody}>
+                          {lineFields(line, index)}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
+                <button type="button" className={styles.tableAdd} disabled={saving !== null || values.lines.length >= MAX_LINES} onClick={addLine}>
+                  <PlusIcon aria-hidden="true" weight="bold" />
+                  Adicionar item
+                </button>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                radius="md"
-                iconStart={<PlusIcon />}
-                disabled={saving !== null || values.lines.length >= MAX_LINES}
-                onClick={addLine}
-                className={styles.addLine}
-              >
-                Adicionar item
-              </Button>
             </Section>
 
             <span className={styles.divider} aria-hidden="true" />
 
             <Section
-              icon={WalletIcon}
+              icon={page ? undefined : WalletIcon}
               title="Condições"
-              open={step === "terms"}
+              open={page || step === "terms"}
               onOpen={() => setStep("terms")}
               summary={
                 <>

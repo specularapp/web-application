@@ -3,7 +3,6 @@
 import {
   ArrowCounterClockwiseIcon,
   CheckIcon,
-  CopySimpleIcon,
   EnvelopeSimpleIcon,
   FireIcon,
   ImageSquareIcon,
@@ -19,7 +18,7 @@ import {
 } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
 import { useToast } from "@/components/providers/toast-provider";
 import { avatarHue } from "@/components/ui/avatar";
@@ -33,6 +32,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ImageCropDialog } from "@/components/ui/image-crop";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
+import { VerifiedSeal } from "@/components/ui/verified-seal";
 import { Profile, ProfileTags } from "@/components/ui/profile";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
@@ -50,6 +50,7 @@ import { accountLimits, resumeLimits, type ResumeLink, type UserImageKind } from
 import type { Account, Resume } from "../service";
 import { removeUserImage, uploadAvatar } from "../upload";
 import type { SecuritySettings as SecurityData } from "../queries";
+import { CopyFact, useCollapsingProfile } from "./profile-header";
 import { SecuritySections } from "./security-settings";
 import { SettingsFact, SettingsPage, SettingsTopic } from "./settings-page";
 import styles from "./account-settings.module.css";
@@ -198,93 +199,7 @@ export function AccountSettings({ account, resume: initialResume, viewer, team, 
      da faixa como ela está na tela agora. */
   const [cropping, setCropping] = useState<{ kind: UserImageKind; file: File; aspect: number } | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-/* O cabeçalho que encolhe com o scroll (a pedido, 2026-12-06: "ao rolar, o topo fica fixo com a foto na esquerda,
-     só o nome na frente e um pedaço do bg, tudo fluido de acordo com o scroll"). A moldura gruda no alto da área que
-     rola com topo negativo, a altura dela menos os 56px recolhidos, e sobe junto com a página até sobrar só a faixa. O avanço
-     dessa subida vai para `--p` (0 no topo, 1 recolhido), e as medidas de onde a capa, a foto e o nome precisam
-     terminar vão para variáveis que o `Profile` lê: a capa sobe com a página e some aos poucos, a foto encolhe para
-     36px e para no centro da faixa com o selo, levando o recorte junto até a capa sumir, o nome encolhe e para ao
-     lado dela, e o resto some.
-     Tudo é linear no scroll, então o desenho segue o dedo e volta junto, sem estado do React a cada quadro. */
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
-    let scroller: HTMLElement | null = frame.parentElement;
-    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-    const target: HTMLElement | Window = scroller ?? window;
-    /* Recolhido: só a foto de 36px com o selo e o nome, numa faixa de 56px na cor da página, sem a capa (a pedido:
-       "apenas a foto, selo e nome, sem o banner, mais fluido e elegante"). */
-    const BAR = 56;
-    const FACE = 36;
-    let travel = 1;
-    let frameId = 0;
-
-    /* A posição de um elemento dentro da moldura, pela cadeia de `offsetParent`, que ignora as transformações. */
-    const offsetIn = (node: HTMLElement) => {
-      let x = 0;
-      let y = 0;
-      let current: HTMLElement | null = node;
-      while (current && current !== frame) {
-        x += current.offsetLeft;
-        y += current.offsetTop;
-        current = current.offsetParent as HTMLElement | null;
-      }
-      return { x, y };
-    };
-
-    const measure = () => {
-      const photo = frame.querySelector<HTMLElement>("[data-collapse='photo']");
-      const title = frame.querySelector<HTMLElement>("[data-collapse='title']");
-      const cover = frame.querySelector<HTMLElement>("[data-collapse='cover']");
-      if (!photo || !title || !cover) return;
-      const height = frame.offsetHeight;
-      travel = Math.max(1, height - BAR);
-      const face = offsetIn(photo);
-      const name = offsetIn(title);
-      const faceScale = FACE / photo.offsetWidth;
-      const nameScale = 0.66;
-      /* Recolhido, a foto e o nome formam um grupo centrado na largura do topo (a pedido, 2026-12-06). */
-      const group = FACE + 12 + title.scrollWidth * nameScale;
-      const groupX = Math.max(face.x, (frame.clientWidth - group) / 2);
-      const faceY = travel + (BAR - FACE) / 2;
-      const nameX = groupX + FACE + 12;
-      const nameY = travel + (BAR - title.offsetHeight * nameScale) / 2;
-      const set = (key: string, value: number) => frame.style.setProperty(key, `${value.toFixed(2)}px`);
-      set("--collapse-top", -travel);
-      set("--photo-y0", face.y);
-      set("--photo-tx", groupX - face.x);
-      set("--photo-x0", face.x);
-      set("--photo-ty", faceY - face.y);
-      frame.style.setProperty("--photo-shrink", (1 - faceScale).toFixed(4));
-      set("--title-tx", nameX - name.x);
-      set("--title-ty", nameY - name.y);
-      frame.style.setProperty("--title-shrink", (1 - nameScale).toFixed(4));
-    };
-
-    const update = () => {
-      frameId = 0;
-      const top = scroller ? scroller.getBoundingClientRect().top : 0;
-      const passed = top - frame.getBoundingClientRect().top;
-      frame.style.setProperty("--p", Math.min(1, Math.max(0, passed / travel)).toFixed(4));
-    };
-    const schedule = () => {
-      if (!frameId) frameId = requestAnimationFrame(update);
-    };
-
-    measure();
-    update();
-    const observer = new ResizeObserver(() => {
-      measure();
-      schedule();
-    });
-    observer.observe(frame);
-    target.addEventListener("scroll", schedule, { passive: true });
-    return () => {
-      cancelAnimationFrame(frameId);
-      observer.disconnect();
-      target.removeEventListener("scroll", schedule);
-    };
-  }, []);
+  useCollapsingProfile(frameRef);
   const [confirmingCover, setConfirmingCover] = useState(false);
   const [removingCover, setRemovingCover] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -590,7 +505,7 @@ export function AccountSettings({ account, resume: initialResume, viewer, team, 
               complete ? (
                 <Tooltip content="Perfil completo: foto, título, sobre, cidade, habilidades e links preenchidos">
                   <span className={styles.seal} role="img" aria-label="Perfil completo">
-                    <VerifiedSeal />
+                    <VerifiedSeal className={styles.sealIcon} />
                   </span>
                 </Tooltip>
               ) : undefined
@@ -1007,45 +922,4 @@ function SkillMedia({ name }: { name: string }) {
 function NetworkLogo({ network }: { network: LinkNetwork }) {
   if (network.logo) return <BrandIcon name={network.logo} color={!network.mono} className={styles.rowLogo} />;
   return <network.icon weight="fill" aria-hidden="true" className={styles.rowGlyph} style={{ color: network.hue } as CSSProperties} />;
-}
-
-/**
- * Um dado do cabeçalho só como ícone (2026-12-06, a pedido: "deixe e-mail, cidade e nome apenas com ícone; ao passar
- * o mouse aparece o tooltip com o dado e o ícone vira o de copiar"): o balão mostra o valor, o glifo troca pelo de
- * copiar no hover e no foco do teclado, e o clique copia e avisa. Sem valor, não aparece.
- */
-function CopyFact({ icon: Glyph, label, value }: { icon: Icon; label: string; value: string }) {
-  const { toast } = useToast();
-  if (!value) return null;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast({ title: `${label} copiado`, description: value, tone: "success" });
-    } catch {
-      toast({ title: "Não deu para copiar", description: value, tone: "warning" });
-    }
-  };
-
-  return (
-    <Tooltip content={value}>
-      <button type="button" aria-label={`Copiar ${label.toLowerCase()}: ${value}`} className={styles.copyFact} onClick={() => void copy()}>
-        <Glyph data-role="idle" aria-hidden="true" />
-        <CopySimpleIcon data-role="copy" aria-hidden="true" />
-      </button>
-    </Tooltip>
-  );
-}
-
-/**
- * O selo de verificado no desenho pedido (2026-12-06, sobre o print do selo das redes): a roseta de doze ondas no azul
- * de verificado (`--color-verified`) com o visto branco grosso, de pontas retas.
- */
-function VerifiedSeal() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={styles.sealIcon}>
-      <path d="M12.00 0.85 L12.36 0.92 L12.71 1.12 L13.04 1.43 L13.34 1.79 L13.62 2.16 L13.89 2.49 L14.16 2.73 L14.45 2.87 L14.76 2.89 L15.12 2.82 L15.51 2.66 L15.94 2.48 L16.39 2.32 L16.82 2.22 L17.23 2.22 L17.57 2.34 L17.85 2.59 L18.06 2.94 L18.19 3.36 L18.27 3.83 L18.33 4.29 L18.39 4.71 L18.50 5.06 L18.68 5.32 L18.94 5.50 L19.29 5.61 L19.71 5.67 L20.17 5.73 L20.64 5.81 L21.06 5.94 L21.41 6.15 L21.66 6.42 L21.78 6.77 L21.78 7.18 L21.68 7.61 L21.52 8.06 L21.34 8.49 L21.18 8.88 L21.11 9.24 L21.13 9.55 L21.27 9.84 L21.51 10.11 L21.84 10.38 L22.21 10.66 L22.57 10.96 L22.88 11.29 L23.08 11.64 L23.15 12.00 L23.08 12.36 L22.88 12.71 L22.57 13.04 L22.21 13.34 L21.84 13.62 L21.51 13.89 L21.27 14.16 L21.13 14.45 L21.11 14.76 L21.18 15.12 L21.34 15.51 L21.52 15.94 L21.68 16.39 L21.78 16.82 L21.78 17.23 L21.66 17.57 L21.41 17.85 L21.06 18.06 L20.64 18.19 L20.17 18.27 L19.71 18.33 L19.29 18.39 L18.94 18.50 L18.68 18.68 L18.50 18.94 L18.39 19.29 L18.33 19.71 L18.27 20.17 L18.19 20.64 L18.06 21.06 L17.85 21.41 L17.57 21.66 L17.23 21.78 L16.82 21.78 L16.39 21.68 L15.94 21.52 L15.51 21.34 L15.12 21.18 L14.76 21.11 L14.45 21.13 L14.16 21.27 L13.89 21.51 L13.62 21.84 L13.34 22.21 L13.04 22.57 L12.71 22.88 L12.36 23.08 L12.00 23.15 L11.64 23.08 L11.29 22.88 L10.96 22.57 L10.66 22.21 L10.38 21.84 L10.11 21.51 L9.84 21.27 L9.55 21.13 L9.24 21.11 L8.88 21.18 L8.49 21.34 L8.06 21.52 L7.61 21.68 L7.18 21.78 L6.77 21.78 L6.43 21.66 L6.15 21.41 L5.94 21.06 L5.81 20.64 L5.73 20.17 L5.67 19.71 L5.61 19.29 L5.50 18.94 L5.32 18.68 L5.06 18.50 L4.71 18.39 L4.29 18.33 L3.83 18.27 L3.36 18.19 L2.94 18.06 L2.59 17.85 L2.34 17.58 L2.22 17.23 L2.22 16.82 L2.32 16.39 L2.48 15.94 L2.66 15.51 L2.82 15.12 L2.89 14.76 L2.87 14.45 L2.73 14.16 L2.49 13.89 L2.16 13.62 L1.79 13.34 L1.43 13.04 L1.12 12.71 L0.92 12.36 L0.85 12.00 L0.92 11.64 L1.12 11.29 L1.43 10.96 L1.79 10.66 L2.16 10.38 L2.49 10.11 L2.73 9.84 L2.87 9.55 L2.89 9.24 L2.82 8.88 L2.66 8.49 L2.48 8.06 L2.32 7.61 L2.22 7.18 L2.22 6.77 L2.34 6.42 L2.59 6.15 L2.94 5.94 L3.36 5.81 L3.83 5.73 L4.29 5.67 L4.71 5.61 L5.06 5.50 L5.32 5.32 L5.50 5.06 L5.61 4.71 L5.67 4.29 L5.73 3.83 L5.81 3.36 L5.94 2.94 L6.15 2.59 L6.42 2.34 L6.77 2.22 L7.18 2.22 L7.61 2.32 L8.06 2.48 L8.49 2.66 L8.88 2.82 L9.24 2.89 L9.55 2.87 L9.84 2.73 L10.11 2.49 L10.38 2.16 L10.66 1.79 L10.96 1.43 L11.29 1.12 L11.64 0.92 Z" />
-      <path d="M7.4 12.2l3.1 3.1 6.3-6.4" fill="none" strokeWidth="2.2" strokeLinecap="butt" strokeLinejoin="miter" />
-    </svg>
-  );
 }

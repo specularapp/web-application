@@ -29,19 +29,13 @@
 
   display: grid;
   align-content: start;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-4);
   cursor: pointer;
   background-color: var(--color-bg);
   border-radius: var(--card-corner);
   transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-@media (min-width: 48rem) {
-  .inner {
-    padding: var(--space-5);
-  }
 }
 
 /* O cartão inteiro é o alvo, então ele responde ao ponteiro. O anel de foco é de teclado: abrir o leque ou o
@@ -65,24 +59,18 @@
   background-color: var(--color-fill-quaternary);
 }
 
-/* Concluído ou cancelado, o cartão apaga o que é do projeto e deixa quem contratou, a situação e o leque
-   inteiros, porque é por eles que se lê e se reabre. Só opacidade, sem trocar cor, como nos outros cartões. */
-.card[data-status="done"] .cover,
-.card[data-status="done"] .copy,
-.card[data-status="done"] .tags,
-.card[data-status="done"] .tools,
-.card[data-status="cancelled"] .cover,
-.card[data-status="cancelled"] .copy,
-.card[data-status="cancelled"] .tags,
-.card[data-status="cancelled"] .tools {
+/* Concluído ou cancelado, o cartão apaga o que é do projeto e deixa a identidade e o leque inteiros. */
+.card[data-status="done"] .description,
+.card[data-status="done"] .progress,
+.card[data-status="cancelled"] .description,
+.card[data-status="cancelled"] .progress {
   opacity: 0.55;
 }
 
-/* Quem contratou de um lado, com a empresa em cima e a data embaixo, e na outra ponta a situação e o leque,
-   colados. A empresa cede por reticências; a etiqueta e o leque nunca. */
+/* Em cima a marca, o nome com o cliente embaixo e, na ponta, o site e o leque. O nome cede; a ponta nunca. */
 .head {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--space-3);
   align-items: center;
   min-width: 0;
 }
@@ -98,73 +86,9 @@
   flex-shrink: 0;
   gap: var(--space-1);
   align-items: center;
-  margin-inline-start: auto;
 }
 
-/* A capa em 16 por 9, no canto `md` pelo sistema de cantos (a pedido, 2026-09-13: o concêntrico de 4px saía
-   reto demais para a imagem anexada, e é a mesma escolha do cartão do caixa, que também tem raio próprio). O
-   véu do matiz do projeto é a receita do azulejo do catálogo, e é sobre ele que a arte gerada assenta enquanto
-   não há imagem. `position: relative` porque a foto entra em `fill`. */
-.cover {
-  position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background-color: light-dark(
-    color-mix(in oklab, var(--project-hue) 14%, transparent),
-    color-mix(in oklab, var(--project-hue) 20%, transparent)
-  );
-  border-radius: var(--radius-md);
-}
-
-.photo {
-  object-fit: cover;
-}
-
-/* A capa gerada preenche a capa inteira, como a foto faria (2026-09-16, com o Waves no lugar do desenho
-   centrado): são faixas de cor, e faixa num quadrado no meio de uma capa 16:9 lia como selo colado, não
-   como capa. O véu do matiz atrás continua, para o caso de o desenho ter transparência. */
-.art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* O nome com o botão do endereço e, colada embaixo, a descrição: um bloco só, com o vão pequeno entre as
-   duas linhas, e não o vão das partes do cartão. */
-.copy {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-/* O nome de um lado e o botão do endereço na outra ponta da mesma linha, alinhado pelo topo do nome, que pode
-   ter duas linhas. O nome cede; o botão não. */
-.body {
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  justify-content: space-between;
-  min-width: 0;
-}
-
-/* O nome em duas linhas, e não numa com reticências: é o nome do projeto, e cortá-lo tira justamente o que o
-   identifica. */
-.title {
-  display: -webkit-box;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-/* A descrição em até duas linhas, pelo mesmo corte: cem caracteres cabem em duas na largura do cartão, e o
-   que passar (num cartão estreito) fecha em reticências em vez de empurrar o pé. */
+/* A descrição em até duas linhas: o que passar fecha em reticências em vez de empurrar o pé. */
 .description {
   display: -webkit-box;
   min-width: 0;
@@ -174,95 +98,58 @@
   line-clamp: 2;
 }
 
-/* O botão do site fica na linha do nome sem empurrá-la: a folga do controle pequeno é devolvida em margem
-   negativa, então o glifo se alinha ao topo do texto e o botão continua com o alvo inteiro. */
-.site {
-  flex-shrink: 0;
-  margin-block-start: calc((var(--control-height-sm) - var(--text-headline) * var(--leading-normal)) / -2);
-}
-
-/* As etiquetas em fila, quebrando linha quando não cabem: é lista porque é uma lista de fatos do projeto. */
-.tags {
+/* O andamento: a barra toma a linha e o número fica na ponta. */
+.progress {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-3);
   align-items: center;
-  padding: 0;
-  margin: 0;
-  list-style: none;
+  min-width: 0;
 }
 
-/* O pé: as ferramentas de um lado e a entrega do outro, na receita do pé do cartão de tarefas. */
+.progress > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* O pé, depois do fio: a situação de um lado, o prazo e quem responde do outro. */
 .foot {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
   min-width: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 0.0375rem solid var(--color-border);
 }
 
-.tools {
+.signals {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* O prazo em texto, no tom dele só quando aperta: sem a etiqueta, o pé fica com uma etiqueta só, a da situação. */
+.due {
   display: inline-flex;
   gap: var(--space-1);
   align-items: center;
-  min-width: 0;
-}
-
-/* A fila agrupada, na receita da fila de artes dos registros: os azulejos da marca (`ToolTile`), de 24px,
-   um entrando 6px sobre o outro, com o anel na cor do fundo do cartão separando os vizinhos. */
-.stack {
-  display: inline-flex;
-  align-items: center;
-}
-
-.stack > * + * {
-  margin-inline-start: calc((var(--space-1) + var(--space-half)) * -1);
-}
-
-/* O resto da fila, em número, no mesmo azulejo das marcas mas no preenchimento da casa: é botão só para o
-   teclado alcançar a dica com os nomes das demais. */
-.more {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  padding: 0;
-  font-family: var(--font-body);
-  font-size: var(--text-caption-2);
-  font-weight: var(--weight-semibold);
-  line-height: 1;
   color: var(--color-label-secondary);
-  cursor: default;
-  background-color: var(--color-fill-tertiary);
-  border: 0;
-  border-radius: var(--radius-sm);
-  box-shadow:
-    inset 0 0 0 0.0625rem light-dark(rgb(0 0 0 / 18%), rgb(255 255 255 / 22%)),
-    0 0 0 2px var(--tile-ring);
 }
 
-@media (hover: hover) {
-  .more:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
-  }
+.due[data-tone="warning"] {
+  color: var(--color-warning);
 }
 
-/* O lugar do rosto quando o projeto não é de ninguém: o glifo do que ele é, no preenchimento da casa, na
-   medida exata do avatar pequeno para a linha não dançar de um cartão para o outro. */
-.own {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  color: var(--color-label-tertiary);
-  background-color: var(--color-fill-quaternary);
-  border-radius: var(--radius-sm);
+.due[data-tone="danger"] {
+  color: var(--color-danger);
 }
 
-.own svg {
-  width: 1rem;
-  height: 1rem;
+.due svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.owner {
+  display: inline-flex;
 }

@@ -478,8 +478,9 @@
 }
 
 @media (min-width: 64rem) {
-  .editor[data-layout="project"] {
-    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+  .editor[data-layout="project"] > .editorForm {
+    width: min(100%, 44rem);
+    margin-inline: auto;
   }
 
   .editor[data-layout="form"] {
@@ -556,4 +557,15 @@
 
 .detail .sections {
   max-width: none;
+}
+
+/* O editor de projeto não tem mais prévia. */
+.editorPreview[data-hidden] {
+  display: none;
+}
+
+/* A barra do andamento toma a linha. */
+.bar.bar {
+  flex: 1;
+  border-radius: var(--radius-full);
 }

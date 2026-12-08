@@ -1,30 +1,220 @@
-.page { display: grid; grid-template-rows: auto 1fr auto; min-height: 100dvh; color: var(--color-label); background: var(--color-bg); }
-.header { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; padding: var(--space-4) max(var(--space-4), calc((100% - 72rem) / 2)); border-block-end: 1px solid var(--color-border); }
-.header span, .titleRow span, .decision span, .page footer { color: var(--color-label-secondary); font-size: var(--text-footnote); }
-.shell { display: grid; gap: var(--space-5); width: min(100% - var(--space-6), 72rem); margin: 0 auto; padding-block: var(--space-8); }
-.titleRow { display: flex; gap: var(--space-4); align-items: flex-start; justify-content: space-between; }
-.titleRow > div { display: grid; gap: var(--space-2); min-width: 0; }
-.titleRow h1 { margin: 0; font-size: var(--text-title1); letter-spacing: var(--tracking-tightest); }
-.titleRow p, .notes, .empty p, .received p { margin: 0; color: var(--color-label-secondary); line-height: var(--leading-normal); }
-.versionBar { display: flex; gap: var(--space-4); align-items: center; justify-content: space-between; padding-block-start: var(--space-4); border-block-start: 1px solid var(--color-border); }
-.versionBar > div { display: grid; gap: var(--space-1); }
-.versionBar > div span { color: var(--color-label-secondary); font-size: var(--text-footnote); }
-.versionBar > span { width: min(100%, 11rem); }
-.preview { display: grid; gap: var(--space-3); }
-.preview iframe { width: 100%; height: min(68dvh, 44rem); background: var(--color-bg-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-xl); }
-.preview > a { justify-self: end; }
-.gallery { display: grid; gap: var(--space-5); }
-.gallery figure { display: grid; gap: var(--space-2); margin: 0; }
-.gallery figure > span { position: relative; overflow: hidden; width: 100%; min-height: 20rem; aspect-ratio: 16 / 10; background: var(--color-bg-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-xl); }
-.gallery img { object-fit: contain; }
-.gallery figcaption { color: var(--color-label-secondary); font-size: var(--text-footnote); }
-.decision { display: grid; gap: var(--space-4); padding-block-start: var(--space-5); border-block-start: 1px solid var(--color-border); }
-.decision h2, .received h2, .empty h2 { margin: var(--space-1) 0 0; font-size: var(--text-title3); }
-.decisionButtons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.form { display: grid; gap: var(--space-4); max-width: 40rem; }
-.error { margin: 0; color: var(--color-danger); font-size: var(--text-footnote); }
-.received, .empty { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-5); background: var(--color-bg-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-xl); }
-.received > svg { flex: 0 0 auto; width: 1.75rem; height: 1.75rem; color: var(--color-success); }
-.received > div { display: grid; gap: var(--space-1); }
-.page footer { padding: var(--space-4); text-align: center; }
-@media (max-width: 47.9375rem) { .shell { padding-block: var(--space-5); } .titleRow { align-items: flex-start; flex-direction: column; } .versionBar { align-items: stretch; flex-direction: column; } .versionBar > span { width: 100%; } .preview iframe { height: 65dvh; } .gallery figure > span { min-height: 12rem; } }
+/* A página pública da aprovação (refeita e enxugada em 2026-12-07): uma coluna centrada e estreita, sem caixa em
+   volta de nada, com o título, a versão, a entrega e a resposta separados só pelo fio da casa. */
+.page {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  width: min(44rem, 100%);
+  padding: var(--space-6) var(--space-4) var(--space-12);
+  margin-inline: auto;
+}
+
+@media (min-width: 48rem) {
+  .page {
+    padding: var(--space-8) var(--space-6) var(--space-16);
+  }
+}
+
+/* A página inteira: o perfil da equipe de ponta a ponta e, embaixo, a coluna. */
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: 100dvh;
+}
+
+/* O perfil da casa (o mesmo da conta e da equipe), com o banner na largura toda da tela e o recorte em volta da logo.
+   O recuo do perfil acompanha a coluna de 44rem, em `vw` porque o recorte se posiciona pela mesma medida e porcentagem
+   em posição de máscara mede outra coisa. */
+.brand {
+  --profile-cover-height: 9rem;
+
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.brand > div {
+  --inset: max(var(--space-4), calc((100vw - 44rem) / 2 + var(--space-4)));
+
+  /* O perfil usa o recuo também embaixo; aqui o recuo largo é só dos lados. */
+  padding-block-end: var(--space-5);
+}
+
+@media (min-width: 48rem) {
+  .brand {
+    --profile-cover-height: 13rem;
+  }
+
+  .brand > div {
+    --inset: max(var(--space-6), calc((100vw - 44rem) / 2 + var(--space-6)));
+  }
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.heading {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.project {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Cada bloco sem caixa: só o fio em cima separa do anterior (a versão, as sugestões, a atividade). */
+.block {
+  display: grid;
+  gap: var(--space-4);
+  padding-block-start: var(--space-5);
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.empty {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.versionHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.versionTitle {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.versionPick {
+  flex-shrink: 0;
+  width: 9rem;
+}
+
+.notes {
+  white-space: pre-line;
+}
+
+/* As imagens inteiras, uma embaixo da outra, com o nome do arquivo embaixo. */
+.gallery {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.figure {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background-color: var(--color-bg);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.frame img {
+  object-fit: contain;
+}
+
+/* A entrega numa linha: o glifo, o site ou as imagens e, na ponta, aprovar, recusar e abrir. */
+.deliver {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.glyph {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-label-secondary);
+}
+
+.host {
+  flex: 1;
+  min-width: 0;
+}
+
+.actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Aprovar e recusar em contorno, com o ícone no tom de cada um; o que está sendo confirmado ganha o fio no tom. */
+.approve.approve,
+.reject.reject {
+  --answer-hue: var(--color-success);
+
+  color: var(--answer-hue);
+}
+
+.reject.reject {
+  --answer-hue: var(--color-danger);
+}
+
+.approve.approve[data-active],
+.reject.reject[data-active] {
+  border-color: var(--answer-hue);
+  box-shadow: inset 0 0 0 0.0625rem var(--answer-hue);
+}
+
+/* A confirmação logo abaixo da linha: o motivo, quando é recusa, o nome e os dois botões. */
+.confirm {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.confirmRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.confirmRow > :first-child {
+  flex: 1 1 12rem;
+}
+
+/* As sugestões: o campo largo e, embaixo, o nome e o enviar. */
+.suggest {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.suggestRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.suggestName.suggestName {
+  flex: 1;
+  min-width: 0;
+  max-width: 16rem;
+}
+
+.suggestRow > :last-child {
+  margin-inline-start: auto;
+}
+
+.footnote {
+  max-width: 32rem;
+  margin-inline: auto;
+}

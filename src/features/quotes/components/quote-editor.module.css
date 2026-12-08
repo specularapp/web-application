@@ -496,3 +496,201 @@ button.planTrigger::before {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+/* ---------- O gerar orçamento em página própria (2026-12-07) ---------- */
+
+/* Na página não há barra própria nem prévia: só o formulário, rolando na largura toda, com o conteúdo de cada parte
+   numa coluna de 44rem no meio e o fio entre as partes de ponta a ponta, na receita do criar projeto. */
+.editor[data-layout="page"] {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.editor[data-layout="page"] .body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor[data-layout="page"] .form {
+  padding-block: var(--space-4) var(--space-8);
+}
+
+.editor[data-layout="page"] .section,
+.editor[data-layout="page"] .alert {
+  padding-inline: max(var(--space-5), calc((100% - 44rem) / 2));
+}
+
+@media (max-width: 47.9375rem) {
+  .editor[data-layout="page"] .form {
+    padding-block-end: var(--floating-bar-inset);
+  }
+
+  .editor[data-layout="page"] .section,
+  .editor[data-layout="page"] .alert {
+    padding-inline: var(--space-4);
+  }
+}
+
+/* ---------- Os itens em tabela que expande (2026-12-07) ---------- */
+
+/* A moldura da tabela da casa: o fio em volta, o canto `lg` e as linhas separadas por fio, sem fundo. */
+.table {
+  --table-cols: 1rem minmax(0, 1fr) 6.5rem 6.5rem 7rem;
+
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--panel-line) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.tableHead,
+.tableRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding-inline: var(--space-3) var(--space-2);
+}
+
+.tableHead {
+  min-height: 2.25rem;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  border-block-end: var(--panel-line) solid var(--color-border);
+}
+
+/* As colunas são as mesmas no cabeçalho e em cada linha: o leque, o item, a quantidade, o unitário e o total. */
+.tableCols {
+  display: grid;
+  flex: 1;
+  grid-template-columns: var(--table-cols);
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.tableCols [data-num] {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* A linha inteira é o botão que abre os campos. */
+button.tableCols {
+  min-height: 3rem;
+  padding: var(--space-2) 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+button.tableCols:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.tableItem + .tableItem,
+.tableItem + .tableAdd {
+  border-block-start: var(--panel-line) solid var(--color-border);
+}
+
+@media (hover: hover) {
+  .tableRow:hover {
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.tableCaret {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--color-label-tertiary);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.tableItem[data-open] .tableCaret {
+  transform: rotate(90deg);
+}
+
+.tableName {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.tableActions {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-half);
+  align-items: center;
+  justify-content: flex-end;
+  width: 3.75rem;
+}
+
+/* Os campos do item aberto, logo abaixo da linha dele, alinhados com o nome, depois de um fio fino. */
+.tableBody {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3) var(--space-4) calc(var(--space-3) + 1rem + var(--space-3));
+  border-block-start: var(--panel-line) solid color-mix(in oklab, var(--color-border) 60%, transparent);
+}
+
+.tableBody .lineNumbers {
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}
+
+/* Adicionar item é a última linha da tabela, na largura toda. */
+.tableAdd {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: var(--space-3);
+  font: inherit;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.tableAdd svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.tableAdd:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+@media (hover: hover) {
+  .tableAdd:not(:disabled):hover {
+    color: var(--color-label);
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.tableAdd:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* No celular ficam o item e o total; a quantidade e o unitário aparecem na bandeja da linha. */
+@media (max-width: 47.9375rem) {
+  .table {
+    --table-cols: 1rem minmax(0, 1fr) auto;
+  }
+
+  .tableCols > [data-num]:not(:last-child),
+  .tableHead .tableCols > span:nth-child(3),
+  .tableHead .tableCols > span:nth-child(4) {
+    display: none;
+  }
+}

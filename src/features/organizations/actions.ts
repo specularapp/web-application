@@ -93,6 +93,8 @@ export async function saveTeamAction(input: unknown): Promise<ServiceResult<Team
   const supabase = await createClient();
   const result = await saveTeam(supabase, parsed.data);
   if (result.ok && !parsed.data.organizationId) await forgetOrganization(user.id);
+  /* Editando, o nome e o resto mudam no menu e no seletor de equipe, que leem a equipe do cache. */
+  if (result.ok && parsed.data.organizationId) await dropTeamCache(parsed.data.organizationId);
   return result;
 }
 
@@ -215,7 +217,10 @@ export async function attachImageAction(input: unknown): Promise<ServiceResult<s
   if (!parsed.success) return { ok: false, error: INVALID };
 
   const supabase = await createClient();
-  return attachImage(supabase, parsed.data);
+  const result = await attachImage(supabase, parsed.data);
+  /* A logo e o banner novos aparecem no menu e no seletor, que leem a equipe do cache. */
+  if (result.ok) await dropTeamCache(parsed.data.organizationId);
+  return result;
 }
 
 /**

@@ -487,10 +487,14 @@ export async function getQuoteByToken(
     lines: LineRow[];
   };
   const row = { ...payload.quote, quote_lines: payload.lines } as Row;
+  /* O banner da equipe não vem na função do link: é lido à parte, para o topo do documento levar a identidade dela
+     (2026-12-07, a pedido), sem mexer na função do banco. */
+  const { data: team } = await admin.from("organizations").select("banner_url").eq("id", payload.quote.organization_id).maybeSingle();
+  const issuer: QuoteIssuer = { ...payload.issuer, bannerUrl: team?.banner_url ?? null };
 
   return {
-    quote: { ...toQuote(row, payload.owner ?? NOBODY, payload.issuer), status: readStatus(row) },
-    issuer: payload.issuer,
+    quote: { ...toQuote(row, payload.owner ?? NOBODY, issuer), status: readStatus(row) },
+    issuer,
     organizationId: payload.quote.organization_id,
   };
 }

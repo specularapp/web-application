@@ -1,0 +1,148 @@
+/* O registro de atividades, nas medidas do `Historico` do RH do fast-erp: ícone de 24px, rosto de 28px, a coluna do
+   ícone com 18px até o texto, 26px entre os itens e o fio de um ícone ao próximo com folga de 8px nas pontas. */
+.log {
+  --activity-icon: 1.5rem;
+  --activity-face: 1.75rem;
+  --activity-gap: 1.125rem;
+  --activity-space: 1.625rem;
+
+  display: grid;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-label);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.list {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.head + .list {
+  margin-block-start: var(--space-4);
+}
+
+.log > .list:first-child {
+  margin-block-start: 0;
+}
+
+.item {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--activity-icon) minmax(0, 1fr);
+  column-gap: var(--activity-gap);
+  padding-block-end: var(--activity-space);
+}
+
+.item:last-child {
+  padding-block-end: 0;
+}
+
+/* O fio que liga um ícone ao próximo, com folga de 8px em cada ponta. */
+.item:not(:last-child)::after {
+  position: absolute;
+  inset-block: calc((var(--activity-face) + var(--activity-icon)) / 2 + 0.5rem) 0.5rem;
+  inset-inline-start: calc(var(--activity-icon) / 2 - 0.5px);
+  width: 1px;
+  content: "";
+  background-color: var(--color-border);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: var(--activity-icon);
+  height: var(--activity-icon);
+  margin-block-start: calc((var(--activity-face) - var(--activity-icon)) / 2);
+  color: var(--activity-hue);
+  background-color: light-dark(
+    color-mix(in oklab, var(--activity-hue) 14%, transparent),
+    color-mix(in oklab, var(--activity-hue) 24%, transparent)
+  );
+  border-radius: var(--radius-full);
+}
+
+.icon svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+.body {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+/* Alinha pela primeira linha: com o texto quebrando, o rosto e o ícone seguem no topo. */
+.line {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: var(--activity-face);
+}
+
+.face.face {
+  --avatar-size: var(--activity-face);
+
+  flex: none;
+  width: var(--activity-face);
+  height: var(--activity-face);
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-block: calc((var(--activity-face) - 1.45em) / 2);
+  font-size: var(--text-subheadline);
+  line-height: 1.45;
+  color: var(--color-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.message b,
+.message strong {
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+.separator {
+  color: var(--color-border);
+}
+
+.when {
+  color: var(--color-label-tertiary);
+  white-space: nowrap;
+}
+
+/* O que a pessoa escreveu, numa caixa cinza na largura toda. */
+.quote {
+  padding: 0.625rem 0.75rem;
+  font-size: var(--text-subheadline);
+  line-height: 1.45;
+  color: var(--color-label);
+  white-space: pre-line;
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-md);
+}

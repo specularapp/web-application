@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { getAiUsageData } from "@/features/ai/queries";
 import { QuotesScreen } from "@/features/quotes/components/quotes-screen";
 import { QUOTES_GRID_COOKIE, QUOTES_VIEW_COOKIE, defaultPageSize, parseQuotesGridSize, parseQuotesQuery, parseQuotesView } from "@/features/quotes/list";
-import { loadQuotesScreenData } from "@/features/quotes/queries";
+import { loadQuotesList } from "@/features/quotes/queries";
 import { createMetadata } from "@/lib/metadata";
 import { first } from "@/lib/utils/search-params";
 
@@ -12,8 +12,8 @@ export const metadata = createMetadata({
   path: "/orcamentos",
 });
 
-// A lista de orçamentos, que também é onde se cria e edita: orçar e acompanhar são a mesma tela. O filtro
-// vem da URL e quem filtra e corta a página é a consulta; a equipe emissora e o próximo número vêm junto.
+// A lista de orçamentos. O filtro vem da URL e quem filtra e corta a página é a consulta. Gerar e editar são
+// páginas próprias (`/orcamentos/novo` e `/orcamentos/[id]`) desde 2026-12-07.
 export default async function QuotesPage({ searchParams }: PageProps<"/orcamentos">) {
   const [params, cookieStore] = await Promise.all([searchParams, cookies()]);
   const view = parseQuotesView(cookieStore.get(QUOTES_VIEW_COOKIE)?.value);
@@ -31,15 +31,7 @@ export default async function QuotesPage({ searchParams }: PageProps<"/orcamento
     defaultPageSize(view, gridSize),
   );
 
-  const [data, ai] = await Promise.all([loadQuotesScreenData(query), getAiUsageData()]);
+  const [page, ai] = await Promise.all([loadQuotesList(query), getAiUsageData()]);
 
-  return (
-    <QuotesScreen
-      page={data.page}
-      query={query}
-      ai={ai}
-      view={view}
-      editor={{ clients: data.clients, catalog: data.catalog, issuer: data.issuer, owner: data.owner, nextNumber: data.nextNumber }}
-    />
-  );
+  return <QuotesScreen page={page} query={query} ai={ai} view={view} />;
 }

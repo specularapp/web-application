@@ -47,19 +47,12 @@
   }
 }
 
-/* O glifo e o título do bloco, na cor do título, herdada. */
+/* O título do bloco, em uma palavra e sem glifo desde 2026-12-07. */
 .heading {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   padding-block-end: var(--space-1);
-}
-
-.heading > svg {
-  flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
-  color: var(--color-label-secondary);
 }
 
 /* O divisor no fio da casa: o `Separator` puro traz `--color-separator`, quase três vezes mais opaco. */
@@ -82,29 +75,31 @@
   }
 }
 
-/* A capa como vai aparecer no cartão, em 9rem por 5,0625rem (16 por 9), com o rótulo e os botões ao lado: a
-   mesma linha da arte do item do catálogo. Altura declarada, e não por `aspect-ratio`, pela lição da janela
-   do projeto. */
-.artwork {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
+/* A capa e a logo numa peça só, no desenho do perfil da casa (2026-12-07): a capa larga e a logo redonda sobre a
+   borda de baixo dela, com o nome e a linha de apoio ao lado. */
+.media {
+  display: grid;
   min-width: 0;
 }
 
-.cover {
+/* A capa na largura do bloco, deitada, no véu do matiz do projeto enquanto não há imagem. */
+.banner {
   position: relative;
   display: grid;
-  flex-shrink: 0;
   place-items: center;
-  width: 9rem;
-  height: 5.0625rem;
+  height: 8.5rem;
   overflow: hidden;
   background-color: light-dark(
     color-mix(in oklab, var(--project-hue) 14%, transparent),
     color-mix(in oklab, var(--project-hue) 20%, transparent)
   );
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+}
+
+@media (max-width: 47.9375rem) {
+  .banner {
+    height: 7rem;
+  }
 }
 
 .photo {
@@ -119,17 +114,83 @@
   object-fit: cover;
 }
 
-.artworkCopy {
-  display: grid;
-  gap: var(--space-half);
-  min-width: 0;
+/* Trocar e tirar a capa em botões redondos de vidro na quina de cima, para ler sobre qualquer imagem. */
+.bannerActions {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-3);
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
 }
 
-.artworkActions {
+.bannerActions > * {
+  -webkit-backdrop-filter: var(--glass-layer-blur);
+  backdrop-filter: var(--glass-layer-blur);
+}
+
+/* A logo redonda sobe metade sobre a capa, recuada da quina, com um anel na cor do fundo e uma sombra curta para
+   descolar de qualquer capa (acerto de 2026-12-07: encostada na quina e no canto quadrado, com a arte da mesma cor da
+   capa, ela parecia cortada). Ao lado, só o tirar, quando há logo própria. */
+.logoRow {
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-3);
   align-items: center;
-  padding-block-start: var(--space-half);
+  min-width: 0;
+  min-height: 2rem;
+  padding-inline: var(--space-5);
+}
+
+.logo {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-block-start: -2rem;
+  padding: 0.1875rem;
+  background-color: var(--color-bg);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-sm);
+}
+
+/* A marca do projeto em círculo, como as logos de equipe; o recorte por círculo vence o canto de cartão dela. */
+.logo > :first-child {
+  border-radius: var(--radius-full);
+  clip-path: circle(50%);
+}
+
+/* O véu escuro com a câmera cobre a logo no hover e no foco; no toque, tocar na logo já abre a escolha. */
+.logoEdit {
+  position: absolute;
+  inset: 0.1875rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--color-on-accent);
+  cursor: pointer;
+  background-color: var(--color-scrim);
+  border: 0;
+  border-radius: var(--radius-full);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.logoEdit svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.logoEdit:hover,
+.logoEdit:focus-visible {
+  opacity: 1;
+}
+
+.logoEdit:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.logoRemove {
+  margin-inline-start: auto;
 }
 
 /* O campo de arquivo fica fora da vista, mas não fora da árvore: o botão ao lado é quem o abre. */
@@ -232,4 +293,18 @@
 .dialog[data-frame="screen"] .body {
   overflow: visible;
   padding-block-start: var(--space-4);
+}
+
+/* Na tela do editor a ficha tem a largura toda e o fio entre as etapas vai de ponta a ponta (2026-12-07, a pedido:
+   "faça o divisor ficar 100vw"); o conteúdo de cada bloco fica numa coluna de 44rem no meio, pelo recuo. */
+.dialog[data-frame="screen"] .section,
+.dialog[data-frame="screen"] .alert {
+  padding-inline: max(var(--space-5), calc((100% - 44rem) / 2));
+}
+
+@media (max-width: 47.9375rem) {
+  .dialog[data-frame="screen"] .section,
+  .dialog[data-frame="screen"] .alert {
+    padding-inline: var(--space-4);
+  }
 }

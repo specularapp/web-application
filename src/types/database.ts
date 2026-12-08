@@ -342,6 +342,59 @@ export type Database = {
           },
         ]
       }
+      approval_comments: {
+        Row: {
+          approval_id: string
+          author_name: string | null
+          body: string
+          created_at: string
+          id: string
+          organization_id: string
+          version_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approval_id: string
+          author_name?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          organization_id: string
+          version_id?: string | null
+        }
+        Update: {
+          approval_id?: string
+          author_name?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          organization_id?: string
+          version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_comments_approval_id_fkey"
+            columns: ["approval_id"]
+            isOneToOne: false
+            referencedRelation: "approval_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_comments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_comments_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "approval_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       approval_decisions: {
         Row: {
           approval_id: string
@@ -4699,6 +4752,15 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { p_token: string }; Returns: string }
+      add_approval_comment: {
+        Args: {
+          p_author_name: string
+          p_body: string
+          p_token_hash: string
+          p_version_id: string
+        }
+        Returns: Json
+      }
       adjust_finance_account: {
         Args: {
           p_account_id: string

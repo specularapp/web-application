@@ -66,18 +66,24 @@
   translate: -50% 0;
 }
 
-/* A janela de assinar: o título com o X, o nome, o quadro e o aviso, e os botões no rodapé (no celular eles
-   moram na barra flutuante). */
+/* A janela de assinar: o título com o X, o nome, o quadro e o aviso, e os botões no rodapé. */
+/* A janela esconde o que transborda e espera que o conteúdo role: sem o `min-height: 0` e o `overflow-y`, numa
+   tela baixa o quadro e o botão de confirmar ficavam cortados e nada rolava (2026-12-07, do relato "a parte do
+   assinar está sem scroll funcionando"). */
 .sheet {
   display: grid;
+  align-content: start;
   gap: var(--space-4);
   min-width: 0;
+  min-height: 0;
   padding: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 @media (max-width: 47.9375rem) {
   .sheet {
-    padding: var(--space-4) var(--space-4) var(--floating-bar-inset);
+    padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 }
 
@@ -100,8 +106,12 @@
   justify-content: flex-end;
 }
 
+/* No celular o confirmar ocupa o que sobra ao lado do cancelar, numa linha só. Os dois ficam aqui mesmo, e não
+   na barra flutuante: quem a desenha é a barra lateral do aplicativo, que a página pública não tem, e sem eles
+   o convidado não tinha como confirmar a assinatura (2026-12-07). */
 @media (max-width: 47.9375rem) {
-  .sheetFoot {
-    display: none;
+  .sheetFoot > :last-child {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 }

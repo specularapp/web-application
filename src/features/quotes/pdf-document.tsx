@@ -13,7 +13,9 @@ import { sysHues, withAlpha } from "@/lib/palette";
 import { formatMoney } from "@/lib/utils/format";
 import { paymentBrandLogos, paymentMethods, placeOf, siteOf } from "./labels";
 import { pdfBrands, pdfIcons, type PdfStroke } from "./pdf-glyphs";
-import { LOGO_RING, SIGNATURE_SEAL, type QuotePdfImages } from "./pdf-images";
+import { VERIFIED_CHECK, VERIFIED_ROSETTE } from "@/components/ui/verified-seal/paths";
+import { QUOTE_NOTCH } from "@/lib/cover-notch";
+import { BANNER_SIZE, LOGO_RING, SIGNATURE_SEAL, type QuotePdfImages } from "./pdf-images";
 import { signatureStamp } from "./signature";
 import { badgeTone, brandOpacity, CONTENT_WIDTH, glyphInk, glyphOpacity, hairline, ink, leading, oneLine, pt, space, text, tracking, type, weight } from "./pdf-theme";
 import type { Quote } from "./summary";
@@ -83,15 +85,25 @@ const styles = StyleSheet.create({
   /* A logo tem o anel do fundo da folha desenhado no próprio arquivo, então a margem negativa devolve o
      espaço dele: na tela o anel é sombra e não ocupa lugar. */
   logo: { width: pt(52 + LOGO_RING * 2), height: pt(52 + LOGO_RING * 2), margin: pt(-LOGO_RING) },
+  /* O banner de ponta a ponta, já com o recorte da logo na própria imagem: a margem negativa desfaz o recuo da
+     folha, como na tela (2026-12-07). Com ele o cabeçalho encosta na borda do banner, a logo sobe 19px para dentro
+     do recorte (mais o anel de 3px), e o nome, os contatos e o número ficam abaixo da borda. */
+  banner: { width: pt(BANNER_SIZE.width), height: pt(BANNER_SIZE.height), marginTop: -(space.s8 + hairline), marginLeft: -(space.s8 + hairline) },
+  mastheadBanner: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: space.s5, marginTop: -space.s5 },
+  brandBanner: { width: BRAND, flexDirection: "row", alignItems: "flex-start", gap: space.s4, minWidth: 0 },
+  logoBanner: { width: pt(52 + LOGO_RING * 2), height: pt(52 + LOGO_RING * 2), marginTop: pt(-(QUOTE_NOTCH.lift + LOGO_RING)), marginLeft: pt(-LOGO_RING), marginRight: pt(-LOGO_RING), marginBottom: pt(-LOGO_RING) },
+  belowBanner: { paddingTop: space.s3 },
   brandCopy: { flexShrink: 1, minWidth: 0, gap: space.s1 },
-  issuerName: { ...text(type.title3, leading.tight), fontWeight: weight.semibold, letterSpacing: type.title3 * tracking.tighter, ...oneLine },
+  issuerRow: { flexDirection: "row", alignItems: "center", gap: space.s1, minWidth: 0 },
+  issuerName: { flexShrink: 1, ...text(type.title3, leading.tight), fontWeight: weight.semibold, letterSpacing: type.title3 * tracking.tighter, ...oneLine },
+  nameSeal: { width: pt(18), height: pt(18), flexShrink: 0 },
   contacts: { flexDirection: "row", columnGap: space.s3, minWidth: 0 },
   kicker: { width: KICKER, alignItems: "flex-end", gap: space.s1 },
   eyebrow: { ...text(type.caption1), fontWeight: weight.semibold, color: ink.secondary, letterSpacing: type.caption1 * tracking.wide, textTransform: "uppercase" },
   number: { ...text(type.title2, leading.tight), fontWeight: weight.semibold, letterSpacing: type.title2 * tracking.tight },
 
   intro: { gap: space.s4 },
-  title: { maxWidth: pt(576), ...text(type.title1, leading.tight), fontWeight: weight.semibold, letterSpacing: type.title1 * tracking.tightest },
+  title: { maxWidth: pt(576), ...text(type.title1, leading.tight), fontWeight: weight.semibold, letterSpacing: type.title1 * (tracking.tightest - 0.01) },
   facts: { flexDirection: "row", flexWrap: "wrap", rowGap: space.s3, columnGap: space.s8 },
   fact: { gap: space.half },
   factValue: { ...text(type.subheadline), fontWeight: weight.medium },
@@ -244,20 +256,27 @@ export function QuotePdfDocument({ quote, images }: QuotePdfDocumentProps) {
     <Document title={`Orçamento ${quote.number}`} author={quote.issuer.name} subject={quote.title} creator="Specular" producer="Specular">
       <Page size="A4" style={styles.page}>
         <View style={styles.sheet}>
-          <View style={styles.masthead}>
-            <View style={styles.brand}>
-              <Picture src={images.issuer} style={styles.logo} />
-              <View style={styles.brandCopy}>
-                <Text style={styles.issuerName}>
-                  {quote.issuer.name}
-                </Text>
+          {/* O banner da equipe de ponta a ponta no topo da folha, e a logo redonda subindo sobre ele (2026-12-07). */}
+          {images.banner && <Picture src={images.banner} style={styles.banner} />}
+          <View style={images.banner ? styles.mastheadBanner : styles.masthead}>
+            <View style={images.banner ? styles.brandBanner : styles.brand}>
+              <Picture src={images.issuer} style={images.banner ? styles.logoBanner : styles.logo} />
+              <View style={images.banner ? [styles.brandCopy, styles.belowBanner] : styles.brandCopy}>
+                {/* O nome da equipe com o selo de verificado ao lado, o mesmo desenho da tela (2026-12-07). */}
+                <View style={styles.issuerRow}>
+                  <Text style={styles.issuerName}>{quote.issuer.name}</Text>
+                  <Svg viewBox="0 0 24 24" style={styles.nameSeal}>
+                    <Path d={VERIFIED_ROSETTE} fill="#0095f6" />
+                    <Path d={VERIFIED_CHECK} stroke="#ffffff" strokeWidth={2.2} fill="none" />
+                  </Svg>
+                </View>
                 <View style={styles.contacts}>
                   {quote.issuer.email && <WithGlyph glyph={pdfIcons.envelope}>{quote.issuer.email}</WithGlyph>}
                   {quote.issuer.phone && <WithGlyph glyph={pdfIcons.phone}>{applyPattern("phone", quote.issuer.phone)}</WithGlyph>}
                 </View>
               </View>
             </View>
-            <View style={styles.kicker}>
+            <View style={images.banner ? [styles.kicker, styles.belowBanner] : styles.kicker}>
               <Text style={styles.eyebrow}>Orçamento</Text>
               <Text style={styles.number}>{quote.number}</Text>
             </View>

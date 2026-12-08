@@ -84,7 +84,7 @@ function ContractsTableBase({ contracts, actionsFor, footer, range }: ContractsT
             A combinar
           </Text>
         ) : (
-          <DataTableMoney cents={contract.amount} size="lg" />
+          <DataTableMoney cents={contract.amount} />
         ),
     },
     {

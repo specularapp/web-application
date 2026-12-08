@@ -26,6 +26,9 @@ export type ApprovalVersion = {
   decision: ApprovalDecision | null;
 };
 
+/** Uma sugestão do cliente, escrita pela página pública. */
+export type ApprovalComment = { id: string; versionId: string | null; authorName: string | null; body: string; createdAt: string };
+
 export type ApprovalRequest = {
   id: string;
   reference: string;
@@ -35,16 +38,20 @@ export type ApprovalRequest = {
   project: ApprovalProjectOption;
   task: { id: string; reference: string; title: string } | null;
   versions: ApprovalVersion[];
+  /** As sugestões do cliente, da mais nova para a mais antiga. */
+  comments: ApprovalComment[];
   createdAt: string;
   expiresAt: string;
   shareToken: string;
 };
 
-export type ApprovalListItem = Omit<ApprovalRequest, "versions"> & { latestVersion: ApprovalVersion | null; versionCount: number };
+export type ApprovalListItem = Omit<ApprovalRequest, "versions" | "comments"> & { latestVersion: ApprovalVersion | null; versionCount: number };
 
 export type PublicApproval = {
   approval: { reference: string; title: string; description: string; status: ApprovalStatus; expiresAt: string };
   project: { name: string; reference: string; logoUrl: string | null; hue: string };
-  organization: { name: string; logoUrl: string | null; website: string | null };
+  organization: { name: string; logoUrl: string | null; website: string | null; /** O banner da equipe, lido à parte da função do link. */ bannerUrl?: string | null };
   versions: ApprovalVersion[];
+  /** As sugestões do cliente, lidas à parte da função do link, da mais nova para a mais antiga. */
+  comments: ApprovalComment[];
 };

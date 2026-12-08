@@ -58,19 +58,11 @@
   border-radius: var(--radius-full);
 }
 
-.sealIcon {
+.sealIcon.sealIcon {
   width: 1.625rem;
   height: 1.625rem;
   overflow: visible;
   filter: drop-shadow(0 0 1px var(--color-bg)) drop-shadow(0 0 1px var(--color-bg));
-}
-
-.sealIcon > path:first-child {
-  fill: var(--color-verified);
-}
-
-.sealIcon > path:last-child {
-  stroke: var(--color-on-accent);
 }
 
 /* A linha apagada sob os botões: cidade, equipe e desde quando, cada um com o glifo. */

@@ -2,6 +2,7 @@ import "server-only";
 import sharp, { type Sharp } from "sharp";
 import { avatarSvg } from "@/components/ui/avatar/shape";
 import { artworkSvg } from "@/lib/artwork";
+import { coverNotch, QUOTE_NOTCH } from "@/lib/cover-notch";
 import { iconButtonCornerRadius, roundedRectPath } from "@/lib/corners";
 import { svgToken } from "@/lib/generated-svg";
 import type { Quote, QuoteLine } from "./summary";
@@ -129,6 +130,8 @@ const ARTWORK_SIDE = 32;
 
 export type QuotePdfImages = {
   issuer: PdfImage;
+  /** O banner da equipe no topo da folha (2026-12-07); nulo quando a equipe não tem banner ou ele não chega. */
+  banner: PdfImage | null;
   client: PdfImage;
   owner: PdfImage;
   /** O rosto de quem assina em círculo e grande, o selo da assinatura digital (2026-09-10). */
@@ -149,10 +152,48 @@ export type QuotePdfImages = {
  */
 export const SIGNATURE_SEAL = Math.round(11 * 1.2 * 3 + 13 * 1.2 + 4);
 
+/** O banner no tamanho da faixa do topo da folha: a largura inteira dela e a altura do `--banner-height` da tela. */
+export const BANNER_SIZE = { width: 832, height: 120 };
+
+/** Onde o avatar da logo começa na folha, em pixels: o recuo de 32 mais o fio da moldura. */
+const LOGO_LEFT = 32.6;
+
+/**
+ * O banner da equipe, cortado pelo meio como o `object-fit: cover` da tela e **já com o recorte do perfil em volta da
+ * logo** (2026-12-07, a pedido: "o recorte igual temos no perfil"): máscara não existe no PDF, então o recorte é
+ * apagado da própria imagem (`dest-out`), no mesmo desenho e na mesma posição da folha da tela, e o que aparece ali é
+ * o papel. Sem banner, ou com ele fora do ar, a folha segue sem a faixa.
+ */
+async function bannerImage(url: string | null | undefined): Promise<PdfImage | null> {
+  const photo = url ? await fetchImage(url) : null;
+  if (!photo) return null;
+  try {
+    const density = 2;
+    const notch = coverNotch(QUOTE_NOTCH);
+    const cut = Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(notch.width * density)}" height="${Math.round(notch.height * density)}" viewBox="0 0 ${notch.width} ${notch.height}"><path d="${notch.path}" fill="#000"/></svg>`,
+    );
+    const left = Math.round((LOGO_LEFT + QUOTE_NOTCH.photoRadius - notch.width / 2) * density);
+    const top = BANNER_SIZE.height * density - Math.round(notch.height * density) + 1;
+    const data = await photo
+      .resize(BANNER_SIZE.width * density, BANNER_SIZE.height * density, { fit: "cover" })
+      .ensureAlpha()
+      .composite([{ input: cut, left, top, blend: "dest-out" }])
+      .png()
+      .toBuffer();
+    return { data, format: "png" };
+  } catch {
+    return null;
+  }
+}
+
 /** Tudo que o documento desenha, resolvido antes de o PDF começar: o react-pdf monta a página de uma vez. */
 export async function quotePdfImages(quote: Quote): Promise<QuotePdfImages> {
-  const [issuer, client, owner, signature, lines] = await Promise.all([
-    avatarTile(quote.issuer.name, quote.issuer.logoUrl, 52, iconButtonCornerRadius.lg, LOGO_RING),
+  /* Com banner, a logo fica redonda e sobe sobre ele, como na tela; sem banner, segue no canto de cartão. */
+  const round = Boolean(quote.issuer.bannerUrl);
+  const [issuer, banner, client, owner, signature, lines] = await Promise.all([
+    avatarTile(quote.issuer.name, quote.issuer.logoUrl, 52, round ? 26 : iconButtonCornerRadius.lg, LOGO_RING),
+    bannerImage(quote.issuer.bannerUrl),
     avatarTile(quote.client.name, quote.client.avatarUrl, 36, iconButtonCornerRadius.sm),
     avatarTile(quote.owner.name, quote.owner.avatarUrl, 36, iconButtonCornerRadius.sm),
     /* O selo da assinatura é redondo, e não rounded: o raio é metade do lado, o que faz a superelipse do
@@ -162,5 +203,5 @@ export async function quotePdfImages(quote: Quote): Promise<QuotePdfImages> {
     Promise.all(quote.lines.map(async (line) => [line.id, await lineTile(line)] as const)),
   ]);
 
-  return { issuer, client, owner, signature, lines: Object.fromEntries(lines) };
+  return { issuer, banner, client, owner, signature, lines: Object.fromEntries(lines) };
 }

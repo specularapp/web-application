@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarBlankIcon, CheckIcon, FolderSimpleIcon, GlobeSimpleIcon, PlusIcon, StackIcon, UploadSimpleIcon, XIcon, type Icon } from "@/components/ui/icon";
+import { CameraIcon, CheckIcon, GlobeSimpleIcon, PlusIcon, TrashIcon, XIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type RefObject } from "react";
 import { StoredImage } from "@/components/ui/stored-image";
@@ -129,12 +129,13 @@ const NO_CLIENT = "sem-cliente";
 
 /* Um bloco do formulário: o glifo e o título numa linha, e os campos embaixo. Quem separa um bloco do
    outro é o fio, de ponta a ponta, como na gaveta do cliente e do catálogo. */
-function Section({ icon: Glyph, title, children }: { icon: Icon; title: string; children: ReactNode }) {
+/* O título de cada etapa em uma palavra e sem glifo (2026-12-07, a pedido: "tire esse ícone das seções, fica mais
+   fluido, e deixe uma palavra"). */
+function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <section className={styles.section} aria-labelledby={id}>
       <div className={styles.heading}>
-        <Glyph aria-hidden="true" />
         <Text as="h3" id={id} variant="subheadline" weight="semibold">
           {title}
         </Text>
@@ -398,40 +399,61 @@ export function ProjectForm({ project, clients, owners, onClose, onSaved, frame 
       )}
 
       <div className={styles.body}>
-        <Section icon={FolderSimpleIcon} title="O projeto">
-          {/* A capa como vai aparecer no cartão, já no matiz do nome, com os botões só em glifo ao lado: sem
-              imagem vale a arte gerada. A imagem é redimensionada aqui antes de subir. */}
-          <div className={styles.artwork}>
-            <div className={styles.cover} style={hue} {...rounded("md", { clip: true })}>
+        <Section title="Projeto">
+          {/* A capa e a logo numa peça só (2026-12-07, a pedido: "melhore a interface da capa e logo"), no desenho do
+              perfil da casa: a capa larga no matiz do projeto, com trocar e tirar em vidro na quina, e a logo redonda
+              sobre a borda de baixo dela, que troca ao passar o mouse. Sem imagem, a capa é a arte gerada e a logo é
+              a do cliente ou a marca do projeto. */}
+          <div className={styles.media}>
+            <div className={styles.banner} style={hue} {...rounded("lg", { clip: true })}>
               {shownCover ? (
-                <StoredImage src={shownCover} alt="" fill sizes="9rem" className={styles.photo} />
+                <StoredImage src={shownCover} alt="" fill sizes="44rem" className={styles.photo} />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={projectArtworkUrl(preview)} alt="" width={64} height={64} decoding="async" className={styles.art} />
+                <img src={projectArtworkUrl(preview)} alt="" width={128} height={128} decoding="async" className={styles.art} />
               )}
-            </div>
-            <div className={styles.artworkCopy}>
-              <Text as="span" variant="footnote" weight="medium" truncate>
-                Capa
-              </Text>
-              <Text as="span" variant="caption1" tone="secondary">
-                PNG, JPG ou WebP. Sem imagem, entra a arte no matiz do projeto.
-              </Text>
-              <div className={styles.artworkActions}>
-                <Tooltip content={shownCover ? "Trocar imagem" : "Enviar imagem"}>
-                  <IconButton label={shownCover ? "Trocar imagem" : "Enviar imagem"} variant="outline" size="sm" radius="md" loading={reading} disabled={busy} onClick={() => fileInput.current?.click()}>
-                    <UploadSimpleIcon />
+              {/* Trocar e tirar a capa em botões redondos de vidro, só com o glifo e o nome na dica (2026-12-07, a pedido:
+                  "o adicionar capa está feio"), na receita da câmera da logo. */}
+              <span className={styles.bannerActions}>
+                <Tooltip content={shownCover ? "Trocar capa" : "Adicionar capa"}>
+                  <IconButton
+                    label={shownCover ? "Trocar capa" : "Adicionar capa"}
+                    variant="outline"
+                    size="sm"
+                    radius="full"
+                    loading={reading}
+                    disabled={busy}
+                    background="var(--glass-layer-bg)"
+                    foreground="var(--color-label)"
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    <CameraIcon weight="fill" />
                   </IconButton>
                 </Tooltip>
                 {shownCover && (
-                  <Tooltip content="Remover imagem">
-                    <IconButton label="Remover imagem" variant="ghost" size="sm" radius="md" disabled={busy} onClick={dropCover}>
-                      <XIcon />
+                  <Tooltip content="Tirar capa">
+                    <IconButton label="Tirar capa" variant="outline" size="sm" radius="full" background="var(--glass-layer-bg)" foreground="var(--color-label)" disabled={busy} onClick={dropCover}>
+                      <TrashIcon />
                     </IconButton>
                   </Tooltip>
                 )}
-              </div>
+              </span>
             </div>
+
+            <div className={styles.logoRow}>
+              <span className={styles.logo}>
+                <ProjectMark size="lg" project={{ id: preview.id, name: preview.name, hue: preview.hue, logoUrl: shownLogo, client: shownClient }} />
+                <button type="button" className={styles.logoEdit} aria-label={shownLogo ? "Trocar logo" : "Enviar logo"} disabled={busy} onClick={() => logoInput.current?.click()}>
+                  <CameraIcon weight="fill" aria-hidden="true" />
+                </button>
+              </span>
+              {shownLogo && (
+                <Button type="button" variant="ghost" size="sm" radius="md" className={styles.logoRemove} disabled={busy} onClick={dropLogo}>
+                  Tirar logo
+                </Button>
+              )}
+            </div>
+
             <input
               ref={fileInput}
               type="file"
@@ -444,35 +466,6 @@ export function ProjectForm({ project, clients, owners, onClose, onSaved, frame 
                 if (file) void pickCover(file);
               }}
             />
-          </div>
-
-          {/* A logo do projeto, ao lado da capa: a capa é a faixa do cartão, e a logo é a marca quadrada que
-              aparece toda vez que o projeto vira uma linha de lista. Sem ela, a tela usa a do cliente, e por
-              isso o campo não é obrigatório nem pede nada de quem tem cliente cadastrado. */}
-          <div className={styles.artwork}>
-            <ProjectMark size="lg" project={{ id: preview.id, name: preview.name, hue: preview.hue, logoUrl: shownLogo, client: shownClient }} />
-            <div className={styles.artworkCopy}>
-              <Text as="span" variant="footnote" weight="medium" truncate>
-                Logo
-              </Text>
-              <Text as="span" variant="caption1" tone="secondary">
-                Sem logo própria, entra a do cliente; sem cliente, a arte do projeto.
-              </Text>
-              <div className={styles.artworkActions}>
-                <Tooltip content={shownLogo ? "Trocar logo" : "Enviar logo"}>
-                  <IconButton label={shownLogo ? "Trocar logo" : "Enviar logo"} variant="outline" size="sm" radius="md" disabled={busy} onClick={() => logoInput.current?.click()}>
-                    <UploadSimpleIcon />
-                  </IconButton>
-                </Tooltip>
-                {shownLogo && (
-                  <Tooltip content="Remover logo">
-                    <IconButton label="Remover logo" variant="ghost" size="sm" radius="md" disabled={busy} onClick={dropLogo}>
-                      <XIcon />
-                    </IconButton>
-                  </Tooltip>
-                )}
-              </div>
-            </div>
             <input
               ref={logoInput}
               type="file"
@@ -487,12 +480,14 @@ export function ProjectForm({ project, clients, owners, onClose, onSaved, frame 
             />
           </div>
 
+          <div className={styles.pair}>
           <Field label="Nome" required error={errorOf("name")}>
             <Input type="text" name="name" value={values.name} maxLength={projectLimits.name} placeholder="Estúdio Aurora" required disabled={saving} onChange={(event) => set("name", event.target.value)} />
           </Field>
           <Field label="Endereço do site" error={errorOf("url")}>
             <Input type="text" name="url" inputMode="url" autoComplete="off" value={values.url} maxLength={projectLimits.url} placeholder="estudioaurora.com.br" disabled={saving} iconStart={<GlobeSimpleIcon />} onChange={(event) => set("url", siteValue(event.target.value))} />
           </Field>
+          </div>
           <Field label="Descrição" error={errorOf("description")}>
             <Textarea name="description" value={values.description} rows={2} maxLength={projectLimits.description} placeholder="Site institucional com portfólio e formulário de contato" disabled={saving} onChange={(event) => set("description", event.target.value)} />
           </Field>
@@ -515,7 +510,7 @@ export function ProjectForm({ project, clients, owners, onClose, onSaved, frame 
 
         <Separator className={styles.divider} />
 
-        <Section icon={CalendarBlankIcon} title="Prazo e valor">
+        <Section title="Planejamento">
           <div className={styles.pair}>
             <Field label="Começo" required error={errorOf("startedAt")}>
               <DatePicker value={toDate(values.startedAt)} disabled={saving} onChange={(date) => set("startedAt", toIso(date))} />
@@ -539,7 +534,7 @@ export function ProjectForm({ project, clients, owners, onClose, onSaved, frame 
 
         <Separator className={styles.divider} />
 
-        <Section icon={StackIcon} title="Ferramentas e etiquetas">
+        <Section title="Ferramentas">
           <Field label="Ferramentas" error={errorOf("tools")}>
             <ToolPicker value={values.tools} disabled={saving} onChange={(tools) => set("tools", tools)} />
           </Field>

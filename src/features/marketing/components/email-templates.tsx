@@ -1,22 +1,23 @@
 "use client";
 
 import { BookmarkSimpleIcon, FileDashedIcon } from "@/components/ui/icon";
-import { useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogHeader } from "@/components/ui/dialog";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
-import { emailCategories, emailHues } from "../email-catalog";
+import { emailCategories } from "../email-catalog";
+import { renderEmail } from "../email-render";
 import type { EmailSender, EmailTemplate } from "../types";
 import { DeviceSwitch, type PreviewDevice } from "./device-switch";
-import { EmailPreview } from "./email-preview";
+import { IPhoneFrame, SafariFrame } from "./email-device-frames";
+import { EmailFrame } from "./email-frame";
 import { categoryIcons } from "./icons";
 import styles from "./email-templates.module.css";
 
 export type TemplateGridProps = {
   templates: EmailTemplate[];
-  sender: EmailSender;
   /** O que o clique no cartão faz: abrir a prévia, na aba de modelos, ou já começar o e-mail, ao criar. */
   onPick: (template: EmailTemplate) => void;
   /** Mostra o cartão de começar em branco antes dos modelos. */
@@ -24,9 +25,18 @@ export type TemplateGridProps = {
   pickLabel: (template: EmailTemplate) => string;
 };
 
-// A vitrine dos modelos: a miniatura de verdade de cada um (o mesmo desenho da prévia, num degrau menor), a
-// marca da categoria, o nome e de onde veio. Os salvos pela equipe vêm primeiro e levam o marcador.
-export function TemplateGrid({ templates, sender, onPick, onBlank, pickLabel }: TemplateGridProps) {
+/** A largura em que o e-mail é desenhado na miniatura e quanto ele encolhe para caber no cartão. */
+const THUMB = { width: 600, scale: 0.4, height: 208 };
+
+/** A miniatura de verdade do modelo: o HTML do envio num quadro isolado, reduzido para o cartão. */
+function TemplateThumb({ template }: { template: EmailTemplate }) {
+  const html = useMemo(() => renderEmail(template.doc, { subject: template.subject, preheader: template.preheader }), [template]);
+  return <EmailFrame html={html} width={THUMB.width} scale={THUMB.scale} height={THUMB.height} title={`Miniatura de ${template.name}`} />;
+}
+
+// A vitrine dos modelos: a miniatura de verdade de cada um (o mesmo HTML do envio, reduzido), a marca da
+// categoria, o nome e de onde veio. Os salvos pela equipe vêm primeiro e levam o marcador.
+export function TemplateGrid({ templates, onPick, onBlank, pickLabel }: TemplateGridProps) {
   return (
     <ul className={styles.grid}>
       {onBlank && (
@@ -53,10 +63,10 @@ export function TemplateGrid({ templates, sender, onPick, onBlank, pickLabel }: 
           <li key={template.id}>
             <button type="button" className={styles.card} aria-label={pickLabel(template)} onClick={() => onPick(template)}>
               <span className={styles.thumb} aria-hidden="true">
-                <EmailPreview subject={template.subject} preheader={template.preheader} fromName={sender.name} fromEmail={sender.email} hue={template.hue} blocks={template.blocks} size="thumb" bare />
+                <TemplateThumb template={template} />
               </span>
               <span className={styles.meta}>
-                <span className={styles.mark} style={{ "--hue": emailHues[template.hue].value } as CSSProperties} aria-hidden="true">
+                <span className={styles.mark} style={{ "--hue": template.accent } as CSSProperties} aria-hidden="true">
                   <Glyph weight="duotone" />
                 </span>
                 <span className={styles.copy}>
@@ -92,6 +102,8 @@ export function TemplatePreviewDialog({ template, sender, onClose, onUse }: Temp
 function TemplatePreviewBody({ template, sender, onClose, onUse }: Omit<TemplatePreviewDialogProps, "template"> & { template: EmailTemplate }) {
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const mobile = useMediaQuery(MOBILE_QUERY);
+  const html = useMemo(() => renderEmail(template.doc, { subject: template.subject, preheader: template.preheader }), [template]);
+  const meta = { subject: template.subject, preheader: template.preheader, fromName: sender.name, fromEmail: sender.email };
   useFloatingActionsRegistration(mobile ? { primary: { label: "Usar este modelo", onClick: () => onUse(template) }, cancel: { label: "Fechar", onClick: onClose } } : null);
 
   return (
@@ -114,8 +126,16 @@ function TemplatePreviewBody({ template, sender, onClose, onUse }: Omit<Template
           </>
         }
       />
-      <div className={styles.stage}>
-        <EmailPreview subject={template.subject} preheader={template.preheader} fromName={sender.name} fromEmail={sender.email} hue={template.hue} blocks={template.blocks} size={device} />
+      <div className={styles.stage} data-device={device}>
+        {device === "desktop" ? (
+          <SafariFrame meta={meta}>
+            <EmailFrame html={html} width={640} title={`Prévia de ${template.name} no computador`} interactive />
+          </SafariFrame>
+        ) : (
+          <IPhoneFrame meta={meta}>
+            <EmailFrame html={html} width={375} title={`Prévia de ${template.name} no celular`} interactive />
+          </IPhoneFrame>
+        )}
       </div>
     </div>
   );

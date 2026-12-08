@@ -57,7 +57,8 @@
 }
 
 .thumb {
-  display: block;
+  display: grid;
+  justify-items: center;
   height: 13rem;
   overflow: hidden;
   background-color: var(--color-bg-grouped);
@@ -129,9 +130,20 @@
   height: 100%;
 }
 
+/* O palco tem altura própria para o aparelho caber inteiro e o e-mail rolar dentro dele. */
 .stage {
+  display: flex;
+  justify-content: center;
+  height: min(44rem, 70dvh);
   min-height: 0;
   padding: var(--space-4);
+  overflow: hidden;
+  background-color: var(--color-fill-quaternary);
+}
+
+/* O celular tem o tamanho de verdade: quando não cabe, o palco rola. */
+.stage[data-device="mobile"] {
+  align-items: flex-start;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

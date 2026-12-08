@@ -6,7 +6,9 @@ import { AnimatedMoney } from "@/components/ui/animated-number";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { BrandIcon } from "@/components/ui/brand-icon";
+import { StoredImage } from "@/components/ui/stored-image";
 import { Text } from "@/components/ui/text";
+import { VerifiedSeal } from "@/components/ui/verified-seal";
 import { CatalogArtwork } from "@/features/catalog/components/catalog-artwork";
 import { catalogHueFor } from "@/features/catalog/list-options";
 import type { CatalogUnit } from "@/features/catalog/summary";
@@ -83,16 +85,30 @@ export function QuoteDocument({ quote, variant = "page", actions, className }: Q
       className={cx(styles.sheet, className)}
       data-scheme="light"
       data-variant={variant}
+      data-banner={quote.issuer.bannerUrl ? "" : undefined}
       {...rounded("lg", { clip: true })}
     >
+      {/* O banner da equipe no topo da folha, de ponta a ponta (2026-12-07, a pedido: "o topo do orçamento com o
+          banner e a logo da equipe"), com a logo redonda subindo sobre a borda dele, como no perfil da casa. */}
+      {quote.issuer.bannerUrl && (
+        <div className={styles.banner} aria-hidden="true">
+          <StoredImage src={quote.issuer.bannerUrl} alt="" fill sizes="52rem" className={styles.bannerImage} />
+        </div>
+      )}
 
       <header className={styles.masthead}>
         <div className={styles.brand}>
-          <Avatar name={quote.issuer.name} src={quote.issuer.logoUrl ?? undefined} size="lg" shape="rounded" />
+          <span className={styles.logo}>
+            <Avatar name={quote.issuer.name} src={quote.issuer.logoUrl ?? undefined} size="lg" shape={quote.issuer.bannerUrl ? "circle" : "rounded"} />
+          </span>
           <div className={styles.brandCopy}>
-            <Text as="p" variant="title3" weight="semibold" truncate>
-              {quote.issuer.name}
-            </Text>
+            {/* O nome da equipe com o selo de verificado ao lado (2026-12-07, a pedido). */}
+            <div className={styles.issuerName}>
+              <Text as="p" variant="title3" weight="semibold" truncate>
+                {quote.issuer.name}
+              </Text>
+              <VerifiedSeal label="Equipe verificada" className={styles.nameSeal} />
+            </div>
             {/* Só e-mail e telefone (a pedido, 2026-09-09): é por onde o cliente responde, e o site já está
                 no rodapé do documento. */}
             <ul className={styles.contacts} aria-label="Contatos da equipe">

@@ -1,0 +1,15 @@
+/* O quadro do e-mail é papel: branco em qualquer tema, porque é assim que ele chega na caixa de entrada. */
+.frame {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  background-color: var(--color-bg);
+}
+
+/* O reset limita o iframe à largura da caixa; aqui o e-mail precisa da largura real antes de encolher. */
+.frame iframe {
+  display: block;
+  max-width: none;
+  border: 0;
+  transform-origin: top left;
+}

@@ -52,6 +52,8 @@ export type QuoteClient = QuotePerson & {
 export type QuoteIssuer = {
   name: string;
   logoUrl: string | null;
+  /** O banner da equipe, no topo do documento (2026-12-07); sem ele, o topo fica só com a logo. */
+  bannerUrl?: string | null;
   website?: string;
   email?: string;
   phone?: string;

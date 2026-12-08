@@ -1,10 +1,7 @@
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getAiUsageData } from "@/features/ai/queries";
-import { ContractsScreen } from "@/features/contracts/components/contracts-screen";
-import { CONTRACTS_VIEW_COOKIE, contractsQueryFrom, parseContractsView } from "@/features/contracts/list";
-import { getContractById, loadContractsScreenData } from "@/features/contracts/queries";
-import { hasAi } from "@/lib/env";
+import { ContractViewScreen } from "@/features/contracts/components/contract-view-screen";
+import { getContractById } from "@/features/contracts/queries";
 import { createMetadata } from "@/lib/metadata";
 
 /** O nome do contrato no título da aba: é a ficha dele que a página abre, e não "Contratos" outra vez. */
@@ -20,15 +17,14 @@ export async function generateMetadata({ params }: PageProps<"/contratos/[id]">)
   });
 }
 
-// A mesma tela da lista, com a janela do contrato já aberta no do endereço: assim a ficha pode ser
-// compartilhada e aberta direto, e pela lista abrir só troca a URL, sem sair da tela.
-export default async function ContractPage({ params, searchParams }: PageProps<"/contratos/[id]">) {
-  const [{ id }, search, cookieStore] = await Promise.all([params, searchParams, cookies()]);
-  const view = parseContractsView(cookieStore.get(CONTRACTS_VIEW_COOKIE)?.value);
-  const query = contractsQueryFrom(search, view);
-
-  const [contract, data, ai] = await Promise.all([getContractById(id), loadContractsScreenData(query, `/contratos/${id}`), getAiUsageData()]);
+/**
+ * A ficha do contrato em página própria (2026-12-07, a pedido: "mude a visualização do contrato pro mesmo padrão que
+ * temos em orçamento"), no lugar da janela sobre a lista: o endereço segue o mesmo, para compartilhar e abrir direto.
+ */
+export default async function ContractPage({ params }: PageProps<"/contratos/[id]">) {
+  const { id } = await params;
+  const [contract, ai] = await Promise.all([getContractById(id, `/contratos/${id}`), getAiUsageData()]);
   if (!contract) notFound();
 
-  return <ContractsScreen page={data.page} lookups={data.lookups} query={query} view={view} ai={ai} aiAvailable={hasAi()} viewing={contract} />;
+  return <ContractViewScreen contract={contract} ai={ai} />;
 }

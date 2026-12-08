@@ -1,0 +1,227 @@
+/* A etapa de envio: a área rola de ponta a ponta e o conteúdo fica numa coluna de 44rem no meio, com o fio da
+   casa entre as partes, como no criar projeto e no criar orçamento. */
+.scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.section {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-6) max(var(--space-5), calc((100% - 44rem) / 2));
+}
+
+.section + .section {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+@media (max-width: 47.9375rem) {
+  .section {
+    padding-inline: var(--space-4);
+  }
+
+  .section:last-child {
+    padding-block-end: var(--floating-bar-inset);
+  }
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 47.9375rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A linha da caixa de entrada: quem manda, o assunto em negrito e o texto de apoio apagado, com a hora no fim. */
+.inbox {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding-block-start: var(--space-4);
+  border-block-start: 0.0375rem dashed var(--color-border);
+}
+
+.inboxText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-footnote);
+}
+
+.inboxText strong {
+  font-weight: var(--weight-semibold);
+}
+
+.inboxText > span {
+  overflow: hidden;
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inboxText b {
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+.inbox small {
+  flex-shrink: 0;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+}
+
+.reach {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.reach svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.reach[data-invalid] {
+  color: var(--color-danger);
+}
+
+.lists {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lists li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding-block: var(--space-2);
+}
+
+.lists li + li {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.lists li > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.listCopy {
+  display: grid;
+  min-width: 0;
+}
+
+.listName {
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-medium);
+}
+
+.listCopy small {
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listCount {
+  flex-shrink: 0;
+  min-width: 3rem;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-align: end;
+}
+
+/* A conferência à esquerda e a miniatura do e-mail à direita, com o atalho para voltar ao conteúdo. */
+.review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (max-width: 47.9375rem) {
+  .review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.checks {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checks li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  font-size: var(--text-footnote);
+}
+
+.checks svg {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-block-start: 0.0625rem;
+  color: var(--color-warning);
+}
+
+.checks li[data-ok] svg {
+  color: var(--color-success);
+}
+
+.checks li[data-level="error"]:not([data-ok]) svg {
+  color: var(--color-danger);
+}
+
+.checks li > span {
+  display: grid;
+  min-width: 0;
+}
+
+.checks small {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.thumb {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+}
+
+.thumbFrame {
+  overflow: hidden;
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-md);
+}

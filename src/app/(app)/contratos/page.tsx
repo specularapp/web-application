@@ -2,8 +2,7 @@ import { cookies } from "next/headers";
 import { getAiUsageData } from "@/features/ai/queries";
 import { ContractsScreen } from "@/features/contracts/components/contracts-screen";
 import { CONTRACTS_VIEW_COOKIE, contractsQueryFrom, parseContractsView } from "@/features/contracts/list";
-import { loadContractsScreenData } from "@/features/contracts/queries";
-import { hasAi } from "@/lib/env";
+import { getContractsPage } from "@/features/contracts/queries";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -18,7 +17,8 @@ export default async function ContractsPage({ searchParams }: PageProps<"/contra
   const view = parseContractsView(cookieStore.get(CONTRACTS_VIEW_COOKIE)?.value);
   const query = contractsQueryFrom(params, view);
 
-  const [data, ai] = await Promise.all([loadContractsScreenData(query), getAiUsageData()]);
+  /* Só a página da lista: a ficha, o editor e o criar são páginas próprias desde 2026-12-07, cada uma com o que precisa. */
+  const [page, ai] = await Promise.all([getContractsPage(query), getAiUsageData()]);
 
-  return <ContractsScreen page={data.page} lookups={data.lookups} query={query} view={view} ai={ai} aiAvailable={hasAi()} />;
+  return <ContractsScreen page={page} query={query} view={view} ai={ai} />;
 }

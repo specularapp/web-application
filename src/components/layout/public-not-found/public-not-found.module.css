@@ -1,0 +1,7 @@
+/* A página inteira, com o aviso no meio. */
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--space-6) var(--space-4);
+}

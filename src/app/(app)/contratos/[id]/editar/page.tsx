@@ -1,11 +1,10 @@
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getAiUsageData } from "@/features/ai/queries";
-import { ContractsScreen } from "@/features/contracts/components/contracts-screen";
-import { CONTRACTS_VIEW_COOKIE, contractsQueryFrom, parseContractsView } from "@/features/contracts/list";
-import { getContractById, loadContractsScreenData } from "@/features/contracts/queries";
+import { ContractEditorScreen } from "@/features/contracts/components/contract-editor-screen";
+import { getContractById, getContractLookupsData } from "@/features/contracts/queries";
 import { hasAi } from "@/lib/env";
 import { createMetadata } from "@/lib/metadata";
+import { first } from "@/lib/utils/search-params";
 
 export async function generateMetadata({ params }: PageProps<"/contratos/[id]/editar">) {
   const { id } = await params;
@@ -20,20 +19,17 @@ export async function generateMetadata({ params }: PageProps<"/contratos/[id]/ed
 }
 
 /**
- * O editor do contrato é a lista com a janela grande do editor aberta nele (2026-10-26, a pedido: "abrir em
- * modal grande também"), na receita de `/orcamentos/[id]`: o endereço segue próprio, e a lista atrás é a
- * mesma. Só rascunho se edita, porque documento enviado não muda por baixo de quem vai assinar; o resto cai
- * na ficha.
+ * O editor do rascunho em página própria (2026-12-07, a pedido), no lugar da janela sobre a lista. Só rascunho se
+ * edita, porque documento enviado não muda por baixo de quem vai assinar; o resto cai na ficha.
  */
 export default async function EditContractPage({ params, searchParams }: PageProps<"/contratos/[id]/editar">) {
-  const [{ id }, search, cookieStore] = await Promise.all([params, searchParams, cookies()]);
-  const view = parseContractsView(cookieStore.get(CONTRACTS_VIEW_COOKIE)?.value);
-  const query = contractsQueryFrom(search, view);
+  const [{ id }, search] = await Promise.all([params, searchParams]);
   const next = `/contratos/${id}/editar`;
 
-  const [contract, data, ai] = await Promise.all([getContractById(id, next), loadContractsScreenData(query, next), getAiUsageData()]);
+  const [contract, lookups, ai] = await Promise.all([getContractById(id, next), getContractLookupsData(next), getAiUsageData()]);
   if (!contract) notFound();
   if (contract.status !== "draft") redirect(`/contratos/${id}`);
 
-  return <ContractsScreen page={data.page} lookups={data.lookups} query={query} view={view} ai={ai} aiAvailable={hasAi()} editing={contract} />;
+  /* `?novo=1` vem da escolha de origem: o rascunho acabou de nascer, então a ação principal é Criar, e não Salvar. */
+  return <ContractEditorScreen contract={contract} lookups={lookups} aiAvailable={hasAi()} ai={ai} isNew={first(search.novo) === "1"} />;
 }

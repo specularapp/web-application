@@ -42,6 +42,7 @@ import {
   UserCircleIcon,
   UserIcon,
   UsersThreeIcon,
+  BuildingsIcon,
   WebhooksLogoIcon,
   WhatsappLogoIcon,
 } from "@/components/ui/icon";
@@ -321,6 +322,7 @@ export const navGroups: NavGroup[] = [
         hue: "var(--sys-gray)",
         items: [
           { label: "Conta", href: "/configuracoes", icon: UserCircleIcon },
+          { label: "Equipe", href: "/configuracoes/perfil-da-equipe", icon: BuildingsIcon },
           { label: "Domínio", href: "/configuracoes/dominio", icon: GlobeIcon },
           { label: "Canais", href: "/configuracoes/integracoes/canais", icon: ChatsCircleIcon },
           { label: "Webhooks", href: "/configuracoes/integracoes/webhooks", icon: WebhooksLogoIcon },

@@ -1,52 +1,34 @@
 "use client";
 
-import { CheckSquareOffsetIcon, CopySimpleIcon, EyeIcon, PlusIcon, StackIcon } from "@/components/ui/icon";
+import { CardsIcon, CheckSquareOffsetIcon, CopySimpleIcon, PlusIcon, TableIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
+import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { callAction } from "@/lib/action";
-import { createApprovalAction } from "../actions";
 import { approvalStatuses } from "../labels";
 import { approvalUrl } from "../share";
-import type { ApprovalListItem, ApprovalProjectOption } from "../summary";
+import type { ApprovalListItem } from "../summary";
+import { ApprovalCard } from "./approval-card";
 import styles from "./approvals.module.css";
 
-export function ApprovalsBoard({ approvals, projects }: { approvals: ApprovalListItem[]; projects: ApprovalProjectOption[] }) {
+export function ApprovalsBoard({ approvals }: { approvals: ApprovalListItem[] }) {
   const router = useRouter();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState(false);
-  const [projectId, setProjectId] = useState<string | undefined>();
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  /* Cartões ou tabela (2026-12-07, a pedido: "todas as páginas que têm visualização em card precisam ter em tabela"). */
+  const [view, setView] = useState<"cards" | "table">("cards");
   const items = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("pt-BR");
     return approvals.filter((item) => !term || `${item.title} ${item.reference} ${item.project.name}`.toLocaleLowerCase("pt-BR").includes(term));
   }, [approvals, search]);
 
-  const create = async () => {
-    if (!projectId) { setError("Escolha um projeto."); return; }
-    setPending(true);
-    setError("");
-    const result = await callAction(createApprovalAction({ projectId, title, description }));
-    setPending(false);
-    if (!result.ok) { setError(result.error); return; }
-    router.push(`/aprovacoes/${result.id}` as Route);
-  };
+  const openOne = (item: ApprovalListItem) => router.push(`/aprovacoes/${item.id}` as Route);
 
   const copy = async (item: ApprovalListItem) => {
     if (!item.latestVersion) { toast({ title: "Adicione uma versão", description: "O link será liberado quando houver algo para o cliente avaliar.", tone: "warning" }); return; }
@@ -55,36 +37,54 @@ export function ApprovalsBoard({ approvals, projects }: { approvals: ApprovalLis
     catch { toast({ title: "Link de aprovação", description: url, tone: "neutral" }); }
   };
 
+  const columns: DataTableColumn<ApprovalListItem>[] = [
+    { id: "title", header: "Aprovação", sortable: true, sortValue: (item) => item.title, cell: (item) => <DataTableTitle title={item.title} caption={item.reference} /> },
+    { id: "project", header: "Projeto", sortable: true, hideBelow: "md", sortValue: (item) => item.project.name, cell: (item) => <DataTableTitle title={item.project.name} caption={item.project.reference} /> },
+    { id: "status", header: "Situação", sortable: true, sortValue: (item) => approvalStatuses[item.status].label, cell: (item) => <DataTableStatus tone={approvalStatuses[item.status].tone}>{approvalStatuses[item.status].label}</DataTableStatus> },
+    { id: "versions", header: "Versões", align: "end", sortable: true, sortValue: (item) => item.versionCount, cell: (item) => item.versionCount },
+    { id: "createdAt", header: "Criada em", sortable: true, hideBelow: "lg", sortValue: (item) => item.createdAt, cell: (item) => <DataTableDate iso={item.createdAt.slice(0, 10)} /> },
+    { id: "expiresAt", header: "Link vale até", sortable: true, hideBelow: "lg", sortValue: (item) => item.expiresAt, cell: (item) => <DataTableDate iso={item.expiresAt.slice(0, 10)} /> },
+  ];
+
   return (
     <div className={styles.board}>
-      <PageToolbar search={{ value: search, onChange: setSearch, label: "Buscar aprovação", placeholder: "Buscar por entrega, projeto ou referência" }} action={<HeaderAction label="Nova aprovação" onClick={() => setOpen(true)} />} />
+      <PageToolbar
+        search={{ value: search, onChange: setSearch, label: "Buscar aprovação", placeholder: "Buscar por entrega, projeto ou referência" }}
+        view={{
+          value: view,
+          onChange: (next) => setView(next === "table" ? "table" : "cards"),
+          label: "Jeito de ver as aprovações",
+          options: [
+            { value: "cards", label: "Cartões", icon: <CardsIcon /> },
+            { value: "table", label: "Tabela", icon: <TableIcon /> },
+          ],
+        }}
+        action={<HeaderAction label="Nova aprovação" href="/aprovacoes/nova" />}
+      />
       {items.length === 0 ? (
         <EmptyState icon={CheckSquareOffsetIcon} title={search ? "Nenhuma aprovação encontrada" : "Nenhuma aprovação por aqui"} description={search ? "Tente outro termo." : "Envie uma URL ou imagens e acompanhe cada versão até a decisão do cliente."}>
-          {!search && <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setOpen(true)}>Criar aprovação</Button>}
+          {!search && <Button href="/aprovacoes/nova" size="sm" radius="md" iconStart={<PlusIcon />}>Criar aprovação</Button>}
         </EmptyState>
+      ) : view === "table" ? (
+        <DataTable
+          label="Aprovações"
+          rows={items}
+          rowKey={(item) => item.id}
+          columns={columns}
+          onRowClick={openOne}
+          actions={(item) => (
+            <IconButton label={`Copiar o link de ${item.title}`} variant="ghost" size="sm" onClick={() => void copy(item)}>
+              <CopySimpleIcon />
+            </IconButton>
+          )}
+        />
       ) : (
-        <div className={styles.grid}>
+        <ul className={styles.grid}>
           {items.map((item) => (
-            <Card key={item.id} as="article" title={item.title} icon={<CheckSquareOffsetIcon />} action={<Button variant="ghost" size="sm" iconStart={<CopySimpleIcon />} onClick={() => void copy(item)}>Copiar link</Button>}>
-              <div className={styles.cardBody}>
-                <div className={styles.row}><strong>{item.project.name}</strong><Badge tone={approvalStatuses[item.status].tone} size="sm">{approvalStatuses[item.status].label}</Badge></div>
-                <p>{item.description || "Entrega pronta para revisão do cliente"}</p>
-                <div className={styles.meta}><span><StackIcon /> {item.versionCount} {item.versionCount === 1 ? "versão" : "versões"}</span><span>{item.reference}</span></div>
-                <Button href={`/aprovacoes/${item.id}` as Route} variant="outline" size="sm" iconStart={<EyeIcon />}>Abrir aprovação</Button>
-              </div>
-            </Card>
+            <ApprovalCard key={item.id} approval={item} onOpen={() => openOne(item)} onCopy={() => void copy(item)} />
           ))}
-        </div>
+        </ul>
       )}
-      <Dialog open={open} onClose={() => setOpen(false)} label="Nova aprovação" size="md" surface="glass">
-        <DialogHeader title="Nova aprovação" description="Defina o projeto e o que será avaliado" onClose={() => setOpen(false)} />
-        <div className={styles.form}>
-          <Field label="Projeto" required error={!projectId ? error : undefined} revealError={Boolean(error) && !projectId}><Select label="Projeto" searchable options={projects.map((project) => ({ value: project.id, label: `${project.name} ${project.reference}` }))} value={projectId} onChange={setProjectId} /></Field>
-          <Field label="Título" required><Input value={title} maxLength={120} placeholder="Exemplo: Aprovação da página inicial" onChange={(event) => setTitle(event.target.value)} /></Field>
-          <Field label="Contexto" error={projectId ? error : undefined} revealError={Boolean(error) && Boolean(projectId)}><Textarea value={description} maxLength={1200} placeholder="Explique o que o cliente deve conferir" onChange={(event) => setDescription(event.target.value)} /></Field>
-        </div>
-        <DialogFooter mobile="always"><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button loading={pending} onClick={() => void create()}>Continuar</Button></DialogFooter>
-      </Dialog>
     </div>
   );
 }

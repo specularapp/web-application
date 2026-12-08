@@ -11,7 +11,9 @@ import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { EMAIL_BENCHMARK, EMAIL_HOURS, emailRates, formatCount, formatLongWhen, formatRate, ratio } from "../email-catalog";
 import type { ContactList, EmailCampaign, EmailStats } from "../types";
-import { EmailPreview } from "./email-preview";
+import { renderEmail } from "../email-render";
+import { IPhoneFrame } from "./email-device-frames";
+import { EmailFrame } from "./email-frame";
 import styles from "./email-report.module.css";
 
 export type EmailReportProps = {
@@ -240,7 +242,11 @@ function ReportBody({ campaign, lists, onClose, onDuplicate }: Omit<EmailReportP
           <Text as="h3" variant="subheadline" weight="semibold">
             O e-mail como saiu
           </Text>
-          <EmailPreview subject={campaign.subject} preheader={campaign.preheader} fromName={campaign.fromName} fromEmail={campaign.fromEmail} hue={campaign.hue} blocks={campaign.blocks} size="mobile" />
+          <div className={styles.device}>
+            <IPhoneFrame meta={{ subject: campaign.subject, preheader: campaign.preheader, fromName: campaign.fromName, fromEmail: campaign.fromEmail }}>
+              <EmailFrame html={renderEmail(campaign.doc, { subject: campaign.subject, preheader: campaign.preheader })} width={375} title="O e-mail como saiu, no celular" interactive />
+            </IPhoneFrame>
+          </div>
         </aside>
       </div>
     </div>

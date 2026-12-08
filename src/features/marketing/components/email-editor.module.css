@@ -1,0 +1,1080 @@
+/*
+ * O editor de e-mail: a faixa das etapas, o painel à esquerda (blocos, linhas, configuração e propriedades) e
+ * o e-mail no meio sobre o fundo dele. As marcas de edição (contorno, rótulo, ferramentas) são do painel e não
+ * do e-mail: azul do sistema, finas, e só aparecem no hover ou na seleção. As ações moram no topo padrão.
+ */
+
+.screen {
+  --line: 0.0375rem solid var(--color-border);
+  --edit: var(--sys-blue);
+  --drop: var(--sys-orange);
+  --side: 22rem;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+/* Os botões do editor são nativos, sem a caixa do Button da casa: cada um é desenhado pela própria classe. */
+.paletteItem,
+.paletteRow,
+.theme,
+.layoutChoices button,
+.rowHandle,
+.rowTools button,
+.blockTools button,
+.tool,
+.addRow {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+/* ---------- Área de trabalho ---------- */
+
+.workspace {
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--color-bg);
+  border-inline-end: var(--line);
+}
+
+/* As partes do painel (Conteúdo, Linhas, Configuração): três abas iguais de ponta a ponta, com um fio só entre
+   elas, no desenho da faixa de etapas. A escolhida fica preenchida. */
+.sideTabs {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block-end: var(--line);
+}
+
+.sideTab {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.sideTab + .sideTab {
+  border-inline-start: var(--line);
+}
+
+.sideTab svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.sideTab[aria-selected="true"] {
+  color: var(--color-label);
+  background-color: var(--color-fill-quaternary);
+}
+
+@media (hover: hover) {
+  .sideTab:not([aria-selected="true"]):hover {
+    color: var(--color-label);
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.sideTab:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: -0.125rem;
+}
+
+@media (pointer: coarse) {
+  .sideTab {
+    height: var(--touch-target);
+  }
+}
+
+.sideBody {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.paletteItem {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  aspect-ratio: 1;
+  padding: var(--space-2);
+  font-size: var(--text-caption-1);
+  font-weight: 500;
+  color: var(--color-label-secondary);
+  text-align: center;
+  cursor: grab;
+  touch-action: none;
+  background-color: var(--color-bg);
+  border: var(--line);
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.paletteItem svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-label);
+}
+
+@media (hover: hover) {
+  .paletteItem:hover,
+  .paletteRow:hover {
+    color: var(--color-label);
+    border-color: color-mix(in oklab, var(--edit) 45%, var(--color-border));
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.paletteItem[data-dragging],
+.paletteRow[data-dragging] {
+  opacity: 0.4;
+}
+
+.rowPalette {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.paletteRow {
+  padding: var(--space-3);
+  cursor: grab;
+  touch-action: none;
+  background-color: var(--color-bg);
+  border: var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.layoutPreview {
+  display: flex;
+  gap: 0.375rem;
+  width: 100%;
+  height: 1.75rem;
+}
+
+.layoutPreview i {
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-sm);
+}
+
+.dragChip {
+  display: inline-flex;
+  align-items: center;
+  height: 2rem;
+  padding-inline: var(--space-3);
+  font-size: var(--text-footnote);
+  font-weight: 600;
+  color: var(--color-on-accent);
+  white-space: nowrap;
+  background-color: var(--edit);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lg);
+  cursor: grabbing;
+}
+
+/* ---------- Propriedades ---------- */
+
+.propsHead {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  border-block-end: var(--line);
+}
+
+.propsHead strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-caption-1);
+  font-weight: 700;
+  color: var(--edit);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.props {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sideBody .props {
+  overflow: visible;
+}
+
+.propsSection {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-block-end: var(--line);
+}
+
+.propsSection h3 {
+  font-size: var(--text-caption-1);
+  font-weight: 700;
+  color: var(--color-label);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.propRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 2rem;
+}
+
+.propRow > span:first-child {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.propHint {
+  font-size: var(--text-caption-1);
+  line-height: 1.45;
+  color: var(--color-label-secondary);
+}
+
+.listRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.listRow > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.listRow > button:last-child {
+  flex: 0 0 auto;
+}
+
+.cellGrid {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.cellGrid input {
+  min-width: 0;
+  height: 1.875rem;
+  padding-inline: var(--space-2);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  color: var(--color-label);
+  background-color: var(--color-bg);
+  border: var(--line);
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.cellGrid input[data-header] {
+  font-weight: 700;
+  background-color: var(--color-fill-quaternary);
+}
+
+.cellGrid input:focus {
+  border-color: var(--color-focus);
+}
+
+.layoutChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.layoutChoices button {
+  padding: var(--space-2);
+  background-color: var(--color-bg);
+  border: var(--line);
+  border-radius: var(--radius-md);
+}
+
+.layoutChoices button[aria-pressed="true"] {
+  border-color: var(--edit);
+  box-shadow: 0 0 0 0.125rem color-mix(in oklab, var(--edit) 25%, transparent);
+}
+
+.layoutChoices button[aria-pressed="true"] i {
+  background-color: color-mix(in oklab, var(--edit) 35%, transparent);
+}
+
+.code {
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+}
+
+.imageSource {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.imageSource img {
+  width: 100%;
+  max-height: 9rem;
+  object-fit: cover;
+  background-color: var(--color-fill-quaternary);
+  border: var(--line);
+  border-radius: var(--radius-md);
+}
+
+.imageSource > span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 5rem;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+  background-color: var(--color-fill-quaternary);
+  border: 0.0625rem dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.imageActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+/* Uma linha de interruptor: o que ele faz à esquerda, em duas linhas, e o interruptor à direita. */
+.toggle {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.toggle > span {
+  display: grid;
+  min-width: 0;
+}
+
+.toggle strong {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.toggle small {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+/* ---------- O e-mail ---------- */
+
+/* O quadro: a área rola por dentro e a barra flutuante fica presa no pé, por cima */
+.canvasArea {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* O aparelho fica no meio da área, sobre o fundo apagado. O computador ocupa a altura toda e o e-mail rola
+   dentro dele; o celular tem o tamanho de verdade e, quando não cabe, quem rola é a área. O respiro de baixo
+   deixa a barra flutuante sem cobrir a moldura. */
+.canvasScroll {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-5) var(--space-6) 5rem;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: var(--color-fill-quaternary);
+}
+
+.canvasScroll[data-device="mobile"] {
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+/* No celular não há moldura: o e-mail encosta nas bordas e a área rola. */
+.canvasScroll[data-device="bare"] {
+  display: block;
+  padding: 0 0 5rem;
+  overflow-y: auto;
+}
+
+/* Dentro da moldura, o quadro encosta nas bordas da tela do aparelho. */
+.stage {
+  padding: var(--space-4) var(--space-4) var(--space-8);
+}
+
+.stage[data-device="mobile"] {
+  padding: 0 0 var(--space-8);
+}
+
+.dock {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  inset-inline-start: 50%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.375rem;
+  background-color: var(--glass-layer-bg);
+  border: 0.0375rem solid var(--color-border);
+  /* Canto concêntrico: o dos botões de dentro (6px) mais o respiro da barra (6px), para as curvas acompanharem */
+  border-radius: calc(var(--icon-button-radius-sm) + 0.375rem);
+  box-shadow: var(--shadow-md);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: var(--glass-layer-blur);
+  backdrop-filter: var(--glass-layer-blur);
+}
+
+.dockGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.dockGroup + .dockGroup {
+  padding-inline-start: var(--space-1);
+  border-inline-start: 0.0375rem solid var(--color-border);
+}
+
+.paper {
+  display: grid;
+  justify-items: stretch;
+  margin-inline: auto;
+  transition: width var(--duration-base) var(--ease-standard);
+}
+
+.webVersion {
+  padding: var(--space-2) 0 var(--space-3);
+  font-size: 11px;
+  color: var(--color-label-secondary);
+  text-align: center;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  outline: 0.0625rem solid transparent;
+  outline-offset: -0.0625rem;
+  transition: outline-color var(--duration-fast) var(--ease-standard);
+}
+
+.row[data-hidden] {
+  opacity: 0.35;
+}
+
+@media (hover: hover) {
+  .row:hover {
+    outline-color: color-mix(in oklab, var(--edit) 55%, transparent);
+  }
+}
+
+.row[data-selected] {
+  outline: 0.125rem solid var(--edit);
+  outline-offset: -0.125rem;
+}
+
+.row[data-dragging] {
+  opacity: 0.4;
+}
+
+.rowInner {
+  box-sizing: border-box;
+}
+
+.columns {
+  display: flex;
+  width: 100%;
+}
+
+.columns[data-stack] {
+  flex-direction: column;
+}
+
+.column {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 2rem;
+}
+
+.column[data-over] {
+  background-color: color-mix(in oklab, var(--drop) 8%, transparent);
+}
+
+.emptyColumn {
+  display: grid;
+  place-items: center;
+  min-height: 4rem;
+  margin: var(--space-2);
+  font-family: var(--font-body, system-ui);
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+  border: 0.0625rem dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* O caminho do teclado: um botão invisível sobre a linha e sobre o bloco, que o Tab alcança e o Enter aciona. O
+   mouse passa por ele e cai no próprio elemento; com o foco nele, a linha ou o bloco ganha o contorno. */
+.pick {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  pointer-events: none;
+  background: none;
+  border: 0;
+  opacity: 0;
+}
+
+.row:has(> .pick:focus-visible),
+.block:has(> .pick:focus-visible) {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: -0.125rem;
+}
+
+.rowTag,
+.blockTag {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  padding: 0.125rem var(--space-2);
+  font-family: var(--font-body, system-ui);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-on-accent);
+  pointer-events: none;
+  background-color: var(--edit);
+}
+
+.rowTag {
+  top: 0;
+  right: 0;
+  border-radius: 0 0 0 var(--radius-sm);
+}
+
+.blockTag {
+  top: -1.125rem;
+  left: -0.0625rem;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.rowHandle {
+  position: absolute;
+  top: 50%;
+  left: -0.875rem;
+  z-index: 3;
+  display: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-on-accent);
+  cursor: grab;
+  touch-action: none;
+  background-color: var(--edit);
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+
+.rowHandle svg,
+.blockTools svg,
+.rowTools svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.rowTools,
+.blockTools {
+  position: absolute;
+  z-index: 3;
+  display: none;
+  overflow: hidden;
+  background-color: var(--edit);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+
+.rowTools {
+  right: 0;
+  bottom: -1.875rem;
+}
+
+.blockTools {
+  top: -1.875rem;
+  right: -0.0625rem;
+}
+
+.rowTools button,
+.blockTools button {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  color: var(--color-on-accent);
+}
+
+.rowTools button:disabled {
+  opacity: 0.4;
+}
+
+@media (hover: hover) {
+  .rowTools button:not(:disabled):hover,
+  .blockTools button:hover {
+    background-color: color-mix(in oklab, var(--color-on-accent) 16%, transparent);
+  }
+}
+
+.blockTools .handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+@media (hover: hover) {
+  .row:hover > .rowTag,
+  .row:hover > .rowHandle {
+    display: grid;
+  }
+
+  .row:hover > .rowTag {
+    display: block;
+  }
+}
+
+.row[data-selected] > .rowTag {
+  display: block;
+}
+
+.row[data-selected] > .rowHandle,
+.row[data-selected] > .rowTools {
+  display: flex;
+}
+
+.row[data-selected] > .rowHandle {
+  display: grid;
+}
+
+.block {
+  position: relative;
+  outline: 0.0625rem solid transparent;
+  outline-offset: -0.0625rem;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .block:hover {
+    outline-color: color-mix(in oklab, var(--edit) 70%, transparent);
+  }
+
+  .block:hover > .blockTag {
+    display: block;
+  }
+}
+
+.block[data-selected] {
+  z-index: 4;
+  outline: 0.125rem solid var(--edit);
+  outline-offset: -0.125rem;
+  cursor: default;
+}
+
+.block[data-selected] > .blockTools {
+  display: flex;
+}
+
+.block[data-dragging] {
+  opacity: 0.35;
+}
+
+.blockContent {
+  pointer-events: none;
+}
+
+.blockContent a {
+  color: var(--link);
+}
+
+.blockContent :global(.em-text) p,
+.textArea p {
+  margin: 0 0 10px;
+}
+
+.blockContent :global(.em-text) p:last-child,
+.textArea p:last-child {
+  margin-bottom: 0;
+}
+
+.blockContent :global(.em-text) :is(ul, ol),
+.textArea :is(ul, ol) {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+/* O Tiptap não injeta a folha dele (a política de conteúdo a recusaria): o que ela trazia de essencial mora aqui. */
+.textArea :global(.ProseMirror) {
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  outline: none;
+}
+
+.textArea :global(.ProseMirror) a {
+  color: var(--link);
+}
+
+.textArea :global(.ProseMirror p.is-editor-empty:first-child::before) {
+  float: left;
+  height: 0;
+  color: var(--color-label-tertiary);
+  pointer-events: none;
+  content: attr(data-placeholder);
+}
+
+.richText {
+  position: relative;
+}
+
+/* A barra de formatação flutua acima do bloco, sem empurrar o e-mail */
+.textToolbar {
+  position: absolute;
+  bottom: calc(100% + var(--pad-top, 0px) + 2.5rem);
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+  width: max-content;
+  max-width: min(36rem, 92vw);
+  padding: var(--space-1);
+  font-family: var(--font-body, system-ui);
+  color: var(--color-on-accent);
+  background-color: var(--color-label);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  transform: translateX(-50%);
+}
+
+/* No celular a barra cabe na tela do aparelho e quebra em duas linhas. */
+.stage[data-device="mobile"] .textToolbar {
+  max-width: 22rem;
+}
+
+.textToolbar :is(button, [role="button"]) {
+  color: var(--color-on-accent);
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  color: var(--color-on-accent);
+  border-radius: var(--radius-sm);
+}
+
+.tool svg,
+.textToolbar svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.tool[data-on] {
+  background-color: color-mix(in oklab, var(--color-on-accent) 20%, transparent);
+}
+
+@media (hover: hover) {
+  .tool:hover {
+    background-color: color-mix(in oklab, var(--color-on-accent) 12%, transparent);
+  }
+}
+
+.toolGap {
+  width: 0.0625rem;
+  height: 1.25rem;
+  margin-inline: 0.25rem;
+  background-color: color-mix(in oklab, var(--color-on-accent) 20%, transparent);
+}
+
+.swatch {
+  width: 0.875rem;
+  height: 0.875rem;
+  background-color: var(--swatch);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: 50%;
+}
+
+.variableTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.875rem;
+  padding-inline: var(--space-2);
+  font-size: var(--text-caption-1);
+  font-weight: 600;
+  color: var(--color-on-accent);
+  border-radius: var(--radius-sm);
+}
+
+@media (hover: hover) {
+  .variableTrigger:hover {
+    background-color: color-mix(in oklab, var(--color-on-accent) 12%, transparent);
+  }
+}
+
+.linkInput {
+  width: 12rem;
+  height: 1.875rem;
+  padding-inline: var(--space-2);
+  font-size: var(--text-caption-1);
+  color: var(--color-label);
+  background-color: var(--color-bg);
+  border: 0;
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+
+.dropLine {
+  position: relative;
+  height: 0.1875rem;
+  margin-block: -0.09375rem;
+  background-color: var(--drop);
+  border-radius: var(--radius-full);
+}
+
+.dropLine span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 0.125rem var(--space-2);
+  font-family: var(--font-body, system-ui);
+  font-size: 0.625rem;
+  font-weight: 700;
+  color: var(--color-on-accent);
+  white-space: nowrap;
+  background-color: var(--drop);
+  border-radius: var(--radius-full);
+  transform: translate(-50%, -50%);
+}
+
+.endZone {
+  display: grid;
+  place-items: center;
+  min-height: 4.5rem;
+  padding: var(--space-3);
+}
+
+.emptyDoc {
+  padding: var(--space-6);
+  font-family: var(--font-body, system-ui);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-align: center;
+  border: 0.0625rem dashed var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.addRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 2rem;
+  padding-inline: var(--space-3);
+  font-family: var(--font-body, system-ui);
+  font-size: var(--text-caption-1);
+  font-weight: 600;
+  color: var(--color-label-secondary);
+  border: 0.0625rem dashed var(--color-border);
+  border-radius: var(--radius-full);
+  opacity: 0.7;
+}
+
+.stage[data-dragging] .addRow {
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .addRow:hover {
+    color: var(--edit);
+    border-color: var(--edit);
+    opacity: 1;
+  }
+}
+
+.mailFooter {
+  justify-self: center;
+  padding: 0 24px 28px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--color-label-secondary);
+  text-align: center;
+}
+
+/* ---------- Janelas ---------- */
+
+.schedule {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+
+@media (max-width: 64rem) {
+  .workspace {
+    --side: 18rem;
+  }
+
+}
+
+@media (max-width: 47.9375rem) {
+  /* No celular a página não tem altura fixa (quem rola é a concha): o editor toma a tela abaixo do topo, com o
+     e-mail em cima e o painel embaixo, cada um rolando por conta. */
+  .screen {
+    height: calc(100dvh - var(--topbar-height));
+  }
+
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 45%);
+  }
+
+  .sideBody,
+  .props {
+    padding-block-end: var(--floating-bar-inset);
+  }
+
+  .dock {
+    display: none;
+  }
+
+  .sidebar {
+    order: 2;
+    border-inline-end: 0;
+    border-block-start: var(--line);
+  }
+
+}
+
+/* ---------- Identidade: os temas da casa ---------- */
+.themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.themes .theme {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  height: auto;
+  padding: var(--space-2);
+  text-align: start;
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.themes .theme[data-active] {
+  border-color: var(--color-label);
+  box-shadow: inset 0 0 0 0.0625rem var(--color-label);
+}
+
+/* A miniatura do tema: o fundo da página, o papel do conteúdo, duas linhas de texto e o botão na cor dos links */
+.themePreview {
+  display: grid;
+  place-items: center;
+  height: 3.25rem;
+  padding: 0.375rem 0.5rem 0;
+  border-radius: var(--radius-sm);
+}
+
+.themePreview > span {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.375rem;
+  border-radius: 0.25rem 0.25rem 0 0;
+}
+
+.themePreview i {
+  display: block;
+  width: 80%;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+}
+
+.themePreview b {
+  display: block;
+  width: 45%;
+  height: 0.4375rem;
+  margin-top: 0.125rem;
+  border-radius: 0.1875rem;
+}
+
+.themeName {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.themeName strong {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.themeName small {
+  overflow: hidden;
+  font-size: var(--text-caption-2, 0.6875rem);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

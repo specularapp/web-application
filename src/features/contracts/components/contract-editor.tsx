@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
   ArrowUUpLeftIcon,
   ArrowUUpRightIcon,
   BuildingsIcon,
@@ -9,7 +11,6 @@ import {
   CheckIcon,
   CopyIcon,
   CurrencyCircleDollarIcon,
-  DownloadSimpleIcon,
   LinkIcon,
   ListBulletsIcon,
   ListNumbersIcon,
@@ -17,7 +18,6 @@ import {
   MinusIcon,
   PlusCircleIcon,
   QuotesIcon,
-  SlidersHorizontalIcon,
   SparkleIcon,
   TextAlignCenterIcon,
   TextAlignJustifyIcon,
@@ -27,6 +27,7 @@ import {
   TextBIcon,
   TextItalicIcon,
   TextStrikethroughIcon,
+  TextTIcon,
   TextUnderlineIcon,
   UserCircleIcon,
   XIcon,
@@ -38,11 +39,12 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import { StarterKit } from "@tiptap/starter-kit";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
@@ -51,9 +53,9 @@ import { FieldAffix } from "@/components/ui/field-shell";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { StepBar } from "@/components/ui/step-bar";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip } from "@/components/ui/tooltip";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { callAction } from "@/lib/action";
 import { onlyDigits } from "@/lib/masks";
@@ -76,13 +78,16 @@ export type ContractEditorProps = {
   lookups: ContractLookups;
   /** Se a reescrita por IA está configurada: sem ela o grupo nem aparece. */
   aiAvailable: boolean;
-  /** Sair do editor depois de salvar o que faltava: a janela fecha e a lista volta. */
+  /** Sair do editor depois de salvar o que faltava: volta para a lista. */
   onLeave: () => void;
-  /** Criar: o rascunho foi salvo inteiro, e quem abriu o editor mostra a ficha dele, de onde sai o envio. */
+  /** Criar ou salvar: o rascunho foi salvo inteiro, e quem abriu o editor mostra a ficha dele, de onde sai o envio. */
   onCreated: (contract: Contract) => void;
-  /** Onde o editor deixa o próprio sair, para o Escape e o toque fora da janela salvarem antes de fechar. */
-  closeRef?: RefObject<(() => void) | null>;
+  /** O rascunho acabou de nascer da escolha de origem: a ação principal é Criar; depois disso ela é Salvar. */
+  isNew?: boolean;
 };
+
+/** As duas etapas do editor: os dados do contrato e o documento. */
+type EditorStep = "info" | "document";
 
 /** Quanto o editor espera a pessoa parar de mexer antes de salvar o rascunho. */
 const SAVE_PAUSE = 900;
@@ -143,7 +148,8 @@ function setupOf(contract: Contract): Setup {
 // do trabalho. Abaixo de 64rem a ficha vira gaveta aberta por glifo na barra. Tudo salva sozinho depois de
 // uma pausa, e a barra diz quando; Criar salva tudo e abre a ficha, de onde o convite sai para as partes. Mora numa janela grande
 // sobre a lista (2026-10-26, a pedido: "abrir em modal grande também"), e sair dela salva o que faltava.
-export function ContractEditor({ contract, lookups, aiAvailable, onLeave, onCreated, closeRef }: ContractEditorProps) {
+export function ContractEditor({ contract, lookups, aiAvailable, onLeave, onCreated, isNew = false }: ContractEditorProps) {
+  const [step, setStep] = useState<EditorStep>("info");
   const { toast } = useToast();
   const mobile = useMediaQuery(MOBILE_QUERY);
   const panelsInline = useMediaQuery(PANELS_QUERY);
@@ -154,7 +160,6 @@ export function ContractEditor({ contract, lookups, aiAvailable, onLeave, onCrea
   const [selectedField, setSelectedField] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [creating, setCreating] = useState(false);
-  const [setupOpen, setSetupOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   // O que mudou desde o último salvamento: cada mexida soma um, e o efeito de salvar espera a pausa.
   const [version, setVersion] = useState(0);
@@ -250,7 +255,7 @@ export function ContractEditor({ contract, lookups, aiAvailable, onLeave, onCrea
     const saved = await save(true);
     setCreating(false);
     if (!saved) return;
-    toast({ title: "Contrato criado", description: "Revise na ficha e envie para assinatura quando estiver pronto.", tone: "success" });
+    toast({ title: isNew ? "Contrato criado" : "Contrato salvo", description: "Revise na ficha e envie para assinatura quando estiver pronto.", tone: "success" });
     onCreated(savedRef.current);
   };
 
@@ -260,24 +265,25 @@ export function ContractEditor({ contract, lookups, aiAvailable, onLeave, onCrea
     if (saved) onLeave();
   }, [creating, save, onLeave]);
 
-  useEffect(() => {
-    if (!closeRef) return;
-    closeRef.current = () => void leave();
-    return () => {
-      closeRef.current = null;
-    };
-  }, [closeRef, leave]);
+  const primaryLabel = isNew ? "Criar" : "Salvar";
 
+  /* No celular as ações de cada etapa moram na barra flutuante: continuar na primeira; criar ou salvar na segunda,
+     com a volta para as informações ao lado. */
   useFloatingActionsRegistration(
     mobile
-      ? {
-          primary: { label: creating ? "Criando" : "Criar", icon: <CheckIcon weight="bold" />, loading: creating, onClick: () => void create() },
-          extras: [
-            { label: "Ajustes do contrato", icon: <SlidersHorizontalIcon weight="bold" />, onClick: () => setSetupOpen(true) },
-            ...(isPdf ? [{ label: "Campos de assinatura", icon: <TextAaIcon weight="bold" />, onClick: () => setToolsOpen(true) }] : []),
-          ],
-          cancel: { label: "Fechar editor", onClick: () => void leave() },
-        }
+      ? step === "info"
+        ? {
+            primary: { label: "Continuar", icon: <ArrowRightIcon weight="bold" />, onClick: () => setStep("document") },
+            cancel: { label: "Sair do editor", onClick: () => void leave() },
+          }
+        : {
+            primary: { label: creating ? "Salvando" : primaryLabel, icon: <CheckIcon weight="bold" />, loading: creating, onClick: () => void create() },
+            extras: [
+              { label: "Voltar para as informações", icon: <ArrowLeftIcon weight="bold" />, onClick: () => setStep("info") },
+              ...(isPdf ? [{ label: "Campos de assinatura", icon: <TextAaIcon weight="bold" />, onClick: () => setToolsOpen(true) }] : []),
+            ],
+            cancel: { label: "Sair do editor", onClick: () => void leave() },
+          }
       : null,
   );
 
@@ -299,53 +305,61 @@ export function ContractEditor({ contract, lookups, aiAvailable, onLeave, onCrea
     reference: contract.reference,
   };
 
-  /* A ficha, em três grupos com rótulos curtos (acerto de 2026-09-14: os rótulos longos quebravam linha na
-     coluna estreita): o contrato, os vínculos e a assinatura. */
-  const setupPanel = (
-    <div className={styles.panelBody}>
-      <section className={styles.setupGroup} aria-label="Contrato">
-        <Text as="h3" variant="caption1" weight="semibold" tone="secondary" className={styles.setupTitle}>
+  /* A primeira etapa: as informações em três blocos de uma palavra, numa coluna no meio, separados pelo fio de ponta
+     a ponta, como o criar orçamento e o criar projeto. */
+  const infoForm = (
+    <div className={styles.info}>
+      <section className={styles.infoSection} aria-labelledby="contract-info-contract">
+        <Text as="h3" id="contract-info-contract" variant="subheadline" weight="semibold">
           Contrato
         </Text>
-        <Field label="Título" required>
-          <Input type="text" size="sm" value={setup.title} maxLength={contractLimits.title} placeholder="Nome do contrato" onChange={(event) => change("title", event.target.value)} />
-        </Field>
-        <Field label="Tipo">
-          <Select<ContractKind> label="Tipo de trabalho" size="sm" options={kindOptions} value={setup.kind} onChange={(kind) => change("kind", kind)} />
-        </Field>
+        <div className={styles.pair}>
+          <Field label="Título" required>
+            <Input type="text" value={setup.title} maxLength={contractLimits.title} placeholder="Nome do contrato" onChange={(event) => change("title", event.target.value)} />
+          </Field>
+          <Field label="Tipo">
+            <Select<ContractKind> label="Tipo de trabalho" options={kindOptions} value={setup.kind} onChange={(kind) => change("kind", kind)} />
+          </Field>
+        </div>
         <Field label="Descrição">
-          <Textarea size="sm" rows={2} value={setup.description} maxLength={contractLimits.description} placeholder="A linha que aparece no cartão" onChange={(event) => change("description", event.target.value)} />
+          <Textarea rows={2} value={setup.description} maxLength={contractLimits.description} placeholder="A linha que aparece na lista" onChange={(event) => change("description", event.target.value)} />
         </Field>
       </section>
 
-      <section className={styles.setupGroup} aria-label="Vínculos">
-        <Text as="h3" variant="caption1" weight="semibold" tone="secondary" className={styles.setupTitle}>
+      <section className={styles.infoSection} aria-labelledby="contract-info-links">
+        <Text as="h3" id="contract-info-links" variant="subheadline" weight="semibold">
           Vínculos
         </Text>
         <Field label="Cliente" required>
-          <Select<string> label="Quem contrata" size="sm" options={clientOptions} value={setup.clientId ?? undefined} placeholder="Escolha o cliente" searchable searchPlaceholder="Buscar cliente" onChange={changeClient} />
+          <Select<string> label="Quem contrata" options={clientOptions} value={setup.clientId ?? undefined} placeholder="Escolha o cliente" searchable searchPlaceholder="Buscar cliente" onChange={changeClient} />
         </Field>
-        <Field label="Projeto">
-          <Select<string> label="Projeto vinculado" size="sm" options={projectOptions} value={setup.projectId ?? undefined} placeholder="Nenhum" searchable emptyLabel="Nenhum projeto desse cliente" onChange={(projectId) => change("projectId", projectId)} />
-        </Field>
-        <Field label="Orçamento">
-          <Select<string> label="Orçamento de origem" size="sm" options={quoteOptions} value={setup.quoteId ?? undefined} placeholder="Nenhum" searchable emptyLabel="Nenhum orçamento aprovado desse cliente" onChange={(quoteId) => change("quoteId", quoteId)} />
-        </Field>
+        <div className={styles.pair}>
+          <Field label="Projeto">
+            <Select<string> label="Projeto vinculado" options={projectOptions} value={setup.projectId ?? undefined} placeholder="Nenhum" searchable emptyLabel="Nenhum projeto desse cliente" onChange={(projectId) => change("projectId", projectId)} />
+          </Field>
+          <Field label="Orçamento">
+            <Select<string> label="Orçamento de origem" options={quoteOptions} value={setup.quoteId ?? undefined} placeholder="Nenhum" searchable emptyLabel="Nenhum orçamento aprovado desse cliente" onChange={(quoteId) => change("quoteId", quoteId)} />
+          </Field>
+        </div>
       </section>
 
-      <section className={styles.setupGroup} aria-label="Assinatura">
-        <Text as="h3" variant="caption1" weight="semibold" tone="secondary" className={styles.setupTitle}>
+      <section className={styles.infoSection} aria-labelledby="contract-info-signature">
+        <Text as="h3" id="contract-info-signature" variant="subheadline" weight="semibold">
           Assinatura
         </Text>
-        <Field label="E-mail do cliente" required>
-          <Input type="email" size="sm" value={setup.clientEmail} maxLength={contractLimits.email} placeholder="cliente@empresa.com" autoComplete="off" onChange={(event) => change("clientEmail", event.target.value)} />
-        </Field>
-        <Field label="E-mail da equipe" required>
-          <Input type="email" size="sm" value={setup.issuerEmail} maxLength={contractLimits.email} autoComplete="off" onChange={(event) => change("issuerEmail", event.target.value)} />
-        </Field>
-        <Field label="Validade">
-          <Input type="text" size="sm" mask="integer" inputMode="numeric" value={setup.expiresInDays} maxLength={2} iconEnd={<FieldAffix data-tone="muted">dias</FieldAffix>} onChange={(event) => change("expiresInDays", onlyDigits(event.target.value))} />
-        </Field>
+        <div className={styles.pair}>
+          <Field label="E-mail do cliente" required>
+            <Input type="email" value={setup.clientEmail} maxLength={contractLimits.email} placeholder="cliente@empresa.com" autoComplete="off" onChange={(event) => change("clientEmail", event.target.value)} />
+          </Field>
+          <Field label="E-mail da equipe" required>
+            <Input type="email" value={setup.issuerEmail} maxLength={contractLimits.email} autoComplete="off" onChange={(event) => change("issuerEmail", event.target.value)} />
+          </Field>
+        </div>
+        <div className={styles.pair}>
+          <Field label="Validade do convite">
+            <Input type="text" mask="integer" inputMode="numeric" value={setup.expiresInDays} maxLength={2} iconEnd={<FieldAffix data-tone="muted">dias</FieldAffix>} onChange={(event) => change("expiresInDays", onlyDigits(event.target.value))} />
+          </Field>
+        </div>
       </section>
     </div>
   );
@@ -366,104 +380,82 @@ export function ContractEditor({ contract, lookups, aiAvailable, onLeave, onCrea
 
   const saveLabel = saveState === "saving" ? "Salvando" : saveState === "error" ? "Não salvou" : "";
 
+  const steps: { id: EditorStep; label: string; hint: string }[] = [
+    { id: "info", label: "Informações", hint: "Dados, cliente e assinatura" },
+    { id: "document", label: "Documento", hint: isPdf ? "Campos de assinatura no PDF" : "Texto do contrato" },
+  ];
+
   return (
     <div className={styles.editor}>
-      <header className={styles.bar}>
-        {/* Na janela o topo é só o código (2026-10-26, a pedido): o título e a situação já estão na ficha e na
-            folha, e a rota até aqui é a lista que está atrás. O salvamento só fala enquanto acontece ou falha. */}
-        <div className={styles.crumbs}>
-          <Badge tone="neutral" variant="soft" size="sm" className={styles.reference}>
-            {contract.reference}
-          </Badge>
-        </div>
-        <Text as="span" variant="caption1" tone={saveState === "error" ? "danger" : "secondary"} className={styles.saveState} role="status">
-          {saveLabel}
-        </Text>
-        <div className={styles.barActions}>
-          {!panelsInline && (
+      {/* As ações de cada etapa no topo da casa: sair e continuar na primeira; voltar e criar ou salvar na segunda. O
+          salvamento só fala enquanto acontece ou falha. */}
+      {!mobile && (
+        <HeaderSlot position="action">
+          {saveLabel && (
+            <Text as="span" variant="caption1" tone={saveState === "error" ? "danger" : "secondary"} role="status">
+              {saveLabel}
+            </Text>
+          )}
+          {step === "info" ? (
             <>
-              <IconButton label="Ajustes do contrato" variant="outline" size="sm" radius="md" onClick={() => setSetupOpen(true)}>
-                <SlidersHorizontalIcon />
-              </IconButton>
-              {isPdf && (
-                <IconButton label="Campos de assinatura" variant="outline" size="sm" radius="md" onClick={() => setToolsOpen(true)}>
-                  <TextAaIcon />
-                </IconButton>
-              )}
+              <HeaderAction variant="secondary" label="Sair" icon={XIcon} disabled={creating} onClick={() => void leave()} />
+              <HeaderAction label="Continuar" icon={ArrowRightIcon} onClick={() => setStep("document")} />
+            </>
+          ) : (
+            <>
+              {isPdf && !panelsInline && <HeaderAction variant="secondary" label="Campos de assinatura" icon={TextAaIcon} onClick={() => setToolsOpen(true)} />}
+              <HeaderAction variant="secondary" label="Voltar" icon={ArrowLeftIcon} disabled={creating} onClick={() => setStep("info")} />
+              <HeaderAction label={isNew ? "Criar contrato" : "Salvar contrato"} icon={CheckIcon} loading={creating} onClick={() => void create()} />
             </>
           )}
-          <span className={styles.wide}>
-            <Button size="sm" radius="md" iconStart={<CheckIcon />} loading={creating} onClick={() => void create()}>
-              {creating ? "Criando" : "Criar"}
-            </Button>
-          </span>
-          <span className={styles.narrow}>
-            <IconButton label="Criar contrato" size="sm" radius="md" loading={creating} onClick={() => void create()}>
-              <CheckIcon />
-            </IconButton>
-          </span>
-          {/* Baixar mora ao lado do fechar (2026-10-26, a pedido), como copiar o link no editor de orçamento. */}
-          <Tooltip content="Baixar PDF">
-            <IconButton label="Baixar PDF" variant="ghost" size="sm" href={`/api/contratos/${contract.id}/pdf`}>
-              <DownloadSimpleIcon />
-            </IconButton>
-          </Tooltip>
-          <IconButton label="Fechar editor" variant="ghost" size="sm" onClick={() => void leave()}>
-            <XIcon />
-          </IconButton>
+        </HeaderSlot>
+      )}
+
+      <StepBar label="Etapas do contrato" steps={steps} current={step} onChange={setStep} />
+
+      {step === "info" ? (
+        <div className={styles.infoScroll}>{infoForm}</div>
+      ) : (
+        <div className={styles.work} data-tools={(isPdf && panelsInline) || undefined}>
+          {isPdf ? (
+            <>
+              <section className={styles.stage} aria-label="Documento">
+                <PdfFieldsEditor
+                  contract={contract}
+                  parties={parties}
+                  fields={fields}
+                  selectedId={selectedField}
+                  onSelect={setSelectedField}
+                  onChange={(next) => {
+                    setFields(next);
+                    touch();
+                  }}
+                />
+              </section>
+              {panelsInline && (
+                <aside className={cx(styles.panel, styles.tools)} aria-label="Campos de assinatura">
+                  {pdfTools}
+                </aside>
+              )}
+            </>
+          ) : (
+            <BodyWorkspace
+              initialBody={body}
+              parties={parties}
+              theme={setup.theme}
+              facts={facts}
+              aiAvailable={aiAvailable}
+              onTheme={(theme) => change("theme", theme)}
+              onBody={(next) => {
+                setBody(next);
+                touch();
+              }}
+            />
+          )}
         </div>
-      </header>
+      )}
 
-      <div className={styles.work} data-tools={(isPdf && panelsInline) || undefined}>
-        {panelsInline && (
-          <aside className={cx(styles.panel, styles.setup)} aria-label="Ajustes do contrato">
-            {setupPanel}
-          </aside>
-        )}
-
-        {isPdf ? (
-          <>
-            <section className={styles.stage} aria-label="Documento">
-              <PdfFieldsEditor
-                contract={contract}
-                parties={parties}
-                fields={fields}
-                selectedId={selectedField}
-                onSelect={setSelectedField}
-                onChange={(next) => {
-                  setFields(next);
-                  touch();
-                }}
-              />
-            </section>
-            {panelsInline && (
-              <aside className={cx(styles.panel, styles.tools)} aria-label="Campos de assinatura">
-                {pdfTools}
-              </aside>
-            )}
-          </>
-        ) : (
-          <BodyWorkspace
-            contract={contract}
-            parties={parties}
-            theme={setup.theme}
-            facts={facts}
-            aiAvailable={aiAvailable}
-            onTheme={(theme) => change("theme", theme)}
-            onBody={(next) => {
-              setBody(next);
-              touch();
-            }}
-          />
-        )}
-      </div>
-
-      {/* Abaixo de 64rem a ficha é gaveta, e no PDF os campos também. */}
-      <Dialog open={!panelsInline && setupOpen} onClose={() => setSetupOpen(false)} label="Ajustes do contrato" size="md" placement="end" scrim={mobile} focusOnOpen={false}>
-        <PanelSheet title="O contrato" onClose={() => setSetupOpen(false)}>
-          {setupPanel}
-        </PanelSheet>
-      </Dialog>
+      {/* Abaixo de 64rem os campos de assinatura do PDF são gaveta. */}
       {isPdf && (
         <Dialog open={!panelsInline && toolsOpen} onClose={() => setToolsOpen(false)} label="Campos de assinatura" size="md" placement="end" scrim={mobile} focusOnOpen={false}>
           <PanelSheet title="Campos de assinatura" onClose={() => setToolsOpen(false)}>
@@ -494,7 +486,8 @@ function PanelSheet({ title, onClose, children }: { title: string; onClose: () =
 }
 
 type BodyWorkspaceProps = {
-  contract: Contract;
+  /** O texto como está agora: a etapa do documento monta de novo ao voltar das informações, e traz o que foi escrito. */
+  initialBody: DocNode | null;
   parties: ContractParty[];
   theme: ContractTheme;
   facts: ContractFacts;
@@ -528,7 +521,7 @@ const longDate = (date: Date) => format(date, "d 'de' MMMM 'de' yyyy", { locale:
 
 /* O documento escrito: a barra de ferramentas estreita por cima da folha, a folha em proporção A4 com o
    Tiptap dentro e as assinaturas no pé. Vive aqui, e não no pai, porque tudo precisa do editor. */
-function BodyWorkspace({ contract, parties, theme, facts, aiAvailable, onTheme, onBody }: BodyWorkspaceProps) {
+function BodyWorkspace({ initialBody, parties, theme, facts, aiAvailable, onTheme, onBody }: BodyWorkspaceProps) {
   const { toast } = useToast();
   const [rewriting, setRewriting] = useState<RewriteMode | null>(null);
   const [linking, setLinking] = useState(false);
@@ -542,7 +535,7 @@ function BodyWorkspace({ contract, parties, theme, facts, aiAvailable, onTheme, 
       TextAlign.configure({ types: ["heading", "paragraph"], defaultAlignment: "justify" }),
       Placeholder.configure({ placeholder: "Escreva o contrato aqui" }),
     ],
-    content: contract.body ?? undefined,
+    content: initialBody ?? undefined,
     editorProps: { attributes: { class: docStyles.body, "aria-label": "Texto do contrato" } },
     onUpdate: ({ editor: instance }) => onBody(docFromEditor(instance.getJSON())),
   });
@@ -670,7 +663,7 @@ function BodyWorkspace({ contract, parties, theme, facts, aiAvailable, onTheme, 
       ? [
           {
             id: "rewrite",
-            label: "Reescrever com IA",
+            label: "Reescrever com o ChatGPT",
             items: rewriteOptions.map((option) => ({ id: option.mode, label: option.label, icon: SparkleIcon, onSelect: () => void rewrite(option.mode) })),
           },
         ]
@@ -680,15 +673,15 @@ function BodyWorkspace({ contract, parties, theme, facts, aiAvailable, onTheme, 
   const aiMenu = (compact: boolean) => (
     <DropdownMenu
       label="Ações sobre o trecho"
-      triggerLabel={rewriting ? "Reescrevendo o trecho" : "Ações e reescrita por IA"}
+      triggerLabel={rewriting ? "Reescrevendo o trecho" : "Ações e reescrita com o ChatGPT"}
       sections={aiSections}
       surface="solid"
-      icon={compact ? <SparkleIcon /> : undefined}
+      /* A marca de verdade do ChatGPT no lugar do "IA" (2026-12-07, a pedido): é ela que a pessoa reconhece. */
+      icon={compact ? <BrandIcon name="openai" /> : undefined}
       triggerContent={
         compact ? undefined : (
           <span className={styles.menuTrigger} data-busy={rewriting !== null || undefined}>
-            <SparkleIcon weight="bold" aria-hidden="true" />
-            IA
+            <BrandIcon name="openai" className={styles.brand} />
             <CaretDownIcon weight="bold" aria-hidden="true" className={styles.menuCaret} />
           </span>
         )
@@ -705,11 +698,7 @@ function BodyWorkspace({ contract, parties, theme, facts, aiAvailable, onTheme, 
           label: "Inserir",
           items: [
             { id: "clause", label: "Nova cláusula", icon: ListPlusIcon, onSelect: insertClause },
-            { kind: "toggle", id: "bullet", label: "Lista", icon: ListBulletsIcon, checked: state.bullet, onChange: () => editor.chain().focus().toggleBulletList().run() },
-            { kind: "toggle", id: "ordered", label: "Lista numerada", icon: ListNumbersIcon, checked: state.ordered, onChange: () => editor.chain().focus().toggleOrderedList().run() },
-            { kind: "toggle", id: "quote", label: "Citação", icon: QuotesIcon, checked: state.quote, onChange: () => editor.chain().focus().toggleBlockquote().run() },
             { id: "rule", label: "Linha divisória", icon: MinusIcon, onSelect: () => editor.chain().focus().setHorizontalRule().run() },
-            { id: "link", label: state.link ? "Editar link" : "Link", icon: LinkIcon, onSelect: openLink },
           ],
         },
         {
@@ -766,6 +755,16 @@ function BodyWorkspace({ contract, parties, theme, facts, aiAvailable, onTheme, 
           <Tool label="Itálico" on={state.italic} icon={<TextItalicIcon />} onClick={() => editor.chain().focus().toggleItalic().run()} />
           <Tool label="Sublinhado" on={state.underline} icon={<TextUnderlineIcon />} onClick={() => editor.chain().focus().toggleUnderline().run()} />
           <Tool label="Riscado" on={state.strike} icon={<TextStrikethroughIcon />} onClick={() => editor.chain().focus().toggleStrike().run()} />
+          <Tool label="Limpar formatação" icon={<TextTIcon />} onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()} />
+        </span>
+        <span className={styles.toolbarRule} aria-hidden="true" />
+        {/* As listas, a citação e o link à vista (2026-12-07, a pedido: "garanta todas as configurações possíveis"),
+            em vez de escondidos no leque das opções. */}
+        <span className={styles.toolbarGroup}>
+          <Tool label="Lista" on={state.bullet} icon={<ListBulletsIcon />} onClick={() => editor.chain().focus().toggleBulletList().run()} />
+          <Tool label="Lista numerada" on={state.ordered} icon={<ListNumbersIcon />} onClick={() => editor.chain().focus().toggleOrderedList().run()} />
+          <Tool label="Citação" on={state.quote} icon={<QuotesIcon />} onClick={() => editor.chain().focus().toggleBlockquote().run()} />
+          <Tool label={state.link ? "Editar link" : "Link"} on={state.link} icon={<LinkIcon />} onClick={openLink} />
         </span>
         <span className={styles.toolbarRule} aria-hidden="true" />
         <span className={styles.toolbarGroup}>

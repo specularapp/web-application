@@ -46,7 +46,7 @@ function DocumentsTableBase({ kind, documents, onOpen, onStep }: DocumentsTableP
       sortValue: documentTotal,
       cell: (document) => (
         <Line>
-          <DataTableMoney cents={documentTotal(document)} size="lg" />
+          <DataTableMoney cents={documentTotal(document)} />
           {document.installments > 1 && (
             <Text as="span" variant="caption1" tone="tertiary">
               {document.installments}x

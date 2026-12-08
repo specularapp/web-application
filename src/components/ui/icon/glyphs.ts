@@ -23,6 +23,7 @@ import {
   ArrowUp02Icon as HugeArrowUp02Icon,
   ArrowUpDownIcon as HugeArrowUpDownIcon,
   ArrowUpRight01Icon as HugeArrowUpRight01Icon,
+  ArrowVerticalIcon as HugeArrowVerticalIcon,
   AtIcon as HugeAtIcon,
   Attachment01Icon as HugeAttachment01Icon,
   AudioWave01Icon as HugeAudioWave01Icon,
@@ -86,7 +87,6 @@ import {
   DragDropVerticalIcon as HugeDragDropVerticalIcon,
   DribbbleIcon as HugeDribbbleIcon,
   Facebook01Icon as HugeFacebook01Icon,
-  MessengerIcon as HugeMessengerIcon,
   FavouriteIcon as HugeFavouriteIcon,
   FigmaIcon as HugeFigmaIcon,
   File01Icon as HugeFile01Icon,
@@ -114,9 +114,11 @@ import {
   GridIcon as HugeGridIcon,
   Heading01Icon as HugeHeading01Icon,
   Heading02Icon as HugeHeading02Icon,
+  HeadingIcon as HugeHeadingIcon,
   HeadsetIcon as HugeHeadsetIcon,
   HelpCircleIcon as HugeHelpCircleIcon,
   HierarchySquare01Icon as HugeHierarchySquare01Icon,
+  HighlighterIcon as HugeHighlighterIcon,
   HourglassIcon as HugeHourglassIcon,
   Idea01Icon as HugeIdea01Icon,
   IdentityCardIcon as HugeIdentityCardIcon,
@@ -131,14 +133,15 @@ import {
   KanbanIcon as HugeKanbanIcon,
   Key01Icon as HugeKey01Icon,
   Layers01Icon as HugeLayers01Icon,
+  Layout2RowIcon as HugeLayout2RowIcon,
   LeftToRightListBulletIcon as HugeLeftToRightListBulletIcon,
   LeftToRightListDashIcon as HugeLeftToRightListDashIcon,
   LeftToRightListNumberIcon as HugeLeftToRightListNumberIcon,
   LifebuoyIcon as HugeLifebuoyIcon,
   Link01Icon as HugeLink01Icon,
   Link04Icon as HugeLink04Icon,
-  LinkSquare02Icon as HugeLinkSquare02Icon,
   Linkedin01Icon as HugeLinkedin01Icon,
+  LinkSquare02Icon as HugeLinkSquare02Icon,
   ListPlusIcon as HugeListPlusIcon,
   Location01Icon as HugeLocation01Icon,
   LockKeyIcon as HugeLockKeyIcon,
@@ -149,6 +152,7 @@ import {
   Megaphone01Icon as HugeMegaphone01Icon,
   Menu01Icon as HugeMenu01Icon,
   Message01Icon as HugeMessage01Icon,
+  MessengerIcon as HugeMessengerIcon,
   Mic01Icon as HugeMic01Icon,
   MinusSignCircleIcon as HugeMinusSignCircleIcon,
   MinusSignIcon as HugeMinusSignIcon,
@@ -157,9 +161,10 @@ import {
   Moon02Icon as HugeMoon02Icon,
   MoreHorizontalCircle01Icon as HugeMoreHorizontalCircle01Icon,
   MoreHorizontalIcon as HugeMoreHorizontalIcon,
+  MoveIcon as HugeMoveIcon,
   NeutralIcon as HugeNeutralIcon,
-  NewTwitterIcon as HugeNewTwitterIcon,
   News01Icon as HugeNews01Icon,
+  NewTwitterIcon as HugeNewTwitterIcon,
   NoteEditIcon as HugeNoteEditIcon,
   Notification01Icon as HugeNotification01Icon,
   NotificationBubbleIcon as HugeNotificationBubbleIcon,
@@ -167,6 +172,7 @@ import {
   PackageIcon as HugePackageIcon,
   PaintBoardIcon as HugePaintBoardIcon,
   PaintBrush01Icon as HugePaintBrush01Icon,
+  ParagraphIcon as HugeParagraphIcon,
   PauseCircleIcon as HugePauseCircleIcon,
   PauseIcon as HugePauseIcon,
   Pdf01Icon as HugePdf01Icon,
@@ -201,6 +207,7 @@ import {
   SentIcon as HugeSentIcon,
   Settings01Icon as HugeSettings01Icon,
   Share01Icon as HugeShare01Icon,
+  Share08Icon as HugeShare08Icon,
   ShoppingBag01Icon as HugeShoppingBag01Icon,
   ShoppingCart01Icon as HugeShoppingCart01Icon,
   ShuffleIcon as HugeShuffleIcon,
@@ -236,6 +243,8 @@ import {
   TextIcon as HugeTextIcon,
   TextItalicIcon as HugeTextItalicIcon,
   TextStrikethroughIcon as HugeTextStrikethroughIcon,
+  TextSubscriptIcon as HugeTextSubscriptIcon,
+  TextSuperscriptIcon as HugeTextSuperscriptIcon,
   TextUnderlineIcon as HugeTextUnderlineIcon,
   ThermometerIcon as HugeThermometerIcon,
   ThreadsIcon as HugeThreadsIcon,
@@ -253,6 +262,7 @@ import {
   Undo02Icon as HugeUndo02Icon,
   UndoIcon as HugeUndoIcon,
   UnfoldMoreIcon as HugeUnfoldMoreIcon,
+  Unlink01Icon as HugeUnlink01Icon,
   Upload04Icon as HugeUpload04Icon,
   UserAdd01Icon as HugeUserAdd01Icon,
   UserAdd02Icon as HugeUserAdd02Icon,
@@ -559,3 +569,14 @@ export const XCircleIcon = createIcon(HugeCancelCircleIcon, "XCircleIcon");
 export const XIcon = createIcon(HugeCancel01Icon, "XIcon");
 export const XLogoIcon = createIcon(HugeNewTwitterIcon, "XLogoIcon");
 export const YoutubeLogoIcon = createIcon(HugeYoutubeIcon, "YoutubeLogoIcon");
+export const ArrowsOutCardinalIcon = createIcon(HugeMoveIcon, "ArrowsOutCardinalIcon");
+export const ArrowsVerticalIcon = createIcon(HugeArrowVerticalIcon, "ArrowsVerticalIcon");
+export const HighlighterIcon = createIcon(HugeHighlighterIcon, "HighlighterIcon");
+export const LinkBreakIcon = createIcon(HugeUnlink01Icon, "LinkBreakIcon");
+export const ParagraphIcon = createIcon(HugeParagraphIcon, "ParagraphIcon");
+export const RowsIcon = createIcon(HugeLayout2RowIcon, "RowsIcon");
+export const ShareNetworkIcon = createIcon(HugeShare08Icon, "ShareNetworkIcon");
+export const TextHIcon = createIcon(HugeHeadingIcon, "TextHIcon");
+export const TextSubscriptIcon = createIcon(HugeTextSubscriptIcon, "TextSubscriptIcon");
+export const TextSuperscriptIcon = createIcon(HugeTextSuperscriptIcon, "TextSuperscriptIcon");
+export const VideoIcon = createIcon(HugeVideo01Icon, "VideoIcon");

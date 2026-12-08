@@ -36,6 +36,13 @@ export const submitApprovalDecisionSchema = z.object({
   if (value.decision !== "approved" && value.feedback.length < 2) context.addIssue({ code: "custom", path: ["feedback"], message: "Explique o que precisa ser alterado." });
 });
 
+/** Uma sugestão do cliente pela página pública: o texto, o nome (opcional) e a versão que estava à vista. */
+export const addApprovalCommentSchema = z.object({
+  versionId: z.uuid().nullable().default(null),
+  body: z.string().trim().min(2, "Escreva a sugestão.").max(2000),
+  authorName: z.string().trim().max(80).default("").refine((value) => !value || value.length >= 2, "Informe seu nome completo."),
+});
+
 export const approvalImageTypeSchema = z.enum(["image/png", "image/jpeg", "image/webp", "image/avif"]);
 export const prepareApprovalAssetSchema = z.object({ versionId: z.uuid(), contentType: approvalImageTypeSchema, name: z.string().trim().min(1).max(200) });
 export const attachApprovalAssetSchema = z.object({ versionId: z.uuid(), path: z.string().trim().min(1).max(800), name: z.string().trim().min(1).max(200), position: z.number().int().min(0).max(49) });
@@ -44,3 +51,4 @@ export const publishApprovalVersionSchema = z.object({ versionId: z.uuid() });
 export type CreateApprovalInput = z.infer<typeof createApprovalSchema>;
 export type CreateApprovalVersionInput = z.infer<typeof createApprovalVersionSchema>;
 export type SubmitApprovalDecisionInput = z.infer<typeof submitApprovalDecisionSchema>;
+export type AddApprovalCommentInput = z.infer<typeof addApprovalCommentSchema>;

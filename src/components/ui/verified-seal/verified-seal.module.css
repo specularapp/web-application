@@ -1,0 +1,15 @@
+/* O selo de verificado: a roseta no azul próprio e o visto na cor de cima do acento. Sem tamanho declarado por quem
+   usa, acompanha o texto em volta. */
+.seal {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+}
+
+.seal > path:first-child {
+  fill: var(--color-verified);
+}
+
+.seal > path:last-child {
+  stroke: var(--color-on-accent);
+}
