@@ -1,6 +1,6 @@
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 
-/** O editor de formulário: as partes à esquerda e a prévia do cliente à direita. */
+/** A visualização do formulário: os dados no painel à esquerda e o formulário dentro do aparelho. */
 export default function Loading() {
   return <PageSkeleton shape="editor" editor="form" label="Carregando o formulário" />;
 }

@@ -308,9 +308,17 @@ export async function listIntakeFormSubmissions(
 }
 
 export async function getPublicIntakeForm(admin: FormsClient, token: string): Promise<PublicIntakeForm | null> {
-  const { data } = await admin.rpc("intake_form_by_token", { p_token_hash: shareTokenHash(token) });
+  const hash = shareTokenHash(token);
+  /* O banner da equipe não vem na função do link: ele é lido à parte, pela mesma chave, para o topo da página
+     pública levar a identidade da equipe (2026-12-08, a pedido), sem mexer na função do banco. */
+  const [{ data }, { data: owner }] = await Promise.all([
+    admin.rpc("intake_form_by_token", { p_token_hash: hash }),
+    admin.from("intake_forms").select("id, organizations(banner_url, logo_url)").eq("share_token_hash", hash).maybeSingle(),
+  ]);
   if (!data) return null;
-  return data as unknown as PublicIntakeForm;
+  const form = data as unknown as PublicIntakeForm;
+  const team = (owner as { organizations?: { banner_url: string | null; logo_url: string | null } | null } | null)?.organizations ?? null;
+  return { ...form, organization: { ...form.organization, logoUrl: form.organization.logoUrl ?? team?.logo_url ?? null, bannerUrl: team?.banner_url ?? null } };
 }
 
 function cleanPublicAnswers(form: PublicIntakeForm, input: PublicAnswersInput): ServiceResult<Record<string, string | string[]>> {

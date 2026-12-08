@@ -5,6 +5,7 @@ import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, ArrowRigh
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
 import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
+import { BuilderDock, BuilderDockGroup, BuilderDragChip, BuilderStage, BuilderWorkspace } from "@/components/ui/builder";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -352,7 +353,7 @@ export function EmailEditor({ campaign, lists, onBack, onSave, onSaveAsTemplate,
         <EmailSend meta={meta} lists={lists} checks={checks} reach={reach} html={html} attempted={attempted} onChange={patchMeta} onEdit={() => setStep("content")} />
       ) : (
         <DndContext id={dndId} sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={follow} onDragMove={follow} onDragEnd={onDragEnd} onDragCancel={() => (setTarget(null), setDragLabel(null))}>
-          <div className={styles.workspace}>
+          <BuilderWorkspace>
             <Sidebar
               tab={tab}
               onTab={setTab}
@@ -370,42 +371,44 @@ export function EmailEditor({ campaign, lists, onBack, onSave, onSaveAsTemplate,
               onRemove={() => selection && (selection.kind === "block" ? actions.removeBlock(selection.id) : actions.removeRow(selection.id))}
               onClose={() => setSelection(null)}
             />
-            <section className={styles.canvasArea} aria-label="O e-mail">
-              <div className={styles.canvasScroll} data-device={mobile ? "bare" : device}>
-                {mobile ? canvas : device === "desktop" ? <SafariFrame meta={mailMeta}>{canvas}</SafariFrame> : <IPhoneFrame meta={mailMeta}>{canvas}</IPhoneFrame>}
-              </div>
-
-              <div className={styles.dock} role="toolbar" aria-label="Visualização do e-mail">
-                {!mobile && (
-                  <span className={styles.dockGroup}>
-                    <Tooltip content="Computador">
-                      <IconButton label="Ver no computador" variant={device === "desktop" ? "secondary" : "ghost"} size="sm" aria-pressed={device === "desktop"} onClick={() => setDevice("desktop")}>
-                        <DesktopIcon />
+            <BuilderStage
+              label="O e-mail"
+              device={mobile ? "bare" : device}
+              dock={
+                <BuilderDock label="Visualização do e-mail">
+                  {!mobile && (
+                    <BuilderDockGroup>
+                      <Tooltip content="Computador">
+                        <IconButton label="Ver no computador" variant={device === "desktop" ? "secondary" : "ghost"} size="sm" aria-pressed={device === "desktop"} onClick={() => setDevice("desktop")}>
+                          <DesktopIcon />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip content="Celular">
+                        <IconButton label="Ver no celular" variant={device === "mobile" ? "secondary" : "ghost"} size="sm" aria-pressed={device === "mobile"} onClick={() => setDevice("mobile")}>
+                          <DeviceMobileIcon />
+                        </IconButton>
+                      </Tooltip>
+                    </BuilderDockGroup>
+                  )}
+                  <BuilderDockGroup>
+                    <Tooltip content="Desfazer (Ctrl+Z)">
+                      <IconButton label="Desfazer" variant="ghost" size="sm" disabled={!canUndo} onClick={undo}>
+                        <ArrowCounterClockwiseIcon />
                       </IconButton>
                     </Tooltip>
-                    <Tooltip content="Celular">
-                      <IconButton label="Ver no celular" variant={device === "mobile" ? "secondary" : "ghost"} size="sm" aria-pressed={device === "mobile"} onClick={() => setDevice("mobile")}>
-                        <DeviceMobileIcon />
+                    <Tooltip content="Refazer (Ctrl+Shift+Z)">
+                      <IconButton label="Refazer" variant="ghost" size="sm" disabled={!canRedo} onClick={redo}>
+                        <ArrowClockwiseIcon />
                       </IconButton>
                     </Tooltip>
-                  </span>
-                )}
-                <span className={styles.dockGroup}>
-                  <Tooltip content="Desfazer (Ctrl+Z)">
-                    <IconButton label="Desfazer" variant="ghost" size="sm" disabled={!canUndo} onClick={undo}>
-                      <ArrowCounterClockwiseIcon />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip content="Refazer (Ctrl+Shift+Z)">
-                    <IconButton label="Refazer" variant="ghost" size="sm" disabled={!canRedo} onClick={redo}>
-                      <ArrowClockwiseIcon />
-                    </IconButton>
-                  </Tooltip>
-                </span>
-              </div>
-            </section>
-          </div>
-          <DragOverlay dropAnimation={null}>{dragLabel && <span className={styles.dragChip}>{dragLabel}</span>}</DragOverlay>
+                  </BuilderDockGroup>
+                </BuilderDock>
+              }
+            >
+              {mobile ? canvas : device === "desktop" ? <SafariFrame meta={mailMeta}>{canvas}</SafariFrame> : <IPhoneFrame meta={mailMeta}>{canvas}</IPhoneFrame>}
+            </BuilderStage>
+          </BuilderWorkspace>
+          <DragOverlay dropAnimation={null}>{dragLabel && <BuilderDragChip>{dragLabel}</BuilderDragChip>}</DragOverlay>
         </DndContext>
       )}
 

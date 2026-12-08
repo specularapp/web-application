@@ -1,15 +1,16 @@
 "use client";
 
-import Image from "next/image";
 import { ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon, EnvelopeSimpleIcon, LockKeyIcon } from "@/components/ui/icon";
 import { format, isValid, parseISO } from "date-fns";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { avatarHue } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { Profile } from "@/components/ui/profile";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { callAction } from "@/lib/action";
@@ -47,6 +48,108 @@ function validateQuestion(question: PublicIntakeQuestion, value: Answer | undefi
   if (question.type === "long_text" && normalized.length > 5000) return "Use até 5.000 caracteres.";
   if (question.profileField === "website" && !validWebsite(normalized)) return "Informe um endereço de site válido.";
   return null;
+}
+
+export type FormFrameOrganization = { name: string; logoUrl: string | null; bannerUrl?: string | null; website?: string | null };
+
+export type FormFrameProps = {
+  /** O matiz do projeto, que pinta o progresso e os números das perguntas. */
+  hue: string;
+  progress: number;
+  organization: FormFrameOrganization;
+  /** O que vai no canto do rodapé: as setas de página. */
+  footer?: ReactNode;
+  /** Dentro da moldura do aparelho, na prévia: a página ocupa a tela dele e não é o `main` de ninguém. */
+  embedded?: boolean;
+  contentRef?: Ref<HTMLDivElement>;
+  children: ReactNode;
+};
+
+const siteOf = (website?: string | null) => (website ? website.replace(/^https?:\/\//, "").replace(/\/$/, "") : undefined);
+
+// A moldura da página do formulário: o progresso, a identidade da equipe (o perfil da casa, com o banner de ponta
+// a ponta, o recorte em volta da logo e tudo ao centro), o miolo numa coluna e o rodapé. A mesma para quem
+// responde e para a prévia de quem monta.
+export function FormFrame({ hue, progress, organization, footer, embedded = false, contentRef, children }: FormFrameProps) {
+  const Root = embedded ? "div" : "main";
+  return (
+    <Root className={styles.page} data-embedded={embedded || undefined} style={{ "--form-hue": `var(--sys-${hue})` } as CSSProperties}>
+      <div className={styles.progress} role="progressbar" aria-label="Progresso do formulário" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
+        <span style={{ width: `${progress}%` }} />
+      </div>
+
+      <div className={styles.brand}>
+        <Profile
+          hue={avatarHue(organization.name)}
+          cover={organization.bannerUrl ?? null}
+          avatar={{ name: organization.name, src: organization.logoUrl ?? undefined, seed: organization.name }}
+          photoShape="circle"
+          photoBorder
+          title={organization.name}
+          subtitle={siteOf(organization.website)}
+          subtitleTone="muted"
+          statsLayout="aside"
+          align="center"
+        />
+      </div>
+
+      <section className={styles.stage}>
+        <div ref={contentRef} className={styles.content} tabIndex={-1}>
+          {children}
+        </div>
+      </section>
+
+      <footer className={styles.footer}>
+        <span>
+          <LockKeyIcon aria-hidden="true" />
+          Suas respostas são enviadas com segurança
+        </span>
+        {footer}
+      </footer>
+    </Root>
+  );
+}
+
+export type FormIntroProps = {
+  /** Em que página a pessoa está: "1 de 3". */
+  counter: string;
+  title: string;
+  /** De que projeto é o formulário, e a referência dele. */
+  caption: string;
+  /** A introdução, que só a primeira página mostra. */
+  description?: string;
+  /** Na prévia, dentro do aplicativo, o título não é o `h1` da tela. */
+  as?: "h1" | "h2";
+};
+
+/** A abertura de cada página do formulário: onde a pessoa está, o título e, na primeira, a introdução. */
+export function FormIntro({ counter, title, caption, description, as: Heading = "h1" }: FormIntroProps) {
+  return (
+    <div className={styles.intro}>
+      <span className={styles.counter}>{counter}</span>
+      <Heading className={styles.formTitle}>{title}</Heading>
+      <small className={styles.caption}>{caption}</small>
+      {description && <p>{description}</p>}
+    </div>
+  );
+}
+
+/** A tela de depois do envio. */
+export function FormSuccess({ title, message, organization, as: Heading = "h1" }: { title: string; message: string; organization: { name: string; email?: string | null }; as?: "h1" | "h2" }) {
+  return (
+    <div className={styles.success} role="status">
+      <span className={styles.successIcon}>
+        <CheckCircleIcon weight="fill" aria-hidden="true" />
+      </span>
+      <Heading>{title}</Heading>
+      <p>{message}</p>
+      {organization.email && (
+        <Button href={`mailto:${organization.email}`} variant="outline" size="md" radius="md" iconStart={<EnvelopeSimpleIcon />}>
+          Falar com {organization.name}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 export function PublicForm({ token, data }: { token: string; data: PublicIntakeForm }) {
@@ -119,84 +222,77 @@ export function PublicForm({ token, data }: { token: string; data: PublicIntakeF
   };
 
   return (
-    <main className={styles.page} style={{ "--form-hue": `var(--sys-${project.hue})` } as CSSProperties}>
-      <div className={styles.progress} role="progressbar" aria-label="Progresso do formulário" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
-        <span style={{ width: `${progress}%` }} />
-      </div>
-      <header className={styles.header}>
-        <div className={styles.organization}>
-          {organization.logoUrl ? <Image src={organization.logoUrl} alt="" width={32} height={32} className={styles.logo} unoptimized /> : <span className={styles.logoFallback}>{organization.name.slice(0, 1).toUpperCase()}</span>}
-          <span>{organization.name}</span>
-        </div>
-        <div className={styles.formIdentity}>
-          <strong>{form.title}</strong>
-          <span>{project.name} · {form.reference}</span>
-        </div>
-      </header>
-
-      <section className={styles.stage}>
-        <div ref={contentRef} className={styles.content} tabIndex={-1}>
-          {sent ? (
-            <div className={styles.success} role="status">
-              <span className={styles.successIcon}><CheckCircleIcon weight="fill" /></span>
-              <h1>{form.successTitle}</h1>
-              <p>{form.successMessage}</p>
-              {organization.email && <Button href={`mailto:${organization.email}`} variant="outline" size="md" radius="md" iconStart={<EnvelopeSimpleIcon />}>Falar com {organization.name}</Button>}
-            </div>
-          ) : (
-            <form ref={formRef} className={styles.form} noValidate onSubmit={(event) => void submit(event)}>
-              <h1 className={styles.formTitle}>{form.title}</h1>
-              <div className={styles.intro}>
-                <span>{pageIndex + 1} de {pages.length}</span>
-                {pageIndex === 0 && <p>{form.description}</p>}
-              </div>
-              <div className={styles.questions}>
-                {page.map((question, index) => (
-                  <PublicQuestion
-                    key={question.id}
-                    question={question}
-                    number={questions.findIndex((entry) => entry.id === question.id) + 1}
-                    value={answers[question.id]}
-                    error={errors[question.id]}
-                    focus={index === 0}
-                    onChange={(value) => change(question.id, value)}
-                    onEnter={() => last ? formRef.current?.requestSubmit() : nextPage()}
-                  />
-                ))}
-              </div>
-              {last && (
-                <div className={styles.consent} data-invalid={errors.consent || undefined}>
-                  <Checkbox checked={consent} onChange={(event) => { setConsent(event.target.checked); setErrors((current) => ({ ...current, consent: "" })); }} required>{form.consentText}</Checkbox>
-                  <p>O texto aceito e a data da concordância serão registrados junto das respostas.</p>
-                  {errors.consent && <span role="alert">{errors.consent}</span>}
-                </div>
-              )}
-              {error && <p className={styles.serverError} role="alert">{error}</p>}
-              <div className={styles.primaryAction}>
-                <Button type="submit" size="md" radius="md" loading={pending} iconEnd={!last ? <ArrowRightIcon /> : undefined}>
-                  {last ? form.submitLabel : "Continuar"}
-                </Button>
-                <span>pressione Enter ↵</span>
-              </div>
-            </form>
-          )}
-        </div>
-      </section>
-
-      <footer className={styles.footer}>
-        <span><LockKeyIcon />Suas respostas são enviadas com segurança</span>
-        {!sent && (
+    <FormFrame
+      hue={project.hue}
+      progress={progress}
+      organization={organization}
+      contentRef={contentRef}
+      footer={
+        !sent && (
           <div className={styles.pageActions}>
-            <IconButton label="Página anterior" size="sm" variant="outline" disabled={pageIndex === 0} onClick={() => setPageIndex((current) => Math.max(0, current - 1))}><ArrowLeftIcon /></IconButton>
-            <IconButton label="Próxima página" size="sm" variant="outline" disabled={last} onClick={nextPage}><ArrowRightIcon /></IconButton>
+            <IconButton label="Página anterior" size="sm" variant="outline" disabled={pageIndex === 0} onClick={() => setPageIndex((current) => Math.max(0, current - 1))}>
+              <ArrowLeftIcon />
+            </IconButton>
+            <IconButton label="Próxima página" size="sm" variant="outline" disabled={last} onClick={nextPage}>
+              <ArrowRightIcon />
+            </IconButton>
           </div>
-        )}
-      </footer>
-    </main>
+        )
+      }
+    >
+      {sent ? (
+        <FormSuccess title={form.successTitle} message={form.successMessage} organization={organization} />
+      ) : (
+        <form ref={formRef} className={styles.form} noValidate onSubmit={(event) => void submit(event)}>
+          <FormIntro counter={`${pageIndex + 1} de ${pages.length}`} title={form.title} caption={`${project.name}, ${form.reference}`} description={pageIndex === 0 ? form.description : undefined} />
+          <div className={styles.questions}>
+            {page.map((question, index) => (
+              <PublicQuestion
+                key={question.id}
+                question={question}
+                number={questions.findIndex((entry) => entry.id === question.id) + 1}
+                value={answers[question.id]}
+                error={errors[question.id]}
+                focus={index === 0}
+                onChange={(value) => change(question.id, value)}
+                onEnter={() => (last ? formRef.current?.requestSubmit() : nextPage())}
+              />
+            ))}
+          </div>
+          {last && (
+            <div className={styles.consent} data-invalid={errors.consent || undefined}>
+              <Checkbox
+                checked={consent}
+                onChange={(event) => {
+                  setConsent(event.target.checked);
+                  setErrors((current) => ({ ...current, consent: "" }));
+                }}
+                required
+              >
+                {form.consentText}
+              </Checkbox>
+              <p>O texto aceito e a data da concordância serão registrados junto das respostas.</p>
+              {errors.consent && <span role="alert">{errors.consent}</span>}
+            </div>
+          )}
+          {error && (
+            <p className={styles.serverError} role="alert">
+              {error}
+            </p>
+          )}
+          <div className={styles.primaryAction}>
+            <Button type="submit" size="md" radius="md" loading={pending} iconEnd={!last ? <ArrowRightIcon /> : undefined}>
+              {last ? form.submitLabel : "Continuar"}
+            </Button>
+            <span>pressione Enter ↵</span>
+          </div>
+        </form>
+      )}
+    </FormFrame>
   );
 }
 
-function PublicQuestion({ question, number, value, error, focus, onChange, onEnter }: { question: PublicIntakeQuestion; number: number; value: Answer | undefined; error?: string; focus: boolean; onChange: (value: Answer) => void; onEnter: () => void }) {
+export function PublicQuestion({ question, number, value, error, focus, onChange, onEnter }: { question: PublicIntakeQuestion; number: number; value: Answer | undefined; error?: string; focus: boolean; onChange: (value: Answer) => void; onEnter: () => void }) {
   const label = <><span className={styles.number}>{number}</span>{question.label}</>;
   const textValue = typeof value === "string" ? value : "";
   const common = {

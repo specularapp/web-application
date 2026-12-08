@@ -83,6 +83,6 @@ export type PublicIntakeForm = {
     expiresAt: string;
   };
   project: Omit<IntakeFormProject, "id"> & { description: string };
-  organization: { name: string; logoUrl: string | null; website: string | null; email: string | null };
+  organization: { name: string; logoUrl: string | null; bannerUrl?: string | null; website: string | null; email: string | null };
   questions: PublicIntakeQuestion[];
 };

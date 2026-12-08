@@ -3,14 +3,14 @@
 import { useDraggable } from "@dnd-kit/core";
 import { ArrowsVerticalIcon, CodeIcon, CursorClickIcon, GearSixIcon, ImageIcon, ListBulletsIcon, ListIcon, MinusIcon, ParagraphIcon, RowsIcon, ShareNetworkIcon, SquaresFourIcon, TableIcon, TextHIcon, VideoIcon, type Icon } from "@/components/ui/icon";
 import type { CSSProperties } from "react";
+import { BuilderBody, BuilderPalette, BuilderPaletteItem, BuilderProps, BuilderRow, BuilderSection, BuilderSidebar, BuilderSwitchRow as SwitchRow, BuilderTabs } from "@/components/ui/builder";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NumberStep } from "@/components/ui/number-step";
 import { Select } from "@/components/ui/select";
-import { useTabList } from "@/hooks/use-tab-list";
 import { blockSpecs, fontOptions, rowLayouts } from "../email-blocks";
 import type { Block, EmailDocument, EmailSettings, Row } from "../email-document";
-import { LayoutPreview, SwitchRow } from "./email-editor-controls";
+import { LayoutPreview } from "./email-editor-controls";
 import { BlockProperties, MailColor, RowProperties } from "./email-editor-properties";
 import styles from "./email-editor.module.css";
 import type { Selection } from "./use-email-doc";
@@ -22,8 +22,6 @@ const panelTabs: { value: SidebarTab; label: string; icon: Icon }[] = [
   { value: "rows", label: "Linhas", icon: RowsIcon },
   { value: "settings", label: "Ajustes", icon: GearSixIcon },
 ];
-
-const tabValues = panelTabs.map((item) => item.value);
 
 const icons: Record<string, Icon> = {
   Título: TextHIcon,
@@ -42,13 +40,7 @@ const icons: Record<string, Icon> = {
 
 function PaletteBlock({ label, onAdd }: { label: string; onAdd: (label: string) => void }) {
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: `palette-block:${label}`, data: { type: "palette-block", label } });
-  const Glyph = icons[label] ?? SquaresFourIcon;
-  return (
-    <button type="button" ref={setNodeRef} className={styles.paletteItem} data-dragging={isDragging || undefined} title="Arraste para o e-mail ou clique para adicionar" onClick={() => onAdd(label)} {...listeners} {...attributes}>
-      <Glyph aria-hidden="true" />
-      <span>{label}</span>
-    </button>
-  );
+  return <BuilderPaletteItem ref={setNodeRef} icon={icons[label] ?? SquaresFourIcon} label={label} dragging={isDragging} onClick={() => onAdd(label)} {...listeners} {...attributes} />;
 }
 
 function PaletteRow({ layout, label, onAdd }: { layout: number[]; label: string; onAdd: (layout: number[]) => void }) {
@@ -73,9 +65,8 @@ const themeOf = (settings: EmailSettings) =>
 function SettingsForm({ settings, onChange }: { settings: EmailSettings; onChange: (patch: Partial<EmailSettings>, key?: string) => void }) {
   const current = themeOf(settings);
   return (
-    <div className={styles.props}>
-      <section className={styles.propsSection}>
-        <h3>Identidade</h3>
+    <BuilderProps>
+      <BuilderSection title="Identidade">
         <div className={styles.themes} role="radiogroup" aria-label="Identidade do e-mail">
           {themes.map((theme) => (
             <button
@@ -101,38 +92,30 @@ function SettingsForm({ settings, onChange }: { settings: EmailSettings; onChang
             </button>
           ))}
         </div>
-      </section>
-      <section className={styles.propsSection}>
-        <h3>Página</h3>
-        <div className={styles.propRow}>
-          <span>Largura do conteúdo</span>
+      </BuilderSection>
+      <BuilderSection title="Página">
+        <BuilderRow label="Largura do conteúdo">
           <NumberStep label="Largura do conteúdo" value={settings.width} min={480} max={800} step={20} unit="px" onChange={(width) => onChange({ width }, "settings:width")} />
-        </div>
-        <div className={styles.propRow}>
-          <span>Fundo da página</span>
+        </BuilderRow>
+        <BuilderRow label="Fundo da página">
           <MailColor label="Fundo da página" value={settings.background} onChange={(background) => onChange({ background }, "settings:bg")} />
-        </div>
-        <div className={styles.propRow}>
-          <span>Fundo do conteúdo</span>
+        </BuilderRow>
+        <BuilderRow label="Fundo do conteúdo">
           <MailColor label="Fundo do conteúdo" value={settings.contentBackground} onChange={(contentBackground) => onChange({ contentBackground }, "settings:content")} />
-        </div>
-      </section>
-      <section className={styles.propsSection}>
-        <h3>Texto</h3>
+        </BuilderRow>
+      </BuilderSection>
+      <BuilderSection title="Texto">
         <Field label="Fonte">
           <Select label="Fonte" size="sm" options={fontOptions} value={settings.fontFamily} onChange={(fontFamily) => onChange({ fontFamily })} />
         </Field>
-        <div className={styles.propRow}>
-          <span>Cor do texto</span>
+        <BuilderRow label="Cor do texto">
           <MailColor label="Cor do texto" value={settings.textColor} onChange={(textColor) => onChange({ textColor }, "settings:text")} />
-        </div>
-        <div className={styles.propRow}>
-          <span>Cor dos links</span>
+        </BuilderRow>
+        <BuilderRow label="Cor dos links">
           <MailColor label="Cor dos links" value={settings.linkColor} onChange={(linkColor) => onChange({ linkColor }, "settings:link")} />
-        </div>
-      </section>
-      <section className={styles.propsSection}>
-        <h3>Rodapé</h3>
+        </BuilderRow>
+      </BuilderSection>
+      <BuilderSection title="Rodapé">
         <SwitchRow title="Ver como página web" description="O link no topo, para quem não vê o e-mail direito." checked={settings.webVersion} onChange={(webVersion) => onChange({ webVersion })} />
         <Field label="Quem envia">
           <Input size="sm" value={settings.footer.company} onChange={(event) => onChange({ footer: { ...settings.footer, company: event.target.value } }, "settings:company")} />
@@ -140,8 +123,8 @@ function SettingsForm({ settings, onChange }: { settings: EmailSettings; onChang
         <Field label="Endereço ou contato">
           <Input size="sm" value={settings.footer.address} onChange={(event) => onChange({ footer: { ...settings.footer, address: event.target.value } }, "settings:address")} />
         </Field>
-      </section>
-    </div>
+      </BuilderSection>
+    </BuilderProps>
   );
 }
 
@@ -169,51 +152,39 @@ type SidebarProps = {
  */
 export function Sidebar(props: SidebarProps) {
   const { tab, onTab, selection, selectedBlock, selectedRow } = props;
-  const tabs = useTabList(tabValues, tab, onTab);
 
   if (selection && (selectedBlock || selectedRow)) {
     return (
-      <aside className={styles.sidebar} aria-label="Propriedades">
+      <BuilderSidebar label="Propriedades">
         {selectedBlock ? (
           <BlockProperties block={selectedBlock} onChange={props.onBlock} onDuplicate={props.onDuplicate} onRemove={props.onRemove} onClose={props.onClose} />
         ) : (
           selectedRow && <RowProperties row={selectedRow} onChange={props.onRow} onLayout={props.onRowLayout} onDuplicate={props.onDuplicate} onRemove={props.onRemove} onClose={props.onClose} />
         )}
-      </aside>
+      </BuilderSidebar>
     );
   }
 
   return (
-    <aside className={styles.sidebar} aria-label="Painel do editor">
-      <div className={styles.sideTabs} aria-label="Partes do painel" {...tabs.listProps}>
-        {panelTabs.map(({ value, label, icon: Glyph }) => (
-          <button key={value} type="button" className={styles.sideTab} {...tabs.tabProps(value)} onClick={() => onTab(value)}>
-            <Glyph aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className={styles.sideBody}>
+    <BuilderSidebar label="Painel do editor">
+      <BuilderTabs label="Partes do painel" tabs={panelTabs} value={tab} onChange={onTab} />
+      <BuilderBody>
         {tab === "content" && (
-          <>
-            <div className={styles.palette}>
-              {blockSpecs.map((spec) => (
-                <PaletteBlock key={spec.label} label={spec.label} onAdd={props.onAddBlock} />
-              ))}
-            </div>
-          </>
+          <BuilderPalette>
+            {blockSpecs.map((spec) => (
+              <PaletteBlock key={spec.label} label={spec.label} onAdd={props.onAddBlock} />
+            ))}
+          </BuilderPalette>
         )}
         {tab === "rows" && (
-          <>
-            <div className={styles.rowPalette}>
-              {rowLayouts.map((item) => (
-                <PaletteRow key={item.label} layout={item.layout} label={item.label} onAdd={props.onAddRow} />
-              ))}
-            </div>
-          </>
+          <div className={styles.rowPalette}>
+            {rowLayouts.map((item) => (
+              <PaletteRow key={item.label} layout={item.layout} label={item.label} onAdd={props.onAddRow} />
+            ))}
+          </div>
         )}
         {tab === "settings" && <SettingsForm settings={props.doc.settings} onChange={props.onSettings} />}
-      </div>
-    </aside>
+      </BuilderBody>
+    </BuilderSidebar>
   );
 }

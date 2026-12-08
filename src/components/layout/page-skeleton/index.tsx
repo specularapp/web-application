@@ -462,9 +462,51 @@ export function SkeletonPanels({ count = 3 }: { count?: number }) {
   );
 }
 
-/** O editor de página inteira: a linha com a volta e o nome e o formulário em partes; no de projeto só a ficha, numa
-    coluna no meio (enxuto desde 2026-12-07), e no de formulário a prévia do cliente no fundo agrupado ao lado. */
+/** O construtor (formulário): a faixa das duas etapas, o painel com as abas e as peças em grade, e o palco com
+    o aparelho no meio e a barra flutuante no pé. */
+function SkeletonBuilder() {
+  return (
+    <div className={styles.builder}>
+      <div className={styles.builderSteps}>
+        <Skeleton width="6rem" height="0.75rem" />
+        <Skeleton width="6rem" height="0.75rem" />
+      </div>
+      <div className={styles.builderPanel}>
+        <div className={styles.builderTabs}>
+          <Skeleton width="4.5rem" height="0.6875rem" />
+          <Skeleton width="4.5rem" height="0.6875rem" />
+        </div>
+        <div className={styles.builderPalette}>
+          {Array.from({ length: 7 }, (_, index) => (
+            <Skeleton key={index} shape="rect" className={styles.builderPiece} />
+          ))}
+        </div>
+      </div>
+      <div className={styles.builderStage}>
+        <div className={styles.builderDevice}>
+          <Skeleton shape="rect" height="2.75rem" />
+          <div className={styles.builderPage}>
+            <Skeleton width="34%" height="0.6875rem" />
+            <Skeleton width="72%" height="0.875rem" />
+            {Array.from({ length: 2 }, (_, index) => (
+              <div key={index} className={styles.stack}>
+                <Skeleton width="48%" height="1.25rem" />
+                <Skeleton shape="rect" height="2.75rem" />
+              </div>
+            ))}
+            <Skeleton shape="rect" width="8rem" height="2.75rem" />
+          </div>
+        </div>
+        <Skeleton shape="rect" className={styles.builderDock} />
+      </div>
+    </div>
+  );
+}
+
+/** O editor de página inteira: a linha com a volta e o nome e o formulário em partes, numa coluna no meio
+    (enxuto desde 2026-12-07). O de formulário é o construtor, que tem o esqueleto dele. */
 export function SkeletonEditor({ layout = "project" }: { layout?: "project" | "form" }) {
+  if (layout === "form") return <SkeletonBuilder />;
   return (
     <div className={styles.editor} data-layout={layout}>
       <div className={styles.editorHead}>

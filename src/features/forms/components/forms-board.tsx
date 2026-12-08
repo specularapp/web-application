@@ -77,7 +77,7 @@ export function FormsBoard({ forms }: { forms: IntakeFormListItem[]; projects: I
         items: [
           { id: "responses", label: "Ver respostas", icon: UsersThreeIcon, href: `/formularios/${form.id}/respostas` as Route },
           { id: "copy", label: "Copiar link público", icon: CopySimpleIcon, onSelect: () => void copy(form) },
-          { id: "edit", label: "Editar formulário", icon: PencilSimpleIcon, href: `/formularios/${form.id}` as Route },
+          { id: "edit", label: "Editar formulário", icon: PencilSimpleIcon, href: `/formularios/${form.id}/editar` as Route },
           { id: "delete", label: "Excluir formulário", icon: TrashIcon, tone: "danger", onSelect: () => setConfirming(form) },
         ],
       }]}

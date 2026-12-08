@@ -414,6 +414,34 @@
   margin-block-start: var(--beside);
 }
 
+/* Ao centro (`align="center"`): a foto no meio da capa, com o recorte em volta dela, e o nome e o que vem junto
+   centrados embaixo. O meio é medido pela largura do próprio perfil (`cqw`), então vale na tela inteira e dentro
+   de uma moldura estreita; os 2,75rem são a metade da foto. */
+.profile[data-stats="aside"][data-align="center"] > .cover {
+  --photo-x0: calc(50cqw - 2.75rem);
+}
+
+/* Sem números ao lado, o bloco é uma coluna só: a segunda, vazia, ainda cobrava o vão e tirava a foto do meio. */
+.profile[data-stats="aside"][data-align="center"] > .top {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.profile[data-stats="aside"][data-align="center"] .head {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-3);
+  justify-items: center;
+}
+
+.profile[data-stats="aside"][data-align="center"] .heading {
+  justify-items: center;
+  margin-block-start: 0;
+  text-align: center;
+}
+
+.profile[data-stats="aside"][data-align="center"] :is(.identity, .naming) {
+  justify-content: center;
+}
+
 /* Muito estreito, o nome desce para baixo da foto. */
 @container profile (width < 26rem) {
   .profile[data-stats="aside"] .head {

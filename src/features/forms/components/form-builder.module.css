@@ -1,0 +1,196 @@
+/*
+ * O construtor e a visualização do formulário: a faixa das etapas e, embaixo, o construtor da casa
+ * (`components/ui/builder`) com o painel e o palco. O formulário do palco é a própria página pública
+ * (`public-form.module.css`); aqui mora só o que é da edição.
+ */
+
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.screen[data-plain] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* No celular a página não tem altura fixa (quem rola é a concha): a tela toma a altura do aparelho. */
+@media (max-width: 47.9375rem) {
+  .screen {
+    height: 100dvh;
+  }
+}
+
+.slot {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* O consentimento e o botão de enviar, juntos, são o fim do formulário. */
+.ending {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.emptyPage {
+  padding: var(--space-6) var(--space-4);
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label-tertiary);
+  text-align: center;
+  border: 0.0625rem dashed var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+/* ---------- Painel ---------- */
+
+/* As páginas: uma por linha, com o número, quantas perguntas tem e o que se faz com ela. */
+.pages {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.page {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.page[data-current] {
+  border-color: var(--color-label);
+}
+
+.pageOpen {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.pageOpen:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.0625rem;
+}
+
+.pageOpen strong {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.pageOpen small {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As opções de uma pergunta de escolha: um campo por opção, com o tirar no fim. */
+.options {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* ---------- Etapa de publicação e fatos da visualização ---------- */
+
+.scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-6) max(var(--space-5), calc((100% - 44rem) / 2));
+}
+
+.section + .section {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+@media (max-width: 47.9375rem) {
+  .section {
+    padding-inline: var(--space-4);
+  }
+
+  .section:last-child {
+    padding-block-end: var(--floating-bar-inset);
+  }
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 47.9375rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* O valor de um fato na visualização: o texto alinhado ao fim, cortado quando não cabe. */
+.fact {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  text-align: end;
+}
+
+.fact > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkBox {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.linkText {
+  overflow: hidden;
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

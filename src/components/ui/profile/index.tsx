@@ -84,6 +84,12 @@ export type ProfileProps = {
    * "o lado direito deixe apenas os KPIs").
    */
   statsLayout?: "grid" | "inline" | "aside";
+  /**
+   * `center` põe a foto no meio da capa, com o recorte em volta dela, e o nome e o que vem junto centrados embaixo
+   * (2026-12-08, a pedido, para o topo da página pública do formulário: "nessa situação deixe alinhado ao centro").
+   * Vale com `statsLayout="aside"`, que é quem tem o recorte, e sem números.
+   */
+  align?: "start" | "center";
   /** Os botões de contato: com texto no desktop; no celular só a ação principal mantém o texto e as
    *  outras ficam só com o ícone. */
   actions?: ProfileAction[];
@@ -101,7 +107,7 @@ const external = { target: "_blank", rel: "noreferrer" };
 // passando por cima da borda da capa, o nome com etiquetas e menu, a linha apagada e o que ela faz; os
 // números da relação em linha; os botões de contato; e as seções que quem chama montar com as peças
 // abaixo. Sem diretiva de cliente: é estático, e serve tanto ao servidor quanto a quem já é cliente.
-export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded", photoAction, photoEdit, photoBorder = false, title, titleEffect, badges, menu, handle, subtitle, subtitleTone = "default", meta, stats = [], statsLayout = "grid", actions, children }: ProfileProps) {
+export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded", photoAction, photoEdit, photoBorder = false, title, titleEffect, badges, menu, handle, subtitle, subtitleTone = "default", meta, stats = [], statsLayout = "grid", align = "start", actions, children }: ProfileProps) {
   const vars = { "--cover-hue": `var(--sys-${hue})` } as CSSProperties;
   const numbers = stats.length > 0 && (
     <dl className={styles.stats} data-layout={statsLayout}>
@@ -119,7 +125,7 @@ export function Profile({ hue, cover, coverAction, avatar, photoShape = "rounded
   );
 
   return (
-    <div className={styles.profile} style={vars} data-stats={statsLayout}>
+    <div className={styles.profile} style={vars} data-stats={statsLayout} data-align={align === "center" ? "center" : undefined}>
       <div className={styles.cover} data-collapse="cover" aria-hidden={coverAction ? undefined : "true"}>
         {cover && <StoredImage src={cover} alt="" fill sizes="(max-width: 64rem) 100vw, 56rem" className={styles.coverImage} />}
         {coverAction && <span className={styles.coverAction}>{coverAction}</span>}

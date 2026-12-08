@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, CheckCircleIcon, PencilSimpleIcon, UsersThreeIcon } from "@/components/ui/icon";
+import { ArrowLeftIcon, CheckCircleIcon, EyeIcon, UsersThreeIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { Route } from "next";
@@ -38,7 +38,7 @@ export function FormResponsesScreen({ form, submissions, ai }: { form: IntakeFor
           </div>
           <div className={styles.actions}>
             <Button href="/formularios" variant="ghost" size="sm" radius="md" iconStart={<ArrowLeftIcon />}>Formulários</Button>
-            <Button href={`/formularios/${form.id}` as Route} variant="outline" size="sm" radius="md" iconStart={<PencilSimpleIcon />}>Editar</Button>
+            <Button href={`/formularios/${form.id}` as Route} variant="outline" size="sm" radius="md" iconStart={<EyeIcon />}>Formulário</Button>
           </div>
         </header>
 

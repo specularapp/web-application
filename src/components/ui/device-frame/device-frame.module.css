@@ -1,0 +1,249 @@
+/*
+ * As molduras de aparelho das prévias: a janela do navegador no computador e o celular na proporção de verdade.
+ * As duas são ilhas de tema claro, e as medidas fixas daqui são as do próprio aparelho (aro, ilha, cantos), que
+ * não acompanham a escala de espaçamento do aplicativo.
+ */
+
+/* ---------- Janela do navegador ---------- */
+.browser {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--color-bg);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: 0.875rem;
+  animation: frameIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.browserBar {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 4.5rem;
+  gap: var(--space-3);
+  align-items: center;
+  height: 2.75rem;
+  padding-inline: var(--space-4);
+  background-color: var(--color-bg-secondary);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.lights {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.lights i {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.03125rem color-mix(in oklab, var(--color-label) 12%, transparent);
+}
+
+.lights i[data-light="close"] {
+  background-color: var(--sys-red);
+}
+
+.lights i[data-light="min"] {
+  background-color: var(--sys-yellow);
+}
+
+.lights i[data-light="max"] {
+  background-color: var(--sys-green);
+}
+
+.address {
+  position: relative;
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: min(100%, 26rem);
+  height: 1.75rem;
+  font-size: 0.75rem;
+  color: var(--color-label-secondary);
+  background-color: var(--color-fill-tertiary);
+  border-radius: 0.5rem;
+}
+
+.address svg {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  color: var(--color-label-secondary);
+}
+
+.address .reload {
+  position: absolute;
+  inset-inline-end: 0.625rem;
+}
+
+.browserBody {
+  min-height: 0;
+  overflow-y: auto;
+  background-color: var(--color-bg-secondary);
+}
+
+/* ---------- Celular ---------- */
+.phone {
+  position: relative;
+  flex-shrink: 0;
+  /* O tamanho de verdade, sem encolher com a altura de quem o hospeda: a tela tem os 375px em que o e-mail é
+     desenhado no celular e a altura que a proporção do iPhone (393 por 852) pede, mais o aro de cada lado. */
+  width: 24.9375rem;
+  height: 52.3125rem;
+  padding: 0.75rem;
+  background: linear-gradient(145deg, color-mix(in oklab, var(--color-label) 78%, var(--color-bg)), var(--color-label) 40%, color-mix(in oklab, var(--color-label) 88%, var(--color-bg)));
+  border-radius: 3.5rem;
+  box-shadow: inset 0 0 0 0.125rem color-mix(in oklab, var(--color-label) 70%, var(--color-bg));
+  animation: frameIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sideButton {
+  position: absolute;
+  width: 0.1875rem;
+  background-color: color-mix(in oklab, var(--color-label) 88%, var(--color-bg));
+  border-radius: 0.125rem;
+}
+
+.sideButton[data-side="left"] {
+  inset-block-start: 9rem;
+  inset-inline-start: -0.1875rem;
+  height: 3.5rem;
+  box-shadow: 0 4.5rem 0 color-mix(in oklab, var(--color-label) 88%, var(--color-bg));
+}
+
+.sideButton[data-side="right"] {
+  inset-block-start: 11rem;
+  inset-inline-end: -0.1875rem;
+  height: 5rem;
+}
+
+.screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--color-bg);
+  border-radius: 2.75rem;
+}
+
+.statusBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 3.25rem;
+  padding: 0.25rem 1.75rem 0;
+  font-size: 0.9375rem;
+  color: var(--color-label);
+}
+
+.statusBar strong {
+  font-weight: 600;
+}
+
+.island {
+  position: absolute;
+  inset-block-start: 0.6875rem;
+  inset-inline-start: 50%;
+  width: 7.5rem;
+  height: 2.1875rem;
+  background-color: var(--color-label);
+  border-radius: 1.25rem;
+  transform: translateX(-50%);
+}
+
+.statusIcons {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.statusIcons svg {
+  flex-shrink: 0;
+}
+
+.statusBar,
+.phoneBar {
+  flex-shrink: 0;
+}
+
+.phoneBar {
+  display: flex;
+  gap: 0.125rem;
+  align-items: center;
+  height: 2.5rem;
+  padding-inline: 0.75rem;
+  font-size: 1.0625rem;
+  color: var(--sys-blue);
+}
+
+.phoneBar svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.phoneScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.phoneScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.homeBar {
+  position: absolute;
+  inset-block-end: 0.5rem;
+  inset-inline-start: 50%;
+  width: 8.5rem;
+  height: 0.3125rem;
+  background-color: var(--color-label);
+  border-radius: 0.25rem;
+  transform: translateX(-50%);
+}
+
+@keyframes frameIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .browser,
+  .phone {
+    animation: none;
+  }
+}
+
+/* A barra de endereço do navegador do celular, para quando o que se vê é uma página e não um aplicativo. */
+.phoneAddress {
+  display: flex;
+  flex: 1;
+  gap: 0.375rem;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 1.875rem;
+  padding-inline: 0.75rem;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background-color: var(--color-fill-tertiary);
+  border-radius: 0.625rem;
+}
+
+.phoneAddress svg {
+  flex-shrink: 0;
+  width: 0.6875rem;
+  height: 0.6875rem;
+}

@@ -569,3 +569,115 @@
   flex: 1;
   border-radius: var(--radius-full);
 }
+
+/* ---------- Construtor (formulário) ---------- */
+
+/* A faixa das etapas em cima, o painel de 22rem à esquerda e o palco no fundo apagado, com o aparelho no meio. */
+.builder {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (min-width: 48rem) {
+  .builder {
+    grid-template-columns: 22rem minmax(0, 1fr);
+  }
+}
+
+.builderSteps {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  height: 2.5rem;
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.builderPanel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-inline-end: 0.0375rem solid var(--color-border);
+}
+
+.builderTabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  height: 2.5rem;
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.builderPalette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-3);
+}
+
+.builderPiece {
+  aspect-ratio: 1;
+}
+
+.builderStage {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  padding: var(--space-5) var(--space-6) 5rem;
+  background-color: var(--color-fill-quaternary);
+}
+
+.builderDevice {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--color-bg);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.builderPage {
+  display: grid;
+  gap: var(--space-5);
+  align-content: center;
+  width: min(100%, 46rem);
+  padding: var(--space-6) var(--space-4);
+  margin-inline: auto;
+}
+
+.builderDock {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  inset-inline-start: 50%;
+  width: 16rem;
+  height: 2.75rem;
+  transform: translateX(-50%);
+}
+
+@media (max-width: 47.9375rem) {
+  .builderPanel {
+    order: 2;
+    border-block-start: 0.0375rem solid var(--color-border);
+    border-inline-end: 0;
+  }
+
+  .builderStage {
+    padding: 0;
+  }
+
+  .builderDevice {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .builderDock {
+    display: none;
+  }
+}

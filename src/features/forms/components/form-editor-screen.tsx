@@ -1,298 +1,363 @@
 "use client";
 
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CheckIcon,
-  CopySimpleIcon,
-  DotsSixVerticalIcon,
-  EnvelopeSimpleIcon,
-  PlusIcon,
-  TrashIcon,
-  UsersThreeIcon,
-} from "@/components/ui/icon";
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { DndContext, DragOverlay, PointerSensor, pointerWithin, rectIntersection, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragOverEvent, type DragStartEvent } from "@dnd-kit/core";
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowLeftIcon, ArrowRightIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, DesktopIcon, DeviceMobileIcon, FloppyDiskIcon, XIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
-import { useId, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
+import { useFloatingActionsRegistration } from "@/components/layout/floating-actions";
 import { Topbar } from "@/components/layout/topbar";
 import { useToast } from "@/components/providers/toast-provider";
-import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu } from "@/components/ui/dropdown-menu";
-import { Field } from "@/components/ui/field";
+import { BuilderDock, BuilderDockGroup, BuilderDockNote, BuilderDragChip, BuilderStage, BuilderWorkspace } from "@/components/ui/builder";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { BrowserFrame, PhoneAddress, PhoneFrame } from "@/components/ui/device-frame";
 import { IconButton } from "@/components/ui/icon-button";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { StepBar } from "@/components/ui/step-bar";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { AiUsage } from "@/features/ai/summary";
-import { ProjectMark } from "@/features/projects/components/project-mark";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
+import { useHistory } from "@/hooks/use-history";
 import { callAction } from "@/lib/action";
 import { saveIntakeFormAction } from "../actions";
-import { profileFieldOptions, questionTypeOptions } from "../labels";
-import { intakeFormUrl } from "../share";
-import type { IntakeForm, IntakeFormClient, IntakeFormProject, IntakeProfileField, IntakeQuestion, IntakeQuestionType } from "../summary";
-import styles from "./form-editor-screen.module.css";
+import { addPage, blockingFormChecks, checkForm, duplicateQuestion, FORM_LIMITS, initialDraft, insertQuestion, movePage, moveQuestion, newQuestion, pageQuestions, removePage, removeQuestion, toFormInput, updateQuestion, type FormDraft } from "../draft";
+import { intakeFormAddress, intakeFormUrl } from "../share";
+import type { IntakeForm, IntakeFormClient, IntakeFormProject, IntakeFormStatus, IntakeQuestion, IntakeQuestionType } from "../summary";
+import { FormCanvas, type FormOrganization, type FormSelection, type FormView } from "./form-builder-canvas";
+import { FormSidebar, type FormSidebarTab } from "./form-builder-sidebar";
+import styles from "./form-builder.module.css";
+import { FormPublish } from "./form-publish";
 
-type Draft = {
-  projectId: string;
-  clientId: string | null;
-  title: string;
-  description: string;
-  submitLabel: string;
-  successTitle: string;
-  successMessage: string;
-  consentText: string;
-  expiresAt: string;
-  questions: IntakeQuestion[];
-};
+export type FormEditorScreenProps = { form: IntakeForm | null; projects: IntakeFormProject[]; clients: IntakeFormClient[]; organization: FormOrganization; ai: AiUsage };
 
-const day = (iso: string) => iso.slice(0, 10);
-const futureDay = () => {
-  const date = new Date();
-  date.setDate(date.getDate() + 90);
-  return date.toISOString().slice(0, 10);
-};
-const defaultQuestions = (): IntakeQuestion[] => [
-  { id: crypto.randomUUID(), type: "short_text", profileField: "name", label: "Qual é o seu nome?", description: "", placeholder: "Nome completo", required: true, options: [], page: 0, position: 0 },
-  { id: crypto.randomUUID(), type: "email", profileField: "email", label: "Qual é o seu melhor e-mail?", description: "", placeholder: "voce@empresa.com", required: true, options: [], page: 1, position: 1 },
-  { id: crypto.randomUUID(), type: "phone", profileField: "phone", label: "Qual é o seu telefone?", description: "", placeholder: "(11) 99999-9999", required: false, options: [], page: 2, position: 2 },
+type EditorStep = "content" | "publish";
+
+const steps: { id: EditorStep; label: string; hint: string }[] = [
+  { id: "content", label: "Conteúdo", hint: "Monte as páginas e as perguntas" },
+  { id: "publish", label: "Publicação", hint: "Projeto, cliente, validade e conferência" },
 ];
 
-function initialDraft(form: IntakeForm | null, projects: IntakeFormProject[]): Draft {
-  return form
-    ? {
-        projectId: form.project.id,
-        clientId: form.client?.id ?? null,
-        title: form.title,
-        description: form.description,
-        submitLabel: form.submitLabel,
-        successTitle: form.successTitle,
-        successMessage: form.successMessage,
-        consentText: form.consentText,
-        expiresAt: day(form.expiresAt),
-        questions: form.questions,
-      }
-    : {
-        projectId: projects[0]?.id ?? "",
-        clientId: null,
-        title: "Informações para começar o projeto",
-        description: "Conte o que precisamos saber para organizar as próximas etapas.",
-        submitLabel: "Enviar respostas",
-        successTitle: "Respostas enviadas",
-        successMessage: "Recebemos suas informações. A equipe já pode continuar o projeto.",
-        consentText: "Concordo com o uso destas informações para cadastro, contato e execução do projeto.",
-        expiresAt: futureDay(),
-        questions: defaultQuestions(),
-      };
+/* Só as perguntas e a página recebem o que é arrastado; entre os dois debaixo do ponteiro, ganha a pergunta. */
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  const found = hits.length > 0 ? hits : rectIntersection(args);
+  return found.toSorted((a, b) => Number(String(b.id).startsWith("drop-question")) - Number(String(a.id).startsWith("drop-question")));
+};
+
+/** Onde soltar, pela altura do ponteiro sobre a pergunta: na metade de cima entra antes, na de baixo depois. */
+function targetOf(event: DragOverEvent | DragMoveEvent | DragEndEvent): number | null {
+  const { over } = event;
+  if (!over) return null;
+  const index = (over.data.current as { index?: number } | undefined)?.index;
+  if (index === undefined) return null;
+  if (String(over.id) === "drop-page") return index;
+  const start = (event.activatorEvent as PointerEvent | undefined)?.clientY ?? 0;
+  const below = start + event.delta.y > over.rect.top + over.rect.height / 2;
+  return index + (below ? 1 : 0);
 }
 
-export function FormEditorScreen({ form, projects, clients, ai }: { form: IntakeForm | null; projects: IntakeFormProject[]; clients: IntakeFormClient[]; ai: AiUsage }) {
+// O construtor do formulário em duas etapas, na faixa de etapas da casa: em Conteúdo, o painel à esquerda (os
+// campos, as páginas e as propriedades do que estiver selecionado) e o formulário no meio, dentro do aparelho,
+// do jeito que o cliente vê; em Publicação, o projeto, o cliente, a validade e a conferência. Arrastar ou clicar
+// adiciona, a alça reordena e tudo desfaz com Ctrl+Z. As ações moram no topo padrão.
+export function FormEditorScreen({ form, projects, clients, organization, ai }: FormEditorScreenProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const [draft, setDraft] = useState(() => initialDraft(form, projects));
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const dragId = useId();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const project = projects.find((entry) => entry.id === draft.projectId) ?? projects[0] ?? null;
+  const dndId = useId();
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const { value: draft, change, undo, redo, canUndo, canRedo, version } = useHistory<FormDraft>(initialDraft(form, projects));
+  const [step, setStep] = useState<EditorStep>("content");
+  const [selection, setSelection] = useState<FormSelection>(null);
+  const [tab, setTab] = useState<FormSidebarTab>("fields");
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [view, setView] = useState<FormView>(0);
+  const [target, setTarget] = useState<number | null>(null);
+  const [dragLabel, setDragLabel] = useState<string | null>(null);
+  const [saving, setSaving] = useState<IntakeFormStatus | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const updateQuestion = (id: string, values: Partial<IntakeQuestion>) => set("questions", draft.questions.map((question) => question.id === id ? { ...question, ...values } : question));
-  const addQuestion = () => set("questions", [...draft.questions, { id: crypto.randomUUID(), type: "short_text", profileField: null, label: "Nova pergunta", description: "", placeholder: "", required: false, options: [], page: Math.max(-1, ...draft.questions.map((question) => question.page)) + 1, position: draft.questions.length }]);
-  const removeQuestion = (id: string) => set("questions", draft.questions.filter((question) => question.id !== id));
-  const reorder = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    const from = draft.questions.findIndex((question) => question.id === active.id);
-    const to = draft.questions.findIndex((question) => question.id === over.id);
-    if (from >= 0 && to >= 0) set("questions", arrayMove(draft.questions, from, to));
+  const project = projects.find((entry) => entry.id === draft.projectId) ?? null;
+  const checks = useMemo(() => checkForm(draft), [draft]);
+  const blocked = blockingFormChecks(checks).length > 0;
+  const dirty = version > 0;
+  const page = view === "success" ? draft.pageCount - 1 : Math.min(view, draft.pageCount - 1);
+  const full = draft.questions.length >= FORM_LIMITS.questions;
+  const exit = (form ? `/formularios/${form.id}` : "/formularios") as Route;
+
+  const show = (next: FormView) => {
+    setView(next);
+    setSelection(null);
   };
 
-  const save = async (status: "draft" | "published") => {
-    if (!draft.projectId || saving) return;
-    setSaving(true);
-    setError(null);
-    const result = await callAction(saveIntakeFormAction({
-      id: form?.id,
-      ...draft,
-      status,
-      clientId: draft.clientId,
-      expiresAt: new Date(`${draft.expiresAt}T23:59:59-03:00`).toISOString(),
-      questions: draft.questions.map(({ position: _position, ...question }) => question),
-    }));
-    setSaving(false);
+  const patchDraft = (patch: Partial<FormDraft>, key?: string) => change((current) => ({ ...current, ...patch }), key);
+
+  /* ---------------------------------------------- perguntas ---------------------------------------------- */
+
+  const place = (question: IntakeQuestion, index?: number) => {
+    change((current) => insertQuestion(current, question, index));
+    setView(question.page);
+    setSelection({ kind: "question", id: question.id });
+  };
+
+  /** Clicar num campo do painel: entra logo depois da pergunta selecionada, ou no fim da página à vista. */
+  const addQuestion = (type: IntakeQuestionType) => {
+    if (full) return toast({ title: "Limite de perguntas", description: `Um formulário leva até ${FORM_LIMITS.questions} perguntas.`, tone: "warning" });
+    const selected = selection?.kind === "question" ? draft.questions.find((entry) => entry.id === selection.id) : undefined;
+    const question = newQuestion(type, selected?.page ?? page);
+    place(question, selected ? pageQuestions(draft, selected.page).indexOf(selected) + 1 : undefined);
+  };
+
+  const duplicate = (id: string) => {
+    let created: string | null = null;
+    change((current) => {
+      const result = duplicateQuestion(current, id);
+      created = result.id;
+      return result.draft;
+    });
+    if (created) setSelection({ kind: "question", id: created });
+  };
+
+  const remove = (id: string) => {
+    change((current) => removeQuestion(current, id));
+    setSelection(null);
+  };
+
+  /* ---------------------------------------------- arrastar ---------------------------------------------- */
+
+  const onDragStart = (event: DragStartEvent) => setDragLabel((event.active.data.current?.label as string) ?? null);
+
+  const follow = (event: DragOverEvent | DragMoveEvent) => {
+    const next = targetOf(event);
+    if (next === null) {
+      if (!event.over) setTarget(null);
+      return;
+    }
+    setTarget((current) => (current === next ? current : next));
+  };
+
+  const onDragEnd = (event: DragEndEvent) => {
+    const where = targetOf(event);
+    setTarget(null);
+    setDragLabel(null);
+    if (where === null) return;
+    const data = event.active.data.current as { type: string; id?: string; question?: IntakeQuestionType };
+    if (data.type === "palette" && data.question) {
+      if (full) return;
+      place(newQuestion(data.question, page), where);
+    } else if (data.type === "question" && data.id) {
+      const id = data.id;
+      change((current) => moveQuestion(current, id, page, where));
+    }
+  };
+
+  /* ---------------------------------------------- teclado ---------------------------------------------- */
+
+  useEffect(() => {
+    if (step !== "content") return;
+    const onKey = (event: KeyboardEvent) => {
+      const element = event.target instanceof Element ? event.target : null;
+      const typing = Boolean(element?.closest("input, textarea, select, [contenteditable='true']"));
+      const inDialog = Boolean(element?.closest("[role='dialog'], [role='listbox']"));
+      const mod = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (mod && key === "z" && !typing) {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+      } else if (mod && key === "y" && !typing) {
+        event.preventDefault();
+        redo();
+      } else if (event.key === "Escape" && !typing && !inDialog) {
+        setSelection(null);
+      } else if ((event.key === "Delete" || event.key === "Backspace") && !typing && !inDialog && selection?.kind === "question") {
+        event.preventDefault();
+        const id = selection.id;
+        change((current) => removeQuestion(current, id));
+        setSelection(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, undo, redo, change, selection]);
+
+  /* ---------------------------------------------- salvar ---------------------------------------------- */
+
+  const save = async (status: IntakeFormStatus) => {
+    if (saving) return;
+    if (status === "published") {
+      setAttempted(true);
+      if (blocked) {
+        setStep("publish");
+        return;
+      }
+    }
+    setSaving(status);
+    const result = await callAction(saveIntakeFormAction(toFormInput(draft, status, form?.id)));
+    setSaving(null);
     if (!result.ok) {
-      setError(result.error);
       toast({ title: "Não deu para salvar", description: result.error, tone: "danger" });
       return;
     }
-    toast({ title: status === "published" ? "Formulário publicado" : "Rascunho salvo", description: status === "published" ? "O link já pode ser enviado ao cliente." : "Você pode continuar a edição depois.", tone: "success" });
     if (status === "published") await navigator.clipboard.writeText(intakeFormUrl(result.token)).catch(() => undefined);
+    toast({ title: status === "published" ? "Formulário publicado" : "Formulário salvo", description: status === "published" ? "O link foi copiado e já pode ser enviado ao cliente." : "Você pode continuar a edição depois.", tone: "success" });
     router.push(`/formularios/${result.id}` as Route);
   };
 
-  const copy = async () => {
-    if (!form || form.status !== "published") return;
-    await navigator.clipboard.writeText(intakeFormUrl(form.shareToken));
-    toast({ title: "Link copiado", description: "Pronto para enviar ao cliente.", tone: "success" });
-  };
+  /* Salvar sem publicar mantém a situação de quem já está no ar ou encerrado; formulário novo fica em rascunho. */
+  const keepStatus: IntakeFormStatus = form?.status ?? "draft";
+  const saveLabel = keepStatus === "draft" ? "Salvar rascunho" : "Salvar";
+  const publishLabel = form?.status === "published" ? "Salvar e publicar" : "Publicar";
+  const leave = () => (dirty ? setLeaving(true) : router.push(exit));
 
-  const projectOptions = projects.map((entry) => ({ value: entry.id, label: entry.name, caption: entry.reference, media: <ProjectMark project={{ ...entry, hue: entry.hue as never }} size="sm" /> }));
-  const clientOptions = [{ value: "none", label: "Qualquer cliente" }, ...clients.map((client) => ({ value: client.id, label: client.name, caption: client.email ?? undefined, media: <Avatar name={client.name} src={client.avatarUrl ?? undefined} size="xs" /> }))];
+  useFloatingActionsRegistration(
+    mobile && !leaving
+      ? step === "content"
+        ? {
+            primary: { label: "Continuar", icon: <ArrowRightIcon weight="bold" />, onClick: () => setStep("publish") },
+            extras: [{ label: saveLabel, icon: <FloppyDiskIcon weight="bold" />, onClick: () => void save(keepStatus) }],
+            cancel: { label: "Sair do construtor", onClick: leave },
+          }
+        : {
+            primary: { label: saving === "published" ? "Publicando" : publishLabel, icon: <CheckIcon weight="bold" />, loading: saving === "published", onClick: () => void save("published") },
+            extras: [
+              { label: saveLabel, icon: <FloppyDiskIcon weight="bold" />, onClick: () => void save(keepStatus) },
+              { label: "Voltar para o conteúdo", icon: <ArrowLeftIcon weight="bold" />, onClick: () => setStep("content") },
+            ],
+            cancel: { label: "Sair do construtor", onClick: leave },
+          }
+      : null,
+  );
+
+  const address = intakeFormAddress();
+  const canvas = (
+    <FormCanvas
+      draft={draft}
+      project={project}
+      organization={organization}
+      view={view}
+      onView={show}
+      editing={{ selection, target, dragging: dragLabel !== null, onSelect: setSelection, onDuplicate: duplicate, onRemove: remove }}
+    />
+  );
 
   return (
     <div className={styles.screen}>
       <Topbar title={form ? "Editar formulário" : "Novo formulário"} ai={ai} />
-      <header className={styles.actions}>
-        <Button variant="ghost" size="sm" radius="md" iconStart={<ArrowLeftIcon />} onClick={() => router.push("/formularios")}>Formulários</Button>
-        <div className={styles.actionEnd}>
-          <span className={styles.mobileActions}>
-            <DropdownMenu
-              label="Ações do formulário"
-              triggerLabel="Abrir ações do formulário"
-              size="sm"
-              sections={[{
-                id: "form",
-                items: [
-                  ...(form?.status === "published" ? [{ id: "copy", label: "Copiar link", icon: CopySimpleIcon, onSelect: () => void copy() }] : []),
-                  ...(form ? [{ id: "responses", label: "Ver respostas", icon: UsersThreeIcon, href: `/formularios/${form.id}/respostas` as Route }] : []),
-                  { id: "draft", label: "Salvar rascunho", icon: CheckIcon, onSelect: () => void save("draft") },
-                ],
-              }]}
+      {!mobile && (
+        <HeaderSlot position="action">
+          {step === "content" ? (
+            <>
+              <HeaderAction variant="secondary" label="Sair" icon={XIcon} disabled={saving !== null} onClick={leave} />
+              <HeaderAction variant="secondary" label={saveLabel} icon={FloppyDiskIcon} loading={saving !== null && saving !== "published"} onClick={() => void save(keepStatus)} />
+              <HeaderAction label="Continuar" icon={ArrowRightIcon} onClick={() => setStep("publish")} />
+            </>
+          ) : (
+            <>
+              <HeaderAction variant="secondary" label="Voltar" icon={ArrowLeftIcon} disabled={saving !== null} onClick={() => setStep("content")} />
+              <HeaderAction variant="secondary" label={saveLabel} icon={FloppyDiskIcon} loading={saving !== null && saving !== "published"} onClick={() => void save(keepStatus)} />
+              <HeaderAction label={publishLabel} icon={CheckIcon} loading={saving === "published"} onClick={() => void save("published")} />
+            </>
+          )}
+        </HeaderSlot>
+      )}
+
+      <StepBar label="Etapas do formulário" steps={steps} current={step} onChange={setStep} />
+
+      {step === "publish" ? (
+        <FormPublish draft={draft} projects={projects} clients={clients} checks={checks} attempted={attempted} onDraft={patchDraft} />
+      ) : (
+        <DndContext id={dndId} sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={follow} onDragMove={follow} onDragEnd={onDragEnd} onDragCancel={() => (setTarget(null), setDragLabel(null))}>
+          <BuilderWorkspace>
+            <FormSidebar
+              tab={tab}
+              onTab={setTab}
+              draft={draft}
+              selection={selection}
+              view={view}
+              onView={show}
+              onAdd={addQuestion}
+              onDraft={patchDraft}
+              onQuestion={(id, patch, key) => {
+                change((current) => updateQuestion(current, id, patch), key);
+                if (patch.page !== undefined) setView(patch.page);
+              }}
+              onDuplicate={duplicate}
+              onRemove={remove}
+              onAddPage={() => {
+                change(addPage);
+                show(draft.pageCount);
+              }}
+              onMovePage={(index, direction) => {
+                change((current) => movePage(current, index, direction));
+                show(index + direction);
+              }}
+              onRemovePage={(index) => {
+                change((current) => removePage(current, index));
+                show(Math.max(0, index - 1));
+              }}
+              onClose={() => setSelection(null)}
             />
-          </span>
-          {form?.status === "published" && <Button variant="outline" size="sm" radius="md" iconStart={<CopySimpleIcon />} onClick={() => void copy()}>Copiar link</Button>}
-          {form && <Button href={`/formularios/${form.id}/respostas` as Route} variant="outline" size="sm" radius="md" iconStart={<UsersThreeIcon />}>Respostas</Button>}
-          <Button variant="outline" size="sm" radius="md" loading={saving} onClick={() => void save("draft")}>Salvar rascunho</Button>
-          <Button size="sm" radius="md" loading={saving} iconStart={<CheckIcon />} onClick={() => void save("published")}>
-            <span className={styles.desktopPublish}>{form?.status === "published" ? "Salvar e publicar" : "Publicar"}</span>
-            <span className={styles.mobilePublish}>Publicar</span>
-          </Button>
-        </div>
-      </header>
+            <BuilderStage
+              label="O formulário"
+              device={mobile ? "bare" : device}
+              dock={
+                <BuilderDock label="Visualização do formulário">
+                  {!mobile && (
+                    <BuilderDockGroup>
+                      <Tooltip content="Computador">
+                        <IconButton label="Ver no computador" variant={device === "desktop" ? "secondary" : "ghost"} size="sm" aria-pressed={device === "desktop"} onClick={() => setDevice("desktop")}>
+                          <DesktopIcon />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip content="Celular">
+                        <IconButton label="Ver no celular" variant={device === "mobile" ? "secondary" : "ghost"} size="sm" aria-pressed={device === "mobile"} onClick={() => setDevice("mobile")}>
+                          <DeviceMobileIcon />
+                        </IconButton>
+                      </Tooltip>
+                    </BuilderDockGroup>
+                  )}
+                  <BuilderDockGroup>
+                    <IconButton label="Página anterior" variant="ghost" size="sm" disabled={view !== "success" && page === 0} onClick={() => show(view === "success" ? draft.pageCount - 1 : page - 1)}>
+                      <CaretLeftIcon />
+                    </IconButton>
+                    <BuilderDockNote>{view === "success" ? "Depois do envio" : `Página ${page + 1} de ${draft.pageCount}`}</BuilderDockNote>
+                    <IconButton label="Próxima página" variant="ghost" size="sm" disabled={view === "success"} onClick={() => show(page === draft.pageCount - 1 ? "success" : page + 1)}>
+                      <CaretRightIcon />
+                    </IconButton>
+                  </BuilderDockGroup>
+                  <BuilderDockGroup>
+                    <Tooltip content="Desfazer (Ctrl+Z)">
+                      <IconButton label="Desfazer" variant="ghost" size="sm" disabled={!canUndo} onClick={undo}>
+                        <ArrowCounterClockwiseIcon />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip content="Refazer (Ctrl+Shift+Z)">
+                      <IconButton label="Refazer" variant="ghost" size="sm" disabled={!canRedo} onClick={redo}>
+                        <ArrowClockwiseIcon />
+                      </IconButton>
+                    </Tooltip>
+                  </BuilderDockGroup>
+                </BuilderDock>
+              }
+            >
+              {mobile ? canvas : device === "desktop" ? <BrowserFrame address={address}>{canvas}</BrowserFrame> : <PhoneFrame bar={<PhoneAddress address={address} />}>{canvas}</PhoneFrame>}
+            </BuilderStage>
+          </BuilderWorkspace>
+          <DragOverlay dropAnimation={null}>{dragLabel && <BuilderDragChip>{dragLabel}</BuilderDragChip>}</DragOverlay>
+        </DndContext>
+      )}
 
-      <div className={styles.workspace}>
-        <div className={styles.builder}>
-          <section className={styles.panel}>
-            <div className={styles.panelTitle}><span>1</span><div><h2>Identidade e destino</h2><p>O projeto define a marca, a cor e o contexto que o cliente verá.</p></div></div>
-            <div className={styles.twoColumns}>
-              <Field label="Projeto" required><Select label="Projeto" value={draft.projectId} options={projectOptions} searchable onChange={(value) => set("projectId", String(value))} /></Field>
-              <Field label="Cliente específico"><Select label="Cliente específico" value={draft.clientId ?? "none"} options={clientOptions} searchable onChange={(value) => set("clientId", value === "none" ? null : String(value))} /></Field>
-            </div>
-            <Field label="Título" required><Input value={draft.title} maxLength={120} onChange={(event) => set("title", event.target.value)} /></Field>
-            <Field label="Introdução"><Textarea value={draft.description} rows={3} maxLength={1200} onChange={(event) => set("description", event.target.value)} /></Field>
-          </section>
-
-          <section className={styles.panel}>
-            <div className={styles.panelTitle}><span>2</span><div><h2>Perguntas</h2><p>Arraste para ordenar, escolha a página e reúna perguntas relacionadas quando fizer sentido.</p></div></div>
-            <DndContext id={dragId} sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={reorder}>
-              <SortableContext items={draft.questions.map((question) => question.id)} strategy={verticalListSortingStrategy}>
-                <div className={styles.questions}>
-                  {draft.questions.map((question, index) => (
-                    <SortableQuestion key={question.id} question={question} index={index} all={draft.questions} onChange={(values) => updateQuestion(question.id, values)} onRemove={() => removeQuestion(question.id)} />
-                  ))}
-                </div>
-              </SortableContext>
-            </DndContext>
-            <Button type="button" variant="outline" size="sm" radius="md" iconStart={<PlusIcon />} onClick={addQuestion}>Adicionar pergunta</Button>
-          </section>
-
-          <section className={styles.panel}>
-            <div className={styles.panelTitle}><span>3</span><div><h2>Envio e consentimento</h2><p>Defina a validade, a confirmação e o texto que será guardado junto da resposta.</p></div></div>
-            <div className={styles.twoColumns}>
-              <Field label="Texto do botão" required><Input value={draft.submitLabel} maxLength={40} onChange={(event) => set("submitLabel", event.target.value)} /></Field>
-              <Field label="Link válido até" required><Input type="date" value={draft.expiresAt} min={new Date().toISOString().slice(0, 10)} onChange={(event) => set("expiresAt", event.target.value)} /></Field>
-            </div>
-            <div className={styles.twoColumns}>
-              <Field label="Título após o envio" required><Input value={draft.successTitle} maxLength={80} onChange={(event) => set("successTitle", event.target.value)} /></Field>
-              <Field label="Mensagem após o envio" required><Input value={draft.successMessage} maxLength={500} onChange={(event) => set("successMessage", event.target.value)} /></Field>
-            </div>
-            <Field label="Consentimento obrigatório" required><Textarea value={draft.consentText} rows={3} maxLength={1000} onChange={(event) => set("consentText", event.target.value)} /></Field>
-          </section>
-          {error && <p className={styles.error} role="alert">{error}</p>}
-        </div>
-
-        <aside className={styles.preview}>
-          <div className={styles.previewLabel}><span>Prévia do cliente</span><Badge tone="neutral" size="sm">Responsiva</Badge></div>
-          <FormPreview draft={draft} project={project} />
-        </aside>
-      </div>
+      <ConfirmDialog
+        open={leaving}
+        title="Sair sem salvar?"
+        description="As mudanças deste formulário ainda não foram salvas e se perdem ao sair."
+        confirmLabel="Sair sem salvar"
+        cancelLabel="Continuar editando"
+        onClose={() => setLeaving(false)}
+        onConfirm={() => router.push(exit)}
+      />
     </div>
   );
-}
-
-function SortableQuestion({ question, index, all, onChange, onRemove }: { question: IntakeQuestion; index: number; all: IntakeQuestion[]; onChange: (values: Partial<IntakeQuestion>) => void; onRemove: () => void }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: question.id });
-  const choice = question.type === "single_choice" || question.type === "multiple_choice";
-  const used = new Set(all.filter((entry) => entry.id !== question.id).map((entry) => entry.profileField).filter(Boolean));
-  const mappings = profileFieldOptions.filter((option) => option.value === "none" || option.value === question.profileField || !used.has(option.value as IntakeProfileField));
-  const lastPage = Math.max(0, ...all.map((entry) => entry.page));
-  const pageOptions = Array.from({ length: lastPage + 2 }, (_, page) => ({ value: page, label: page === lastPage + 1 ? `Nova página ${page + 1}` : `Página ${page + 1}` }));
-
-  const map = (value: string) => {
-    const profileField = value === "none" ? null : value as IntakeProfileField;
-    const type = profileField === "email" ? "email" : profileField === "phone" ? "phone" : question.type;
-    onChange({ profileField, type });
-  };
-
-  return (
-    <article ref={setNodeRef} className={styles.question} data-dragging={isDragging || undefined} style={{ transform: CSS.Transform.toString(transform), transition }}>
-      <header className={styles.questionHead}>
-        <button ref={setActivatorNodeRef} type="button" className={styles.drag} aria-label={`Mover pergunta ${index + 1}`} {...attributes} {...listeners}><DotsSixVerticalIcon /></button>
-        <strong>Pergunta {index + 1}</strong>
-        <Badge tone="neutral" size="sm">Página {question.page + 1}</Badge>
-        <IconButton label={`Remover pergunta ${index + 1}`} size="sm" variant="ghost" onClick={onRemove}><TrashIcon /></IconButton>
-      </header>
-      <div className={styles.questionGrid}>
-        <Field label="Pergunta" required><Input value={question.label} maxLength={160} onChange={(event) => onChange({ label: event.target.value })} /></Field>
-        <Field label="Tipo"><Select label="Tipo" value={question.type} options={questionTypeOptions} onChange={(value) => onChange({ type: value as IntakeQuestionType, options: ["single_choice", "multiple_choice"].includes(String(value)) ? question.options : [] })} /></Field>
-        <Field label="Página"><Select label="Página" value={question.page} options={pageOptions} onChange={(value) => onChange({ page: Number(value) })} /></Field>
-        <Field label="Atualiza o cadastro"><Select label="Atualiza o cadastro" value={question.profileField ?? "none"} options={mappings} onChange={(value) => map(String(value))} /></Field>
-        <Field label="Texto de exemplo"><Input value={question.placeholder} maxLength={120} onChange={(event) => onChange({ placeholder: event.target.value })} /></Field>
-      </div>
-      <Field label="Explicação opcional"><Input value={question.description} maxLength={500} onChange={(event) => onChange({ description: event.target.value })} /></Field>
-      {choice && <Field label="Opções separadas por vírgula" required><Textarea rows={2} value={question.options.join(", ")} onChange={(event) => onChange({ options: event.target.value.split(/,|\n/).map((value) => value.trim()).filter(Boolean) })} /></Field>}
-      <Checkbox checked={question.required} onChange={(event) => onChange({ required: event.target.checked })}>Resposta obrigatória</Checkbox>
-    </article>
-  );
-}
-
-function FormPreview({ draft, project }: { draft: Draft; project: IntakeFormProject | null }) {
-  const [pageIndex, setPageIndex] = useState(0);
-  const pages = useMemo(() => {
-    const grouped = new Map<number, IntakeQuestion[]>();
-    draft.questions.forEach((question) => grouped.set(question.page, [...(grouped.get(question.page) ?? []), question]));
-    return [...grouped.entries()].sort(([left], [right]) => left - right).map(([, questions]) => questions);
-  }, [draft.questions]);
-  const safePage = Math.min(pageIndex, Math.max(0, pages.length - 1));
-  const current = pages[safePage] ?? [];
-  const last = safePage === pages.length - 1;
-
-  return (
-    <div className={styles.previewPaper} style={{ "--preview-hue": project ? `var(--sys-${project.hue})` : "var(--sys-blue)" } as CSSProperties}>
-      <div className={styles.previewBrand}>{project && <ProjectMark project={{ ...project, hue: project.hue as never }} size="md" />}<div><span>{project?.reference ?? "PROJETO"}</span><strong>{project?.name ?? "Escolha um projeto"}</strong></div></div>
-      <div className={styles.previewIntro}><h2>{draft.title || "Título do formulário"}</h2><p>{draft.description || "A introdução aparece aqui."}</p></div>
-      <div className={styles.previewProgress}><span style={{ width: `${pages.length ? ((safePage + 1) / pages.length) * 100 : 0}%` }} /></div>
-      <div className={styles.previewFields}>
-        {current.map((question) => <PreviewField key={question.id} question={question} />)}
-      </div>
-      {last && <div className={styles.previewConsent}><Checkbox disabled>{draft.consentText || "Texto de consentimento"}</Checkbox></div>}
-      <div className={styles.previewActions}>
-        <IconButton label="Página anterior da prévia" size="sm" variant="ghost" disabled={safePage === 0} onClick={() => setPageIndex((value) => Math.max(0, value - 1))}><ArrowLeftIcon /></IconButton>
-        <span>Página {safePage + 1} de {pages.length}</span>
-        {last ? <Button size="sm" radius="md" disabled>{draft.submitLabel || "Enviar"}</Button> : <IconButton label="Próxima página da prévia" size="sm" variant="outline" onClick={() => setPageIndex((value) => Math.min(pages.length - 1, value + 1))}><ArrowRightIcon /></IconButton>}
-      </div>
-      <div className={styles.previewTrust}><EnvelopeSimpleIcon />As respostas serão enviadas com segurança.</div>
-    </div>
-  );
-}
-
-function PreviewField({ question }: { question: IntakeQuestion }) {
-  const line = <span className={styles.fakeInput}>{question.placeholder || (question.type === "date" ? "dd/mm/aaaa" : "Sua resposta")}</span>;
-  return <div className={styles.fakeField}><strong>{question.label}{question.required && " *"}</strong>{question.description && <small>{question.description}</small>}{question.type === "long_text" ? <span className={styles.fakeArea} /> : question.type === "single_choice" || question.type === "multiple_choice" ? <div className={styles.fakeChoices}>{question.options.slice(0, 3).map((option) => <span key={option}><i />{option}</span>)}</div> : line}</div>;
 }

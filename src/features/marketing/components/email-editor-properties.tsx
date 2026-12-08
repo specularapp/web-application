@@ -1,8 +1,9 @@
 "use client";
 
-import { CopyIcon, ImageIcon, PlusIcon, TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon, TrashIcon, UploadSimpleIcon, XIcon } from "@/components/ui/icon";
+import { ImageIcon, PlusIcon, TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon, TrashIcon, UploadSimpleIcon } from "@/components/ui/icon";
 import { useRef } from "react";
 import { useToast } from "@/components/providers/toast-provider";
+import { BuilderHint, BuilderListRow, BuilderProps, BuilderPropsHead, BuilderRow as Prop, BuilderSection as Section, BuilderSwitchRow as SwitchRow } from "@/components/ui/builder";
 import { Button } from "@/components/ui/button";
 import { ColorInput, type ColorInputProps } from "@/components/ui/color-input";
 import { Field } from "@/components/ui/field";
@@ -14,7 +15,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { blockLabel, mailPalette, rowLayouts, socialLabels } from "../email-blocks";
 import type { Align, Block, Row, SocialNetwork, Spacing } from "../email-document";
-import { LayoutPreview, Prop, PropSection as Section, SwitchRow } from "./email-editor-controls";
+import { LayoutPreview } from "./email-editor-controls";
 import styles from "./email-editor.module.css";
 
 type Patch = (patch: Partial<Block>, key?: string) => void;
@@ -128,7 +129,7 @@ function KindProps({ block, onChange }: { block: Block; onChange: Patch }) {
           <Prop label="Cor">
             <MailColor label="Cor do título" value={block.color} allowEmpty onChange={(color) => onChange({ color }, key("color"))} />
           </Prop>
-          <p className={styles.propHint}>Clique no título, no e-mail, para escrever.</p>
+          <BuilderHint>Clique no título, no e-mail, para escrever.</BuilderHint>
         </Section>
       );
     case "text":
@@ -146,7 +147,7 @@ function KindProps({ block, onChange }: { block: Block; onChange: Patch }) {
           <Prop label="Cor">
             <MailColor label="Cor do texto" value={block.color} allowEmpty onChange={(color) => onChange({ color }, key("color"))} />
           </Prop>
-          <p className={styles.propHint}>Clique no texto para escrever. A barra tem negrito, cores, link, listas e variáveis como {"{{primeiro_nome}}"}.</p>
+          <BuilderHint>Clique no texto para escrever. A barra tem negrito, cores, link, listas e variáveis como {"{{primeiro_nome}}"}.</BuilderHint>
         </Section>
       );
     case "image":
@@ -228,14 +229,14 @@ function KindProps({ block, onChange }: { block: Block; onChange: Patch }) {
       return (
         <Section title="Redes sociais">
           {block.links.map((link, index) => (
-            <div key={link.network} className={styles.listRow}>
+            <BuilderListRow key={link.network}>
               <Field label={socialLabels[link.network]}>
                 <Input size="sm" value={link.url} onChange={(event) => onChange({ links: block.links.map((item, position) => (position === index ? { ...item, url: event.target.value.trim() } : item)) }, key(`url-${index}`))} />
               </Field>
               <IconButton label={`Tirar ${socialLabels[link.network]}`} variant="ghost" size="sm" onClick={() => onChange({ links: block.links.filter((_, position) => position !== index) })}>
                 <TrashIcon />
               </IconButton>
-            </div>
+            </BuilderListRow>
           ))}
           {missing.length > 0 && (
             <Select label="Adicionar rede" size="sm" placeholder="Adicionar rede" options={missing.map((network) => ({ value: network, label: socialLabels[network] }))} onChange={(network) => onChange({ links: [...block.links, { network, url: "https://" }] })} />
@@ -256,13 +257,13 @@ function KindProps({ block, onChange }: { block: Block; onChange: Patch }) {
       return (
         <Section title="Menu">
           {block.items.map((item, index) => (
-            <div key={index} className={styles.listRow}>
+            <BuilderListRow key={index}>
               <Input size="sm" value={item.label} aria-label="Texto do item" onChange={(event) => onChange({ items: block.items.map((entry, position) => (position === index ? { ...entry, label: event.target.value } : entry)) }, key(`label-${index}`))} />
               <Input size="sm" value={item.href} aria-label="Link do item" onChange={(event) => onChange({ items: block.items.map((entry, position) => (position === index ? { ...entry, href: event.target.value.trim() } : entry)) }, key(`href-${index}`))} />
               <IconButton label="Tirar o item" variant="ghost" size="sm" onClick={() => onChange({ items: block.items.filter((_, position) => position !== index) })}>
                 <TrashIcon />
               </IconButton>
-            </div>
+            </BuilderListRow>
           ))}
           {block.items.length < 6 && (
             <Button size="sm" variant="ghost" iconStart={<PlusIcon />} onClick={() => onChange({ items: [...block.items, { label: "Novo item", href: "https://" }] })}>
@@ -280,7 +281,7 @@ function KindProps({ block, onChange }: { block: Block; onChange: Patch }) {
     case "video":
       return (
         <Section title="Vídeo">
-          <p className={styles.propHint}>E-mail não toca vídeo. Vai a capa com o play, que abre o vídeo no navegador.</p>
+          <BuilderHint>E-mail não toca vídeo. Vai a capa com o play, que abre o vídeo no navegador.</BuilderHint>
           <Field label="Link do vídeo">
             <Input size="sm" value={block.url} placeholder="YouTube, Instagram ou Vimeo" onChange={(event) => onChange({ url: event.target.value.trim() }, key("url"))} />
           </Field>
@@ -330,7 +331,7 @@ function KindProps({ block, onChange }: { block: Block; onChange: Patch }) {
       return (
         <Section title="HTML">
           <Textarea rows={14} value={block.code} spellCheck={false} className={styles.code} aria-label="Código HTML" onChange={(event) => onChange({ code: event.target.value }, key("code"))} />
-          <p className={styles.propHint}>Use tabelas e estilos em linha, que é o que todo leitor de e-mail entende. Script e formulário são removidos pelos provedores.</p>
+          <BuilderHint>Use tabelas e estilos em linha, que é o que todo leitor de e-mail entende. Script e formulário são removidos pelos provedores.</BuilderHint>
         </Section>
       );
   }
@@ -342,8 +343,8 @@ type BlockPropertiesProps = { block: Block; onChange: Patch; onDuplicate: () => 
 export function BlockProperties({ block, onChange, onDuplicate, onRemove, onClose }: BlockPropertiesProps) {
   return (
     <>
-      <PropsHead title={`Propriedades ${blockLabel(block) === "Imagem" ? "da" : "do"} ${blockLabel(block).toLowerCase()}`} onDuplicate={onDuplicate} onRemove={onRemove} onClose={onClose} />
-      <div className={styles.props}>
+      <BuilderPropsHead title={`Propriedades ${blockLabel(block) === "Imagem" ? "da" : "do"} ${blockLabel(block).toLowerCase()}`} onDuplicate={onDuplicate} onRemove={onRemove} onClose={onClose} />
+      <BuilderProps>
         <KindProps block={block} onChange={onChange} />
         {block.kind !== "spacer" && <SpacingProps value={block.padding} onChange={(padding) => onChange({ padding }, `${block.id}:padding`)} />}
         <Section title="Fundo">
@@ -351,25 +352,8 @@ export function BlockProperties({ block, onChange, onDuplicate, onRemove, onClos
             <MailColor label="Cor de fundo do bloco" value={block.background} allowEmpty onChange={(background) => onChange({ background }, `${block.id}:bg`)} />
           </Prop>
         </Section>
-      </div>
+      </BuilderProps>
     </>
-  );
-}
-
-function PropsHead({ title, onDuplicate, onRemove, onClose }: { title: string; onDuplicate: () => void; onRemove: () => void; onClose: () => void }) {
-  return (
-    <header className={styles.propsHead}>
-      <strong>{title}</strong>
-      <IconButton label="Duplicar" variant="ghost" size="sm" onClick={onDuplicate}>
-        <CopyIcon />
-      </IconButton>
-      <IconButton label="Excluir" variant="ghost" size="sm" onClick={onRemove}>
-        <TrashIcon />
-      </IconButton>
-      <IconButton label="Fechar as propriedades" variant="ghost" size="sm" onClick={onClose}>
-        <XIcon />
-      </IconButton>
-    </header>
   );
 }
 
@@ -379,8 +363,8 @@ type RowPropertiesProps = { row: Row; onChange: (patch: Partial<Row>, key?: stri
 export function RowProperties({ row, onChange, onLayout, onDuplicate, onRemove, onClose }: RowPropertiesProps) {
   return (
     <>
-      <PropsHead title="Propriedades da linha" onDuplicate={onDuplicate} onRemove={onRemove} onClose={onClose} />
-      <div className={styles.props}>
+      <BuilderPropsHead title="Propriedades da linha" onDuplicate={onDuplicate} onRemove={onRemove} onClose={onClose} />
+      <BuilderProps>
         <Section title="Colunas">
           <div className={styles.layoutChoices}>
             {rowLayouts.map((item) => (
@@ -389,7 +373,7 @@ export function RowProperties({ row, onChange, onLayout, onDuplicate, onRemove, 
               </button>
             ))}
           </div>
-          <p className={styles.propHint}>Com menos colunas, os blocos das que saem vão para a última.</p>
+          <BuilderHint>Com menos colunas, os blocos das que saem vão para a última.</BuilderHint>
           <Prop label="Alinhar na vertical">
             <SegmentedControl label="Alinhamento vertical" value={row.valign} onChange={(valign) => onChange({ valign })} options={[{ value: "top", label: "Topo" }, { value: "middle", label: "Meio" }, { value: "bottom", label: "Base" }]} />
           </Prop>
@@ -409,7 +393,7 @@ export function RowProperties({ row, onChange, onLayout, onDuplicate, onRemove, 
             <SegmentedControl label="Onde a linha aparece" value={row.hideOn} onChange={(hideOn) => onChange({ hideOn })} options={[{ value: "none", label: "Sempre" }, { value: "mobile", label: "Só computador" }, { value: "desktop", label: "Só celular" }]} />
           </Prop>
         </Section>
-      </div>
+      </BuilderProps>
     </>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
-import { BracketsCurlyIcon, CheckCircleIcon, PencilSimpleIcon, UsersThreeIcon, WarningCircleIcon, XCircleIcon } from "@/components/ui/icon";
+import { BracketsCurlyIcon, PencilSimpleIcon, UsersThreeIcon } from "@/components/ui/icon";
 import { useRef } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CheckList } from "@/components/ui/check-list";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { Field } from "@/components/ui/field";
@@ -149,17 +150,7 @@ export function EmailSend({ meta, lists, checks, reach, html, attempted, onChang
             </Text>
           </div>
           <div className={styles.review}>
-            <ul className={styles.checks}>
-              {checks.map((check) => (
-                <li key={check.id} data-ok={check.ok || undefined} data-level={check.level}>
-                  {check.ok ? <CheckCircleIcon weight="fill" aria-hidden="true" /> : check.level === "error" ? <XCircleIcon weight="fill" aria-hidden="true" /> : <WarningCircleIcon weight="fill" aria-hidden="true" />}
-                  <span>
-                    {check.label}
-                    {!check.ok && check.hint && <small>{check.hint}</small>}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <CheckList items={checks} />
             <div className={styles.thumb}>
               <div className={styles.thumbFrame}>
                 <EmailFrame html={html} scale={0.4} height={300} title="Miniatura do e-mail" />

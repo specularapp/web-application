@@ -1,0 +1,511 @@
+/*
+ * O construtor da casa: o painel à esquerda (abas, peças para arrastar e as propriedades do que está
+ * selecionado) e o palco no meio, com o que se constrói dentro do aparelho e a barra flutuante no pé. Serve ao
+ * e-mail e ao formulário; o que cada um desenha dentro do palco é dele. As marcas de edição usam `--edit` e a
+ * linha de soltar usa `--drop`, publicadas aqui para quem desenha dentro.
+ */
+
+.workspace {
+  --line: 0.0375rem solid var(--color-border);
+  --edit: var(--sys-blue);
+  --drop: var(--sys-orange);
+  --side: 22rem;
+
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--color-bg);
+  border-inline-end: var(--line);
+}
+
+/* As partes do painel: abas iguais de ponta a ponta, com um fio só entre elas, no desenho da faixa de etapas. */
+.tabs {
+  display: grid;
+  flex-shrink: 0;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border-block-end: var(--line);
+}
+
+.tab {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.tab + .tab {
+  border-inline-start: var(--line);
+}
+
+.tab svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--color-label);
+  background-color: var(--color-fill-quaternary);
+}
+
+@media (hover: hover) {
+  .tab:not([aria-selected="true"]):hover {
+    color: var(--color-label);
+    background-color: var(--color-fill-quaternary);
+  }
+}
+
+.tab:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: -0.125rem;
+}
+
+@media (pointer: coarse) {
+  .tab {
+    height: var(--touch-target);
+  }
+}
+
+.body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------- Peças para arrastar ---------- */
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.paletteItem {
+  display: grid;
+  gap: var(--space-2);
+  align-content: center;
+  justify-items: center;
+  aspect-ratio: 1;
+  padding: var(--space-2);
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  text-align: center;
+  touch-action: none;
+  cursor: grab;
+  background-color: var(--color-bg);
+  border: var(--line);
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.paletteItem svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-label);
+}
+
+@media (hover: hover) {
+  .paletteItem:hover {
+    color: var(--color-label);
+    border-color: color-mix(in oklab, var(--edit) 45%, var(--color-border));
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.paletteItem:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.0625rem;
+}
+
+.paletteItem[data-dragging] {
+  opacity: 0.4;
+}
+
+.dragChip {
+  display: inline-flex;
+  align-items: center;
+  height: 2rem;
+  padding-inline: var(--space-3);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--color-on-accent);
+  white-space: nowrap;
+  cursor: grabbing;
+  background-color: var(--sys-blue);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lg);
+}
+
+/* ---------- Propriedades ---------- */
+
+.propsHead {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-half);
+  align-items: center;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+  border-block-end: var(--line);
+}
+
+.propsHead strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-bold);
+  color: var(--edit);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.props {
+  display: grid;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.body .props {
+  overflow: visible;
+}
+
+.section {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-block-end: var(--line);
+}
+
+.section h3 {
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-bold);
+  color: var(--color-label);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+}
+
+.row > span:first-child {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.hint {
+  font-size: var(--text-caption-1);
+  line-height: 1.45;
+  color: var(--color-label-secondary);
+}
+
+/* Uma linha de lista editável: os campos lado a lado e o botão de tirar no fim. */
+.listRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.listRow > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.listRow > button:last-child {
+  flex: 0 0 auto;
+}
+
+/* Uma linha de interruptor: o que ele faz à esquerda, em duas linhas, e o interruptor à direita. */
+.toggle {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.toggle > span {
+  display: grid;
+  min-width: 0;
+}
+
+.toggle strong {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.toggle small {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+/* ---------- Palco ---------- */
+
+/* A área rola por dentro e a barra flutuante fica presa no pé, por cima. */
+.stage {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* O aparelho fica no meio, sobre o fundo apagado. O computador ocupa a altura toda e o conteúdo rola dentro
+   dele; o celular tem o tamanho de verdade e, quando não cabe, quem rola é a área. O respiro de baixo deixa a
+   barra flutuante sem cobrir a moldura. */
+.scroll {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-5) var(--space-6) 5rem;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: var(--color-fill-quaternary);
+}
+
+.scroll[data-device="mobile"] {
+  align-items: flex-start;
+  overflow-y: auto;
+}
+
+/* Sem moldura (no celular de quem edita): o conteúdo encosta nas bordas e a área rola. */
+.scroll[data-device="bare"] {
+  display: block;
+  padding: 0 0 5rem;
+  overflow-y: auto;
+}
+
+.dock {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  inset-inline-start: 50%;
+  z-index: 5;
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: 0.375rem;
+  background-color: var(--glass-layer-bg);
+  border: 0.0375rem solid var(--color-border);
+  /* Canto concêntrico: o dos botões de dentro mais o respiro da barra, para as curvas acompanharem. */
+  border-radius: calc(var(--icon-button-radius-sm) + 0.375rem);
+  box-shadow: var(--shadow-md);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: var(--glass-layer-blur);
+  backdrop-filter: var(--glass-layer-blur);
+}
+
+.dockGroup {
+  display: inline-flex;
+  gap: var(--space-half);
+  align-items: center;
+}
+
+.dockGroup + .dockGroup {
+  padding-inline-start: var(--space-1);
+  border-inline-start: 0.0375rem solid var(--color-border);
+}
+
+.dockNote {
+  padding-inline: var(--space-2);
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+}
+
+/* ---------- Bloco selecionável ---------- */
+
+.block {
+  position: relative;
+  outline: 0.0625rem solid transparent;
+  outline-offset: var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: outline-color var(--duration-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .block:hover {
+    outline-color: color-mix(in oklab, var(--edit) 55%, transparent);
+  }
+}
+
+.block[data-selected] {
+  outline: 0.125rem solid var(--edit);
+  cursor: default;
+}
+
+.block[data-dragging] {
+  opacity: 0.35;
+}
+
+/* O caminho do teclado: um botão invisível sobre o bloco, que o Tab alcança e o Enter aciona. O mouse passa por
+   ele e cai no próprio bloco; com o foco nele, o bloco ganha o contorno. */
+.pick {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  pointer-events: none;
+  background: none;
+  border: 0;
+  opacity: 0;
+}
+
+.block:has(> .pick:focus-visible) {
+  outline: 0.125rem solid var(--color-focus);
+}
+
+.blockTag,
+.blockTools {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  inset-block-end: calc(100% + var(--space-2));
+}
+
+.blockTag {
+  inset-inline-start: calc(var(--space-2) * -1);
+  padding: var(--space-half) var(--space-2);
+  font-size: 0.625rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.4;
+  color: var(--color-on-accent);
+  pointer-events: none;
+  background-color: var(--edit);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.blockTools {
+  inset-inline-end: calc(var(--space-2) * -1);
+  gap: var(--space-half);
+  padding: var(--space-half);
+  background-color: var(--edit);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.block[data-selected] > .blockTag {
+  display: block;
+}
+
+.block[data-selected] > .blockTools {
+  display: flex;
+}
+
+.blockTools button {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  color: var(--color-on-accent);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-xs);
+}
+
+.blockTools svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.blockTools .blockHandle {
+  touch-action: none;
+  cursor: grab;
+}
+
+@media (hover: hover) {
+  .blockTools button:hover {
+    background-color: color-mix(in oklab, var(--color-on-accent) 18%, transparent);
+  }
+}
+
+.blockTools button:focus-visible {
+  outline: 0.125rem solid var(--color-on-accent);
+  outline-offset: -0.125rem;
+}
+
+.dropLine {
+  position: relative;
+  height: 0.1875rem;
+  margin-block: var(--space-1);
+  background-color: var(--drop);
+  border-radius: var(--radius-full);
+}
+
+.dropLine span {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  padding: var(--space-half) var(--space-2);
+  font-size: 0.625rem;
+  font-weight: var(--weight-semibold);
+  color: var(--color-on-accent);
+  white-space: nowrap;
+  background-color: var(--drop);
+  border-radius: var(--radius-full);
+  transform: translate(-50%, -50%);
+}
+
+@media (max-width: 64rem) {
+  .workspace {
+    --side: 18rem;
+  }
+}
+
+/* No celular o palco fica em cima e o painel embaixo, cada um rolando por conta. */
+@media (max-width: 47.9375rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 45%);
+  }
+
+  .sidebar {
+    order: 2;
+    border-block-start: var(--line);
+    border-inline-end: 0;
+  }
+
+  .body,
+  .props {
+    padding-block-end: var(--floating-bar-inset);
+  }
+
+  .dock {
+    display: none;
+  }
+}
