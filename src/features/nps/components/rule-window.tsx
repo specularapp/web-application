@@ -13,7 +13,7 @@ import { slugify } from "@/lib/utils/slug";
 import { channelLabels, dateTimeLabel, eventLabels, sendStatusLabels, serviceLabels } from "../labels";
 import type { DispatchRule, NpsClient, NpsSend, SendStatus } from "../types";
 import styles from "./dispatch.module.css";
-import type { MockSender } from "./message-mockup";
+import type { MockSender } from "@/components/ui/message-mockup";
 import { delayLabel, reminderLabel, RuleMessage } from "./rule-message";
 
 export type RuleWindowProps = {

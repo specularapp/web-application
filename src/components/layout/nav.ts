@@ -17,6 +17,7 @@ import {
   CodeIcon,
   ChatCircleTextIcon,
   CheckSquareOffsetIcon,
+  ChatTextIcon,
   ChatsCircleIcon,
   CreditCardIcon,
   CurrencyCircleDollarIcon,
@@ -27,6 +28,7 @@ import {
   GearSixIcon,
   GalleryIcon,
   GlobeIcon,
+  HandCoinsIcon,
   HeadsetIcon,
   InstagramLogoIcon,
   LightningIcon,
@@ -166,6 +168,11 @@ export const navGroups: NavGroup[] = [
         hue: "var(--sys-green)",
         items: [
           { label: "WhatsApp", href: "/whatsapp", icon: WhatsappLogoIcon },
+          /* O módulo do WhatsApp junto da caixa dele (2026-12-09, a pedido: "deixe tudo ligado a um módulo de forma
+             organizada"): transmissões, os segmentos que elas usam e os modelos que a Meta aprova. */
+          { label: "Transmissões", href: "/whatsapp/transmissoes", icon: MegaphoneIcon },
+          { label: "Segmentos", href: "/whatsapp/segmentos", icon: UsersThreeIcon },
+          { label: "Modelos", href: "/whatsapp/modelos", icon: ChatTextIcon },
           { label: "Instagram", href: "/instagram", icon: InstagramLogoIcon },
         ],
       },
@@ -279,6 +286,7 @@ export const navGroups: NavGroup[] = [
         items: [
           { label: "Fluxo de caixa", href: "/financeiro", icon: ChartLineUpIcon },
           { label: "Contas a receber", href: "/financeiro/a-receber", icon: ArrowCircleDownIcon },
+          { label: "Recebimentos", href: "/financeiro/recebimentos", icon: HandCoinsIcon },
           { label: "Contas a pagar", href: "/financeiro/a-pagar", icon: ArrowCircleUpIcon },
           { label: "Movimentações", href: "/financeiro/movimentacoes", icon: ArrowsDownUpIcon },
           { label: "Cobranças", href: "/cobrancas", icon: CreditCardIcon },

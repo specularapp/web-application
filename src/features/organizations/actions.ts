@@ -155,7 +155,8 @@ export async function changeMemberRoleAction(input: unknown): Promise<ServiceRes
 
   const supabase = await createClient();
   const result = await changeMemberRole(supabase, parsed.data);
-  if (result.ok) await dropTeamCache(parsed.data.organizationId);
+  /* O papel vive no cache da equipe em uso da pessoa: sem derrubar, o papel velho valeria até o prazo vencer. */
+  if (result.ok) await Promise.all([dropTeamCache(parsed.data.organizationId), forgetOrganization(parsed.data.userId)]);
   return result;
 }
 

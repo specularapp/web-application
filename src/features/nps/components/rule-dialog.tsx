@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { eventLabels, serviceLabels, services } from "../labels";
 import type { DispatchEvent, DispatchRule, Survey } from "../types";
-import type { MockSender } from "./message-mockup";
+import type { MockSender } from "@/components/ui/message-mockup";
 import { RuleMessage, ruleSentence } from "./rule-message";
 import styles from "./dispatch.module.css";
 import { Segmented } from "./segmented";

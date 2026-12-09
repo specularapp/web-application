@@ -7,7 +7,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
 import { formatMoney } from "@/lib/utils/format";
 import type { FinanceAccount } from "../accounts";
-import { installmentLabelOf, installmentSides, installmentStatuses, isPending, type FinanceCategory, type InstallmentEntry } from "../installments";
+import { installmentLabelOf, installmentOpen, installmentSides, installmentStatuses, isPending, type FinanceCategory, type InstallmentEntry } from "../installments";
 import { chargeDirections, chargeMethods, shortDate } from "../labels";
 import { AccountMark } from "./account-mark";
 import { FinanceCard, financeCard as styles } from "./finance-card";
@@ -73,11 +73,12 @@ export function InstallmentCard({ entry, due, category, account, menu, onOpen }:
 
       <div className={styles.amount}>
         <Text as="span" variant="title3" weight="semibold">
-          {formatMoney(entry.amount)}
+          {formatMoney(entry.paidOn ? entry.amount : installmentOpen(entry))}
         </Text>
         <Text as="span" variant="caption1" tone="secondary" className={styles.terms}>
           <method.icon aria-hidden="true" />
           {installmentLabelOf(entry)}, {method.label}
+          {entry.received > 0 && !entry.paidOn ? `, ${formatMoney(entry.received)} de ${formatMoney(entry.amount)} recebidos` : ""}
         </Text>
       </div>
 

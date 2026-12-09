@@ -29,7 +29,14 @@ type Row = Database["public"]["Tables"]["catalog_items"]["Row"];
 
 const day = (value: string) => value.slice(0, 10);
 
-function toItem(row: Row, authorName: string, stats: CatalogItem["stats"], quotes: CatalogQuote[]): CatalogItem {
+/** Quanto de cada item os pedidos abertos reservaram, pela view do banco (2026-12-09). */
+async function committedFor(client: CatalogClient, ids: string[]) {
+  if (ids.length === 0) return new Map<string, number>();
+  const { data } = await client.from("catalog_stock_levels").select("catalog_item_id, committed").in("catalog_item_id", ids);
+  return new Map((data ?? []).map((row) => [row.catalog_item_id ?? "", Number(row.committed ?? 0)]));
+}
+
+function toItem(row: Row, authorName: string, stats: CatalogItem["stats"], quotes: CatalogQuote[], committed = 0): CatalogItem {
   return {
     id: row.id,
     reference: row.reference,
@@ -42,7 +49,7 @@ function toItem(row: Row, authorName: string, stats: CatalogItem["stats"], quote
     duration: row.duration_min !== null && row.duration_max !== null ? { min: row.duration_min, max: row.duration_max } : undefined,
     stock:
       row.stock_quantity !== null && row.stock_capacity !== null && row.stock_minimum !== null
-        ? { quantity: row.stock_quantity, capacity: row.stock_capacity, minimum: row.stock_minimum }
+        ? { quantity: row.stock_quantity, capacity: row.stock_capacity, minimum: row.stock_minimum, committed }
         : undefined,
     imageUrl: row.image_url,
     hue: row.hue as CatalogHue,
@@ -160,9 +167,10 @@ export async function listCatalog(
 
   const rows = (page.data ?? []) as unknown as Row[];
   const ids = rows.map((row) => row.id);
-  const [authors, sales] = await Promise.all([
+  const [authors, sales, committed] = await Promise.all([
     authorsFor(client, rows.map((row) => row.created_by).filter((id): id is string => Boolean(id))),
     salesFor(client, organizationId, ids),
+    committedFor(client, ids),
   ]);
 
   return {
@@ -172,6 +180,7 @@ export async function listCatalog(
         (row.created_by && authors.get(row.created_by)) || "Equipe",
         sales.stats.get(row.id) ?? emptyStats(),
         sales.quotes.get(row.id) ?? [],
+        committed.get(row.id) ?? 0,
       ),
     ),
     total: page.count ?? rows.length,
@@ -196,17 +205,17 @@ export async function getCatalogItem(
   if (!data) return null;
 
   const row = data as unknown as Row;
-  const [authors, sales] = await Promise.all([
+  const [authors, sales, committed, movements] = await Promise.all([
     authorsFor(client, row.created_by ? [row.created_by] : []),
     salesFor(client, organizationId, [id]),
+    committedFor(client, [id]),
+    client.from("stock_movements").select("id, kind, quantity, note, created_at").eq("organization_id", organizationId).eq("catalog_item_id", id).order("created_at", { ascending: false }).limit(30),
   ]);
 
-  return toItem(
-    row,
-    (row.created_by && authors.get(row.created_by)) || "Equipe",
-    sales.stats.get(id) ?? emptyStats(),
-    sales.quotes.get(id) ?? [],
-  );
+  return {
+    ...toItem(row, (row.created_by && authors.get(row.created_by)) || "Equipe", sales.stats.get(id) ?? emptyStats(), sales.quotes.get(id) ?? [], committed.get(id) ?? 0),
+    movements: (movements.data ?? []).map((movement) => ({ id: movement.id, kind: movement.kind, quantity: movement.quantity, note: movement.note, createdAt: movement.created_at })),
+  };
 }
 
 /**

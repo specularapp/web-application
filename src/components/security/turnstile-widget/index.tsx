@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useEffect, useId, useRef } from "react";
+import { preconnect } from "react-dom";
 import { TURNSTILE_FIELD_NAME } from "@/lib/security/turnstile-field";
 
 declare global {
@@ -52,7 +53,12 @@ export function TurnstileWidget({
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string>(undefined);
   const callbacks = useRef({ onVerify, onExpire, onUnavailable });
+  const renderRef = useRef<() => void>(() => undefined);
   const fieldId = useId();
+
+  /* A conexão com a Cloudflare abre já no primeiro desenho, antes de o script ser pedido (2026-12-09, a pedido de
+     deixar o login mais rápido): o aperto de mão do TLS deixa de somar no tempo até o botão poder enviar. */
+  preconnect("https://challenges.cloudflare.com");
 
   useEffect(() => {
     callbacks.current = { onVerify, onExpire, onUnavailable };
@@ -94,7 +100,9 @@ export function TurnstileWidget({
       });
     };
 
+    renderRef.current = render;
     render();
+    /* O script avisa quando chega (`onReady`, embaixo); a volta curta só cobre o caso de ele já estar na página. */
     const interval = window.setInterval(render, 200);
     // Bloqueador de anúncio ou rede corporativa derruba o script: sem este aviso o botão
     // de enviar fica desabilitado para sempre, sem explicação nenhuma na tela.
@@ -114,7 +122,7 @@ export function TurnstileWidget({
 
   return (
     <>
-      <Script src={SCRIPT_URL} strategy="afterInteractive" />
+      <Script src={SCRIPT_URL} strategy="afterInteractive" onReady={() => renderRef.current()} />
       <div ref={containerRef} id={fieldId} className={className} />
     </>
   );

@@ -192,6 +192,16 @@ export async function whatsappTemplatesOf(admin: ChannelsClient, organizationId:
   return listWhatsAppTemplates(connection.accountId, connection.token);
 }
 
+type WabaAccess = { ok: true; wabaId: string; token: string } | { ok: false; error: string };
+
+/** A conta do WhatsApp Business da equipe e o token, para os modelos (2026-12-09). */
+export async function whatsappBusinessAccess(admin: ChannelsClient, organizationId: string): Promise<WabaAccess> {
+  const connection = await openConnection(admin, organizationId, "whatsapp");
+  if (!connection.ok) return { ok: false, error: connection.error };
+  if (!connection.accountId) return { ok: false, error: "A conexão do WhatsApp não guardou a conta do WhatsApp Business. Reconecte em Configurações, Canais." };
+  return { ok: true, wabaId: connection.accountId, token: connection.token };
+}
+
 /**
  * O nome e o @ de quem escreveu no Instagram ou no Messenger, que o webhook não manda. Melhor esforço: a Meta só
  * responde para quem já conversou com a conta, e sem resposta a conversa segue com o id.

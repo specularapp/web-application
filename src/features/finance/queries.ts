@@ -10,6 +10,8 @@ import type { InstallmentsScreenData } from "./installments";
 import type { CashFlowData, MovementsScreenData } from "./movements";
 import { listMovements } from "./movements-service";
 import { listCategories, listInstallments } from "./installments-service";
+import type { ReceiptsScreenData } from "./receipts";
+import { listClientStatements, listReceipts } from "./receipts-service";
 import type { ChargeDirection } from "./summary";
 import type { Charge, FinanceSummary } from "./summary";
 
@@ -154,6 +156,30 @@ export async function loadCashFlowData(next = "/financeiro"): Promise<CashFlowDa
         dues: [...receivables.filter(pending), ...payables.filter(pending)],
         accounts,
         categories,
+        today: financeToday(),
+      };
+    },
+  );
+}
+
+/* O recebimento por cliente (2026-12-09): os recebimentos, a conta corrente de quem deve ou tem crédito e as contas
+   onde o dinheiro pode entrar. Uma leitura por tela, no cache do financeiro, que a venda também derruba. */
+export async function loadReceiptsScreenData(next = "/financeiro/recebimentos"): Promise<ReceiptsScreenData> {
+  const { supabase, organizationId } = await requireOrganization(next);
+
+  return cached(
+    cacheKey(organizationId, "finance:receipts"),
+    { organizationId, tags: [cacheTags.finance, cacheTags.sales], ttl: cacheTtl.list },
+    async () => {
+      const [receipts, statements, accounts] = await Promise.all([
+        listReceipts(supabase, organizationId),
+        listClientStatements(supabase, organizationId),
+        supabase.from("finance_accounts").select("id, name, is_default").eq("organization_id", organizationId).eq("active", true).order("position"),
+      ]);
+      return {
+        receipts,
+        statements,
+        accounts: (accounts.data ?? []).map((row) => ({ id: row.id, name: row.name, isDefault: row.is_default })),
         today: financeToday(),
       };
     },

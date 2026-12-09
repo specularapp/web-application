@@ -1,0 +1,111 @@
+/* As peças dos formulários da venda (2026-12-09): o editor de itens do pedido e da nota avulsa, e a lista de
+   quantidades que a entrega, a nota do pedido e a devolução copiam do documento de origem. Uma linha por item, com
+   fio entre elas e nenhuma caixa dentro de caixa. */
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.row {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  min-width: 0;
+}
+
+.row + .row {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.rowHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.rowHead > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.rowFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+.rowTotal {
+  display: grid;
+  min-height: var(--control-height-md);
+  align-content: center;
+  justify-items: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.copyName {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.stock[data-low] {
+  color: var(--color-danger);
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary dd {
+  margin: 0;
+}
+
+.summary > [data-total] {
+  padding-block-start: var(--space-2);
+  border-block-start: 0.0375rem solid var(--color-border);
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+}
+
+.add {
+  justify-self: start;
+}
+
+@container (max-width: 30rem) {
+  .rowFields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .rowTotal {
+    grid-column: 1 / -1;
+    min-height: auto;
+  }
+}

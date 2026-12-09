@@ -65,10 +65,22 @@ export const apiScopes = [
     endpoints: [{ method: "GET", path: "/cobrancas", description: "Cobranças de entrada, com parcelas" }],
   },
   {
+    id: "vendas:ler",
+    label: "Vendas: consultar",
+    description: "Pedidos, entregas, notas fiscais e devoluções",
+    endpoints: [
+      { method: "GET", path: "/pedidos", description: "Pedidos com itens, entregas e notas" },
+      { method: "GET", path: "/notas-fiscais", description: "Notas com itens, parcelas e devoluções" },
+    ],
+  },
+  {
     id: "financeiro:ler",
     label: "Financeiro: consultar",
     description: "Visão geral do financeiro",
-    endpoints: [{ method: "GET", path: "/financeiro?periodo=mes", description: "Entradas, saídas e saldos do período" }],
+    endpoints: [
+      { method: "GET", path: "/financeiro?periodo=mes", description: "Entradas, saídas e saldos do período" },
+      { method: "GET", path: "/recebimentos", description: "Recebimentos e a conta corrente de cada cliente" },
+    ],
   },
   {
     id: "webhooks:ler",

@@ -29,7 +29,22 @@ export type CatalogQuote = {
  * a partir de quanto a equipe quer ser avisada. Produto sem estoque é produto sob demanda ou sem limite, como
  * hospedagem: o campo fica de fora e a ficha diz isso.
  */
-export type CatalogStock = { quantity: number; capacity: number; minimum: number };
+/** O saldo do item e quanto dele os pedidos abertos já reservaram (o comprometido do B1, 2026-12-09). */
+export type CatalogStock = { quantity: number; capacity: number; minimum: number; committed: number };
+
+export type StockMovementKind = "opening" | "adjustment" | "delivery" | "delivery_reversal" | "invoice" | "invoice_reversal" | "return";
+
+export type StockMovement = { id: string; kind: StockMovementKind; quantity: number; note: string; createdAt: string };
+
+export const stockMovementLabels: Record<StockMovementKind, string> = {
+  opening: "Saldo inicial",
+  adjustment: "Ajuste",
+  delivery: "Entrega",
+  delivery_reversal: "Estorno de entrega",
+  invoice: "Nota avulsa",
+  invoice_reversal: "Cancelamento de nota",
+  return: "Devolução",
+};
 
 export type CatalogItem = {
   id: string;
@@ -48,6 +63,8 @@ export type CatalogItem = {
   duration?: { min: number; max: number };
   /** Só para produto com quantidade controlada; ver `CatalogStock`. */
   stock?: CatalogStock;
+  /** Os últimos movimentos de estoque, só na ficha aberta. */
+  movements?: StockMovement[];
   /** Foto do produto ou capa do serviço; sem ela o cartão desenha a arte gerada em `artwork.ts`. */
   imageUrl: string | null;
   hue: CatalogHue;

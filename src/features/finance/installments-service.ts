@@ -21,7 +21,7 @@ export async function listInstallments(client: FinanceClient, organizationId: st
   const { data, error } = await client
     .from("charge_installments")
     .select(
-      "id, charge_id, number, amount, due_date, paid_at, paid_method, reported, transactions(account_id), charges!inner(title, reference, direction, method, client_name, client_company, client_avatar_url, image_url, client_id, cancelled_at, account_id, category_id, charge_installments(count))",
+      "id, charge_id, number, amount, received, due_date, paid_at, paid_method, reported, transactions(account_id), charges!inner(title, reference, direction, method, client_name, client_company, client_avatar_url, image_url, client_id, cancelled_at, account_id, category_id, charge_installments(count))",
     )
     .eq("organization_id", organizationId)
     .eq("charges.direction", direction)
@@ -44,6 +44,7 @@ export async function listInstallments(client: FinanceClient, organizationId: st
       number: row.number,
       count: charge.charge_installments[0]?.count ?? 1,
       amount: row.amount,
+      received: row.received,
       dueDate: row.due_date,
       paidOn,
       paidMethod: row.paid_method,

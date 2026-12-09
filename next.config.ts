@@ -47,6 +47,13 @@ const nextConfig: NextConfig = {
     /* Estas quatro exportam por barril: sem a otimização, importar uma função traz o pacote inteiro para o
        pacote da rota. O Phosphor é o caso extremo, com mais de mil ícones. */
     optimizePackageImports: ["@hugeicons/core-free-icons", "date-fns", "recharts", "@dnd-kit/core"],
+    /* Voltar a uma tela visitada há menos de trinta segundos não vai ao servidor: o roteador reaproveita o que já
+       desenhou (2026-12-09, a pedido de deixar a navegação rápida). Toda escrita da casa chama `refresh` e
+       `revalidatePath`, que limpam esse cache, então o que a pessoa acabou de mudar nunca aparece velho. */
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

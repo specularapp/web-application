@@ -53,6 +53,12 @@ export type Client = {
   /** O que ela faz, em poucas palavras: "Design de interiores". */
   role?: string;
   city?: string;
+  /** CPF ou CNPJ, só dígitos (2026-12-09). */
+  document?: string;
+  /** Limite de crédito em centavos; ausente é sem limite. */
+  creditLimit?: number;
+  /** A conta corrente (2026-12-09): o que deve, o vencido, o crédito e o que os pedidos abertos ainda vão faturar. */
+  account?: { receivable: number; overdue: number; credit: number; toInvoice: number };
   /** Endereço do site, com protocolo. */
   website?: string;
   /** Anotações da equipe sobre o cliente, em texto corrido. */

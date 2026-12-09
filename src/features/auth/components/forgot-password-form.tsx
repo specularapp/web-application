@@ -52,7 +52,7 @@ export function ForgotPasswordForm({ turnstileSiteKey }: ForgotPasswordFormProps
         Sem pânico, vamos recuperar seu acesso.
       </Text>
 
-      <form action={formAction} className={styles.form}>
+      <form action={formAction} onSubmit={turnstile.onSubmit} className={styles.form}>
         <Field label="Endereço de e-mail">
           <Input
             type="email"
@@ -66,7 +66,7 @@ export function ForgotPasswordForm({ turnstileSiteKey }: ForgotPasswordFormProps
 
         {turnstile.field}
 
-        <Button type="submit" size="lg" fullWidth loading={pending} disabled={!turnstile.verified}>
+        <Button type="submit" size="lg" fullWidth loading={pending || turnstile.waiting} disabled={turnstile.unavailable}>
           {pending ? "Enviando" : "Enviar link"}
         </Button>
       </form>

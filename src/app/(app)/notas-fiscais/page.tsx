@@ -1,14 +1,14 @@
-import { buildInvoicesSample } from "@/features/invoices/sample";
-import { DocumentsScreen } from "@/features/sales-documents/components/documents-screen";
+import { DocumentsScreen } from "@/features/sales/components/documents-screen";
+import { loadDocumentsData } from "@/features/sales/queries";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
   title: "Notas fiscais",
-  description: "Notas fiscais emitidas a partir dos pedidos",
+  description: "Notas fiscais de saída, a conciliação e o título a receber de cada uma",
   path: "/notas-fiscais",
   noIndex: true,
 });
 
-export default function InvoicesPage() {
-  return <DocumentsScreen kind="notas" sample={buildInvoicesSample(new Date())} />;
+export default async function InvoicesPage() {
+  return <DocumentsScreen kind="notas" data={await loadDocumentsData("notas")} />;
 }

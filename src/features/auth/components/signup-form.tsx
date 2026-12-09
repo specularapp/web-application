@@ -152,7 +152,7 @@ export function SignUpForm({ next, turnstileSiteKey }: SignUpFormProps) {
         <Separator />
       </div>
 
-      <form action={formAction} className={styles.form}>
+      <form action={formAction} onSubmit={turnstile.onSubmit} className={styles.form}>
         <input type="hidden" name="next" value={next} />
 
         <Field label="Como devemos te chamar">
@@ -184,7 +184,7 @@ export function SignUpForm({ next, turnstileSiteKey }: SignUpFormProps) {
           </Text>
         )}
 
-        <Button type="submit" size="lg" fullWidth loading={pending} disabled={!turnstile.verified}>
+        <Button type="submit" size="lg" fullWidth loading={pending || turnstile.waiting} disabled={turnstile.unavailable}>
           {pending ? "Criando conta" : "Criar conta"}
         </Button>
 

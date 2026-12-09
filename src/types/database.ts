@@ -509,6 +509,13 @@ export type Database = {
             foreignKeyName: "approval_requests_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "approval_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
@@ -873,6 +880,7 @@ export type Database = {
           stock_quantity: number | null
           support_days: number | null
           tags: string[]
+          track_stock: boolean | null
           unit: Database["public"]["Enums"]["catalog_unit"]
           updated_at: string
         }
@@ -904,6 +912,7 @@ export type Database = {
           stock_quantity?: number | null
           support_days?: number | null
           tags?: string[]
+          track_stock?: never
           unit: Database["public"]["Enums"]["catalog_unit"]
           updated_at?: string
         }
@@ -934,6 +943,7 @@ export type Database = {
           stock_quantity?: number | null
           support_days?: number | null
           tags?: string[]
+          track_stock?: never
           unit?: Database["public"]["Enums"]["catalog_unit"]
           updated_at?: string
         }
@@ -1061,6 +1071,7 @@ export type Database = {
           organization_id: string
           paid_at: string | null
           paid_method: Database["public"]["Enums"]["payment_method"] | null
+          received: number
           reported: boolean
           transaction_id: string | null
         }
@@ -1075,6 +1086,7 @@ export type Database = {
           organization_id: string
           paid_at?: string | null
           paid_method?: Database["public"]["Enums"]["payment_method"] | null
+          received?: number
           reported?: boolean
           transaction_id?: string | null
         }
@@ -1088,6 +1100,7 @@ export type Database = {
           organization_id?: string
           paid_at?: string | null
           paid_method?: Database["public"]["Enums"]["payment_method"] | null
+          received?: number
           reported?: boolean
           transaction_id?: string | null
         }
@@ -1142,6 +1155,7 @@ export type Database = {
           recurrence: Database["public"]["Enums"]["charge_recurrence"]
           recurring_from_id: string | null
           reference: string
+          sales_invoice_id: string | null
           sent_at: string | null
           title: string
           token_hash: string
@@ -1176,6 +1190,7 @@ export type Database = {
           recurrence?: Database["public"]["Enums"]["charge_recurrence"]
           recurring_from_id?: string | null
           reference?: string
+          sales_invoice_id?: string | null
           sent_at?: string | null
           title: string
           token_hash: string
@@ -1209,6 +1224,7 @@ export type Database = {
           recurrence?: Database["public"]["Enums"]["charge_recurrence"]
           recurring_from_id?: string | null
           reference?: string
+          sales_invoice_id?: string | null
           sent_at?: string | null
           title?: string
           token_hash?: string
@@ -1237,6 +1253,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "finance_categories"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "charges_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
           },
           {
             foreignKeyName: "charges_client_id_fkey"
@@ -1278,6 +1301,86 @@ export type Database = {
             columns: ["recurring_from_id"]
             isOneToOne: false
             referencedRelation: "charges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "charges_sales_invoice_id_fkey"
+            columns: ["sales_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_credits: {
+        Row: {
+          amount: number
+          cancelled_at: string | null
+          client_id: string
+          created_at: string
+          credit_note_id: string | null
+          description: string
+          id: string
+          organization_id: string
+          receipt_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          cancelled_at?: string | null
+          client_id: string
+          created_at?: string
+          credit_note_id?: string | null
+          description: string
+          id?: string
+          organization_id: string
+          receipt_id?: string | null
+        }
+        Update: {
+          amount?: number
+          cancelled_at?: string | null
+          client_id?: string
+          created_at?: string
+          credit_note_id?: string | null
+          description?: string
+          id?: string
+          organization_id?: string
+          receipt_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_credits_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_credits_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_credits_credit_note_id_fkey"
+            columns: ["credit_note_id"]
+            isOneToOne: false
+            referencedRelation: "sales_credit_notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_credits_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_credits_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receipts"
             referencedColumns: ["id"]
           },
         ]
@@ -1352,6 +1455,13 @@ export type Database = {
             foreignKeyName: "client_feedback_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_feedback_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
@@ -1381,6 +1491,8 @@ export type Database = {
           company_logo_url: string | null
           created_at: string
           created_by: string | null
+          credit_limit: number | null
+          document: string | null
           email: string | null
           favorite: boolean
           id: string
@@ -1404,6 +1516,8 @@ export type Database = {
           company_logo_url?: string | null
           created_at?: string
           created_by?: string | null
+          credit_limit?: number | null
+          document?: string | null
           email?: string | null
           favorite?: boolean
           id?: string
@@ -1426,6 +1540,8 @@ export type Database = {
           company_logo_url?: string | null
           created_at?: string
           created_by?: string | null
+          credit_limit?: number | null
+          document?: string | null
           email?: string | null
           favorite?: boolean
           id?: string
@@ -1711,6 +1827,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "contracts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
           {
             foreignKeyName: "contracts_client_id_fkey"
             columns: ["client_id"]
@@ -2040,6 +2163,116 @@ export type Database = {
           },
         ]
       }
+      finance_receipts: {
+        Row: {
+          account_id: string
+          advance: number
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          client_avatar_url: string | null
+          client_company: string | null
+          client_id: string | null
+          client_name: string
+          created_at: string
+          created_by: string | null
+          credit_used: number
+          id: string
+          method: Database["public"]["Enums"]["payment_method"]
+          note: string
+          organization_id: string
+          received_on: string
+          reference: string
+          transaction_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          advance?: number
+          amount: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          client_avatar_url?: string | null
+          client_company?: string | null
+          client_id?: string | null
+          client_name: string
+          created_at?: string
+          created_by?: string | null
+          credit_used?: number
+          id?: string
+          method: Database["public"]["Enums"]["payment_method"]
+          note?: string
+          organization_id: string
+          received_on: string
+          reference?: string
+          transaction_id?: string | null
+        }
+        Update: {
+          account_id?: string
+          advance?: number
+          amount?: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          client_avatar_url?: string | null
+          client_company?: string | null
+          client_id?: string | null
+          client_name?: string
+          created_at?: string
+          created_by?: string | null
+          credit_used?: number
+          id?: string
+          method?: Database["public"]["Enums"]["payment_method"]
+          note?: string
+          organization_id?: string
+          received_on?: string
+          reference?: string
+          transaction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_receipts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_account_balances"
+            referencedColumns: ["account_id"]
+          },
+          {
+            foreignKeyName: "finance_receipts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "finance_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receipts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "finance_receipts_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receipts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_receipts_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_settings: {
         Row: {
           opening_balance: number
@@ -2342,6 +2575,75 @@ export type Database = {
           },
         ]
       }
+      installment_settlements: {
+        Row: {
+          amount: number
+          cancelled_at: string | null
+          created_at: string
+          credit_note_id: string | null
+          discount: number
+          id: string
+          installment_id: string
+          interest: number
+          organization_id: string
+          receipt_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          cancelled_at?: string | null
+          created_at?: string
+          credit_note_id?: string | null
+          discount?: number
+          id?: string
+          installment_id: string
+          interest?: number
+          organization_id: string
+          receipt_id?: string | null
+        }
+        Update: {
+          amount?: number
+          cancelled_at?: string | null
+          created_at?: string
+          credit_note_id?: string | null
+          discount?: number
+          id?: string
+          installment_id?: string
+          interest?: number
+          organization_id?: string
+          receipt_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "installment_settlements_credit_note_id_fkey"
+            columns: ["credit_note_id"]
+            isOneToOne: false
+            referencedRelation: "sales_credit_notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "installment_settlements_installment_id_fkey"
+            columns: ["installment_id"]
+            isOneToOne: false
+            referencedRelation: "charge_installments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "installment_settlements_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "installment_settlements_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receipts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       intake_form_questions: {
         Row: {
           created_at: string
@@ -2464,6 +2766,13 @@ export type Database = {
             foreignKeyName: "intake_form_submissions_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "intake_form_submissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
@@ -2559,6 +2868,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "intake_forms_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
           {
             foreignKeyName: "intake_forms_client_id_fkey"
             columns: ["client_id"]
@@ -2880,6 +3196,13 @@ export type Database = {
           value?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "opportunities_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
           {
             foreignKeyName: "opportunities_client_id_fkey"
             columns: ["client_id"]
@@ -3674,6 +3997,13 @@ export type Database = {
             foreignKeyName: "projects_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "projects_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
@@ -3744,6 +4074,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "catalog_items"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_lines_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_stock_levels"
+            referencedColumns: ["catalog_item_id"]
           },
           {
             foreignKeyName: "quote_lines_organization_id_fkey"
@@ -3858,6 +4195,13 @@ export type Database = {
             foreignKeyName: "quotes_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "quotes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
@@ -3938,6 +4282,749 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "reference_counters_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_credit_note_lines: {
+        Row: {
+          credit_note_id: string
+          id: string
+          invoice_line_id: string
+          organization_id: string
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          credit_note_id: string
+          id?: string
+          invoice_line_id: string
+          organization_id: string
+          quantity: number
+        }
+        Update: {
+          credit_note_id?: string
+          id?: string
+          invoice_line_id?: string
+          organization_id?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_credit_note_lines_credit_note_id_fkey"
+            columns: ["credit_note_id"]
+            isOneToOne: false
+            referencedRelation: "sales_credit_notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_credit_note_lines_invoice_line_id_fkey"
+            columns: ["invoice_line_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoice_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_credit_note_lines_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_credit_notes: {
+        Row: {
+          amount: number
+          client_id: string | null
+          client_name: string
+          created_at: string
+          created_by: string | null
+          id: string
+          invoice_id: string
+          issued_on: string
+          organization_id: string
+          reason: string
+          reference: string
+          return_stock: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          client_id?: string | null
+          client_name: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id: string
+          issued_on: string
+          organization_id: string
+          reason: string
+          reference?: string
+          return_stock?: boolean
+        }
+        Update: {
+          amount?: number
+          client_id?: string | null
+          client_name?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id?: string
+          issued_on?: string
+          organization_id?: string
+          reason?: string
+          reference?: string
+          return_stock?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_credit_notes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "sales_credit_notes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_credit_notes_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_credit_notes_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_deliveries: {
+        Row: {
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          delivered_on: string
+          id: string
+          note: string
+          order_id: string
+          organization_id: string
+          reference: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivered_on: string
+          id?: string
+          note?: string
+          order_id: string
+          organization_id: string
+          reference?: string
+        }
+        Update: {
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivered_on?: string
+          id?: string
+          note?: string
+          order_id?: string
+          organization_id?: string
+          reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_deliveries_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "sales_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_deliveries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_delivery_lines: {
+        Row: {
+          delivery_id: string
+          id: string
+          order_line_id: string
+          organization_id: string
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          delivery_id: string
+          id?: string
+          order_line_id: string
+          organization_id: string
+          quantity: number
+        }
+        Update: {
+          delivery_id?: string
+          id?: string
+          order_line_id?: string
+          organization_id?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_delivery_lines_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: false
+            referencedRelation: "sales_deliveries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_delivery_lines_order_line_id_fkey"
+            columns: ["order_line_id"]
+            isOneToOne: false
+            referencedRelation: "sales_order_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_delivery_lines_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_invoice_lines: {
+        Row: {
+          catalog_item_id: string | null
+          credited_quantity: number
+          description: string
+          id: string
+          invoice_id: string
+          moved_stock: boolean
+          name: string
+          order_line_id: string | null
+          organization_id: string
+          position: number
+          quantity: number
+          track_stock: boolean
+          unit: Database["public"]["Enums"]["catalog_unit"]
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          catalog_item_id?: string | null
+          credited_quantity?: number
+          description?: string
+          id?: string
+          invoice_id: string
+          moved_stock?: boolean
+          name: string
+          order_line_id?: string | null
+          organization_id: string
+          position?: number
+          quantity: number
+          track_stock?: boolean
+          unit?: Database["public"]["Enums"]["catalog_unit"]
+          unit_price: number
+        }
+        Update: {
+          catalog_item_id?: string | null
+          credited_quantity?: number
+          description?: string
+          id?: string
+          invoice_id?: string
+          moved_stock?: boolean
+          name?: string
+          order_line_id?: string | null
+          organization_id?: string
+          position?: number
+          quantity?: number
+          track_stock?: boolean
+          unit?: Database["public"]["Enums"]["catalog_unit"]
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_invoice_lines_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoice_lines_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_stock_levels"
+            referencedColumns: ["catalog_item_id"]
+          },
+          {
+            foreignKeyName: "sales_invoice_lines_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoice_lines_order_line_id_fkey"
+            columns: ["order_line_id"]
+            isOneToOne: false
+            referencedRelation: "sales_order_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoice_lines_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_invoices: {
+        Row: {
+          access_key: string | null
+          authorized_at: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
+          client_avatar_url: string | null
+          client_company: string | null
+          client_document: string | null
+          client_email: string | null
+          client_id: string | null
+          client_name: string
+          created_at: string
+          created_by: string | null
+          discount: number
+          first_due_date: string
+          fiscal_number: string | null
+          fiscal_series: string | null
+          id: string
+          installments: number
+          issued_on: string
+          kind: Database["public"]["Enums"]["sales_invoice_kind"]
+          notes: string
+          order_id: string | null
+          organization_id: string
+          owner_id: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"]
+          pdf_url: string | null
+          protocol: string | null
+          provider: string | null
+          provider_reference: string | null
+          reference: string
+          rejection_reason: string | null
+          status: Database["public"]["Enums"]["sales_invoice_status"]
+          subtotal: number
+          title: string
+          total: number
+          updated_at: string
+          verification_code: string | null
+          xml_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          access_key?: string | null
+          authorized_at?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          client_avatar_url?: string | null
+          client_company?: string | null
+          client_document?: string | null
+          client_email?: string | null
+          client_id?: string | null
+          client_name: string
+          created_at?: string
+          created_by?: string | null
+          discount?: number
+          first_due_date: string
+          fiscal_number?: string | null
+          fiscal_series?: string | null
+          id?: string
+          installments?: number
+          issued_on: string
+          kind: Database["public"]["Enums"]["sales_invoice_kind"]
+          notes?: string
+          order_id?: string | null
+          organization_id: string
+          owner_id?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"]
+          pdf_url?: string | null
+          protocol?: string | null
+          provider?: string | null
+          provider_reference?: string | null
+          reference?: string
+          rejection_reason?: string | null
+          status?: Database["public"]["Enums"]["sales_invoice_status"]
+          subtotal: number
+          title: string
+          total: number
+          updated_at?: string
+          verification_code?: string | null
+          xml_url?: string | null
+        }
+        Update: {
+          access_key?: string | null
+          authorized_at?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          client_avatar_url?: string | null
+          client_company?: string | null
+          client_document?: string | null
+          client_email?: string | null
+          client_id?: string | null
+          client_name?: string
+          created_at?: string
+          created_by?: string | null
+          discount?: number
+          first_due_date?: string
+          fiscal_number?: string | null
+          fiscal_series?: string | null
+          id?: string
+          installments?: number
+          issued_on?: string
+          kind?: Database["public"]["Enums"]["sales_invoice_kind"]
+          notes?: string
+          order_id?: string | null
+          organization_id?: string
+          owner_id?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"]
+          pdf_url?: string | null
+          protocol?: string | null
+          provider?: string | null
+          provider_reference?: string | null
+          reference?: string
+          rejection_reason?: string | null
+          status?: Database["public"]["Enums"]["sales_invoice_status"]
+          subtotal?: number
+          title?: string
+          total?: number
+          updated_at?: string
+          verification_code?: string | null
+          xml_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_invoices_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "sales_invoices_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoices_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "sales_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_invoices_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_order_lines: {
+        Row: {
+          catalog_item_id: string | null
+          created_at: string
+          delivered_quantity: number
+          description: string
+          id: string
+          invoiced_quantity: number
+          name: string
+          order_id: string
+          organization_id: string
+          position: number
+          quantity: number
+          track_stock: boolean
+          unit: Database["public"]["Enums"]["catalog_unit"]
+          unit_price: number
+        }
+        ComputedFields: never
+        Insert: {
+          catalog_item_id?: string | null
+          created_at?: string
+          delivered_quantity?: number
+          description?: string
+          id?: string
+          invoiced_quantity?: number
+          name: string
+          order_id: string
+          organization_id: string
+          position?: number
+          quantity: number
+          track_stock?: boolean
+          unit?: Database["public"]["Enums"]["catalog_unit"]
+          unit_price: number
+        }
+        Update: {
+          catalog_item_id?: string | null
+          created_at?: string
+          delivered_quantity?: number
+          description?: string
+          id?: string
+          invoiced_quantity?: number
+          name?: string
+          order_id?: string
+          organization_id?: string
+          position?: number
+          quantity?: number
+          track_stock?: boolean
+          unit?: Database["public"]["Enums"]["catalog_unit"]
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_order_lines_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_order_lines_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_stock_levels"
+            referencedColumns: ["catalog_item_id"]
+          },
+          {
+            foreignKeyName: "sales_order_lines_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "sales_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_order_lines_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales_orders: {
+        Row: {
+          cancel_reason: string | null
+          cancelled_at: string | null
+          client_avatar_url: string | null
+          client_company: string | null
+          client_document: string | null
+          client_email: string | null
+          client_id: string | null
+          client_name: string
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          delivery_date: string | null
+          discount: number
+          id: string
+          installments: number
+          issued_on: string
+          notes: string
+          organization_id: string
+          owner_id: string | null
+          payment_method: Database["public"]["Enums"]["payment_method"]
+          production_started_at: string | null
+          quote_id: string | null
+          reference: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          client_avatar_url?: string | null
+          client_company?: string | null
+          client_document?: string | null
+          client_email?: string | null
+          client_id?: string | null
+          client_name: string
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivery_date?: string | null
+          discount?: number
+          id?: string
+          installments?: number
+          issued_on?: string
+          notes?: string
+          organization_id: string
+          owner_id?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"]
+          production_started_at?: string | null
+          quote_id?: string | null
+          reference?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          client_avatar_url?: string | null
+          client_company?: string | null
+          client_document?: string | null
+          client_email?: string | null
+          client_id?: string | null
+          client_name?: string
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivery_date?: string | null
+          discount?: number
+          id?: string
+          installments?: number
+          issued_on?: string
+          notes?: string
+          organization_id?: string
+          owner_id?: string | null
+          payment_method?: Database["public"]["Enums"]["payment_method"]
+          production_started_at?: string | null
+          quote_id?: string | null
+          reference?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_orders_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "sales_orders_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_orders_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_orders_quote_id_fkey"
+            columns: ["quote_id"]
+            isOneToOne: false
+            referencedRelation: "quotes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_movements: {
+        Row: {
+          catalog_item_id: string
+          created_at: string
+          created_by: string | null
+          credit_note_id: string | null
+          delivery_id: string | null
+          id: string
+          invoice_id: string | null
+          kind: Database["public"]["Enums"]["stock_movement_kind"]
+          note: string
+          organization_id: string
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          catalog_item_id: string
+          created_at?: string
+          created_by?: string | null
+          credit_note_id?: string | null
+          delivery_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          kind: Database["public"]["Enums"]["stock_movement_kind"]
+          note?: string
+          organization_id: string
+          quantity: number
+        }
+        Update: {
+          catalog_item_id?: string
+          created_at?: string
+          created_by?: string | null
+          credit_note_id?: string | null
+          delivery_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          kind?: Database["public"]["Enums"]["stock_movement_kind"]
+          note?: string
+          organization_id?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_stock_levels"
+            referencedColumns: ["catalog_item_id"]
+          },
+          {
+            foreignKeyName: "stock_movements_credit_note_id_fkey"
+            columns: ["credit_note_id"]
+            isOneToOne: false
+            referencedRelation: "sales_credit_notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: false
+            referencedRelation: "sales_deliveries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "sales_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -4206,6 +5293,13 @@ export type Database = {
           task_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "task_links_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
           {
             foreignKeyName: "task_links_client_id_fkey"
             columns: ["client_id"]
@@ -4496,6 +5590,7 @@ export type Database = {
           method_type: Database["public"]["Enums"]["payment_method"] | null
           organization_id: string
           origin: Database["public"]["Enums"]["transaction_origin"]
+          receipt_id: string | null
           reference: string
           status: Database["public"]["Enums"]["transaction_status"]
           time: string | null
@@ -4522,6 +5617,7 @@ export type Database = {
           method_type?: Database["public"]["Enums"]["payment_method"] | null
           organization_id: string
           origin?: Database["public"]["Enums"]["transaction_origin"]
+          receipt_id?: string | null
           reference?: string
           status?: Database["public"]["Enums"]["transaction_status"]
           time?: string | null
@@ -4547,6 +5643,7 @@ export type Database = {
           method_type?: Database["public"]["Enums"]["payment_method"] | null
           organization_id?: string
           origin?: Database["public"]["Enums"]["transaction_origin"]
+          receipt_id?: string | null
           reference?: string
           status?: Database["public"]["Enums"]["transaction_status"]
           time?: string | null
@@ -4591,6 +5688,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transactions_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: false
+            referencedRelation: "finance_receipts"
             referencedColumns: ["id"]
           },
           {
@@ -4730,8 +5834,352 @@ export type Database = {
           },
         ]
       }
+      whatsapp_broadcast_recipients: {
+        Row: {
+          broadcast_id: string
+          client_id: string | null
+          error: string | null
+          id: string
+          message_id: string | null
+          name: string
+          organization_id: string
+          phone: string
+          sent_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          broadcast_id: string
+          client_id?: string | null
+          error?: string | null
+          id?: string
+          message_id?: string | null
+          name?: string
+          organization_id: string
+          phone: string
+          sent_at?: string | null
+          status?: string
+        }
+        Update: {
+          broadcast_id?: string
+          client_id?: string | null
+          error?: string | null
+          id?: string
+          message_id?: string | null
+          name?: string
+          organization_id?: string
+          phone?: string
+          sent_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_broadcast_recipients_broadcast_id_fkey"
+            columns: ["broadcast_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_broadcasts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcast_recipients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcast_recipients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcast_recipients_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcast_recipients_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_broadcasts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          finished_at: string | null
+          id: string
+          name: string
+          organization_id: string
+          reference: string
+          segment_id: string | null
+          segment_name: string
+          started_at: string
+          status: string
+          template_body: string
+          template_id: string | null
+          template_language: string
+          template_name: string
+          total: number
+          variables: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          reference?: string
+          segment_id?: string | null
+          segment_name?: string
+          started_at?: string
+          status?: string
+          template_body: string
+          template_id?: string | null
+          template_language: string
+          template_name: string
+          total?: number
+          variables?: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          finished_at?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          reference?: string
+          segment_id?: string | null
+          segment_name?: string
+          started_at?: string
+          status?: string
+          template_body?: string
+          template_id?: string | null
+          template_language?: string
+          template_name?: string
+          total?: number
+          variables?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_broadcasts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcasts_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_segments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcasts_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_segments: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          name: string
+          organization_id: string
+          rules: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          name: string
+          organization_id: string
+          rules?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          rules?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_segments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_templates: {
+        Row: {
+          body: string
+          buttons: NonNullable<Json>
+          category: string
+          created_at: string
+          created_by: string | null
+          examples: string[]
+          footer: string | null
+          header_text: string | null
+          id: string
+          language: string
+          meta_id: string | null
+          name: string
+          organization_id: string
+          rejection_reason: string | null
+          status: string
+          synced_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          buttons?: NonNullable<Json>
+          category: string
+          created_at?: string
+          created_by?: string | null
+          examples?: string[]
+          footer?: string | null
+          header_text?: string | null
+          id?: string
+          language?: string
+          meta_id?: string | null
+          name: string
+          organization_id: string
+          rejection_reason?: string | null
+          status?: string
+          synced_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          body?: string
+          buttons?: NonNullable<Json>
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          examples?: string[]
+          footer?: string | null
+          header_text?: string | null
+          id?: string
+          language?: string
+          meta_id?: string | null
+          name?: string
+          organization_id?: string
+          rejection_reason?: string | null
+          status?: string
+          synced_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_templates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
+      catalog_stock_levels: {
+        Row: {
+          catalog_item_id: string | null
+          committed: number | null
+          on_hand: number | null
+          organization_id: string | null
+          stock_minimum: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "catalog_items_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_balances: {
+        Row: {
+          avatar_url: string | null
+          client_id: string | null
+          company: string | null
+          credit: number | null
+          credit_limit: number | null
+          name: string | null
+          organization_id: string | null
+          overdue: number | null
+          receivable: number | null
+          to_invoice: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "clients_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_credit_balances: {
+        Row: {
+          balance: number | null
+          client_id: string | null
+          organization_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "client_credits_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "client_credits_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_credits_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_account_balances: {
         Row: {
           account_id: string | null
@@ -4742,6 +6190,35 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "finance_accounts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_broadcast_stats: {
+        Row: {
+          broadcast_id: string | null
+          delivered: number | null
+          failed: number | null
+          organization_id: string | null
+          pending: number | null
+          read: number | null
+          sent: number | null
+          total: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_broadcast_recipients_broadcast_id_fkey"
+            columns: ["broadcast_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_broadcasts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcast_recipients_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -4772,6 +6249,10 @@ export type Database = {
         Returns: undefined
       }
       approval_by_token: { Args: { p_token_hash: string }; Returns: Json }
+      assert_credit_limit: {
+        Args: { p_client_id: string; p_extra: number; p_ignore_order?: string }
+        Returns: undefined
+      }
       attach_billing_customer: {
         Args: { p_organization_id: string; p_stripe_customer_id: string }
         Returns: string
@@ -4791,6 +6272,26 @@ export type Database = {
       can_write_own: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_write_task: { Args: { p_task_id: string }; Returns: boolean }
       can_write_task_board: { Args: { p_project_id: string }; Returns: boolean }
+      cancel_finance_receipt: {
+        Args: {
+          p_organization_id: string
+          p_reason: string
+          p_receipt_id: string
+        }
+        Returns: undefined
+      }
+      cancel_sales_delivery: {
+        Args: { p_delivery_id: string; p_organization_id: string }
+        Returns: undefined
+      }
+      cancel_sales_invoice: {
+        Args: {
+          p_invoice_id: string
+          p_organization_id: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
       change_charge_payment: {
         Args: {
           p_account_id?: string
@@ -4800,6 +6301,15 @@ export type Database = {
           p_operation: string
           p_organization_id: string
           p_paid_on?: string
+        }
+        Returns: undefined
+      }
+      change_sales_order: {
+        Args: {
+          p_operation: string
+          p_order_id: string
+          p_organization_id: string
+          p_reason?: string
         }
         Returns: undefined
       }
@@ -4827,6 +6337,10 @@ export type Database = {
         Returns: number
       }
       contract_by_party_token: { Args: { p_token_hash: string }; Returns: Json }
+      create_finance_receipt: {
+        Args: { p_organization_id: string; p_payload: Json }
+        Returns: string
+      }
       create_finance_transfer: {
         Args: {
           p_amount: number
@@ -4845,6 +6359,33 @@ export type Database = {
           p_organization_id: string
           p_role?: Database["public"]["Enums"]["member_role"]
         }
+        Returns: string
+      }
+      create_sales_credit_note: {
+        Args: { p_organization_id: string; p_payload: Json }
+        Returns: string
+      }
+      create_sales_delivery: {
+        Args: {
+          p_delivered_on: string
+          p_lines: Json
+          p_note?: string
+          p_order_id: string
+          p_organization_id: string
+        }
+        Returns: string
+      }
+      create_sales_invoice: {
+        Args: {
+          p_charge_id: string
+          p_organization_id: string
+          p_payload: Json
+          p_token_hash: string
+        }
+        Returns: string
+      }
+      create_sales_order_from_quote: {
+        Args: { p_organization_id: string; p_quote_id: string }
         Returns: string
       }
       crm_stage_kind: { Args: { p_stage: string }; Returns: string }
@@ -4903,6 +6444,19 @@ export type Database = {
       }
       mark_quote_viewed: { Args: { p_token_hash: string }; Returns: undefined }
       mfa_satisfied: { Args: Record<PropertyKey, never>; Returns: boolean }
+      move_stock: {
+        Args: {
+          p_credit_note_id?: string
+          p_delivery_id?: string
+          p_invoice_id?: string
+          p_item_id: string
+          p_kind: Database["public"]["Enums"]["stock_movement_kind"]
+          p_note?: string
+          p_organization_id: string
+          p_quantity: number
+        }
+        Returns: undefined
+      }
       next_reference: {
         Args: { p_kind: string; p_organization_id: string; p_prefix: string }
         Returns: string
@@ -4980,6 +6534,14 @@ export type Database = {
       }
       public_portfolio: { Args: { p_slug: string }; Returns: Json }
       quote_by_token: { Args: { p_token_hash: string }; Returns: Json }
+      reconcile_sales_invoice: {
+        Args: {
+          p_invoice_id: string
+          p_organization_id: string
+          p_payload: Json
+        }
+        Returns: undefined
+      }
       record_access: { Args: { p_minutes?: number }; Returns: undefined }
       record_automation_run: {
         Args: {
@@ -4990,6 +6552,14 @@ export type Database = {
           p_trigger_label: string
         }
         Returns: string
+      }
+      reject_sales_invoice: {
+        Args: {
+          p_invoice_id: string
+          p_organization_id: string
+          p_reason: string
+        }
+        Returns: undefined
       }
       reorder_project_stages: {
         Args: { p_ids: string[]; p_project: string }
@@ -5004,6 +6574,49 @@ export type Database = {
         Args: { p_approved: boolean; p_token_hash: string }
         Returns: boolean
       }
+      sales_client: {
+        Args: { p_client_id: string; p_organization_id: string }
+        Returns: {
+          about: string | null
+          active: boolean
+          avatar_url: string | null
+          city: string | null
+          company: string | null
+          company_logo_url: string | null
+          created_at: string
+          created_by: string | null
+          credit_limit: number | null
+          document: string | null
+          email: string | null
+          favorite: boolean
+          id: string
+          kind: Database["public"]["Enums"]["client_kind"]
+          name: string
+          organization_id: string
+          phone: string | null
+          reference: string
+          role: string | null
+          tags: string[]
+          updated_at: string
+          website: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "clients"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      sales_money: { Args: { p_cents: number }; Returns: string }
+      sales_today: { Args: Record<PropertyKey, never>; Returns: string }
+      save_sales_order: {
+        Args: {
+          p_order_id?: string
+          p_organization_id: string
+          p_payload: Json
+        }
+        Returns: string
+      }
       seed_finance_defaults: {
         Args: { p_organization: string }
         Returns: undefined
@@ -5015,6 +6628,22 @@ export type Database = {
       }
       set_organization_archived: {
         Args: { p_archived: boolean; p_organization_id: string }
+        Returns: undefined
+      }
+      settle_installment: {
+        Args: {
+          p_amount: number
+          p_credit_note_id: string
+          p_discount: number
+          p_installment_id: string
+          p_interest: number
+          p_label: string
+          p_method: Database["public"]["Enums"]["payment_method"]
+          p_organization_id: string
+          p_paid_on: string
+          p_receipt_id: string
+          p_transaction_id: string
+        }
         Returns: undefined
       }
       shares_org_with: { Args: { p_user_id: string }; Returns: boolean }
@@ -5321,6 +6950,16 @@ export type Database = {
         | "charge"
         | "opportunity"
         | "automation"
+      sales_invoice_kind: "nfse" | "nfe"
+      sales_invoice_status: "awaiting" | "authorized" | "rejected" | "cancelled"
+      stock_movement_kind:
+        | "opening"
+        | "adjustment"
+        | "delivery"
+        | "delivery_reversal"
+        | "invoice"
+        | "invoice_reversal"
+        | "return"
       subscription_status:
         | "incomplete"
         | "incomplete_expired"
@@ -5722,6 +7361,17 @@ export const Constants = {
         "charge",
         "opportunity",
         "automation",
+      ],
+      sales_invoice_kind: ["nfse", "nfe"],
+      sales_invoice_status: ["awaiting", "authorized", "rejected", "cancelled"],
+      stock_movement_kind: [
+        "opening",
+        "adjustment",
+        "delivery",
+        "delivery_reversal",
+        "invoice",
+        "invoice_reversal",
+        "return",
       ],
       subscription_status: [
         "incomplete",

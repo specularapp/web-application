@@ -22,7 +22,7 @@ export const instagramGraph = (path: string) => `https://graph.instagram.com/${v
 
 export type GraphResult = { ok: true; data: Record<string, unknown> } | { ok: false; error: string; status: number; code: number | null };
 
-type GraphInit = { method: "GET" | "POST"; token?: string; body?: unknown; form?: Record<string, string> };
+type GraphInit = { method: "GET" | "POST" | "DELETE"; token?: string; body?: unknown; form?: Record<string, string> };
 
 /* Ids da Meta passam de 2^53 (o id da conta do Instagram, por exemplo): lidos como número, perderiam os últimos
    dígitos. Antes do `JSON.parse`, todo id numérico longo vira texto. */
@@ -214,6 +214,92 @@ export async function listWhatsAppTemplates(wabaId: string, token: string): Prom
     });
   }
   return templates;
+}
+
+/* ---------- Modelos criados pela equipe (2026-12-09) ---------- */
+
+export type TemplateButton = { type: "QUICK_REPLY" | "URL"; text: string; url?: string };
+
+export type TemplateDraft = {
+  name: string;
+  language: string;
+  category: "MARKETING" | "UTILITY" | "AUTHENTICATION";
+  headerText: string | null;
+  body: string;
+  footer: string | null;
+  buttons: TemplateButton[];
+  examples: string[];
+};
+
+export type RemoteTemplate = {
+  id: string;
+  name: string;
+  language: string;
+  category: string;
+  status: string;
+  rejectionReason: string | null;
+  headerText: string | null;
+  body: string;
+  footer: string | null;
+  buttons: TemplateButton[];
+};
+
+/** Manda um modelo para a Meta revisar. A resposta traz o id e a situação inicial (quase sempre pendente). */
+export async function createWhatsAppTemplate(wabaId: string, token: string, draft: TemplateDraft): Promise<{ ok: true; id: string; status: string } | { ok: false; error: string }> {
+  const components: Record<string, unknown>[] = [];
+  if (draft.headerText) components.push({ type: "HEADER", format: "TEXT", text: draft.headerText });
+  components.push({ type: "BODY", text: draft.body, ...(draft.examples.length > 0 ? { example: { body_text: [draft.examples] } } : {}) });
+  if (draft.footer) components.push({ type: "FOOTER", text: draft.footer });
+  if (draft.buttons.length > 0) {
+    components.push({
+      type: "BUTTONS",
+      buttons: draft.buttons.map((button) => (button.type === "URL" ? { type: "URL", text: button.text, url: button.url } : { type: "QUICK_REPLY", text: button.text })),
+    });
+  }
+  const result = await graph(facebookGraph(`${wabaId}/message_templates`), {
+    method: "POST",
+    token,
+    body: { name: draft.name, language: draft.language, category: draft.category, components },
+  });
+  if (!result.ok) return { ok: false, error: `A Meta recusou o modelo: ${result.error}` };
+  return { ok: true, id: text(result.data.id), status: text(result.data.status).toUpperCase() || "PENDING" };
+}
+
+/** Todos os modelos da conta, em qualquer situação, para a sincronização trazer a decisão da Meta. */
+export async function fetchWhatsAppTemplates(wabaId: string, token: string): Promise<{ ok: true; templates: RemoteTemplate[] } | { ok: false; error: string }> {
+  const result = await graph(facebookGraph(`${wabaId}/message_templates?fields=id,name,language,status,category,components,rejected_reason&limit=200`), { method: "GET", token });
+  if (!result.ok) return { ok: false, error: `A Meta não devolveu os modelos: ${result.error}` };
+  const rows = Array.isArray(result.data.data) ? (result.data.data as Record<string, unknown>[]) : [];
+  return {
+    ok: true,
+    templates: rows.map((raw) => {
+      const components = Array.isArray(raw.components) ? (raw.components as Record<string, unknown>[]) : [];
+      const part = (type: string) => components.find((component) => text(component.type).toUpperCase() === type);
+      const header = part("HEADER");
+      const rawButtons = Array.isArray(part("BUTTONS")?.buttons) ? (part("BUTTONS")?.buttons as Record<string, unknown>[]) : [];
+      const reason = text(raw.rejected_reason);
+      return {
+        id: text(raw.id),
+        name: text(raw.name),
+        language: text(raw.language) || "pt_BR",
+        category: text(raw.category).toUpperCase(),
+        status: text(raw.status).toUpperCase(),
+        rejectionReason: reason && reason !== "NONE" ? reason : null,
+        headerText: text(header?.format).toUpperCase() === "TEXT" ? text(header?.text) || null : null,
+        body: text(part("BODY")?.text),
+        footer: text(part("FOOTER")?.text) || null,
+        buttons: rawButtons
+          .map((button): TemplateButton => (text(button.type).toUpperCase() === "URL" ? { type: "URL", text: text(button.text), url: text(button.url) } : { type: "QUICK_REPLY", text: text(button.text) }))
+          .filter((button) => button.text),
+      };
+    }),
+  };
+}
+
+/** Apaga o modelo na Meta, pelo nome (todas as línguas dele). */
+export async function deleteWhatsAppTemplate(wabaId: string, token: string, name: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const result = await graph(facebookGraph(`${wabaId}/message_templates?name=${encodeURIComponent(name)}`), { method: "DELETE", token });
+  return result.ok ? { ok: true } : { ok: false, error: `A Meta não apagou o modelo: ${result.error}` };
 }
 
 /* ---------- Webhook ---------- */

@@ -189,10 +189,13 @@ export function readStock(item: Pick<CatalogItem, "kind" | "stock">): StockReadi
   if (item.kind !== "product") return null;
   if (!item.stock) return { label: "Sob demanda", short: UNLIMITED_STOCK, tone: "neutral", quantity: null };
 
-  const { quantity, capacity, minimum } = item.stock;
-  const units = quantity === 1 ? "1 unidade" : `${quantity} unidades`;
-  const short = `${quantity}/${capacity}`;
+  /* O que vale para vender é o disponível: o saldo menos o que os pedidos abertos já reservaram (2026-12-09). */
+  const { quantity, capacity, minimum, committed } = item.stock;
+  const free = quantity - committed;
+  const units = (value: number) => (value === 1 ? "1 unidade" : `${value} unidades`);
+  const short = committed > 0 ? `${free} de ${quantity}` : `${quantity}/${capacity}`;
   if (quantity <= 0) return { label: "Esgotado", short, tone: "danger", quantity };
-  if (quantity <= minimum) return { label: `Baixo: ${units}`, short, tone: "warning", quantity };
-  return { label: `${units} em estoque`, short, tone: "success", quantity };
+  if (free <= 0) return { label: `Tudo reservado: ${units(quantity)}`, short, tone: "danger", quantity };
+  if (free <= minimum) return { label: `Baixo: ${units(free)} disponíveis`, short, tone: "warning", quantity };
+  return { label: committed > 0 ? `${units(free)} disponíveis, ${committed} reservadas` : `${units(quantity)} em estoque`, short, tone: "success", quantity };
 }

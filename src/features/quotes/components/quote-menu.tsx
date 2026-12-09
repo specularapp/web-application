@@ -8,6 +8,7 @@ import {
   LinkIcon,
   PaperPlaneTiltIcon,
   PencilSimpleIcon,
+  ShoppingCartIcon,
   TrashIcon,
   WhatsappLogoIcon,
 } from "@/components/ui/icon";
@@ -19,6 +20,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/providers/toast-provider";
 import { callAction } from "@/lib/action";
 import { deleteQuotesAction, duplicateQuoteAction, markQuoteStatusAction } from "../actions";
+import { orderFromQuoteAction } from "@/features/sales/actions";
 import { quoteShareUrl, quoteWhatsappUrl } from "../share";
 import type { Quote } from "../summary";
 
@@ -80,6 +82,21 @@ export function QuoteMenu({ quote, onEdit, onDeleted }: QuoteMenuProps) {
     }
     toast({ title: "Cópia criada", description: "Ela nasceu como rascunho, com link próprio.", tone: "success" });
     router.push(`/orcamentos/${result.id}`);
+  };
+
+  /* O "copiar para" do B1 (2026-12-09): o orçamento aprovado vira pedido com as mesmas linhas, e o banco recusa
+     quando ele já foi cobrado direto ou já tem pedido, com o recado dele. */
+  const makeOrder = async () => {
+    if (working) return;
+    setWorking(true);
+    const result = await callAction(orderFromQuoteAction({ quoteId: quote.id }));
+    setWorking(false);
+    if (!result.ok) {
+      toast({ title: "Não deu para gerar o pedido", description: result.error, tone: "danger" });
+      return;
+    }
+    toast({ title: "Pedido gerado", description: `Nasceu de ${quote.number}, com as mesmas linhas e o mesmo desconto.`, tone: "success" });
+    router.push("/pedidos");
   };
 
   const remove = async () => {
@@ -144,7 +161,10 @@ export function QuoteMenu({ quote, onEdit, onDeleted }: QuoteMenuProps) {
     {
       id: "more",
       label: "Mais ações",
-      items: [{ id: "duplicate", label: "Duplicar", icon: CopySimpleIcon, onSelect: () => void duplicate() }],
+      items: [
+        ...(quote.status === "approved" ? [{ id: "order", label: "Gerar pedido", icon: ShoppingCartIcon, onSelect: () => void makeOrder() }] : []),
+        { id: "duplicate", label: "Duplicar", icon: CopySimpleIcon, onSelect: () => void duplicate() },
+      ],
     },
     {
       id: "danger",

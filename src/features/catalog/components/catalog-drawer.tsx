@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ArrowCircleDownIcon,
+  ArrowCircleUpIcon,
   ArrowsClockwiseIcon,
   BellRingingIcon,
   CoinsIcon,
@@ -27,7 +29,7 @@ import { Text, type TextTone } from "@/components/ui/text";
 import { quoteStatuses } from "@/features/quotes/labels";
 import { formatMoney } from "@/lib/utils/format";
 import { kindLabels, kindTones, readStock, unitLabels } from "../list-options";
-import type { CatalogItem } from "../summary";
+import { stockMovementLabels, type CatalogItem } from "../summary";
 import { CatalogArtwork } from "./catalog-artwork";
 import { CatalogMenu } from "./catalog-menu";
 import styles from "./catalog-drawer.module.css";
@@ -144,7 +146,7 @@ export function CatalogDrawer({ item, active, onActiveChange, onClose, onEdit, o
                     {stock ? (
                       <>
                         <Fact icon={PackageIcon} label="Estoque" tone={stock.tone === "neutral" ? "default" : stock.tone}>
-                          {stock.quantity === null || !item.stock ? "Sob demanda" : `${stock.quantity} de ${units(item.stock.capacity)}`}
+                          {stock.quantity === null || !item.stock ? "Sob demanda" : item.stock.committed > 0 ? `${item.stock.quantity - item.stock.committed} livres de ${units(item.stock.quantity)}` : `${stock.quantity} de ${units(item.stock.capacity)}`}
                         </Fact>
                         <Fact icon={BellRingingIcon} label="Aviso">
                           {item.stock ? `abaixo de ${units(item.stock.minimum)}` : "Não há"}
@@ -163,6 +165,28 @@ export function CatalogDrawer({ item, active, onActiveChange, onClose, onEdit, o
                   </ProfileFacts>
                 </div>
               </ProfileSection>
+
+              {/* O histórico do estoque (2026-12-09): cada entrada e saída, das entregas, notas, devoluções e ajustes. */}
+              {item.stock && item.movements && item.movements.length > 0 && (
+                <ProfileSection title="Movimentos de estoque">
+                  <ProfileList>
+                    {item.movements.slice(0, 10).map((movement) => (
+                      <ProfileRow
+                        key={movement.id}
+                        href={(movement.kind.startsWith("delivery") ? "/pedidos" : movement.kind === "opening" || movement.kind === "adjustment" ? `/catalogo/${item.id}` : "/notas-fiscais") as Route}
+                        icon={movement.quantity > 0 ? ArrowCircleDownIcon : ArrowCircleUpIcon}
+                        title={stockMovementLabels[movement.kind]}
+                        caption={[shortDate(movement.createdAt.slice(0, 10)), movement.note].filter(Boolean).join(", ")}
+                        end={
+                          <Text as="span" variant="subheadline" weight="semibold" tone={movement.quantity > 0 ? "success" : "danger"}>
+                            {movement.quantity > 0 ? `+${movement.quantity}` : movement.quantity}
+                          </Text>
+                        }
+                      />
+                    ))}
+                  </ProfileList>
+                </ProfileSection>
+              )}
 
               {/* Só "Ver todos" ao lado do título: a contagem com o percentual de aprovados saiu em
                   2026-09-09, a pedido, por não dizer nada de útil e quebrar a linha no celular. */}

@@ -17,7 +17,7 @@ import { callAction } from "@/lib/action";
 import { formatMoney } from "@/lib/utils/format";
 import { payInstallmentAction } from "../actions";
 import type { FinanceAccount } from "../accounts";
-import { installmentLabelOf, installmentSides, type FinanceCategory, type InstallmentEntry } from "../installments";
+import { installmentLabelOf, installmentOpen, installmentSides, type FinanceCategory, type InstallmentEntry } from "../installments";
 import { chargeMethods, dueLabel, dueTone } from "../labels";
 import { chargeMethodValues } from "../schemas";
 import type { ChargeMethod } from "../summary";
@@ -71,7 +71,7 @@ function SettleForm({ entry, accounts, categories, today, onClose }: { entry: In
     }
     toast({
       title: outgoing ? "Pagamento registrado" : "Recebimento registrado",
-      description: `${formatMoney(entry.amount)} ${outgoing ? "saíram de" : "entraram em"} ${account?.name ?? "conta padrão"}.`,
+      description: `${formatMoney(installmentOpen(entry))} ${outgoing ? "saíram de" : "entraram em"} ${account?.name ?? "conta padrão"}.`,
       tone: "success",
     });
     if (result.warning) toast({ title: "Atenção", description: result.warning, tone: "warning" });
@@ -139,13 +139,15 @@ function SettleForm({ entry, accounts, categories, today, onClose }: { entry: In
             <>
               <WindowPill>{entry.reference}</WindowPill>
               <WindowPill tone="value" icon={CoinsIcon}>
-                {formatMoney(entry.amount)}
+                {formatMoney(installmentOpen(entry))}
               </WindowPill>
             </>
           }
           lines={[
             ...(entry.party.standalone ? [] : [{ icon: ReceiptIcon, label: entry.title }]),
             { icon: ListNumbersIcon, label: `${installmentLabelOf(entry)}${category ? `, ${category.name}` : ""}` },
+            /* Com recebimento parcial antes, a baixa quita só o que falta (2026-12-09). */
+            ...(entry.received > 0 ? [{ icon: CoinsIcon, label: `${formatMoney(entry.received)} de ${formatMoney(entry.amount)} já recebidos` }] : []),
             { icon: CalendarBlankIcon, label: `${side.paidLabel} em ${dayYear(date)}` },
             { icon: chosenMethod.icon, label: chosenMethod.label },
             { icon: BankIcon, label: account ? `${outgoing ? "Sai de" : "Entra em"} ${account.name}` : "Escolha a conta" },

@@ -60,6 +60,8 @@ function valuesOf(client?: Client, defaultKind: ClientKind = "customer") {
     phone: client?.phone ?? "",
     website: siteValue(client?.website ?? ""),
     city: client?.city ?? "",
+    document: client?.document ?? "",
+    creditLimit: client?.creditLimit !== undefined ? String(client.creditLimit) : "",
     about: client?.about ?? "",
     tags: client?.tags ?? [],
     active: client?.active ?? true,
@@ -89,7 +91,7 @@ function revokeLocal(url: string | null) {
 type Step = "identity" | "contact" | "details";
 
 /* Onde mora cada campo: um erro do servidor nele leva a pessoa para o segmento certo. */
-const fieldSteps: Record<string, Step> = { kind: "identity", name: "identity", company: "identity", role: "identity", email: "contact", phone: "contact", website: "contact", city: "contact", about: "details", tags: "details" };
+const fieldSteps: Record<string, Step> = { kind: "identity", name: "identity", company: "identity", role: "identity", email: "contact", phone: "contact", website: "contact", city: "contact", document: "contact", creditLimit: "contact", about: "details", tags: "details" };
 
 const kindLabels: Record<ClientKind, string> = { customer: "Cliente", supplier: "Fornecedor", both: "Cliente e fornecedor" };
 const kindTones: Record<ClientKind, BadgeTone> = { customer: "teal", supplier: "orange", both: "indigo" };
@@ -273,6 +275,8 @@ function ClientForm({ client, defaultKind = "customer", onClose, onSaved }: { cl
       phone: values.phone,
       website: siteUrl(values.website),
       city: values.city,
+      document: onlyDigits(values.document),
+      creditLimit: values.creditLimit === "" ? null : Number(values.creditLimit),
       about: values.about,
       tags: values.tags,
       active: values.active,
@@ -414,6 +418,18 @@ function ClientForm({ client, defaultKind = "customer", onClose, onSaved }: { cl
           </Field>
           <Field label="Cidade" error={errorOf("city")}>
             <Input type="text" name="city" value={values.city} maxLength={clientLimits.city} placeholder="São Paulo, SP" autoComplete="address-level2" disabled={saving} onChange={(event) => set("city", event.target.value)} />
+          </Field>
+        </WindowFormRow>
+      </WindowFormSection>
+
+      {/* O que a nota fiscal leva do cliente e o limite que o pedido confere antes de vender a prazo (2026-12-09). */}
+      <WindowFormSection title="Fiscal e crédito">
+        <WindowFormRow>
+          <Field label="CPF ou CNPJ" error={errorOf("document")}>
+            <Input type="text" name="document" mask="document" inputMode="numeric" value={values.document} placeholder="000.000.000-00" disabled={saving} onChange={(event) => set("document", onlyDigits(event.target.value))} />
+          </Field>
+          <Field label="Limite de crédito" error={errorOf("creditLimit")}>
+            <Input type="text" name="creditLimit" mask="currency" inputMode="numeric" value={values.creditLimit} placeholder="Sem limite" disabled={saving} onChange={(event) => set("creditLimit", onlyDigits(event.target.value))} />
           </Field>
         </WindowFormRow>
       </WindowFormSection>

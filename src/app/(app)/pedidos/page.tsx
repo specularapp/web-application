@@ -1,14 +1,14 @@
-import { buildOrdersSample } from "@/features/orders/sample";
-import { DocumentsScreen } from "@/features/sales-documents/components/documents-screen";
+import { DocumentsScreen } from "@/features/sales/components/documents-screen";
+import { loadDocumentsData } from "@/features/sales/queries";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
   title: "Pedidos",
-  description: "Pedidos fechados a partir dos orçamentos aprovados",
+  description: "Pedidos de venda, das entregas ao faturamento",
   path: "/pedidos",
   noIndex: true,
 });
 
-export default function OrdersPage() {
-  return <DocumentsScreen kind="pedidos" sample={buildOrdersSample(new Date())} />;
+export default async function OrdersPage() {
+  return <DocumentsScreen kind="pedidos" data={await loadDocumentsData("pedidos")} />;
 }

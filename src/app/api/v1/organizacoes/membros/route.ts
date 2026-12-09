@@ -17,6 +17,7 @@ import {
   removeMember,
 } from "@/features/organizations/service";
 import { authorizeRequest, invalidPayload, readJson } from "@/lib/api/v1";
+import { forgetOrganization } from "@/features/organizations/current-cache";
 
 /** Quem está na equipe e quem foi convidado. O id vem na busca, porque o aplicativo lista as equipes da pessoa. */
 export async function GET(request: Request) {
@@ -73,6 +74,8 @@ export async function PATCH(request: Request) {
 
   if (!result) return invalidPayload();
   if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+  /* O papel novo vale na próxima tela da pessoa, e não só quando o cache da equipe em uso vencer. */
+  if (member.success) await forgetOrganization(member.data.userId);
 
   return new Response(null, { status: 204 });
 }

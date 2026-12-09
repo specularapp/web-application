@@ -42,7 +42,7 @@ import { DAY, channelLabels, dateTimeLabel, eventLabels, fillSurveyText, formatC
 import type { DispatchRule, NpsChannel, NpsData, NpsSend, SendStatus } from "../types";
 import styles from "./dispatch.module.css";
 import { NPS_BASE, surveyLink } from "./parts";
-import type { MockSender } from "./message-mockup";
+import type { MockSender } from "@/components/ui/message-mockup";
 import { blankRule, RuleDialog } from "./rule-dialog";
 import { delayLabel } from "./rule-message";
 import { RuleWindow } from "./rule-window";

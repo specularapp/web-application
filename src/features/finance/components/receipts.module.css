@@ -1,0 +1,115 @@
+/* O recebimento por cliente (2026-12-09): as parcelas em aberto na janela, a conta do recebimento e a conta corrente
+   de cada cliente na tela. Linhas com fio entre elas, sem caixa dentro de caixa. */
+
+.distribute {
+  justify-self: start;
+}
+
+.allocations {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.allocation {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.allocation + .allocation {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.allocation[data-on] {
+  background-color: var(--color-fill-quaternary);
+}
+
+.allocation:first-child {
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-lg);
+}
+
+.allocation:last-child {
+  border-end-start-radius: var(--radius-lg);
+  border-end-end-radius: var(--radius-lg);
+}
+
+.allocationCopy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary dd {
+  margin: 0;
+}
+
+.summary > [data-total] {
+  padding-block-start: var(--space-2);
+  border-block-start: 0.0375rem solid var(--color-border);
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+}
+
+.summary [data-short] {
+  color: var(--color-danger);
+}
+
+/* A idade do que venceu, numa barra fina dividida pelas faixas, e a legenda embaixo. */
+.aging {
+  display: flex;
+  overflow: hidden;
+  height: 0.375rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill-quaternary);
+}
+
+.aging > span {
+  height: 100%;
+}
+
+.aging > [data-bucket="current"] {
+  background-color: var(--sys-blue);
+}
+
+.aging > [data-bucket="d30"] {
+  background-color: var(--sys-yellow);
+}
+
+.aging > [data-bucket="d60"] {
+  background-color: var(--sys-orange);
+}
+
+.aging > [data-bucket="d90"] {
+  background-color: var(--sys-red);
+}
+
+.aging > [data-bucket="older"] {
+  background-color: var(--sys-purple);
+}
+
+.cell {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 8rem;
+}

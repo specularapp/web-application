@@ -95,7 +95,7 @@ export function LoginForm({ next, notice, turnstileSiteKey }: LoginFormProps) {
         <Separator />
       </div>
 
-      <form action={formAction} className={styles.form}>
+      <form action={formAction} onSubmit={turnstile.onSubmit} className={styles.form}>
         <input type="hidden" name="next" value={next} />
 
         <Field label="Endereço de e-mail">
@@ -139,8 +139,8 @@ export function LoginForm({ next, notice, turnstileSiteKey }: LoginFormProps) {
           </Button>
         )}
 
-        <Button type="submit" size="lg" fullWidth loading={pending} disabled={!turnstile.verified}>
-          {pending ? "Entrando" : "Entrar"}
+        <Button type="submit" size="lg" fullWidth loading={pending || turnstile.waiting} disabled={turnstile.unavailable}>
+          {pending || turnstile.waiting ? "Entrando" : "Entrar"}
         </Button>
       </form>
 

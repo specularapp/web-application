@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidTaxId } from "@/lib/utils/tax-id";
 import { MAX_TAGS } from "@/lib/tags";
 import { isSiteUrl, siteUrl } from "@/lib/utils/site";
 import { clientTagValues } from "./tags";
@@ -46,6 +47,16 @@ export const clientFormSchema = z.object({
     .refine((value) => value.length <= clientLimits.website, "Endereço longo demais")
     .refine((value) => value === "" || isSiteUrl(value), "Endereço de site inválido"),
   city: z.string().trim().max(clientLimits.city, "Cidade longa demais"),
+  /** CPF ou CNPJ, só dígitos, conferido pelos verificadores: é o que a nota fiscal leva do cliente (2026-12-09). */
+  document: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value === "" || ((value.length === 11 || value.length === 14) && isValidTaxId(value)), "CPF ou CNPJ inválido")
+    /* Opcional para o aplicativo que ainda não manda: ausente não mexe no que está gravado. */
+    .optional(),
+  /** O limite de crédito do B1, em centavos; nulo é sem limite. */
+  creditLimit: z.number().int().min(0, "Limite inválido").max(999_999_999_999, "Confira o limite").nullable().optional(),
   about: z.string().trim().max(clientLimits.about, "Anotação longa demais"),
   /* Etiqueta é escolha da gama do domínio, e não texto livre (regra de `lib/tags.ts`): o leque só oferece
      essas, e o servidor recusa o resto, que é o que mantém nome e cor iguais em toda a base. */

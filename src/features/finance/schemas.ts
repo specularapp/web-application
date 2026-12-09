@@ -161,3 +161,34 @@ export const createTransferSchema = z
   .refine((value) => value.fromId !== value.toId, { message: "Escolha duas contas diferentes.", path: ["toId"] });
 
 export type CreateTransferInput = z.infer<typeof createTransferSchema>;
+
+/* O recebimento por cliente (2026-12-09): o que entrou, o crédito usado e como isso se reparte nas parcelas. O
+   banco confere o resto (parcela do cliente, valor em aberto, crédito disponível) com as linhas travadas. */
+const receiptMoney = z.number().int().min(0, "Valor inválido").max(999_999_999_999, "Confira o valor");
+
+export const createReceiptSchema = z
+  .object({
+    clientId: idSchema,
+    receivedOn: dateSchema.refine((value) => value <= houseDay(), "O recebimento não pode ser no futuro"),
+    accountId: idSchema,
+    method: z.enum(chargeMethodValues),
+    amount: receiptMoney,
+    creditUsed: receiptMoney,
+    note: z.string().trim().max(300, "A observação está longa demais"),
+    allocations: z
+      .array(z.object({ installmentId: idSchema, amount: receiptMoney, discount: receiptMoney, interest: receiptMoney }))
+      .max(200, "Parcelas demais num recebimento só"),
+  })
+  .superRefine((value, context) => {
+    if (value.amount + value.creditUsed === 0) context.addIssue({ code: "custom", path: ["amount"], message: "Informe quanto o cliente pagou" });
+    for (const [index, allocation] of value.allocations.entries()) {
+      if (allocation.discount > allocation.amount) context.addIssue({ code: "custom", path: ["allocations", index, "discount"], message: "O desconto passa do valor baixado" });
+    }
+  });
+
+export const cancelReceiptSchema = z.object({
+  id: idSchema,
+  reason: z.string().trim().min(2, "Diga o motivo do estorno").max(300, "O motivo está longo demais"),
+});
+
+export type CreateReceiptInput = z.infer<typeof createReceiptSchema>;

@@ -25,7 +25,7 @@ const LOAD_FAILED = "Não foi possível carregar os clientes.";
 /* O que o cartão desenha, e só isso: a ficha inteira por cartão encheria a carga com anotação e etiqueta
    que a grade nem mostra. */
 const listColumns = "id, reference, kind, name, email, phone, avatar_url, company, city, active, favorite, created_at";
-const fullColumns = `${listColumns}, company_logo_url, role, website, about, tags`;
+const fullColumns = `${listColumns}, company_logo_url, role, website, about, tags, document, credit_limit`;
 
 type ListRow = {
   id: string;
@@ -206,7 +206,7 @@ export async function getClient(client: ClientsClient, organizationId: string, i
 
   if (!data) return null;
 
-  const [quotes, projects, stats] = await Promise.all([
+  const [quotes, projects, stats, balance] = await Promise.all([
     client
       .from("quotes")
       .select("id, reference, title, status, issued_at, discount_kind, discount_value, quote_lines(quantity, unit_price, courtesy)")
@@ -222,6 +222,7 @@ export async function getClient(client: ClientsClient, organizationId: string, i
       .order("started_at", { ascending: false })
       .limit(20),
     statsFor(client, organizationId, [id]),
+    client.from("client_balances").select("receivable, overdue, credit, to_invoice").eq("organization_id", organizationId).eq("client_id", id).maybeSingle(),
   ]);
 
   const clientQuotes: ClientQuote[] = (quotes.data ?? []).map((row) => ({
@@ -261,6 +262,9 @@ export async function getClient(client: ClientsClient, organizationId: string, i
     companyLogoUrl: data.company_logo_url,
     role: data.role ?? undefined,
     city: data.city ?? undefined,
+    document: data.document ?? undefined,
+    creditLimit: data.credit_limit ?? undefined,
+    account: balance.data ? { receivable: balance.data.receivable ?? 0, overdue: balance.data.overdue ?? 0, credit: balance.data.credit ?? 0, toInvoice: balance.data.to_invoice ?? 0 } : undefined,
     website: data.website ?? undefined,
     about: data.about ?? undefined,
     tags: data.tags ?? [],
@@ -315,6 +319,8 @@ const historyLabels = {
   phone: "telefone",
   website: "site",
   city: "cidade",
+  document: "CPF ou CNPJ",
+  credit_limit: "limite de crédito",
   about: "anotações",
   tags: "etiquetas",
   active: "situação",
@@ -338,6 +344,8 @@ export async function saveClient(
     phone: blankToNull(input.phone),
     website: blankToNull(input.website),
     city: blankToNull(input.city),
+    ...(input.document !== undefined ? { document: blankToNull(input.document) } : {}),
+    ...(input.creditLimit !== undefined ? { credit_limit: input.creditLimit } : {}),
     about: blankToNull(input.about),
     tags: input.tags,
     active: input.active,
@@ -349,7 +357,7 @@ export async function saveClient(
        que a pessoa edita. */
     const { data: before } = await client
       .from("clients")
-      .select("kind, name, company, role, email, phone, website, city, about, tags, active, favorite")
+      .select("kind, name, company, role, email, phone, website, city, document, credit_limit, about, tags, active, favorite")
       .eq("organization_id", organizationId)
       .eq("id", input.id)
       .maybeSingle();
@@ -364,7 +372,9 @@ export async function saveClient(
 
     if (error || !data) return { ok: false, error: dbMessage(error, SAVE_FAILED) };
 
-    const changes = diffFields(before, values, historyLabels);
+    /* O que não veio (o aplicativo antigo sem CPF ou limite) fica como estava, e não conta como mudança. */
+    const after = { ...values, document: values.document === undefined ? (before?.document ?? null) : values.document, credit_limit: values.credit_limit === undefined ? (before?.credit_limit ?? null) : values.credit_limit };
+    const changes = diffFields(before, after, historyLabels);
     if (changes.length > 0) {
       await logRecordEvent(client, organizationId, {
         recordType: "client",

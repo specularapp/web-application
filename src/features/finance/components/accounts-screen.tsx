@@ -7,6 +7,8 @@ import { InstallmentsBoard } from "./installments-board";
 import { MovementsBoard } from "./movements-board";
 import { TransfersBoard } from "./transfers-board";
 import type { ChargesView } from "../view-cookie";
+import type { ReceiptsScreenData } from "../receipts";
+import { ReceiptsBoard } from "./receipts-board";
 import styles from "./finance-screen.module.css";
 
 // As telas de contas bancárias, transferências e contas a receber e a pagar (2026-10-27): o topo escondido com o `h1` e a prancha, na
@@ -43,6 +45,15 @@ export function MovementsScreen(data: MovementsScreenData & { view: ChargesView 
     <div className={styles.screen}>
       <Topbar />
       <MovementsBoard {...data} />
+    </div>
+  );
+}
+
+export function ReceiptsScreen({ data, initialClientId }: { data: ReceiptsScreenData; initialClientId: string | null }) {
+  return (
+    <div className={styles.screen}>
+      <Topbar />
+      <ReceiptsBoard data={data} initialClientId={initialClientId} />
     </div>
   );
 }

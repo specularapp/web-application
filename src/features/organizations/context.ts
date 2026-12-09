@@ -9,7 +9,7 @@ import { dropTags, markPersonalCache } from "@/lib/cache";
 import { tagsToDrop, type DomainTag } from "@/lib/cache/tags";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
-import { rememberedOrganization } from "./current-cache";
+import { rememberedMembership } from "./current-cache";
 import type { MemberRole } from "./schemas";
 import { TASKS_HOME, TASKS_ROLE, tasksRoleAllows } from "./tasks-role";
 import { organizationOf } from "./service";
@@ -43,22 +43,22 @@ async function enforceTasksRole() {
    perfil em cada uma. O `cache` do React vale só dentro da renderização, então nada atravessa pedidos. */
 const resolve = cache(async function resolve(user: SessionUser) {
   const supabase = await createClient();
-  const organizationId = await rememberedOrganization(user.id, async () => {
+  const membership = await rememberedMembership(user.id, async () => {
     const { data: profile } = await supabase
       .from("profiles")
       .select("current_organization_id")
       .eq("id", user.id)
       .maybeSingle();
 
-    return organizationOf(supabase, user.id, profile?.current_organization_id ?? null);
+    const organizationId = await organizationOf(supabase, user.id, profile?.current_organization_id ?? null);
+    if (!organizationId) return null;
+    const { data } = await supabase.from("organization_members").select("role").eq("organization_id", organizationId).eq("user_id", user.id).maybeSingle();
+    return { organizationId, role: data?.role ?? null };
   });
 
-  let role: MemberRole | null = null;
-  if (organizationId) {
-    const { data } = await supabase.from("organization_members").select("role").eq("organization_id", organizationId).eq("user_id", user.id).maybeSingle();
-    role = data?.role ?? null;
-    if (role === TASKS_ROLE) await enforceTasksRole();
-  }
+  const organizationId = membership?.organizationId ?? null;
+  const role = (membership?.role ?? null) as MemberRole | null;
+  if (role === TASKS_ROLE) await enforceTasksRole();
 
   return { supabase, organizationId, role };
 });

@@ -1,6 +1,6 @@
 import { eventLabels, fillSurveyText } from "../labels";
 import type { DispatchRule } from "../types";
-import { EmailMockup, WhatsAppMockup, type MockSender } from "./message-mockup";
+import { EmailMockup, WhatsAppMockup, type MockSender } from "@/components/ui/message-mockup";
 
 const SAMPLE = { name: "Helena Prado", project: "Rebranding Atelier Prado" };
 

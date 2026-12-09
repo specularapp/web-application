@@ -14,7 +14,12 @@ import { getRedis } from "@/lib/redis/client";
  * continua recusando o que não for mais dela.
  */
 const TTL_SECONDS = 120;
-const keyOf = (userId: string) => `sp:current-org:${userId}`;
+/* A chave mudou de nome quando o papel entrou junto (2026-12-09): o valor antigo era só o id da equipe, e ler ele
+   como o formato novo daria papel vazio. Com o nome novo, o antigo vence sozinho no prazo. */
+const keyOf = (userId: string) => `sp:current-membership:${userId}`;
+
+/** A equipe em uso e o papel da pessoa nela. */
+export type Membership = { organizationId: string; role: string | null };
 
 function redisOrNull() {
   try {
@@ -24,22 +29,28 @@ function redisOrNull() {
   }
 }
 
-export async function rememberedOrganization(userId: string, load: () => Promise<string | null>): Promise<string | null> {
+/**
+ * A equipe em uso e o papel nela, numa leitura só do Redis (2026-12-09, a pedido de deixar o login e as telas mais
+ * rápidos). Antes o papel ia ao banco em toda página, depois da equipe e antes de qualquer outra consulta: era uma
+ * viagem a mais em série. Trocar o papel de alguém derruba a chave dessa pessoa, e a RLS segue recusando o que o
+ * papel novo não permite enquanto isso.
+ */
+export async function rememberedMembership(userId: string, load: () => Promise<Membership | null>): Promise<Membership | null> {
   const redis = redisOrNull();
   if (redis) {
     try {
       const hit = await redis.get(keyOf(userId));
-      if (hit) return hit;
+      if (hit) return JSON.parse(hit) as Membership;
     } catch {
       return load();
     }
   }
 
-  const organizationId = await load();
-  if (redis && organizationId) {
-    await redis.set(keyOf(userId), organizationId, "EX", TTL_SECONDS).catch(() => undefined);
+  const membership = await load();
+  if (redis && membership) {
+    await redis.set(keyOf(userId), JSON.stringify(membership), "EX", TTL_SECONDS).catch(() => undefined);
   }
-  return organizationId;
+  return membership;
 }
 
 export async function forgetOrganization(...userIds: string[]) {

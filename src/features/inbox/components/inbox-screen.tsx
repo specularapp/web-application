@@ -1,3 +1,4 @@
+import { BroadcastHeaderAction } from "@/features/whatsapp/components/broadcast-header-action";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import type { ChannelId } from "../channels";
 import type { InboxSample } from "../types";
@@ -23,6 +24,9 @@ export function InboxScreen({ channel, title, sample, live = false }: InboxScree
   return (
     <div className={styles.page}>
       <VisuallyHidden as="h1">{title}</VisuallyHidden>
+      {/* A transmissão sai daqui (2026-12-09, a pedido: "no whatsapp, coloque um botão de transmissão"): o botão leva à
+          tela de transmissões com a janela de nova já aberta. */}
+      {channel === "whatsapp" && <BroadcastHeaderAction />}
       <ChannelInbox channel={channel} sample={sample} live={live} />
     </div>
   );

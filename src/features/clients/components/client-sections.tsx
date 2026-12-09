@@ -1,12 +1,17 @@
 import {
   CalendarBlankIcon,
+  CoinsIcon,
   EnvelopeSimpleIcon,
+  GaugeIcon,
   FolderOpenIcon,
   GlobeIcon,
   IdentificationCardIcon,
   MapPinIcon,
   PhoneIcon,
   ReceiptIcon,
+  ShoppingCartIcon,
+  WalletIcon,
+  WarningCircleIcon,
 } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
@@ -19,6 +24,7 @@ import { quoteStatuses } from "@/features/quotes/labels";
 import { applyPattern } from "@/lib/masks";
 import { formatMoney } from "@/lib/utils/format";
 import { siteLabel } from "@/lib/utils/site";
+import { formatTaxId } from "@/lib/utils/tax-id";
 import type { Client, ClientProjectStatus } from "../summary";
 import styles from "./client-sections.module.css";
 import { ProjectMark } from "@/features/projects/components/project-mark";
@@ -104,6 +110,54 @@ export function ClientSections({ client }: ClientSectionsProps) {
               </Badge>
             ))}
           </ProfileTags>
+        </ProfileSection>
+      )}
+
+      {!supplier && client.account && (
+        <ProfileSection
+          title="Conta corrente"
+          aside={
+            <TextLink href={`/financeiro/recebimentos?cliente=${client.id}` as Route} className={styles.more}>
+              Registrar recebimento
+            </TextLink>
+          }
+        >
+          <ProfileFacts>
+            <ProfileFact icon={CoinsIcon} label="A receber">
+              <Text as="span" variant="subheadline" weight="semibold">
+                {formatMoney(client.account.receivable)}
+              </Text>
+            </ProfileFact>
+            <ProfileFact icon={WarningCircleIcon} label="Vencido">
+              <Text as="span" variant="subheadline" weight="medium" tone={client.account.overdue > 0 ? "danger" : undefined}>
+                {formatMoney(client.account.overdue)}
+              </Text>
+            </ProfileFact>
+            <ProfileFact icon={WalletIcon} label="Crédito">
+              <Text as="span" variant="subheadline" weight="medium">
+                {formatMoney(client.account.credit)}
+              </Text>
+            </ProfileFact>
+            <ProfileFact icon={ShoppingCartIcon} label="A faturar">
+              <Text as="span" variant="subheadline" weight="medium">
+                {formatMoney(client.account.toInvoice)}
+              </Text>
+            </ProfileFact>
+            {client.creditLimit !== undefined && (
+              <ProfileFact icon={GaugeIcon} label="Limite disponível">
+                <Text as="span" variant="subheadline" weight="medium">
+                  {formatMoney(client.creditLimit - client.account.receivable - client.account.toInvoice + client.account.credit)} de {formatMoney(client.creditLimit)}
+                </Text>
+              </ProfileFact>
+            )}
+            {client.document && (
+              <ProfileFact icon={IdentificationCardIcon} label={client.document.length === 14 ? "CNPJ" : "CPF"}>
+                <Text as="span" variant="subheadline" weight="medium">
+                  {formatTaxId(client.document)}
+                </Text>
+              </ProfileFact>
+            )}
+          </ProfileFacts>
         </ProfileSection>
       )}
 

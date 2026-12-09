@@ -74,9 +74,6 @@ export const catalogFormSchema = z
     if (data.duration && data.duration.max < data.duration.min) {
       ctx.addIssue({ code: "custom", path: ["duration", "max"], message: "O prazo máximo não pode ser menor que o mínimo" });
     }
-    if (data.stock && data.stock.quantity > data.stock.capacity) {
-      ctx.addIssue({ code: "custom", path: ["stock", "quantity"], message: "Há mais em estoque do que cabe" });
-    }
     if (data.stock && data.stock.minimum > data.stock.capacity) {
       ctx.addIssue({ code: "custom", path: ["stock", "minimum"], message: "O aviso passa do que cabe" });
     }

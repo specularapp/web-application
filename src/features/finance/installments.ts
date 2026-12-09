@@ -28,6 +28,8 @@ export type InstallmentEntry = {
   number: number;
   count: number;
   amount: number;
+  /** Quanto já entrou por recebimento ou devolução (2026-12-09): a parcela fica paga quando recebe tudo. */
+  received: number;
   dueDate: string;
   /** O dia em que a parcela foi baixada, `yyyy-MM-dd`. */
   paidOn: string | null;
@@ -71,3 +73,6 @@ export const reopenIcon = ArrowUUpLeftIcon;
 export const installmentLabelOf = (entry: Pick<InstallmentEntry, "number" | "count">) => (entry.count > 1 ? `Parcela ${entry.number} de ${entry.count}` : "Parcela única");
 
 export const isPending = (status: InstallmentStatus) => status === "open" || status === "overdue";
+
+/** O que a parcela ainda deve: o valor dela menos o que os recebimentos já quitaram. */
+export const installmentOpen = (entry: Pick<InstallmentEntry, "amount" | "received" | "paidOn">) => (entry.paidOn ? 0 : entry.amount - entry.received);

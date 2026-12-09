@@ -109,3 +109,56 @@ samp {
   background-color: var(--color-accent);
   color: var(--color-on-accent);
 }
+
+/* Troca de tela (2026-12-09). O documento não entra na transição: o menu, o topo e o resto da moldura seguem vivos
+   e clicáveis, e só o conteúdo da tela (o `ViewTransition` do template do app) anima. A que sai some rápido para
+   não disputar atenção; a que entra sobe uns pixels e aparece com a curva que assenta, depois de a outra sair. */
+:root {
+  view-transition-name: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(.page-enter),
+::view-transition-group(.page-exit) {
+  animation-duration: var(--duration-base);
+}
+
+::view-transition-old(.page-exit) {
+  animation: var(--duration-fast) var(--ease-leave) both page-fade reverse;
+}
+
+::view-transition-new(.page-enter) {
+  animation:
+    var(--duration-base) var(--ease-settle) calc(var(--duration-fast) / 2) both page-fade,
+    var(--duration-slow) var(--ease-settle) both page-rise;
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes page-rise {
+  from {
+    transform: translateY(0.375rem);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

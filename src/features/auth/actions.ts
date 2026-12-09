@@ -84,14 +84,20 @@ export async function signInWithOAuth(provider: unknown, next?: unknown): Promis
 }
 
 export async function signInWithPassword(_state: SignInState, formData: FormData): Promise<SignInState> {
-  if (!(await withinAuthLimit("password"))) return { error: TOO_MANY };
-
   const parsed = signInSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
     remember: formData.get("remember") === "on",
   });
-  if (!parsed.success) return { error: "Confira o e-mail e a senha informados." };
+
+  /* As conferências de limite correm juntas, e não uma depois da outra (2026-12-09, a pedido de deixar o login mais
+     rápido): o limite do endereço conta a tentativa mesmo com o formulário inválido, como antes, e o do e-mail só
+     espia, porque é a falha que conta nele. */
+  const failureKey = parsed.success ? await loginFailureKey(parsed.data.email) : null;
+  const [withinLimit, emailAllowed] = await Promise.all([withinAuthLimit("password"), failureKey ? peekRateLimit("authEmail", failureKey) : true]);
+  if (!withinLimit) return { error: TOO_MANY };
+  if (!parsed.success || !failureKey) return { error: "Confira o e-mail e a senha informados." };
+  if (!emailAllowed) return { error: TOO_MANY };
 
   if (hasTurnstile()) {
     const headerStore = await headers();
@@ -100,8 +106,6 @@ export async function signInWithPassword(_state: SignInState, formData: FormData
   }
 
   const { email, password, remember } = parsed.data;
-  const failureKey = await loginFailureKey(email);
-  if (!(await peekRateLimit("authEmail", failureKey))) return { error: TOO_MANY };
 
   const cookieStore = await cookies();
   cookieStore.set(REMEMBER_COOKIE, remember ? "1" : "0", rememberCookie(remember));

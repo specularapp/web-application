@@ -166,7 +166,7 @@ export async function inboxTemplates(admin: InboxClient, organizationId: string)
 
 /* ---------- O que a equipe faz ---------- */
 
-type Author = { userId: string; name: string };
+export type Author = { userId: string; name: string };
 
 const recipientOf = (conversation: Pick<ConversationRow, "channel" | "contact_phone" | "contact_external_id">) =>
   conversation.channel === "whatsapp" ? (conversation.contact_phone ?? conversation.contact_external_id) : conversation.contact_external_id;
@@ -301,6 +301,29 @@ export async function startInboxConversation(client: InboxClient, admin: InboxCl
   if (!sent.ok) return sent;
   const fresh = (await readConversation(client, organizationId, conversation.id)) ?? conversation;
   return { ok: true, data: { conversation: toConversation(fresh, [sent.data.message]), error: sent.data.error } };
+}
+
+/**
+ * Um modelo aprovado para um número, pelo servidor (2026-12-09, para as transmissões): abre a conversa do número ou
+ * reaproveita a que existe, e a mensagem entra nela como qualquer modelo mandado pela caixa de entrada, com a situação
+ * de entrega atualizada pelo webhook. O modelo chega pronto, para cada destinatário não custar uma ida à Meta.
+ */
+export async function sendTemplateToPhone(admin: InboxClient, organizationId: string, author: Author, contact: { phone: string; name: string }, template: WhatsAppTemplate, values: string[]): Promise<{ messageId: string | null; error: string | null }> {
+  const phone = contact.phone;
+  const { data: existing } = await admin.from("inbox_conversations").select(CONVERSATION_COLUMNS).eq("organization_id", organizationId).eq("channel", "whatsapp").or(`contact_phone.eq.${phone},contact_external_id.eq.${phone}`).limit(1).maybeSingle();
+  let conversation = existing;
+  if (!conversation) {
+    const { data, error } = await admin
+      .from("inbox_conversations")
+      .insert({ organization_id: organizationId, channel: "whatsapp", contact_external_id: phone, contact_phone: phone, contact_name: contact.name.slice(0, 120), assignee_id: author.userId })
+      .select(CONVERSATION_COLUMNS)
+      .single();
+    if (error || !data) return { messageId: null, error: dbMessage(error, "Não deu para abrir a conversa.") };
+    conversation = data;
+  }
+  const sent = await sendTemplateIn(admin, admin, organizationId, author, conversation, template, values);
+  if (!sent.ok) return { messageId: null, error: sent.error };
+  return { messageId: sent.data.message.id, error: sent.data.error };
 }
 
 /** O que é da equipe na conversa: situação, responsável, fixar, favoritar e lida. */

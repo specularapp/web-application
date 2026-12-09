@@ -17,7 +17,7 @@ import { Text } from "@/components/ui/text";
 import { callAction } from "@/lib/action";
 import { formatMoney } from "@/lib/utils/format";
 import { reopenInstallmentAction } from "../actions";
-import { installmentSides, installmentStatuses, isPending, reopenIcon, type InstallmentEntry, type InstallmentStatus, type InstallmentsScreenData } from "../installments";
+import { installmentOpen, installmentSides, installmentStatuses, isPending, reopenIcon, type InstallmentEntry, type InstallmentStatus, type InstallmentsScreenData } from "../installments";
 import { dueLabel, dueTone } from "../labels";
 import type { ChargesView } from "../view-cookie";
 import { AccountMark } from "./account-mark";
@@ -203,14 +203,21 @@ export function InstallmentsBoard({ direction, entries, accounts, categories, to
       header: "Valor",
       align: "end",
       sortable: true,
-      sortValue: (entry) => entry.amount,
+      sortValue: (entry) => (entry.paidOn ? entry.amount : installmentOpen(entry)),
+      /* Com recebimento parcial, o valor é o que falta, e a legenda conta quanto já entrou (2026-12-09). */
       cell: (entry) => (
         <span className={styles.amount}>
-          <DataTableMoney cents={entry.amount} />
-          {entry.count > 1 && (
+          <DataTableMoney cents={entry.paidOn ? entry.amount : installmentOpen(entry)} />
+          {entry.received > 0 && !entry.paidOn ? (
             <Text as="span" variant="caption1" tone="tertiary" numeric>
-              {entry.number}/{entry.count}
+              de {formatMoney(entry.amount)}
             </Text>
+          ) : (
+            entry.count > 1 && (
+              <Text as="span" variant="caption1" tone="tertiary" numeric>
+                {entry.number}/{entry.count}
+              </Text>
+            )
           )}
         </span>
       ),
