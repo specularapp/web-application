@@ -18,7 +18,9 @@ import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-men
 import { EmptyState } from "@/components/ui/empty-state";
 import { NameDialog } from "@/components/ui/name-dialog";
 import { Text } from "@/components/ui/text";
+import { callAction } from "@/lib/action";
 import { slugify } from "@/lib/utils/slug";
+import { deleteSurveyAction, duplicateSurveyAction, setSurveyStatusAction } from "../actions";
 import { dateLabel, fillSurveyText, formatCount, formatNps, groupLabels, groupOf, groups, npsOf, plural, serviceLabels, surveyStatusLabels, surveyStatusOrder, timeAgo, zoneOf } from "../labels";
 import type { NpsData, NpsGroup, Survey, SurveyStatus } from "../types";
 import { NPS_BASE, SharesBar } from "./parts";
@@ -45,6 +47,11 @@ export function SurveysBoard({ data }: { data: NpsData }) {
   const router = useRouter();
   const { toast } = useToast();
   const [surveys, setSurveys] = useState(data.surveys);
+  const [seenSurveys, setSeenSurveys] = useState(data.surveys);
+  if (seenSurveys !== data.surveys) {
+    setSeenSurveys(data.surveys);
+    setSurveys(data.surveys);
+  }
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<SurveyStatus | "all">("all");
   const [view, setView] = useState<View>("cards");
@@ -76,16 +83,23 @@ export function SurveysBoard({ data }: { data: NpsData }) {
       .toSorted((a, b) => surveyStatusOrder.indexOf(a.status) - surveyStatusOrder.indexOf(b.status) || b.responses - a.responses);
   }, [summaries, search, status]);
 
-  const changeStatus = (survey: Survey, next: SurveyStatus) => {
+  const changeStatus = async (survey: Survey, next: SurveyStatus) => {
+    const previous = survey.status;
     setSurveys((current) => current.map((item) => (item.id === survey.id ? { ...item, status: next } : item)));
+    const result = await callAction(setSurveyStatusAction({ id: survey.id, status: next }));
+    if (!result.ok) {
+      setSurveys((current) => current.map((item) => (item.id === survey.id ? { ...item, status: previous } : item)));
+      return toast({ title: "Não deu para mudar a situação", description: result.error, tone: "danger" });
+    }
     const copy = { active: ["Pesquisa ativa", "Os links já aceitam respostas."], paused: ["Pesquisa pausada", "Os links param de aceitar respostas até reativar."], archived: ["Pesquisa arquivada", "As respostas continuam no painel."], draft: ["Pesquisa em rascunho", "Ela sai do ar até ser ativada."] }[next];
     toast({ title: copy[0], description: copy[1], tone: "success", feedback: false });
   };
 
-  const duplicate = (survey: Survey) => {
-    const id = `${survey.id}-copia-${surveys.length + 1}`;
-    setSurveys((current) => [...current, { ...survey, id, name: `${survey.name} (cópia)`, status: "draft", updatedAt: data.now, updatedBy: "Você" }]);
+  const duplicate = async (survey: Survey) => {
+    const result = await callAction(duplicateSurveyAction({ id: survey.id }));
+    if (!result.ok) return toast({ title: "Não deu para duplicar", description: result.error, tone: "danger" });
     toast({ title: "Pesquisa duplicada", description: `A cópia de “${survey.name}” nasceu como rascunho.`, tone: "success", feedback: false });
+    router.push(`${NPS_BASE}/pesquisas/${result.data.id}` as Route);
   };
 
   const menu = (survey: SurveySummary): DropdownSection[] => [
@@ -289,8 +303,10 @@ export function SurveysBoard({ data }: { data: NpsData }) {
         confirmLabel="Excluir"
         pendingLabel="Excluindo"
         onClose={() => setRemoving(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (removing) {
+            const result = await callAction(deleteSurveyAction({ id: removing.id }));
+            if (!result.ok) return toast({ title: "Não deu para excluir", description: result.error, tone: "danger" });
             setSurveys((current) => current.filter((survey) => survey.id !== removing.id));
             toast({ title: "Pesquisa excluída", description: removing.name, tone: "success", feedback: false });
           }

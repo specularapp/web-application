@@ -1,6 +1,6 @@
 import { InboxScreen } from "@/features/inbox/components/inbox-screen";
+import { emptyInbox } from "@/features/inbox/defaults";
 import { getChannelInbox } from "@/features/inbox/queries";
-import { buildInstagramSample } from "@/features/instagram/sample";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -12,5 +12,5 @@ export const metadata = createMetadata({
 
 export default async function InstagramPage() {
   const inbox = await getChannelInbox("instagram");
-  return <InboxScreen channel="instagram" title="Instagram" sample={inbox ?? buildInstagramSample(new Date())} live={inbox !== null} />;
+  return <InboxScreen channel="instagram" title="Instagram" sample={inbox ?? emptyInbox(new Date())} live={inbox !== null} />;
 }

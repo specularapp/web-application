@@ -7,6 +7,7 @@ import { sendTemplateToPhone, type Author } from "@/features/inbox/service";
 import { dbMessage, type DbError } from "@/lib/db/message";
 import type { Database, Json } from "@/types/database";
 import type { CreateBroadcastInput, SaveSegmentInput, SaveTemplateInput } from "./schemas";
+import { clientMatchesRules } from "./segments";
 import {
   emptyRules,
   variableCount,
@@ -85,7 +86,7 @@ const forSending = (template: WhatsappTemplate): WhatsAppTemplate => ({
   variables: variableCount(template.body),
 });
 
-const rulesOf = (value: Json): SegmentRules => {
+export const rulesOf = (value: Json): SegmentRules => {
   const base = emptyRules();
   if (!value || typeof value !== "object" || Array.isArray(value)) return base;
   return { ...base, ...(value as Partial<SegmentRules>) };
@@ -120,16 +121,10 @@ async function loadCandidates(client: WhatsappClient, organizationId: string): P
 /** Quem a regra escolhe, sem repetir número: o cliente da base vem primeiro, porque traz empresa e ficha. */
 function matchRules(rules: SegmentRules, candidates: Candidates): SegmentContact[] {
   const found = new Map<string, SegmentContact>();
-  const city = rules.city.trim().toLocaleLowerCase("pt-BR");
 
   if (rules.source !== "conversations") {
     for (const row of candidates.clients) {
-      if (!row.phone) continue;
-      if (rules.kinds.length > 0 && !rules.kinds.includes(row.kind as SegmentRules["kinds"][number])) continue;
-      if (rules.tags.length > 0 && !rules.tags.some((tag) => row.tags.includes(tag))) continue;
-      if (city && !(row.city ?? "").toLocaleLowerCase("pt-BR").includes(city)) continue;
-      if (rules.activeOnly && !row.active) continue;
-      if (rules.favoritesOnly && !row.favorite) continue;
+      if (!row.phone || !clientMatchesRules(rules, row)) continue;
       const phone = withCountry(row.phone);
       if (!found.has(phone)) found.set(phone, { phone, name: row.name, company: row.company, clientId: row.id });
     }

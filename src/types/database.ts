@@ -2433,9 +2433,15 @@ export type Database = {
         Row: {
           assignee_id: string | null
           channel: Database["public"]["Enums"]["channel_kind"]
+          contact_city: string | null
+          contact_company: string | null
+          contact_email: string | null
           contact_external_id: string
           contact_name: string
           contact_phone: string | null
+          contact_role: string | null
+          contact_stage: string
+          contact_tags: string[]
           contact_username: string | null
           created_at: string
           id: string
@@ -2453,9 +2459,15 @@ export type Database = {
         Insert: {
           assignee_id?: string | null
           channel: Database["public"]["Enums"]["channel_kind"]
+          contact_city?: string | null
+          contact_company?: string | null
+          contact_email?: string | null
           contact_external_id: string
           contact_name?: string
           contact_phone?: string | null
+          contact_role?: string | null
+          contact_stage?: string
+          contact_tags?: string[]
           contact_username?: string | null
           created_at?: string
           id?: string
@@ -2472,9 +2484,15 @@ export type Database = {
         Update: {
           assignee_id?: string | null
           channel?: Database["public"]["Enums"]["channel_kind"]
+          contact_city?: string | null
+          contact_company?: string | null
+          contact_email?: string | null
           contact_external_id?: string
           contact_name?: string
           contact_phone?: string | null
+          contact_role?: string | null
+          contact_stage?: string
+          contact_tags?: string[]
           contact_username?: string | null
           created_at?: string
           id?: string
@@ -2571,6 +2589,51 @@ export type Database = {
             columns: ["reply_to_id"]
             isOneToOne: false
             referencedRelation: "inbox_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inbox_quick_replies: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          organization_id: string
+          position: number
+          shortcut: string
+          text: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id: string
+          position?: number
+          shortcut: string
+          text: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id?: string
+          position?: number
+          shortcut?: string
+          text?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inbox_quick_replies_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -2898,6 +2961,275 @@ export type Database = {
           },
         ]
       }
+      marketing_campaign_clicks: {
+        Row: {
+          at: string
+          campaign_id: string
+          id: string
+          organization_id: string
+          recipient_id: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          campaign_id: string
+          id?: string
+          organization_id: string
+          recipient_id: string
+          url: string
+        }
+        Update: {
+          at?: string
+          campaign_id?: string
+          id?: string
+          organization_id?: string
+          recipient_id?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_campaign_clicks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_campaign_clicks_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_campaign_clicks_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_campaign_recipients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_campaign_recipients: {
+        Row: {
+          bounced_at: string | null
+          campaign_id: string
+          clicked_at: string | null
+          client_id: string | null
+          company: string
+          complained_at: string | null
+          delivered_at: string | null
+          email: string
+          error: string
+          id: string
+          name: string
+          opened_at: string | null
+          organization_id: string
+          resend_id: string | null
+          sent_at: string | null
+          status: string
+          unsubscribe_hash: string | null
+          unsubscribed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bounced_at?: string | null
+          campaign_id: string
+          clicked_at?: string | null
+          client_id?: string | null
+          company?: string
+          complained_at?: string | null
+          delivered_at?: string | null
+          email: string
+          error?: string
+          id?: string
+          name?: string
+          opened_at?: string | null
+          organization_id: string
+          resend_id?: string | null
+          sent_at?: string | null
+          status?: string
+          unsubscribe_hash?: string | null
+          unsubscribed_at?: string | null
+        }
+        Update: {
+          bounced_at?: string | null
+          campaign_id?: string
+          clicked_at?: string | null
+          client_id?: string | null
+          company?: string
+          complained_at?: string | null
+          delivered_at?: string | null
+          email?: string
+          error?: string
+          id?: string
+          name?: string
+          opened_at?: string | null
+          organization_id?: string
+          resend_id?: string | null
+          sent_at?: string | null
+          status?: string
+          unsubscribe_hash?: string | null
+          unsubscribed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_campaign_recipients_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_campaign_recipients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "marketing_campaign_recipients_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_campaign_recipients_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_campaigns: {
+        Row: {
+          audience: string[]
+          created_at: string
+          created_by: string | null
+          doc: NonNullable<Json>
+          error: string
+          from_name: string
+          id: string
+          name: string
+          organization_id: string
+          preheader: string
+          reply_to: string | null
+          scheduled_at: string | null
+          sent_at: string | null
+          status: string
+          subject: string
+          template_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          audience?: string[]
+          created_at?: string
+          created_by?: string | null
+          doc: NonNullable<Json>
+          error?: string
+          from_name?: string
+          id?: string
+          name: string
+          organization_id: string
+          preheader?: string
+          reply_to?: string | null
+          scheduled_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          template_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          audience?: string[]
+          created_at?: string
+          created_by?: string | null
+          doc?: NonNullable<Json>
+          error?: string
+          from_name?: string
+          id?: string
+          name?: string
+          organization_id?: string
+          preheader?: string
+          reply_to?: string | null
+          scheduled_at?: string | null
+          sent_at?: string | null
+          status?: string
+          subject?: string
+          template_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_campaigns_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      marketing_email_templates: {
+        Row: {
+          accent: string
+          category: string
+          created_at: string
+          created_by: string | null
+          description: string
+          doc: NonNullable<Json>
+          id: string
+          name: string
+          organization_id: string
+          preheader: string
+          subject: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accent?: string
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          doc: NonNullable<Json>
+          id?: string
+          name: string
+          organization_id: string
+          preheader?: string
+          subject?: string
+          updated_at?: string
+        }
+        Update: {
+          accent?: string
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          doc?: NonNullable<Json>
+          id?: string
+          name?: string
+          organization_id?: string
+          preheader?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_email_templates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marketing_flow_runs: {
         Row: {
           contact: string
@@ -3019,6 +3351,43 @@ export type Database = {
           },
         ]
       }
+      marketing_unsubscribes: {
+        Row: {
+          at: string
+          campaign_id: string | null
+          email: string
+          organization_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          campaign_id?: string | null
+          email: string
+          organization_id: string
+        }
+        Update: {
+          at?: string
+          campaign_id?: string | null
+          email?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_unsubscribes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_unsubscribes_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           action_href: string | null
@@ -3069,6 +3438,499 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nps_responses: {
+        Row: {
+          answered_at: string
+          answers: NonNullable<Json>
+          channel: string
+          client_id: string | null
+          comment: string
+          id: string
+          organization_id: string
+          project_id: string | null
+          project_name: string
+          project_reference: string
+          respondent_company: string
+          respondent_email: string | null
+          respondent_name: string
+          score: number
+          send_id: string | null
+          sent_at: string | null
+          service: string
+          survey_id: string
+          themes: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          answered_at?: string
+          answers?: NonNullable<Json>
+          channel: string
+          client_id?: string | null
+          comment?: string
+          id?: string
+          organization_id: string
+          project_id?: string | null
+          project_name?: string
+          project_reference?: string
+          respondent_company?: string
+          respondent_email?: string | null
+          respondent_name?: string
+          score: number
+          send_id?: string | null
+          sent_at?: string | null
+          service?: string
+          survey_id: string
+          themes?: string[]
+        }
+        Update: {
+          answered_at?: string
+          answers?: NonNullable<Json>
+          channel?: string
+          client_id?: string | null
+          comment?: string
+          id?: string
+          organization_id?: string
+          project_id?: string | null
+          project_name?: string
+          project_reference?: string
+          respondent_company?: string
+          respondent_email?: string | null
+          respondent_name?: string
+          score?: number
+          send_id?: string | null
+          sent_at?: string | null
+          service?: string
+          survey_id?: string
+          themes?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nps_responses_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "nps_responses_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_responses_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_responses_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_responses_send_id_fkey"
+            columns: ["send_id"]
+            isOneToOne: true
+            referencedRelation: "nps_sends"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_responses_survey_id_fkey"
+            columns: ["survey_id"]
+            isOneToOne: false
+            referencedRelation: "nps_surveys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nps_rules: {
+        Row: {
+          active: boolean
+          channel: string
+          cooldown_days: number
+          created_at: string
+          created_by: string | null
+          delay_hours: number
+          event: string
+          id: string
+          message: string
+          name: string
+          organization_id: string
+          quiet_from: string
+          quiet_to: string
+          reminder_hours: number | null
+          services: string[]
+          survey_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          channel?: string
+          cooldown_days?: number
+          created_at?: string
+          created_by?: string | null
+          delay_hours?: number
+          event: string
+          id?: string
+          message?: string
+          name: string
+          organization_id: string
+          quiet_from?: string
+          quiet_to?: string
+          reminder_hours?: number | null
+          services?: string[]
+          survey_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          channel?: string
+          cooldown_days?: number
+          created_at?: string
+          created_by?: string | null
+          delay_hours?: number
+          event?: string
+          id?: string
+          message?: string
+          name?: string
+          organization_id?: string
+          quiet_from?: string
+          quiet_to?: string
+          reminder_hours?: number | null
+          services?: string[]
+          survey_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nps_rules_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_rules_survey_id_fkey"
+            columns: ["survey_id"]
+            isOneToOne: false
+            referencedRelation: "nps_surveys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nps_sends: {
+        Row: {
+          channel: string
+          client_id: string | null
+          contact_company: string
+          contact_email: string | null
+          contact_name: string
+          contact_phone: string | null
+          created_at: string
+          created_by: string | null
+          delivery_id: string | null
+          error: string
+          id: string
+          message: string
+          organization_id: string
+          project_id: string | null
+          project_name: string
+          project_reference: string
+          reminded: boolean
+          reminded_at: string | null
+          rule_id: string | null
+          scheduled_at: string
+          sent_at: string | null
+          service: string
+          status: string
+          survey_id: string
+          token_hash: string | null
+          token_version: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          client_id?: string | null
+          contact_company?: string
+          contact_email?: string | null
+          contact_name: string
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivery_id?: string | null
+          error?: string
+          id?: string
+          message?: string
+          organization_id: string
+          project_id?: string | null
+          project_name?: string
+          project_reference?: string
+          reminded?: boolean
+          reminded_at?: string | null
+          rule_id?: string | null
+          scheduled_at?: string
+          sent_at?: string | null
+          service?: string
+          status?: string
+          survey_id: string
+          token_hash?: string | null
+          token_version?: number
+          updated_at?: string
+        }
+        Update: {
+          channel?: string
+          client_id?: string | null
+          contact_company?: string
+          contact_email?: string | null
+          contact_name?: string
+          contact_phone?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivery_id?: string | null
+          error?: string
+          id?: string
+          message?: string
+          organization_id?: string
+          project_id?: string | null
+          project_name?: string
+          project_reference?: string
+          reminded?: boolean
+          reminded_at?: string | null
+          rule_id?: string | null
+          scheduled_at?: string
+          sent_at?: string | null
+          service?: string
+          status?: string
+          survey_id?: string
+          token_hash?: string | null
+          token_version?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nps_sends_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "nps_sends_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_sends_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_sends_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_sends_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "nps_rules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_sends_survey_id_fkey"
+            columns: ["survey_id"]
+            isOneToOne: false
+            referencedRelation: "nps_surveys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nps_surveys: {
+        Row: {
+          accent: string
+          created_at: string
+          created_by: string | null
+          id: string
+          intro: string
+          link_token_hash: string | null
+          link_token_version: number
+          name: string
+          organization_id: string
+          public_link: boolean
+          questions: NonNullable<Json>
+          services: string[]
+          status: string
+          testimonial: boolean
+          thanks: NonNullable<Json>
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accent?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          intro?: string
+          link_token_hash?: string | null
+          link_token_version?: number
+          name: string
+          organization_id: string
+          public_link?: boolean
+          questions?: NonNullable<Json>
+          services?: string[]
+          status?: string
+          testimonial?: boolean
+          thanks?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          accent?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          intro?: string
+          link_token_hash?: string | null
+          link_token_version?: number
+          name?: string
+          organization_id?: string
+          public_link?: boolean
+          questions?: NonNullable<Json>
+          services?: string[]
+          status?: string
+          testimonial?: boolean
+          thanks?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nps_surveys_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nps_treatment_events: {
+        Row: {
+          actor_id: string | null
+          at: string
+          id: string
+          kind: string
+          organization_id: string
+          text: string
+          treatment_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          at?: string
+          id?: string
+          kind: string
+          organization_id: string
+          text: string
+          treatment_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          at?: string
+          id?: string
+          kind?: string
+          organization_id?: string
+          text?: string
+          treatment_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nps_treatment_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_treatment_events_treatment_id_fkey"
+            columns: ["treatment_id"]
+            isOneToOne: false
+            referencedRelation: "nps_treatments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nps_treatments: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          due_at: string
+          first_contact_at: string | null
+          id: string
+          organization_id: string
+          owner_id: string | null
+          recovered: boolean | null
+          response_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          due_at?: string
+          first_contact_at?: string | null
+          id?: string
+          organization_id: string
+          owner_id?: string | null
+          recovered?: boolean | null
+          response_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          due_at?: string
+          first_contact_at?: string | null
+          id?: string
+          organization_id?: string
+          owner_id?: string | null
+          recovered?: boolean | null
+          response_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nps_treatments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nps_treatments_response_id_fkey"
+            columns: ["response_id"]
+            isOneToOne: true
+            referencedRelation: "nps_responses"
             referencedColumns: ["id"]
           },
         ]
@@ -3917,6 +4779,7 @@ export type Database = {
           owner_id: string | null
           progress: number
           reference: string
+          service_line: string | null
           slug: string
           started_at: string
           status: Database["public"]["Enums"]["project_status"]
@@ -3949,6 +4812,7 @@ export type Database = {
           owner_id?: string | null
           progress?: number
           reference?: string
+          service_line?: never
           slug: string
           started_at?: string
           status?: Database["public"]["Enums"]["project_status"]
@@ -3980,6 +4844,7 @@ export type Database = {
           owner_id?: string | null
           progress?: number
           reference?: string
+          service_line?: never
           slug?: string
           started_at?: string
           status?: Database["public"]["Enums"]["project_status"]
@@ -6197,6 +7062,38 @@ export type Database = {
           },
         ]
       }
+      marketing_campaign_stats: {
+        Row: {
+          bounces: number | null
+          campaign_id: string | null
+          clicks: number | null
+          delivered: number | null
+          failed: number | null
+          opens: number | null
+          organization_id: string | null
+          pending: number | null
+          recipients: number | null
+          spam: number | null
+          unsubscribes: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "marketing_campaign_recipients_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "marketing_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_campaign_recipients_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_broadcast_stats: {
         Row: {
           broadcast_id: string | null
@@ -6398,6 +7295,10 @@ export type Database = {
         Args: { p_id: string; p_move_to?: string }
         Returns: undefined
       }
+      enqueue_nps_sends: {
+        Args: { p_event: string; p_project_id: string }
+        Returns: number
+      }
       finance_account_balance: {
         Args: { p_account_id: string }
         Returns: number
@@ -6475,6 +7376,10 @@ export type Database = {
         }
         Returns: string
       }
+      nps_after_quiet: {
+        Args: { p_at: string; p_from: string; p_to: string }
+        Returns: string
+      }
       opportunity_open_counts: {
         Args: { p_organization_id: string }
         Returns: {
@@ -6527,6 +7432,14 @@ export type Database = {
       platform_unlocked: {
         Args: { p_organization_id: string }
         Returns: boolean
+      }
+      project_service_line: {
+        Args: {
+          p_name: string
+          p_tags: string[]
+          p_tools: Database["public"]["Enums"]["project_tool"][]
+        }
+        Returns: string
       }
       project_tracking_by_token: {
         Args: { p_token_hash: string }
@@ -6675,6 +7588,18 @@ export type Database = {
         Args: { p_answers: Json; p_consent: boolean; p_token_hash: string }
         Returns: Json
       }
+      submit_nps_response: {
+        Args: {
+          p_answers: Json
+          p_comment: string
+          p_email?: string
+          p_name?: string
+          p_score: number
+          p_themes: string[]
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       sync_subscription: {
         Args: {
           p_amount_cents?: number
@@ -6739,6 +7664,10 @@ export type Database = {
       undo_finance_transfer: {
         Args: { p_organization_id: string; p_transfer_id: string }
         Returns: undefined
+      }
+      unsubscribe_marketing_email: {
+        Args: { p_token_hash: string }
+        Returns: Json
       }
     }
     Enums: {

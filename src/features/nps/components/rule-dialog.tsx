@@ -77,9 +77,10 @@ function ruleProblem(rule: DispatchRule): { message: string; step: Step } | null
  * ao lado) e os **limites** (o silêncio, o intervalo entre perguntas, os tipos de projeto e se a regra está ligada). A
  * identidade no alto diz a regra em uma frase, vestida com o rascunho.
  */
-export function RuleDialog({ open, rule: initial, surveys, sender, onClose, onSave }: { open: boolean; rule: DispatchRule; surveys: Survey[]; sender: MockSender; onClose: () => void; onSave: (rule: DispatchRule) => void }) {
+export function RuleDialog({ open, rule: initial, surveys, sender, onClose, onSave }: { open: boolean; rule: DispatchRule; surveys: Survey[]; sender: MockSender; onClose: () => void; onSave: (rule: DispatchRule) => Promise<string | undefined> }) {
   const [rule, setRule] = useState(initial);
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
   const [step, setStep] = useState<Step>("rule");
   const form = useRef<HTMLFormElement>(null);
   const set = <K extends keyof DispatchRule>(key: K, value: DispatchRule[K]) => {
@@ -88,7 +89,7 @@ export function RuleDialog({ open, rule: initial, surveys, sender, onClose, onSa
   };
   const usable = surveys.filter((survey) => survey.status !== "archived");
   const editing = Boolean(initial.name);
-  const save = (event?: FormEvent) => {
+  const save = async (event?: FormEvent) => {
     event?.preventDefault();
     const problem = ruleProblem(rule);
     if (problem) {
@@ -96,12 +97,15 @@ export function RuleDialog({ open, rule: initial, surveys, sender, onClose, onSa
       setStep(problem.step);
       return;
     }
-    onSave(rule);
+    setPending(true);
+    const failure = await onSave(rule);
+    setPending(false);
+    if (failure) setError(failure);
   };
 
   // No celular salvar e sair moram na barra flutuante do menu, e o pé da janela some.
   const floating: FloatingActions = {
-    primary: { label: editing ? "Salvar regra" : "Criar regra", onClick: () => form.current?.requestSubmit() },
+    primary: { label: editing ? "Salvar regra" : "Criar regra", loading: pending, onClick: () => form.current?.requestSubmit() },
     cancel: { label: "Cancelar", onClick: onClose },
   };
 
@@ -208,7 +212,7 @@ export function RuleDialog({ open, rule: initial, surveys, sender, onClose, onSa
       title={editing ? "Editar regra" : "Nova regra"}
       formRef={form}
       floating={floating}
-      onSubmit={save}
+      onSubmit={(event) => void save(event)}
       identity={
         <WindowIdentity
           media={<LightningIcon weight="duotone" />}
@@ -234,7 +238,7 @@ export function RuleDialog({ open, rule: initial, surveys, sender, onClose, onSa
           <Button variant="ghost" size="sm" radius="md" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />}>
+          <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />} loading={pending}>
             {editing ? "Salvar regra" : "Criar regra"}
           </Button>
         </>

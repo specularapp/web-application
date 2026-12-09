@@ -37,11 +37,13 @@ import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-men
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
+import { callAction } from "@/lib/action";
 import { slugify } from "@/lib/utils/slug";
+import { cancelSendAction, deleteRuleAction, resendSendAction, saveRuleAction, sendLinkAction, setRuleActiveAction } from "../actions";
 import { DAY, channelLabels, dateTimeLabel, eventLabels, fillSurveyText, formatCount, formatShare, sendStatusLabels, serviceLabels } from "../labels";
 import type { DispatchRule, NpsChannel, NpsData, NpsSend, SendStatus } from "../types";
 import styles from "./dispatch.module.css";
-import { NPS_BASE, surveyLink } from "./parts";
+import { NPS_BASE } from "./parts";
 import type { MockSender } from "@/components/ui/message-mockup";
 import { blankRule, RuleDialog } from "./rule-dialog";
 import { delayLabel } from "./rule-message";
@@ -92,11 +94,19 @@ const share = (part: number, total: number) => (total > 0 ? (part / total) * 100
  * saíram e os da fila numa lista só, com a situação no filtro. As métricas saíram, porque os números moram em
  * Resultados, e a ação de cada parte fica no topo fixo.
  */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function DispatchBoard({ data, part: view, sender }: { data: NpsData; part: View; sender: MockSender }) {
   const { toast } = useToast();
   const [rulesView, setRulesView] = useState<"table" | "cards">("table");
   const [rules, setRules] = useState(data.rules);
   const [sends, setSends] = useState(data.sends);
+  const [seen, setSeen] = useState(data);
+  if (seen !== data) {
+    setSeen(data);
+    setRules(data.rules);
+    setSends(data.sends);
+  }
   const [search, setSearch] = useState("");
   const [statuses, setStatuses] = useState<SendStatus[]>([]);
   const [channel, setChannel] = useState<NpsChannel | "all">("all");
@@ -149,20 +159,44 @@ export function DispatchBoard({ data, part: view, sender }: { data: NpsData; par
     setEditing(rule);
   };
 
-  const saveRule = (rule: DispatchRule) => {
-    const exists = rules.some((item) => item.id === rule.id);
-    setRules((current) => (exists ? current.map((item) => (item.id === rule.id ? rule : item)) : [...current, rule]));
+  const saveRule = async (rule: DispatchRule): Promise<string | undefined> => {
+    const exists = UUID.test(rule.id) && rules.some((item) => item.id === rule.id);
+    const { id: _local, ...fields } = rule;
+    const result = await callAction(saveRuleAction({ ...fields, id: exists ? rule.id : null }));
+    if (!result.ok) return result.error;
+    setRules((current) => (exists ? current.map((item) => (item.id === rule.id ? rule : item)) : [...current, { ...rule, id: result.data.id }]));
     setEditing(null);
     toast({ title: exists ? "Regra salva" : "Regra criada", description: rule.active ? `${delayLabel(rule.delayHours)} ${eventLabels[rule.event].after}.` : "Ela fica desligada até você ligar.", tone: "success", feedback: false });
+    return undefined;
   };
 
-  const toggleRule = (rule: DispatchRule) => {
-    setRules((current) => current.map((item) => (item.id === rule.id ? { ...item, active: !item.active } : item)));
+  const toggleRule = async (rule: DispatchRule) => {
+    setRules((current) => current.map((item) => (item.id === rule.id ? { ...item, active: !rule.active } : item)));
+    const result = await callAction(setRuleActiveAction({ id: rule.id, active: !rule.active }));
+    if (!result.ok) {
+      setRules((current) => current.map((item) => (item.id === rule.id ? { ...item, active: rule.active } : item)));
+      return toast({ title: "Não deu para mudar a regra", description: result.error, tone: "danger" });
+    }
     toast({ title: rule.active ? "Regra desligada" : "Regra ligada", description: rule.active ? "Os próximos eventos não disparam a pesquisa." : "Os próximos eventos já disparam a pesquisa.", tone: "success", feedback: false });
   };
 
+  const resend = async (send: NpsSend, name: string) => {
+    const result = await callAction(resendSendAction({ id: send.id }));
+    if (!result.ok) return toast({ title: "O envio não saiu", description: result.error, tone: "danger" });
+    toast({ title: send.status === "failed" ? "Envio refeito" : "Lembrete enviado", description: `${name} recebe a pesquisa de novo.`, tone: "success", feedback: false });
+  };
+
+  const cancel = async (send: NpsSend, name: string) => {
+    const result = await callAction(cancelSendAction({ id: send.id }));
+    if (!result.ok) return toast({ title: "Não deu para cancelar", description: result.error, tone: "danger" });
+    updateSend(send.id, { status: "cancelled" });
+    toast({ title: "Envio cancelado", description: `${name} não vai receber a pesquisa.`, tone: "success", feedback: false });
+  };
+
   const copy = async (send: NpsSend) => {
-    const url = surveyLink(send.id.replace("n-", ""));
+    const link = await callAction(sendLinkAction({ id: send.id }));
+    if (!link.ok) return toast({ title: "Não deu para pegar o link", description: link.error, tone: "danger" });
+    const url = link.data.url;
     try {
       await navigator.clipboard.writeText(url);
       toast({ title: "Link copiado", description: "O link é pessoal e aceita uma resposta.", tone: "success", feedback: false });
@@ -197,10 +231,10 @@ export function DispatchBoard({ data, part: view, sender }: { data: NpsData; par
         ],
       },
       ...(send.status === "failed" || send.status === "delivered" || send.status === "read" || send.status === "sent"
-        ? [{ id: "resend", label: "Envio", items: [{ id: "resend", label: send.status === "failed" ? "Tentar de novo" : "Mandar lembrete", icon: ArrowClockwiseIcon, onSelect: () => { updateSend(send.id, { status: "sent", reminded: send.status !== "failed" || send.reminded, error: "", sentAt: data.now }); toast({ title: send.status === "failed" ? "Envio refeito" : "Lembrete enviado", description: `${name} recebe a pesquisa de novo.`, tone: "success", feedback: false }); } }] }]
+        ? [{ id: "resend", label: "Envio", items: [{ id: "resend", label: send.status === "failed" ? "Tentar de novo" : "Mandar lembrete", icon: ArrowClockwiseIcon, onSelect: () => void resend(send, name) }] }]
         : []),
       ...(send.status === "scheduled"
-        ? [{ id: "danger", items: [{ id: "cancel", label: "Cancelar envio", icon: XCircleIcon, tone: "danger" as const, onSelect: () => { updateSend(send.id, { status: "cancelled" }); toast({ title: "Envio cancelado", description: `${name} não vai receber a pesquisa.`, tone: "success", feedback: false }); } }] }]
+        ? [{ id: "danger", items: [{ id: "cancel", label: "Cancelar envio", icon: XCircleIcon, tone: "danger" as const, onSelect: () => void cancel(send, name) }] }]
         : []),
     ];
   };
@@ -480,14 +514,10 @@ export function DispatchBoard({ data, part: view, sender }: { data: NpsData; par
       {sending && (
         <SendDialog
           open
-          clients={data.clients}
+          clients={data.clients.filter((client) => UUID.test(client.id))}
           surveys={data.surveys}
-          now={data.now}
           onClose={() => setSending(false)}
-          onSent={(send) => {
-            setSends((list) => [send, ...list]);
-            toast({ title: send.channel === "link" ? "Link gerado" : "Pesquisa na fila de envio", description: `Para ${clientsById.get(send.clientId)?.contact.name ?? "o cliente"}.`, tone: "success", feedback: false });
-          }}
+          onSent={(sentChannel, name) => toast({ title: sentChannel === "link" ? "Link gerado" : "Pesquisa enviada", description: `Para ${name}.`, tone: "success", feedback: false })}
         />
       )}
       <ConfirmDialog
@@ -497,8 +527,10 @@ export function DispatchBoard({ data, part: view, sender }: { data: NpsData; par
         confirmLabel="Excluir"
         pendingLabel="Excluindo"
         onClose={() => setRemoving(null)}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (removing) {
+            const result = await callAction(deleteRuleAction({ id: removing.id }));
+            if (!result.ok) return toast({ title: "Não deu para excluir", description: result.error, tone: "danger" });
             setRules((current) => current.filter((rule) => rule.id !== removing.id));
             setSends((list) => list.map((send) => (send.ruleId === removing.id && send.status === "scheduled" ? { ...send, status: "cancelled" } : send)));
             toast({ title: "Regra excluída", description: removing.name, tone: "success", feedback: false });

@@ -6,8 +6,8 @@ import { listTeamMembers } from "@/features/organizations/service";
 import { dbMessage } from "@/lib/db/message";
 import type { Database, Json } from "@/types/database";
 import { fillTemplate } from "./inbox";
-import type { SendInboxMessageInput, SendInboxTemplateInput, StartInboxConversationInput, UpdateInboxConversationInput } from "./schemas";
-import type { DeliveryStatus, InboxConversation, InboxMessage, MessageAuthor, MessageKind, MessageTemplate, TeamMember } from "./types";
+import type { QuickReplyInput, SendInboxMessageInput, SendInboxTemplateInput, StartInboxConversationInput, UpdateInboxConversationInput } from "./schemas";
+import type { DeliveryStatus, InboxConversation, InboxMessage, MessageAuthor, MessageKind, MessageTemplate, QuickReply, TeamMember } from "./types";
 
 /**
  * A caixa de entrada dos canais da Meta (2026-12-07): as conversas e as mensagens no banco, o que o webhook trouxe e o
@@ -20,7 +20,7 @@ export type InboxClient = SupabaseClient<Database>;
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const CONVERSATION_COLUMNS =
-  "id, channel, contact_external_id, contact_name, contact_phone, contact_username, status, assignee_id, unread, pinned, starred, waiting_since, window_expires_at, last_message_at, created_at";
+  "id, channel, contact_external_id, contact_name, contact_phone, contact_username, contact_email, contact_company, contact_role, contact_city, contact_tags, contact_stage, status, assignee_id, unread, pinned, starred, waiting_since, window_expires_at, last_message_at, created_at";
 const MESSAGE_COLUMNS = "id, conversation_id, external_id, author, author_name, kind, body, status, error, attachment, template, reply_to_id, created_at";
 
 type ConversationRow = Pick<
@@ -31,6 +31,12 @@ type ConversationRow = Pick<
   | "contact_name"
   | "contact_phone"
   | "contact_username"
+  | "contact_email"
+  | "contact_company"
+  | "contact_role"
+  | "contact_city"
+  | "contact_tags"
+  | "contact_stage"
   | "status"
   | "assignee_id"
   | "unread"
@@ -88,9 +94,13 @@ function toConversation(row: ConversationRow, messages: InboxMessage[]): InboxCo
       name: row.contact_name || (row.contact_username ? `@${row.contact_username}` : row.contact_phone ? `+${row.contact_phone}` : `Contato do ${channelLabels[row.channel]}`),
       ...(row.contact_phone ? { phone: row.contact_phone } : {}),
       ...(row.contact_username ? { username: row.contact_username } : {}),
-      tags: [],
+      ...(row.contact_email ? { email: row.contact_email } : {}),
+      ...(row.contact_company ? { company: row.contact_company } : {}),
+      ...(row.contact_role ? { role: row.contact_role } : {}),
+      ...(row.contact_city ? { city: row.contact_city } : {}),
+      tags: row.contact_tags,
       source: row.channel === "instagram" ? "instagram" : "organico",
-      stage: "novo",
+      stage: row.contact_stage,
       createdAt: row.created_at,
     },
     status,
@@ -337,6 +347,8 @@ export async function updateInboxConversation(client: InboxClient, organizationI
   if (input.pinned !== undefined) values.pinned = input.pinned;
   if (input.starred !== undefined) values.starred = input.starred;
   if (input.unread !== undefined) values.unread = input.unread;
+  if (input.stage) values.contact_stage = input.stage;
+  if (input.tags) values.contact_tags = [...new Set(input.tags)];
   const { data, error } = await client.from("inbox_conversations").update(values).eq("organization_id", organizationId).eq("id", input.id).select("id").maybeSingle();
   if (error) return { ok: false, error: dbMessage(error, "Não deu para mudar a conversa agora.") };
   if (!data) return { ok: false, error: "Conversa não encontrada." };
@@ -453,4 +465,28 @@ export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]):
 export async function inboxAuthor(client: InboxClient, userId: string): Promise<Author> {
   const { data } = await client.from("profiles").select("full_name, email").eq("id", userId).maybeSingle();
   return { userId, name: data?.full_name || data?.email || "Equipe" };
+}
+
+/* ---------- Respostas rápidas ---------- */
+
+export async function listQuickReplies(client: InboxClient, organizationId: string): Promise<QuickReply[]> {
+  const { data, error } = await client.from("inbox_quick_replies").select("id, shortcut, title, text").eq("organization_id", organizationId).order("position").order("shortcut").limit(200);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export async function saveQuickReply(client: InboxClient, organizationId: string, userId: string, input: QuickReplyInput): Promise<Result<{ id: string }>> {
+  const values = { shortcut: input.shortcut, title: input.title, text: input.text };
+  const query = input.id
+    ? client.from("inbox_quick_replies").update(values).eq("organization_id", organizationId).eq("id", input.id).select("id").maybeSingle()
+    : client.from("inbox_quick_replies").insert({ organization_id: organizationId, ...values, created_by: userId }).select("id").maybeSingle();
+  const { data, error } = await query;
+  if (error) return { ok: false, error: error.code === "23505" ? "Já existe uma resposta com esse atalho." : dbMessage(error, "Não deu para salvar a resposta agora.") };
+  if (!data) return { ok: false, error: "Resposta não encontrada." };
+  return { ok: true, data: { id: data.id } };
+}
+
+export async function deleteQuickReply(client: InboxClient, organizationId: string, id: string): Promise<Result<undefined>> {
+  const { error } = await client.from("inbox_quick_replies").delete().eq("organization_id", organizationId).eq("id", id);
+  return error ? { ok: false, error: dbMessage(error, "Não deu para excluir a resposta agora.") } : { ok: true, data: undefined };
 }

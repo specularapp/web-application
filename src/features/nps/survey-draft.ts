@@ -9,6 +9,33 @@ import type { Question, QuestionKind, Survey } from "./types";
 
 export const SURVEY_LIMITS = { questions: 12, options: 8 };
 
+const defaultThanks: Survey["thanks"] = {
+  promoter: { title: "Obrigado, {nome}!", text: "Ficamos muito felizes. Se puder, deixe um depoimento curto sobre o {projeto}." },
+  passive: { title: "Obrigado pela sinceridade", text: "Vamos usar o que você contou para que o próximo projeto seja nota 10." },
+  detractor: { title: "Sentimos muito, {nome}", text: "Alguém da equipe vai falar com você em até 24 horas para entender o que aconteceu com o {projeto}." },
+};
+
+/** A pesquisa que nasce do "Nova pesquisa": rascunho com a nota de 0 a 10 e um comentário. */
+export function newSurvey(name: string, now: string): Survey {
+  return {
+    id: "nova",
+    name,
+    status: "draft",
+    services: ["site", "app", "branding", "ecommerce", "support"],
+    intro: "Oi, {nome}! Como foi o {projeto}?",
+    questions: [
+      { id: "q-nps", kind: "nps", title: "De 0 a 10, quanto você indicaria a nossa equipe para um amigo?", help: "", required: true, options: [], aspect: "", showTo: [] },
+      { id: "q-texto", kind: "text", title: "Quer contar mais alguma coisa?", help: "", required: false, options: [], aspect: "", showTo: [] },
+    ],
+    thanks: defaultThanks,
+    testimonial: true,
+    publicLink: false,
+    accent: "var(--sys-blue)",
+    updatedAt: now,
+    updatedBy: "Você",
+  };
+}
+
 const titles: Record<QuestionKind, string> = {
   nps: "De 0 a 10, quanto você nos indicaria?",
   stars: "Como foi a comunicação?",

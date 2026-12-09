@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   CameraIcon,
   CaretDownIcon,
@@ -134,13 +135,15 @@ export type ConversationListProps = {
   onSelect: (id: string) => void;
   /** Sem ela, o canal não deixa a equipe começar conversa (Instagram) e o botão não aparece. */
   onNewConversation?: () => void;
+  /** O canal ainda não conectado: o vazio da lista leva a Configurações, Canais. */
+  unconnected?: boolean;
 };
 
 /**
  * A lista de conversas: busca com o botão de filtros, os recortes em chips e, no topo, quem espera a equipe, do mais
  * antigo para o mais novo. Cada linha diz quem é, a última mensagem com os ticks, a hora e as não lidas.
  */
-export function ConversationList({ conversations, team, stages, selectedId, tab, query, me, now, drafts, rail, onTab, onQuery, onSelect, onNewConversation }: ConversationListProps) {
+export function ConversationList({ conversations, team, stages, selectedId, tab, query, me, now, drafts, rail, onTab, onQuery, onSelect, onNewConversation, unconnected = false }: ConversationListProps) {
   const channel = useInboxChannel();
   const ChannelGlyph = channel.icon;
   const [filters, setFilters] = useState<InboxFilters>(NO_FILTERS);
@@ -371,7 +374,12 @@ export function ConversationList({ conversations, team, stages, selectedId, tab,
       <div className={styles.listBody}>
         {visible.length === 0 && (
           <p className={styles.listEmpty}>
-            {filtered ? "Nenhuma conversa com esses filtros." : "Nenhuma conversa neste recorte."}
+            {unconnected ? `As conversas chegam aqui depois de conectar o ${channel.name}.` : filtered ? "Nenhuma conversa com esses filtros." : "Nenhuma conversa neste recorte."}
+            {unconnected && (
+              <Link href="/configuracoes/integracoes/canais" className={styles.linkButton}>
+                Conectar em Configurações, Canais
+              </Link>
+            )}
             {active > 0 && (
               <button type="button" className={styles.linkButton} onClick={() => setFilters(NO_FILTERS)}>
                 Limpar filtros

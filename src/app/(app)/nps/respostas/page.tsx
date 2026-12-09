@@ -1,7 +1,7 @@
 import { getAiUsageData } from "@/features/ai/queries";
 import { NpsScreen } from "@/features/nps/components/nps-screen";
 import { ResponsesInbox } from "@/features/nps/components/responses-inbox";
-import { npsSample } from "@/features/nps/sample";
+import { loadNpsData } from "@/features/nps/queries";
 import { createMetadata } from "@/lib/metadata";
 import { first } from "@/lib/utils/search-params";
 
@@ -13,10 +13,10 @@ export const metadata = createMetadata({
 });
 
 export default async function NpsResponsesPage({ searchParams }: PageProps<"/nps/respostas">) {
-  const [params, ai] = await Promise.all([searchParams, getAiUsageData()]);
+  const [params, ai, data] = await Promise.all([searchParams, getAiUsageData(), loadNpsData("/nps/respostas")]);
   return (
     <NpsScreen title="Respostas do NPS" ai={ai} fill>
-      <ResponsesInbox data={npsSample()} initialId={first(params.id)} />
+      <ResponsesInbox data={data} initialId={first(params.id)} />
     </NpsScreen>
   );
 }

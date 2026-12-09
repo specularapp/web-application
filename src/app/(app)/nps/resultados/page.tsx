@@ -1,7 +1,7 @@
 import { getAiUsageData } from "@/features/ai/queries";
 import { NpsScreen } from "@/features/nps/components/nps-screen";
 import { ResultsBoard } from "@/features/nps/components/results-board";
-import { npsSample } from "@/features/nps/sample";
+import { loadNpsData } from "@/features/nps/queries";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -12,10 +12,10 @@ export const metadata = createMetadata({
 });
 
 export default async function NpsResultsPage() {
-  const ai = await getAiUsageData();
+  const [ai, data] = await Promise.all([getAiUsageData(), loadNpsData("/nps/resultados")]);
   return (
     <NpsScreen title="Resultados do NPS" ai={ai}>
-      <ResultsBoard data={npsSample()} />
+      <ResultsBoard data={data} />
     </NpsScreen>
   );
 }

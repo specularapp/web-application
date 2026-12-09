@@ -1,6 +1,6 @@
 import { getAiUsageData } from "@/features/ai/queries";
 import { EmailScreen } from "@/features/marketing/components/email-screen";
-import { sampleEmailData } from "@/features/marketing/sample";
+import { loadEmailData } from "@/features/marketing/email-queries";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -11,7 +11,7 @@ export const metadata = createMetadata({
 });
 
 export default async function EmailMarketingPage() {
-  const ai = await getAiUsageData();
+  const [ai, data] = await Promise.all([getAiUsageData(), loadEmailData("/marketing/email")]);
 
-  return <EmailScreen data={sampleEmailData} ai={ai} />;
+  return <EmailScreen data={data} ai={ai} />;
 }

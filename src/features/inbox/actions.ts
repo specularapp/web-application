@@ -1,9 +1,10 @@
 "use server";
 
+import { refresh, revalidatePath } from "next/cache";
 import { firstIssue, guardAction } from "@/features/organizations/context";
 import { createAdminClient } from "@/lib/supabase/server";
-import { inboxMessageIdSchema, sendInboxMessageSchema, sendInboxTemplateSchema, startInboxConversationSchema, updateInboxConversationSchema } from "./schemas";
-import { retryInboxMessage, sendInboxMessage, sendInboxTemplate, startInboxConversation, updateInboxConversation, type SentMessage } from "./service";
+import { inboxMessageIdSchema, quickReplyIdSchema, quickReplySchema, sendInboxMessageSchema, sendInboxTemplateSchema, startInboxConversationSchema, updateInboxConversationSchema } from "./schemas";
+import { deleteQuickReply, retryInboxMessage, saveQuickReply, sendInboxMessage, sendInboxTemplate, startInboxConversation, updateInboxConversation, type SentMessage } from "./service";
 import type { InboxConversation } from "./types";
 
 /*
@@ -57,4 +58,28 @@ export async function updateInboxConversationAction(input: unknown): Promise<{ o
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
   const result = await updateInboxConversation(guard.context.supabase, guard.context.organizationId, parsed.data);
   return result.ok ? { ok: true } : result;
+}
+
+export async function saveQuickReplyAction(input: unknown): Promise<{ ok: true; id: string } | ActionError> {
+  const guard = await guardAction("inbox-quick-reply");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = quickReplySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  const result = await saveQuickReply(guard.context.supabase, guard.context.organizationId, guard.context.user.id, parsed.data);
+  if (!result.ok) return result;
+  for (const path of ["/whatsapp", "/instagram", "/messenger"]) revalidatePath(path);
+  refresh();
+  return { ok: true, id: result.data.id };
+}
+
+export async function deleteQuickReplyAction(input: unknown): Promise<{ ok: true } | ActionError> {
+  const guard = await guardAction("inbox-quick-reply-delete");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = quickReplyIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  const result = await deleteQuickReply(guard.context.supabase, guard.context.organizationId, parsed.data.id);
+  if (!result.ok) return result;
+  for (const path of ["/whatsapp", "/instagram", "/messenger"]) revalidatePath(path);
+  refresh();
+  return { ok: true };
 }

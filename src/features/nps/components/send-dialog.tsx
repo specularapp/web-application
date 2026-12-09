@@ -11,16 +11,17 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
 import { fillSurveyText, serviceLabels } from "../labels";
-import type { NpsChannel, NpsClient, NpsSend, Survey } from "../types";
+import { callAction } from "@/lib/action";
+import { createSendAction } from "../actions";
+import type { NpsChannel, NpsClient, Survey } from "../types";
 import styles from "./dispatch.module.css";
-import { surveyLink } from "./parts";
 import { Segmented } from "./segmented";
 
 /**
  * O envio à mão: o cliente, a pesquisa e o canal. No fim, o link pessoal para copiar ou abrir no WhatsApp,
  * que é o caminho de quem prefere mandar da própria conversa.
  */
-export function SendDialog({ open, clients, surveys, now, onClose, onSent }: { open: boolean; clients: NpsClient[]; surveys: Survey[]; now: string; onClose: () => void; onSent: (send: NpsSend) => void }) {
+export function SendDialog({ open, clients, surveys, onClose, onSent }: { open: boolean; clients: NpsClient[]; surveys: Survey[]; onClose: () => void; onSent: (channel: NpsChannel, name: string) => void }) {
   const { toast } = useToast();
   const active = surveys.filter((survey) => survey.status === "active");
   const [clientId, setClientId] = useState<string | undefined>();
@@ -28,6 +29,7 @@ export function SendDialog({ open, clients, surveys, now, onClose, onSent }: { o
   const [channel, setChannel] = useState<NpsChannel>("email");
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ url: string; message: string; phone: string } | null>(null);
+  const [pending, setPending] = useState(false);
   const client = clients.find((item) => item.id === clientId);
 
   const close = () => {
@@ -37,13 +39,16 @@ export function SendDialog({ open, clients, surveys, now, onClose, onSent }: { o
     onClose();
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!client) return setError("Escolha o cliente.");
     if (!surveyId) return setError("Nenhuma pesquisa ativa para enviar.");
     const survey = surveys.find((item) => item.id === surveyId);
-    const token = `${client.id.replace("c-", "")}${surveyId.length}${client.project.reference.slice(-2)}`;
-    const url = surveyLink(token);
-    onSent({ id: `n-manual-${token}`, ruleId: null, surveyId, clientId: client.id, channel, scheduledAt: now, sentAt: channel === "link" ? null : now, status: channel === "link" ? "scheduled" : "sent", reminded: false, responseId: null, error: "" });
+    setPending(true);
+    const sent = await callAction(createSendAction({ surveyId, projectId: client.id, channel }));
+    setPending(false);
+    if (!sent.ok) return setError(sent.error);
+    const url = sent.data.url;
+    onSent(channel, client.contact.name);
     setResult({ url, message: `${fillSurveyText(survey?.intro ?? "", { name: client.contact.name, project: client.project.name })} ${url}`, phone: client.contact.phone.replace(/\D/g, "") });
   };
 
@@ -63,7 +68,7 @@ export function SendDialog({ open, clients, surveys, now, onClose, onSent }: { o
         <>
           <div className={styles.dialogBody}>
             <Text variant="footnote" tone="secondary">
-              {channel === "link" ? "Copie e mande por onde quiser. O link é pessoal e aceita uma resposta." : channel === "whatsapp" ? "A mensagem entrou na fila do WhatsApp. Se preferir mandar da sua conversa, use o botão abaixo." : "O e-mail entrou na fila de envio. O link também está aqui, se precisar."}
+              {channel === "link" ? "Copie e mande por onde quiser. O link é pessoal e aceita uma resposta." : channel === "whatsapp" ? "A mensagem saiu pelo WhatsApp da equipe. Se preferir mandar da sua conversa, use o botão abaixo." : "O e-mail saiu. O link também está aqui, se precisar."}
             </Text>
             <div className={styles.linkBox}>
               <code>{result.url}</code>
@@ -131,7 +136,7 @@ export function SendDialog({ open, clients, surveys, now, onClose, onSent }: { o
             <Button variant="ghost" onClick={close}>
               Cancelar
             </Button>
-            <Button iconStart={<PaperPlaneTiltIcon />} disabled={!surveyId} onClick={submit}>
+            <Button iconStart={<PaperPlaneTiltIcon />} disabled={!surveyId} loading={pending} onClick={() => void submit()}>
               {channel === "link" ? "Gerar link" : "Enviar"}
             </Button>
           </DialogFooter>

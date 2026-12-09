@@ -1,12 +1,13 @@
 "use client";
 
-import { ChatsCircleIcon, NotePencilIcon } from "@/components/ui/icon";
+import { ChatsCircleIcon, LinkIcon, NotePencilIcon } from "@/components/ui/icon";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { usePresence } from "@/hooks/use-presence";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { QuickRepliesDialog } from "./quick-replies-dialog";
 import { callAction } from "@/lib/action";
 import { retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, updateInboxConversationAction } from "../actions";
 import { byLastMessage, fillTemplate, firstName, formatPhone, type InboxTab } from "../inbox";
@@ -81,6 +82,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
   const [replyTo, setReplyTo] = useState<MessageQuote | null>(null);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
+  const [repliesOpen, setRepliesOpen] = useState(false);
   const timers = useRef<number[]>([]);
   const [synced, setSynced] = useState(sample.conversations);
 
@@ -130,7 +132,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
     }));
 
   /* Na caixa de verdade, o que muda na conversa vai para o servidor; a tela já mostrou, e a falha só avisa. */
-  const persist = (id: string, change: { status?: InboxConversation["status"]; assigneeId?: string | null; pinned?: boolean; starred?: boolean; unread?: 0 | 1 }) => {
+  const persist = (id: string, change: { status?: InboxConversation["status"]; assigneeId?: string | null; pinned?: boolean; starred?: boolean; unread?: 0 | 1; stage?: string; tags?: string[] }) => {
     if (!live || Object.keys(change).length === 0) return;
     void callAction(updateInboxConversationAction({ id, ...change })).then((result) => {
       if (!result.ok) toast({ title: "Não deu para guardar a mudança", description: result.error, tone: "danger" });
@@ -239,7 +241,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
   };
 
   const notify = (title: string) =>
-    live ? toast({ title, description: "Mudança guardada para a equipe.", tone: "success", feedback: false }) : toast({ title, description: "Alteração feita na tela, sobre os dados de exemplo.", tone: "info", feedback: false });
+    toast({ title, description: live ? "Mudança guardada para a equipe." : "Conecte o canal para guardar as conversas.", tone: live ? "success" : "info", feedback: false });
 
   const startLive = ({ phone, name, template, values }: NewConversationInput) => {
     setNewOpen(false);
@@ -306,6 +308,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
     <InboxChannelProvider channel={channel}>
     <div className={styles.screen} data-open={current ? "" : undefined} data-panel={(panelOpen && current) || undefined} data-list={listClosed && current ? "closed" : undefined} data-list-motion={listMoved || undefined}>
       <ConversationList
+        unconnected={!live}
         conversations={sorted}
         team={team}
         stages={stages}
@@ -365,20 +368,28 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
             onSend={send}
             onRetry={retry}
             onOpenTemplates={openTemplates}
+            onManageQuickReplies={live ? () => setRepliesOpen(true) : undefined}
           />
         ) : (
           <div className={styles.threadEmpty}>
             <EmptyState
               icon={ChatsCircleIcon}
               size="sm"
-              title="Selecione uma conversa"
+              title={live ? "Selecione uma conversa" : `Conecte o ${channel.name}`}
               description={
-                openNew
-                  ? `As mensagens do ${channel.name} da equipe aparecem aqui. Escolha uma conversa na lista ou comece uma nova.`
-                  : `As mensagens diretas do ${channel.name} da equipe aparecem aqui. Escolha uma conversa na lista.`
+                !live
+                  ? `As conversas do ${channel.name} da equipe chegam aqui depois de conectar a conta em Configurações, Canais.`
+                  : openNew
+                    ? `As mensagens do ${channel.name} da equipe aparecem aqui. Escolha uma conversa na lista ou comece uma nova.`
+                    : `As mensagens diretas do ${channel.name} da equipe aparecem aqui. Escolha uma conversa na lista.`
               }
             >
-              {openNew && (
+              {!live && (
+                <Button size="sm" radius="md" variant="secondary" iconStart={<LinkIcon />} href="/configuracoes/integracoes/canais">
+                  Conectar o {channel.name}
+                </Button>
+              )}
+              {live && openNew && (
                 <Button size="sm" radius="md" variant="secondary" iconStart={<NotePencilIcon />} onClick={openNew}>
                   Nova conversa
                 </Button>
@@ -402,12 +413,14 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
             }}
             onContactChange={(change, notice) => {
               patch(current.id, (conversation) => ({ ...conversation, contact: { ...conversation.contact, ...change } }));
-              if (live) toast({ title: notice ?? "Ficha alterada", description: "A ficha do contato ainda não é guardada: a mudança vale só nesta tela.", tone: "info", feedback: false });
-              else if (notice) notify(notice);
+              if (live) persist(current.id, { ...(change.stage ? { stage: change.stage } : {}), ...(change.tags ? { tags: change.tags } : {}) });
+              if (notice) notify(notice);
             }}
           />
         </div>
       )}
+
+      {live && <QuickRepliesDialog open={repliesOpen} replies={sample.quickReplies} onClose={() => setRepliesOpen(false)} />}
 
       {channel.templates && (
       <TemplateDialog

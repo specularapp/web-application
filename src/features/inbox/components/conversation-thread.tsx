@@ -53,6 +53,7 @@ export type ConversationThreadProps = {
   onSend: (text: string, mode: "text" | "note", files: File[]) => void;
   onRetry: (message: InboxMessage) => void;
   onOpenTemplates?: () => void;
+  onManageQuickReplies?: () => void;
 };
 
 /**
@@ -79,6 +80,7 @@ export function ConversationThread({
   onSend,
   onRetry,
   onOpenTemplates,
+  onManageQuickReplies,
 }: ConversationThreadProps) {
   const { contact } = conversation;
   const name = firstName(contact.name);
@@ -262,6 +264,7 @@ export function ConversationThread({
         quickReplies={quickReplies}
         onSend={onSend}
         onOpenTemplates={onOpenTemplates}
+        onManageQuickReplies={onManageQuickReplies}
       />
     </>
   );

@@ -1,6 +1,6 @@
 import { InboxScreen } from "@/features/inbox/components/inbox-screen";
+import { emptyInbox } from "@/features/inbox/defaults";
 import { getChannelInbox } from "@/features/inbox/queries";
-import { emptyInbox } from "@/features/inbox/sample-kit";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({

@@ -15,9 +15,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
+import { useToast } from "@/components/providers/toast-provider";
 import { slugify } from "@/lib/utils/slug";
 import { DAY, dateTimeLabel, serviceLabels, services, timeAgo, treatmentIsOpen, treatmentLabels, treatmentOrder } from "../labels";
 import { setTreatmentStatus, slaOf } from "../treatments";
+import { persistTreatment } from "./persist-treatment";
 import type { NpsData, NpsService, Treatment, TreatmentStatus } from "../types";
 import { ScoreBubble } from "./parts";
 import { ResolveDialog, ResponseProfile, ResponseThread } from "./response-thread";
@@ -68,7 +70,13 @@ const CardMain = styled.button`
 export function TreatmentsBoard({ data }: { data: NpsData }) {
   const mobile = useMediaQuery(MOBILE_QUERY);
   const side = useMediaQuery(SIDE_QUERY);
+  const { toast } = useToast();
   const [treatments, setTreatments] = useState(data.treatments);
+  const [seenTreatments, setSeenTreatments] = useState(data.treatments);
+  if (seenTreatments !== data.treatments) {
+    setSeenTreatments(data.treatments);
+    setTreatments(data.treatments);
+  }
   const [view, setView] = useState<View>("board");
   const [search, setSearch] = useState("");
   const [owners, setOwners] = useState<string[]>([]);
@@ -97,7 +105,16 @@ export function TreatmentsBoard({ data }: { data: NpsData }) {
     });
   }, [treatments, responsesById, clientsById, search, owners, service, closedPeriod, now]);
 
-  const save = (treatment: Treatment) => setTreatments((list) => list.map((item) => (item.id === treatment.id ? treatment : item)));
+  const save = async (treatment: Treatment) => {
+    const previous = treatments.find((item) => item.id === treatment.id);
+    setTreatments((list) => list.map((item) => (item.id === treatment.id ? treatment : item)));
+    if (!previous) return;
+    const result = await persistTreatment(previous, treatment);
+    if (!result.ok) {
+      setTreatments((list) => list.map((item) => (item.id === previous.id ? previous : item)));
+      toast({ title: "Não deu para guardar", description: result.error, tone: "danger" });
+    }
+  };
   const move = (treatment: Treatment, status: TreatmentStatus) => {
     if (status === treatment.status) return;
     if (status === "resolved") return setResolvingId(treatment.id);

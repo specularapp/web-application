@@ -18,7 +18,7 @@ import {
   XCircleIcon,
   XIcon,
 } from "@/components/ui/icon";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
@@ -35,7 +35,9 @@ import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { slugify } from "@/lib/utils/slug";
-import { allBlocks, cloneWithIds, emptyDoc, uid } from "../email-blocks";
+import { callAction } from "@/lib/action";
+import { cloneWithIds, emptyDoc, uid } from "../email-blocks";
+import { cancelSchedulesAction, deleteCampaignsAction, duplicateCampaignsAction, saveCampaignAction, saveEmailTemplateAction, scheduleCampaignAction, sendCampaignAction } from "../email-actions";
 import { estimateReach, formatCount, formatRate, formatWhen, ratio } from "../email-catalog";
 import type { EmailCampaign, EmailData, EmailStatus, EmailTemplate } from "../types";
 import { EmailEditor } from "./email-editor";
@@ -63,12 +65,22 @@ export type EmailBoardProps = { data: EmailData };
 // A prancha do e-mail marketing: as abas de situação (enviados, agendados, rascunhos e modelos), a barra de
 // busca e filtros da casa, o resumo dos envios e a tabela com a conversão de cada e-mail (entregues, abertos,
 // cliques e clique por abertura). Enviado abre o relatório; rascunho e agendado abrem o editor, que toma a
-// tela. Criar parte de um modelo pronto ou do zero. Tudo vive no estado desta tela até o domínio ir para o
-// banco: nada é gravado nem enviado.
+// tela. Criar parte de um modelo pronto ou do zero. Tudo grava no banco (2026-12-09): salvar, agendar, enviar,
+// duplicar, excluir e os modelos da equipe; o envio sai pelo Resend em lotes e o relatório lê o que o webhook conta.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function EmailBoard({ data }: EmailBoardProps) {
   const { toast } = useToast();
   const [campaigns, setCampaigns] = useState(data.campaigns);
   const [templates, setTemplates] = useState(data.templates);
+  const [seen, setSeen] = useState(data);
+  if (seen !== data) {
+    setSeen(data);
+    setCampaigns(data.campaigns);
+    setTemplates(data.templates);
+  }
+  /* O id que o banco deu a um e-mail novo: o editor segue com o id provisório, e o próximo salvar acha o de verdade aqui. */
+  const savedIds = useRef(new Map<string, string>());
   const [status, setStatus] = useState<EmailStatus | null>(null);
   const [search, setSearch] = useState("");
   const [audience, setAudience] = useState<string[]>([]);
@@ -133,7 +145,31 @@ export function EmailBoard({ data }: EmailBoardProps) {
 
   const now = () => new Date().toISOString();
 
-  const upsert = (campaign: EmailCampaign) => setCampaigns((current) => (current.some((item) => item.id === campaign.id) ? current.map((item) => (item.id === campaign.id ? campaign : item)) : [campaign, ...current]));
+  const upsert = (campaign: EmailCampaign, previousId = campaign.id) =>
+    setCampaigns((current) => (current.some((item) => item.id === campaign.id || item.id === previousId) ? current.map((item) => (item.id === campaign.id || item.id === previousId ? campaign : item)) : [campaign, ...current]));
+
+  const realId = (campaign: EmailCampaign) => savedIds.current.get(campaign.id) ?? (UUID.test(campaign.id) ? campaign.id : null);
+
+  /** Grava o e-mail como está no editor e devolve o id do banco, ou o recado do que deu errado. */
+  const persist = async (campaign: EmailCampaign): Promise<{ ok: true; id: string } | { ok: false; error: string }> => {
+    const result = await callAction(
+      saveCampaignAction({
+        id: realId(campaign),
+        name: campaign.name,
+        subject: campaign.subject,
+        preheader: campaign.preheader,
+        fromName: campaign.fromName,
+        fromEmail: campaign.fromEmail,
+        audience: campaign.audience,
+        templateId: campaign.templateId,
+        doc: campaign.doc,
+      }),
+    );
+    if (!result.ok) return result;
+    savedIds.current.set(campaign.id, result.data.id);
+    upsert({ ...campaign, id: result.data.id, updatedAt: now() }, campaign.id);
+    return { ok: true, id: result.data.id };
+  };
 
   const fromTemplate = (template: EmailTemplate | null): EmailCampaign => ({
     id: `em-${uid()}`,
@@ -153,8 +189,11 @@ export function EmailBoard({ data }: EmailBoardProps) {
     stats: null,
   });
 
-  const saveTemplate = (campaign: EmailCampaign, name: string) => {
-    const saved: EmailTemplate = { id: `tpl-${uid()}`, name, description: `Salvo a partir de ${campaign.name}`, category: "simples", accent: campaign.doc.settings.linkColor, subject: campaign.subject, preheader: campaign.preheader, doc: cloneWithIds(campaign.doc), custom: true };
+  const saveTemplate = async (campaign: EmailCampaign, name: string) => {
+    const accent = /^#[0-9a-f]{6}$/i.test(campaign.doc.settings.linkColor) ? campaign.doc.settings.linkColor : "#0A84FF";
+    const result = await callAction(saveEmailTemplateAction({ name, description: `Salvo a partir de ${campaign.name}`.slice(0, 200), accent, subject: campaign.subject, preheader: campaign.preheader, doc: cloneWithIds(campaign.doc) }));
+    if (!result.ok) return toast({ title: "Não deu para salvar o modelo", description: result.error, tone: "danger" });
+    const saved: EmailTemplate = { id: result.data.id, name, description: `Salvo a partir de ${campaign.name}`, category: "simples", accent, subject: campaign.subject, preheader: campaign.preheader, doc: cloneWithIds(campaign.doc), custom: true };
     setTemplates((current) => [saved, ...current]);
     toast({ title: "Modelo salvo", description: `${name} está entre os modelos de Criar e-mail.`, tone: "success", feedback: false });
   };
@@ -166,27 +205,29 @@ export function EmailBoard({ data }: EmailBoardProps) {
 
   const open = (campaign: EmailCampaign) => (campaign.status === "sent" ? setReport(campaign) : setComposing(campaign));
 
-  const duplicate = (targets: EmailCampaign[]) => {
-    const copies = targets.map((campaign) => ({ ...campaign, id: `em-${uid()}`, name: `${campaign.name} (cópia)`, status: "draft" as const, sentAt: null, scheduledAt: null, stats: null, updatedAt: now(), createdBy: data.author }));
-    setCampaigns((current) => [...copies, ...current]);
+  const duplicate = async (targets: EmailCampaign[]) => {
+    const result = await callAction(duplicateCampaignsAction({ ids: targets.map((campaign) => campaign.id) }));
+    if (!result.ok) return toast({ title: "Não deu para duplicar", description: result.error, tone: "danger" });
     setSelected([]);
-    toast({ title: copies.length === 1 ? "E-mail duplicado" : `${copies.length} e-mails duplicados`, description: "A cópia entrou como rascunho, pronta para editar.", tone: "success", feedback: false });
-    return copies;
+    toast({ title: result.data.ids.length === 1 ? "E-mail duplicado" : `${result.data.ids.length} e-mails duplicados`, description: "A cópia entrou como rascunho, pronta para editar.", tone: "success", feedback: false });
   };
 
-  const cancelSchedule = (targets: EmailCampaign[]) => {
-    const ids = new Set(targets.map((campaign) => campaign.id));
-    setCampaigns((current) => current.map((campaign) => (ids.has(campaign.id) ? { ...campaign, status: "draft", scheduledAt: null, updatedAt: now() } : campaign)));
+  const cancelSchedule = async (targets: EmailCampaign[]) => {
+    const result = await callAction(cancelSchedulesAction({ ids: targets.map((campaign) => campaign.id) }));
+    if (!result.ok) return toast({ title: "Não deu para cancelar", description: result.error, tone: "danger" });
     setSelected([]);
-    toast({ title: targets.length === 1 ? "Agendamento cancelado" : `${targets.length} agendamentos cancelados`, description: "Voltaram a ser rascunhos e não saem mais sozinhos.", tone: "neutral" });
+    toast({ title: result.data.count === 1 ? "Agendamento cancelado" : `${result.data.count} agendamentos cancelados`, description: "Voltaram a ser rascunhos e não saem mais sozinhos.", tone: "neutral" });
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!removing) return;
-    const ids = new Set(removing.map((campaign) => campaign.id));
-    setCampaigns((current) => current.filter((campaign) => !ids.has(campaign.id)));
+    const result = await callAction(deleteCampaignsAction({ ids: removing.map((campaign) => campaign.id) }));
+    if (!result.ok) {
+      setRemoving(null);
+      return toast({ title: "Não deu para excluir", description: result.error, tone: "danger" });
+    }
     setSelected([]);
-    toast({ title: removing.length === 1 ? "E-mail excluído" : `${removing.length} e-mails excluídos`, description: "Saíram da lista.", tone: "neutral" });
+    toast({ title: result.data.count === 1 ? "E-mail excluído" : `${result.data.count} e-mails excluídos`, description: "Saíram da lista.", tone: "neutral" });
     setRemoving(null);
   };
 
@@ -197,7 +238,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
         campaign.status === "sent" ? { id: "relatorio", label: "Ver relatório", icon: ChartBarIcon, onSelect: () => setReport(campaign) } : { id: "editar", label: "Editar", icon: PencilSimpleIcon, onSelect: () => setComposing(campaign) },
         { id: "duplicar", label: "Duplicar", icon: CopyIcon, onSelect: () => void duplicate([campaign]) },
         { id: "modelo", label: "Salvar como modelo", icon: LayoutIcon, onSelect: () => setTemplating(campaign) },
-        ...(campaign.status === "scheduled" ? [{ id: "cancelar", label: "Cancelar agendamento", icon: XCircleIcon, onSelect: () => cancelSchedule([campaign]) }] : []),
+        ...(campaign.status === "scheduled" ? [{ id: "cancelar", label: "Cancelar agendamento", icon: XCircleIcon, onSelect: () => void cancelSchedule([campaign]) }] : []),
       ],
     },
     ...(campaign.status !== "sent" ? [{ id: "perigo", items: [{ id: "excluir", label: "Excluir", icon: TrashIcon, tone: "danger" as const, onSelect: () => setRemoving([campaign]) }] }] : []),
@@ -371,22 +412,27 @@ export function EmailBoard({ data }: EmailBoardProps) {
         campaign={composing}
         lists={data.lists}
         onBack={() => setComposing(null)}
-        onSave={(campaign) => {
-          upsert({ ...campaign, updatedAt: now() });
+        onSave={async (campaign) => {
+          const saved = await persist(campaign);
+          if (!saved.ok) return toast({ title: "Não deu para salvar", description: saved.error, tone: "danger" });
           toast({ title: "Rascunho salvo", description: `${campaign.name} ficou como rascunho.`, tone: "success", feedback: false });
         }}
-        onSaveAsTemplate={(campaign, name) => saveTemplate(campaign, name)}
-        onSchedule={(campaign, at) => {
-          upsert({ ...campaign, status: "scheduled", scheduledAt: at, updatedAt: now() });
+        onSaveAsTemplate={(campaign, name) => void saveTemplate(campaign, name)}
+        onSchedule={async (campaign, at) => {
+          const saved = await persist(campaign);
+          if (!saved.ok) return toast({ title: "Não deu para salvar", description: saved.error, tone: "danger" });
+          const result = await callAction(scheduleCampaignAction({ id: saved.id, at }));
+          if (!result.ok) return toast({ title: "Não deu para agendar", description: result.error, tone: "danger" });
           setComposing(null);
           toast({ title: "Envio agendado", description: `${campaign.name} sai em ${formatWhen(at)}.`, tone: "success" });
         }}
-        onSend={(campaign) => {
-          const recipients = estimateReach(data.lists, campaign.audience);
-          const links = allBlocks(campaign.doc).flatMap((block) => (block.kind === "button" ? [{ label: block.label, url: block.href, clicks: 0 }] : []));
-          upsert({ ...campaign, status: "sent", sentAt: now(), scheduledAt: null, updatedAt: now(), stats: { recipients, delivered: recipients, opens: 0, clicks: 0, bounces: 0, unsubscribes: 0, spam: 0, links, hourly: [] } });
+        onSend={async (campaign) => {
+          const saved = await persist(campaign);
+          if (!saved.ok) return toast({ title: "Não deu para salvar", description: saved.error, tone: "danger" });
+          const result = await callAction(sendCampaignAction({ id: saved.id }));
+          if (!result.ok) return toast({ title: "O e-mail não saiu", description: result.error, tone: "danger" });
           setComposing(null);
-          toast({ title: "E-mail na fila de envio", description: "Aberturas e cliques aparecem no relatório conforme chegam.", tone: "success" });
+          toast({ title: `Enviando para ${formatCount(result.data.recipients)} ${result.data.recipients === 1 ? "contato" : "contatos"}`, description: "Aberturas e cliques aparecem no relatório conforme chegam.", tone: "success" });
         }}
       />
     );
@@ -415,7 +461,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
             label: `${selectedCampaigns.length} ${selectedCampaigns.length === 1 ? "selecionado" : "selecionados"}`,
             items: [
               { id: "duplicar", label: "Duplicar", icon: CopyIcon, onSelect: () => void duplicate(selectedCampaigns) },
-              ...(selectedScheduled.length > 0 ? [{ id: "cancelar", label: `Cancelar agendamento (${selectedScheduled.length})`, icon: XCircleIcon, onSelect: () => cancelSchedule(selectedScheduled) }] : []),
+              ...(selectedScheduled.length > 0 ? [{ id: "cancelar", label: `Cancelar agendamento (${selectedScheduled.length})`, icon: XCircleIcon, onSelect: () => void cancelSchedule(selectedScheduled) }] : []),
               { id: "limpar", label: "Limpar seleção", icon: XIcon, onSelect: () => setSelected([]) },
             ],
           },
@@ -487,9 +533,8 @@ export function EmailBoard({ data }: EmailBoardProps) {
           lists={data.lists}
           onClose={() => setReport(null)}
           onDuplicate={(campaign) => {
-            const [copy] = duplicate([campaign]);
             setReport(null);
-            setComposing(copy);
+            setComposing({ ...campaign, id: `em-${uid()}`, name: `${campaign.name} (cópia)`, status: "draft", sentAt: null, scheduledAt: null, stats: null, updatedAt: now(), createdBy: data.author, doc: cloneWithIds(campaign.doc) });
           }}
         />
       )}
@@ -499,7 +544,7 @@ export function EmailBoard({ data }: EmailBoardProps) {
         title={removing && removing.length > 1 ? `Excluir ${removing.length} e-mails?` : "Excluir este e-mail?"}
         description={removing && removing.length === 1 ? `“${removing[0].name}” sai da lista${removing[0].status === "scheduled" ? " e não será mais enviado" : ""}.` : "Saem da lista, e os agendados não serão mais enviados."}
         onClose={() => setRemoving(null)}
-        onConfirm={remove}
+        onConfirm={() => void remove()}
       />
 
       {templating && (

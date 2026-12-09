@@ -9,7 +9,7 @@ import { updateSession } from "@/lib/supabase/proxy";
 // A vitrine monta as telas de MFA de verdade, que chamam as actions: fora de homologação ela fica atrás do login.
 const openPaths = isHomologation() ? new Set(["/componentes"]) : new Set<string>();
 const authPaths = new Set<string>(publicAuthPaths);
-const sharedPrefixes = ["/p/", "/orcamento/", "/contrato/", "/cobranca/", "/acompanhar/", "/formulario/", "/avaliacao/", "/aprovacao/"];
+const sharedPrefixes = ["/p/", "/orcamento/", "/contrato/", "/cobranca/", "/acompanhar/", "/formulario/", "/avaliacao/", "/aprovacao/", "/pesquisa/", "/descadastro/"];
 const openPrefixes = ["/auth/"];
 
 function isPublic(pathname: string) {

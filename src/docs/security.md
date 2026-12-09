@@ -38,6 +38,16 @@
 
 13. Cobrança (2026-09-01). Dado de cartão nunca entra no nosso perímetro: cada campo de cartão é um iframe do Stripe (elementos avulsos dentro do nosso `FieldShell` desde 2026-09-02), então número, validade e CVV não passam pelo nosso DOM nem pelos nossos servidores, e o escopo PCI segue SAQ A, e o que guardamos é bandeira e quatro últimos dígitos, que o próprio Stripe devolve. Nenhuma tabela de cobrança tem policy de escrita, então ninguém troca o próprio plano pela API do banco, nem o dono do time; escrever plano e status é privilégio de `sync_subscription`, revogada de `authenticated` e concedida só a `service_role`, e sempre com o objeto que o Stripe devolveu, nunca com o corpo do pedido. Quem pode gerenciar é `can_manage_billing` no banco, não a organização "atual" do perfil. A confirmação relê a intenção no Stripe e confere que o `metadata.organization_id` e o cliente batem com a linha da organização antes de gravar. O webhook confere a assinatura com `constructEventAsync` antes de ler o corpo, guarda o id do evento em `billing_events` para reentrega não reprocessar, e responde 500 quando a escrita falha, para o Stripe reentregar. Escopo `billing` no rate limit (20 por minuto por pessoa e operação), mais apertado que o `action`, porque cada chamada sai para fora e mexe em dinheiro. A CSP ganhou `r.stripe.com` e `merchant-ui-api.stripe.com` em `connect-src` e `*.stripe.com` em `img-src`, que é o mínimo que os campos de cartão exigem; o script do Stripe entra pelo `strict-dynamic`, sem allowlist de host.
 
+14. Varredura de 2026-12-09. O verificador do Supabase (`npx supabase --workdir db db advisors --linked`) e a
+    leitura das funções `security definer` acharam três coisas, fechadas em `security/20261209162800_harden_and_index.sql`:
+    `next_reference` estava aberta a `authenticated`, e qualquer pessoa logada gastava a numeração de outra equipe
+    (agora só o gatilho `set_reference` chama); `can_write` e `release_current_org` estavam abertas a `anon`; e as
+    políticas `*_write` em `for all` também valiam para leitura, avaliadas junto da `*_select` em cada linha (viraram
+    `*_insert`, `*_update` e `*_delete`, com as mesmas expressões). O Next.js subiu de 16.3.3 para 16.5.1, que fecha
+    execução remota de código na otimização de imagem e no `use cache`. Ficam em aberto: `exceljs` (vulnerável pelo
+    `unzipper`, sem uso no código hoje, só para exportar), as funções `plan_*`, que dizem o plano de qualquer equipe
+    a quem pergunta pelo id, e a proteção contra senha vazada (HaveIBeenPwned), que se liga no painel do Supabase.
+
 ## Auditoria OWASP
 
 Levantamento contra a lista de API e Web Top 10.

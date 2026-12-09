@@ -21,6 +21,8 @@ import { siteConfig } from "@/lib/metadata";
 import { groupLabels, groups } from "../labels";
 import { blankQuestion, blockingSurveyChecks, checkSurvey, duplicateQuestion, hasScore, insertQuestion, moveQuestion, removeQuestion, SURVEY_LIMITS, updateQuestion } from "../survey-draft";
 import type { NpsGroup, Question, QuestionKind, Survey, SurveyStatus, SurveyThanks } from "../types";
+import { callAction } from "@/lib/action";
+import { saveSurveyAction } from "../actions";
 import { NPS_BASE } from "./parts";
 import styles from "./survey-editor.module.css";
 import { SurveyPage, type SurveyPreviewScreen, type SurveySelection } from "./survey-preview";
@@ -63,8 +65,8 @@ function targetOf(event: DragOverEvent | DragMoveEvent | DragEndEvent, floor: nu
 // tipos de pergunta, as telas e as propriedades do que estiver selecionado) e a pesquisa no meio, dentro do
 // aparelho, do jeito que o cliente vê; em Ajustes, o nome, a cor, os projetos, os caminhos e a conferência.
 // Arrastar ou clicar adiciona, a alça reordena, tudo desfaz com Ctrl+Z e o modo de responder deixa sentir o
-// caminho do cliente. As ações moram no topo padrão. Nada é gravado enquanto o NPS não tem banco.
-export function SurveyEditor({ survey: initial, organization }: { survey: Survey; organization: TeamBrandOrganization }) {
+// caminho do cliente. As ações moram no topo padrão. Salvar grava no banco; a primeira gravação dá o endereço da pesquisa.
+export function SurveyEditor({ survey: initial, organization, link: initialLink = null }: { survey: Survey; organization: TeamBrandOrganization; link?: string | null }) {
   const router = useRouter();
   const { toast } = useToast();
   const dndId = useId();
@@ -80,11 +82,15 @@ export function SurveyEditor({ survey: initial, organization }: { survey: Survey
   const [dragLabel, setDragLabel] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedVersion, setSavedVersion] = useState(0);
+  const [savedId, setSavedId] = useState<string | null>(initial.id === "nova" ? null : initial.id);
+  const [link, setLink] = useState(initialLink);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   const checks = useMemo(() => checkSurvey(survey), [survey]);
   const blocked = blockingSurveyChecks(checks);
-  const dirty = version > 0;
+  const dirty = version !== savedVersion;
   const full = survey.questions.length >= SURVEY_LIMITS.questions;
   const floor = survey.questions[0]?.kind === "nps" ? 1 : 0;
   const at = screens.indexOf(screen);
@@ -199,15 +205,44 @@ export function SurveyEditor({ survey: initial, organization }: { survey: Survey
     return false;
   };
 
-  const save = () => {
-    if (!guard("salvar")) return;
-    toast({ title: "Pesquisa conferida", description: "Está tudo certo. A gravação entra junto com o banco do NPS.", tone: "success", feedback: false });
+  const persist = async (next: Survey) => {
+    if (saving) return false;
+    setSaving(true);
+    const { id: _local, updatedAt: _at, updatedBy: _by, ...fields } = next;
+    const result = await callAction(saveSurveyAction({ ...fields, id: savedId }));
+    setSaving(false);
+    if (!result.ok) {
+      toast({ title: "Não deu para salvar", description: result.error, tone: "danger" });
+      return false;
+    }
+    setSavedVersion(version);
+    setLink(result.data.link);
+    if (!savedId) {
+      setSavedId(result.data.id);
+      router.replace(`${NPS_BASE}/pesquisas/${result.data.id}` as Route);
+    }
+    return true;
   };
 
-  const changeStatus = (status: SurveyStatus) => {
+  const save = async () => {
+    if (!guard("salvar")) return;
+    if (await persist(survey)) toast({ title: "Pesquisa salva", description: survey.status === "active" ? "As mudanças já valem para os próximos envios." : "Ela segue fora do ar até você ativar.", tone: "success", feedback: false });
+  };
+
+  const changeStatus = async (status: SurveyStatus) => {
     if (status === "active" && !guard("ativar")) return;
     patchSurvey({ status });
+    if (!(await persist({ ...survey, status }))) return patchSurvey({ status: survey.status });
     toast({ title: status === "active" ? "Pesquisa ativa" : "Pesquisa pausada", description: status === "active" ? "Os links passam a aceitar respostas." : "Os links param de aceitar respostas até reativar.", tone: "success", feedback: false });
+  };
+
+  const copyLink = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: "Link copiado", description: "Qualquer pessoa com ele pode responder.", tone: "success", feedback: false });
+    } catch {
+      toast({ title: "Link aberto", description: url, tone: "neutral" });
+    }
   };
 
   const active = survey.status === "active";
@@ -224,8 +259,8 @@ export function SurveyEditor({ survey: initial, organization }: { survey: Survey
             cancel: { label: "Sair do construtor", onClick: leave },
           }
         : {
-            primary: { label: "Salvar", icon: <CheckIcon weight="bold" />, onClick: save },
-            extras: [...(archived ? [] : [{ label: active ? "Pausar a pesquisa" : "Ativar a pesquisa", icon: active ? <PauseIcon weight="bold" /> : <PlayIcon weight="bold" />, onClick: toggleStatus }]), { label: "Voltar para o conteúdo", icon: <ArrowLeftIcon weight="bold" />, onClick: () => setStep("content") }],
+            primary: { label: "Salvar", icon: <CheckIcon weight="bold" />, onClick: () => void save() },
+            extras: [...(archived ? [] : [{ label: active ? "Pausar a pesquisa" : "Ativar a pesquisa", icon: active ? <PauseIcon weight="bold" /> : <PlayIcon weight="bold" />, onClick: () => void toggleStatus() }]), { label: "Voltar para o conteúdo", icon: <ArrowLeftIcon weight="bold" />, onClick: () => setStep("content") }],
             cancel: { label: "Sair do construtor", onClick: leave },
           }
       : null,
@@ -249,14 +284,14 @@ export function SurveyEditor({ survey: initial, organization }: { survey: Survey
           {step === "content" ? (
             <>
               <HeaderAction variant="secondary" label="Sair" icon={XIcon} onClick={leave} />
-              <HeaderAction variant="secondary" label="Salvar" icon={CheckIcon} onClick={save} />
+              <HeaderAction variant="secondary" label="Salvar" icon={CheckIcon} loading={saving} onClick={() => void save()} />
               <HeaderAction label="Continuar" icon={ArrowRightIcon} onClick={() => setStep("settings")} />
             </>
           ) : (
             <>
               <HeaderAction variant="secondary" label="Voltar" icon={ArrowLeftIcon} onClick={() => setStep("content")} />
-              {!archived && <HeaderAction variant="secondary" label={active ? "Pausar" : "Ativar"} icon={active ? PauseIcon : PlayIcon} onClick={toggleStatus} />}
-              <HeaderAction label="Salvar" icon={CheckIcon} onClick={save} />
+              {!archived && <HeaderAction variant="secondary" label={active ? "Pausar" : "Ativar"} icon={active ? PauseIcon : PlayIcon} onClick={() => void toggleStatus()} />}
+              <HeaderAction label="Salvar" icon={CheckIcon} loading={saving} onClick={() => void save()} />
             </>
           )}
         </HeaderSlot>
@@ -265,7 +300,7 @@ export function SurveyEditor({ survey: initial, organization }: { survey: Survey
       <StepBar label="Etapas da pesquisa" steps={steps} current={step} onChange={setStep} />
 
       {step === "settings" ? (
-        <SurveySettings survey={survey} checks={checks} attempted={attempted} onSurvey={patchSurvey} />
+        <SurveySettings survey={survey} checks={checks} attempted={attempted} onSurvey={patchSurvey} link={link} onCopy={(url) => void copyLink(url)} />
       ) : (
         <DndContext id={dndId} sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragOver={follow} onDragMove={follow} onDragEnd={onDragEnd} onDragCancel={() => (setTarget(null), setDragLabel(null))}>
           <BuilderWorkspace>

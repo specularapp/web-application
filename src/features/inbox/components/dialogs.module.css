@@ -209,3 +209,13 @@
   width: 1rem;
   height: 1rem;
 }
+
+.replyRow {
+  cursor: default;
+  list-style: none;
+}
+
+.replyTitle {
+  flex: 1;
+  min-width: 0;
+}

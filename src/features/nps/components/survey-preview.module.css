@@ -207,3 +207,10 @@
   width: 0.75rem;
   height: 0.75rem;
 }
+
+.failure {
+  margin: var(--space-2) 0 0;
+  color: var(--sys-red);
+  font-size: var(--text-footnote);
+  text-align: center;
+}

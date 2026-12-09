@@ -1723,3 +1723,39 @@ só desenha o que `gamification/summary.ts` já calcula.
   usam `/api/v1/aprovacoes`, `/api/v1/aprovacoes/[id]`, `/api/v1/aprovacoes/arquivos` e
   `/api/v1/aprovacoes/publico/[token]`; o cronômetro usa `/api/v1/tempo`. A interface e a API chamam os mesmos
   serviços de domínio.
+
+## NPS, e-mail marketing e caixa de entrada no banco (2026-12-09)
+
+A pedido ("ligar NPS e e-mail marketing ao banco"), saíram as amostras: `features/nps/sample.ts`,
+`features/marketing/sample.ts`, `features/whatsapp/sample.ts`, `features/instagram/sample.ts` e
+`features/inbox/sample-kit.ts`. As telas leem e gravam no banco.
+
+- **NPS** (`nps/20261209163506_create_tables.sql` e o ajuste da cor `nps/20261209163920_fix_survey_accent.sql`):
+  `nps_surveys`, `nps_rules`, `nps_sends`, `nps_responses`, `nps_treatments` e `nps_treatment_events`. O tipo de
+  projeto virou a coluna gerada `projects.service_line` (`project_service_line`, pelo nome, etiquetas e ferramentas).
+  Os envios das regras nascem no banco pelos gatilhos de projeto concluído (`projectDone` e `supportCheck`), entrega
+  aprovada (`deliveryApproved`) e última parcela paga (`chargePaid`), em `enqueue_nps_sends`, uma vez por regra e
+  projeto, com carência, silêncio (`nps_after_quiet`, fuso de São Paulo) e falha anotada quando falta e-mail ou
+  telefone. O servidor entrega o que venceu (`processDueNpsSends`): e-mail pelo Resend (`deliverTracked`, com o id da
+  entrega) e WhatsApp pelo canal da equipe, que só passa dentro da janela de 24 horas. A resposta vem pela página
+  pública `/pesquisa/[token]` (o mesmo `SurveyPage` do construtor, no modo `live`), com token derivado do envio
+  (`nps-send`) ou do link aberto da pesquisa (`nps-survey`), e grava só por `submit_nps_response`, que abre a tratativa
+  do detrator. Regra em `features/nps/service.ts`, actions em `actions.ts`, tratativas gravadas pelo evento que o gesto
+  acrescenta (`components/persist-treatment.ts`) e a API em `api/v1/nps` (pesquisas, regras, envios, tratativas e
+  `publico/[token]`).
+- **E-mail marketing** (`marketing/20261209163507_create_email_tables.sql`): `marketing_campaigns`,
+  `marketing_email_templates`, `marketing_campaign_recipients`, `marketing_campaign_clicks`, `marketing_unsubscribes` e
+  a view `marketing_campaign_stats`. O público são os segmentos que o WhatsApp já usa, lidos pelo e-mail dos clientes
+  (`features/whatsapp/segments.ts`), mais "todos os clientes com e-mail". O disparo congela os destinatários, sem quem
+  se descadastrou, e entrega em lotes de cem (`deliverBatch`), cada um com o link `/descadastro/[token]` e o cabeçalho
+  `List-Unsubscribe` de um clique (`api/v1/marketing/descadastro/[token]`). O webhook do Resend (`email.delivered`,
+  `opened`, `clicked`, `bounced`, `complained`) marca o destinatário e o envio do NPS. Teto de 5.000 por campanha.
+  Regra em `features/marketing/email-service.ts`.
+- **Relógio**: `/api/cron/agenda` entrega a fila do NPS e dispara as campanhas agendadas de todas as equipes, chamado
+  pelo `crons` do `vercel.json` uma vez por dia (o plano gratuito da Vercel não aceita mais que isso) com
+  `CRON_SECRET`. As telas do NPS e do e-mail esvaziam a fila da própria equipe ao abrir, por `after`.
+- **Caixa de entrada** (`inbox/20261209163508_add_contact_card.sql`): a etapa e as etiquetas do contato ficam na
+  conversa (`contact_stage`, `contact_tags`, mais e-mail, empresa, cargo e cidade) e as respostas rápidas em
+  `inbox_quick_replies`, geridas pela janela que abre no painel de respostas do campo. Sem nenhuma salva valem as de
+  partida (`features/inbox/defaults.ts`). Canal sem conexão mostra a caixa vazia com o convite para conectar, e não
+  mais conversas de exemplo.

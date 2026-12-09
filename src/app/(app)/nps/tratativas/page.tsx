@@ -1,7 +1,7 @@
 import { getAiUsageData } from "@/features/ai/queries";
 import { NpsScreen } from "@/features/nps/components/nps-screen";
 import { TreatmentsBoard } from "@/features/nps/components/treatments-board";
-import { npsSample } from "@/features/nps/sample";
+import { loadNpsData } from "@/features/nps/queries";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata = createMetadata({
@@ -12,10 +12,10 @@ export const metadata = createMetadata({
 });
 
 export default async function NpsTreatmentsPage() {
-  const ai = await getAiUsageData();
+  const [ai, data] = await Promise.all([getAiUsageData(), loadNpsData("/nps/tratativas")]);
   return (
     <NpsScreen title="Tratativas do NPS" ai={ai}>
-      <TreatmentsBoard data={npsSample()} />
+      <TreatmentsBoard data={data} />
     </NpsScreen>
   );
 }

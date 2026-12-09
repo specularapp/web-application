@@ -1,0 +1,15 @@
+.page {
+  display: grid;
+  min-height: 100dvh;
+  background-color: var(--color-bg);
+}
+
+.closed {
+  display: grid;
+  gap: var(--space-6);
+  align-content: start;
+  width: 100%;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding-bottom: var(--space-10);
+}

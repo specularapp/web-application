@@ -8,6 +8,8 @@ import { TeamBrand, type TeamBrandOrganization } from "@/components/layout/team-
 import { BuilderBlock, BuilderDropLine } from "@/components/ui/builder";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { fillSurveyText, groupLabels, groupOf } from "../labels";
 import type { Answer, NpsGroup, Question, Survey } from "../types";
@@ -16,9 +18,10 @@ import styles from "./survey-preview.module.css";
 const SAMPLE = { name: "Helena Prado", project: "Rebranding Atelier Prado" };
 const starWords = ["Ruim", "Regular", "Bom", "Muito bom", "Excelente"];
 
+const text = (value: string) => fillSurveyText(value, SAMPLE);
+
 const visibleTo = (question: Question, group: NpsGroup | null) => question.showTo.length === 0 || (group !== null && question.showTo.includes(group));
 
-const text = (value: string) => fillSurveyText(value, SAMPLE);
 
 /* As peças que respondem ao toque dentro da pesquisa: a escala de 0 a 10, as estrelas e as alternativas. */
 const ScaleButton = styled.button`
@@ -268,6 +271,15 @@ export type SurveyPageProps = {
   organization: TeamBrandOrganization;
   /** Com ele a pesquisa vira o palco do construtor; sem ele dá para responder, e nada é gravado. */
   editing?: SurveyPageEditing;
+  /** A resposta de verdade, na página do cliente: os nomes da saudação e o envio, que devolve o erro ou nada. */
+  live?: SurveyPageLive;
+};
+
+export type SurveyPageLive = {
+  values: { name: string | null; project: string | null };
+  /** No link aberto a pessoa pode dizer quem é; no link pessoal ela já é conhecida. */
+  askIdentity: boolean;
+  onSubmit: (answers: Record<string, Answer>, identity: { name: string; email: string }) => Promise<string | undefined>;
 };
 
 // A pesquisa como o cliente vê, para caber dentro do aparelho da casa: o progresso na cor de destaque, a
@@ -275,15 +287,31 @@ export type SurveyPageProps = {
 // pergunta e o agradecimento viram blocos selecionáveis, e todas as perguntas ficam à vista, com a faixa de quem
 // as vê na etiqueta. Fora dele dá para responder e sentir o caminho do cliente: as perguntas de cada faixa só
 // aparecem depois da nota, e nada é gravado.
-export function SurveyPage({ survey, screen, onScreen, organization, editing }: SurveyPageProps) {
+export function SurveyPage({ survey, screen, onScreen, organization, editing, live }: SurveyPageProps) {
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [identity, setIdentity] = useState({ name: "", email: "" });
+  const [sending, setSending] = useState(false);
+  const [failure, setFailure] = useState("");
+  const fill = (value: string) => fillSurveyText(value, live ? live.values : SAMPLE);
   const scoreQuestion = survey.questions.find((question) => question.kind === "nps");
   const score = scoreQuestion && typeof answers[scoreQuestion.id] === "number" ? (answers[scoreQuestion.id] as number) : null;
   const group = score === null ? null : groupOf(score);
   const shown = survey.questions.filter((question) => question.kind === "nps" || visibleTo(question, group));
   const answered = shown.filter((question) => answers[question.id] !== undefined && answers[question.id] !== "").length;
   const progress = screen !== "form" ? 100 : editing ? 0 : shown.length > 0 ? (answered / shown.length) * 100 : 0;
-  const set = (id: string, value: Answer) => setAnswers((current) => ({ ...current, [id]: value }));
+  const set = (id: string, value: Answer) => {
+    setFailure("");
+    setAnswers((current) => ({ ...current, [id]: value }));
+  };
+  const submit = async () => {
+    if (!group) return;
+    if (!live) return onScreen(group);
+    setSending(true);
+    const error = await live.onSubmit(answers, identity);
+    setSending(false);
+    if (error) return setFailure(error);
+    onScreen(group);
+  };
   const restart = () => {
     setAnswers({});
     onScreen("form");
@@ -292,16 +320,16 @@ export function SurveyPage({ survey, screen, onScreen, organization, editing }: 
   const intro: ReactNode = (
     <div className={styles.opening}>
       <p className={styles.eyebrow}>{survey.name || "Pesquisa sem nome"}</p>
-      <p className={styles.intro}>{text(survey.intro) || (editing ? "Escreva a saudação" : "")}</p>
+      <p className={styles.intro}>{fill(survey.intro) || (editing ? "Escreva a saudação" : "")}</p>
     </div>
   );
 
   const thanks: ReactNode = screen !== "form" && (
     <>
       <CheckCircleIcon weight="fill" aria-hidden="true" className={styles.thanksIcon} />
-      <p className={styles.thanksTitle}>{text(survey.thanks[screen].title) || "Agradecimento sem título"}</p>
-      <p className={styles.thanksText}>{text(survey.thanks[screen].text)}</p>
-      {((screen === "promoter" && survey.testimonial) || screen === "detractor") && (
+      <p className={styles.thanksTitle}>{fill(survey.thanks[screen].title) || "Agradecimento sem título"}</p>
+      <p className={styles.thanksText}>{fill(survey.thanks[screen].text)}</p>
+      {!live && ((screen === "promoter" && survey.testimonial) || screen === "detractor") && (
         <div className={styles.thanksActions} inert>
           {screen === "promoter" ? (
             <Button fullWidth radius="md" iconStart={<QuotesIcon />} background="var(--accent)" foreground="var(--color-on-accent)">
@@ -323,7 +351,7 @@ export function SurveyPage({ survey, screen, onScreen, organization, editing }: 
         <span style={{ width: `${progress}%` }} />
       </div>
       <TeamBrand organization={organization} />
-      {!editing && (
+      {!editing && !live && (
         <span className={styles.restart}>
           <IconButton label="Recomeçar a pesquisa" variant="secondary" size="sm" onClick={restart}>
             <ArrowClockwiseIcon />
@@ -353,10 +381,25 @@ export function SurveyPage({ survey, screen, onScreen, organization, editing }: 
                 ))}
               </div>
             )}
+            {live?.askIdentity && (
+              <div className={styles.questions}>
+                <Field label="Seu nome">
+                  <Input value={identity.name} maxLength={160} autoComplete="name" onChange={(event) => setIdentity((current) => ({ ...current, name: event.target.value }))} />
+                </Field>
+                <Field label="Seu e-mail">
+                  <Input type="email" value={identity.email} maxLength={254} autoComplete="email" onChange={(event) => setIdentity((current) => ({ ...current, email: event.target.value }))} />
+                </Field>
+              </div>
+            )}
             <div inert={Boolean(editing)}>
-              <Button fullWidth radius="md" disabled={!editing && score === null} background="var(--accent)" foreground="var(--color-on-accent)" onClick={() => group && onScreen(group)}>
+              <Button fullWidth radius="md" disabled={!editing && score === null} loading={sending} background="var(--accent)" foreground="var(--color-on-accent)" onClick={() => void submit()}>
                 {!editing && score === null ? "Escolha uma nota para enviar" : "Enviar resposta"}
               </Button>
+              {failure && (
+                <p className={styles.failure} role="alert">
+                  {failure}
+                </p>
+              )}
             </div>
           </div>
         ) : (
@@ -368,9 +411,11 @@ export function SurveyPage({ survey, screen, onScreen, organization, editing }: 
             ) : (
               <div className={styles.thanksBody}>
                 {thanks}
-                <Button variant="ghost" size="sm" radius="md" onClick={restart}>
-                  Responder de novo
-                </Button>
+                {!live && (
+                  <Button variant="ghost" size="sm" radius="md" onClick={restart}>
+                    Responder de novo
+                  </Button>
+                )}
               </div>
             )}
           </div>

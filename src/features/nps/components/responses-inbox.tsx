@@ -18,7 +18,9 @@ import { usePresence } from "@/hooks/use-presence";
 import { slugify } from "@/lib/utils/slug";
 import { periodLabels, type NpsPeriod } from "../analytics";
 import { DAY, channelLabels, groupOf, serviceLabels, services, timeAgo, treatmentIsOpen, treatmentLabels } from "../labels";
-import { openTreatment } from "../treatments";
+import { callAction } from "@/lib/action";
+import { openTreatmentAction } from "../actions";
+import { persistTreatment } from "./persist-treatment";
 import type { NpsChannel, NpsData, NpsResponse, NpsService, Treatment } from "../types";
 import { NPS_BASE, ScoreBubble } from "./parts";
 import { ResponseProfile, ResponseThread } from "./response-thread";
@@ -48,6 +50,11 @@ export function ResponsesInbox({ data, initialId }: { data: NpsData; initialId?:
   const single = useMediaQuery(SINGLE_QUERY);
   const wide = useMediaQuery(WIDE_QUERY);
   const [treatments, setTreatments] = useState(data.treatments);
+  const [seenTreatments, setSeenTreatments] = useState(data.treatments);
+  if (seenTreatments !== data.treatments) {
+    setSeenTreatments(data.treatments);
+    setTreatments(data.treatments);
+  }
   const [selected, setSelected] = useState<string | null>(initialId && data.responses.some((response) => response.id === initialId) ? initialId : null);
   const [threadOpen, setThreadOpen] = useState(Boolean(initialId));
   /* A ficha segue a largura até a pessoa abrir ou fechar; dali em diante vale a escolha dela. */
@@ -114,7 +121,16 @@ export function ResponsesInbox({ data, initialId }: { data: NpsData; initialId?:
     window.history.replaceState(null, "", `${NPS_BASE}/respostas?id=${id}`);
   };
 
-  const saveTreatment = (treatment: Treatment) => setTreatments((list) => (list.some((item) => item.id === treatment.id) ? list.map((item) => (item.id === treatment.id ? treatment : item)) : [...list, treatment]));
+  const saveTreatment = async (treatment: Treatment) => {
+    const previous = treatments.find((item) => item.id === treatment.id);
+    setTreatments((list) => list.map((item) => (item.id === treatment.id ? treatment : item)));
+    if (!previous) return;
+    const result = await persistTreatment(previous, treatment);
+    if (!result.ok) {
+      setTreatments((list) => list.map((item) => (item.id === previous.id ? previous : item)));
+      toast({ title: "Não deu para guardar", description: result.error, tone: "danger" });
+    }
+  };
 
   const filterCount = (cut !== "all" ? 1 : 0) + (period !== "90" ? 1 : 0) + channels.length + (service !== "all" ? 1 : 0);
   const filtering = filterCount > 0 || Boolean(search.trim()) || cut !== "all";
@@ -280,9 +296,9 @@ export function ResponsesInbox({ data, initialId }: { data: NpsData; initialId?:
           onBack={() => setThreadOpen(false)}
           panelOpen={panelOpen}
           onTogglePanel={() => setPanelChoice(!panelOpen)}
-          onStart={() => {
-            const treatment = openTreatment(active, new Date().toISOString(), treatments.length + 1);
-            saveTreatment(treatment);
+          onStart={async () => {
+            const result = await callAction(openTreatmentAction({ responseId: active.id }));
+            if (!result.ok) return toast({ title: "Não deu para abrir a tratativa", description: result.error, tone: "danger" });
             toast({ title: "Atendimento iniciado", description: "A resposta já está na fila de tratativas.", tone: "success", feedback: false });
           }}
           onTreatment={saveTreatment}

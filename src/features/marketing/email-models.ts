@@ -118,7 +118,6 @@ const models: Model[] = [
     accent: "#0A84FF",
     subject: "{{primeiro_nome}}, ficou alguma dúvida sobre a proposta?",
     preheader: "Posso ajustar escopo, prazo ou forma de pagamento",
-    custom: true,
     rows: (sender, accent) => [
       brandBand(sender.name, accent),
       row([

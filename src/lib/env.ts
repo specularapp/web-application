@@ -93,6 +93,12 @@ export const env = {
       RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
     }),
   ),
+  /** O relógio da Vercel chama `/api/cron/agenda` com este segredo no cabeçalho `Authorization`. */
+  cron: define(
+    "Relógio (cron)",
+    z.object({ CRON_SECRET: z.string().min(16) }),
+    () => ({ CRON_SECRET: process.env.CRON_SECRET }),
+  ),
   resendWebhook: define(
     "Resend (webhook)",
     z.object({ RESEND_WEBHOOK_SECRET: z.string().startsWith("whsec_") }),

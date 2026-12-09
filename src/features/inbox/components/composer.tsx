@@ -46,6 +46,8 @@ export type ComposerProps = {
   onSend: (text: string, mode: "text" | "note", files: File[]) => void;
   /** Abre os modelos aprovados; o canal sem modelos (Instagram) não passa. */
   onOpenTemplates?: () => void;
+  /** Abre a janela de respostas rápidas da equipe; sem ela o painel só lista. */
+  onManageQuickReplies?: () => void;
   /**
    * Só a mensagem escrita, sem anexar, sem modelo e sem nota interna: é o campo da conversa de uma ficha, como
    * o chat do lead da pousada, em que o que sai é texto (2026-10-26).
@@ -58,7 +60,7 @@ export type ComposerProps = {
  * nota interna, respostas rápidas, emojis e enviar). O "/" abre as respostas rápidas, Enter envia e Shift + Enter quebra
  * a linha. Com a janela de 24 horas fechada, o aviso fica acima do campo, que segue aberto para nota interna.
  */
-export function Composer({ contactName, open, closedAt, replyTo, onCancelReply, draft, onDraft, quickReplies, onSend, onOpenTemplates, textOnly = false }: ComposerProps) {
+export function Composer({ contactName, open, closedAt, replyTo, onCancelReply, draft, onDraft, quickReplies, onSend, onOpenTemplates, onManageQuickReplies, textOnly = false }: ComposerProps) {
   const channel = useInboxChannel();
   const templates = channel.templates && onOpenTemplates ? onOpenTemplates : null;
   const [text, setText] = useState(draft);
@@ -174,6 +176,19 @@ export function Composer({ contactName, open, closedAt, replyTo, onCancelReply, 
                   <Kbd>/{reply.shortcut}</Kbd>
                 </button>
               ))
+            )}
+            {onManageQuickReplies && (
+              <button
+                type="button"
+                className={styles.quickItem}
+                onClick={() => {
+                  setPanel(null);
+                  setDismissed(true);
+                  onManageQuickReplies();
+                }}
+              >
+                <span>Gerenciar respostas</span>
+              </button>
             )}
           </div>
           <div className={styles.quickPreview} aria-live="polite">

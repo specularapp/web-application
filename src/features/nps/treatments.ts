@@ -1,19 +1,14 @@
 import { HOUR, spanLabel, treatmentIsOpen, treatmentLabels } from "./labels";
-import type { NpsMember, NpsResponse, Treatment, TreatmentEventKind, TreatmentStatus } from "./types";
+import type { NpsMember, Treatment, TreatmentEventKind, TreatmentStatus } from "./types";
 
 /*
  * As mudanças de uma tratativa, sem tela: cada uma devolve a tratativa nova com o evento na linha do tempo.
- * Hoje rodam só no navegador, sobre os dados de exemplo; quando o domínio existir, viram o serviço do NPS.
+ * A tela aplica na hora e `persist-treatment.ts` grava o mesmo gesto no banco pelo serviço do NPS.
  */
 
 const YOU = "Você";
 
 const event = (treatment: Treatment, kind: TreatmentEventKind, text: string, at: string) => ({ id: `${treatment.id}-e${treatment.events.length + 1}`, at, by: YOU, kind, text });
-
-export function openTreatment(response: NpsResponse, at: string, count: number): Treatment {
-  const treatment: Treatment = { id: `t-novo-${count}`, responseId: response.id, status: "open", ownerId: null, createdAt: at, dueAt: new Date(Date.parse(at) + 24 * HOUR).toISOString(), firstContactAt: null, closedAt: null, recovered: null, events: [] };
-  return { ...treatment, events: [event(treatment, "created", `Tratativa aberta à mão pela nota ${response.score}.`, at)] };
-}
 
 export function addTreatmentEvent(treatment: Treatment, kind: "contact" | "note", text: string, at: string): Treatment {
   const firstContact = kind === "contact" && !treatment.firstContactAt;
