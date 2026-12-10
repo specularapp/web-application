@@ -1,6 +1,6 @@
-/* O cartão do bloco sem cabeçalho, na receita do que ele substituiu: o fundo e o fio dos outros cartões,
-   herdados do invólucro `bare` da grade, o recuo de 16 direto no cartão e os containers empilhados com a sobra
-   entre eles. */
+/* O cartão do bloco sem cabeçalho, na receita e nas medidas do bloco de conquistas que ele substituiu (a pedido,
+   2026-12-10: "a altura precisa ficar igual a que tinha antes"): o fundo e o fio dos outros cartões, herdados do
+   invólucro `bare` da grade, o recuo de 16 direto no cartão e as três partes empilhadas com a sobra entre elas. */
 .block {
   display: flex;
   flex-direction: column;
@@ -31,14 +31,14 @@
   min-height: 0;
 }
 
-/* O selo do tamanho que a metade der, entre um piso e um teto. */
+/* O selo do tamanho que a metade der, entre o piso e o teto do adesivo antigo, 64 e 96px. */
 .seal {
-  width: clamp(4.5rem, 100%, 7rem);
+  width: clamp(4rem, 100%, 6rem);
 }
 
 .numbers {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -56,13 +56,14 @@
   line-height: inherit;
 }
 
-/* A frase do momento; batida a meta, ela ganha a cor de destaque junto com o selo. */
+/* A frase do momento, na outra ponta do título; batida a meta, ela ganha a cor de destaque junto com o selo. */
 .mood {
-  margin: 0;
+  white-space: nowrap;
 }
 
 .mood[data-complete] {
   color: var(--color-accent);
+  font-weight: var(--weight-medium);
 }
 
 /* Os dois fatos em duas colunas iguais, rótulo apagado em cima e valor em semibold embaixo. */
@@ -95,8 +96,9 @@
   white-space: nowrap;
 }
 
-/* As metas: o título com o mês e o atalho de ajuste na outra ponta e, embaixo, uma linha por meta sobre o
-   fundo do botão secundário, com o feito e o alvo e a barra lisa da casa. Batida ganha o check cheio. */
+/* As metas: o título com o mês e a frase do momento na outra ponta e, embaixo, a caixa no fundo do botão
+   secundário com a altura da antiga lista de missões, 120px: uma linha de 32px por meta, com o feito, o alvo e a
+   barra lisa da casa. Batida ganha o check cheio. */
 .goals {
   display: grid;
   gap: var(--space-2);
@@ -106,17 +108,18 @@
 .goalsHead {
   display: flex;
   gap: var(--space-2);
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   min-width: 0;
-  min-height: var(--space-8);
 }
 
 .goalList,
 .empty {
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3);
+  gap: var(--space-1);
+  align-content: center;
+  min-height: 7.5rem;
+  padding: var(--space-2) var(--space-3);
   margin: 0;
   list-style: none;
   background-color: var(--color-fill-quaternary);
@@ -125,8 +128,10 @@
 
 .goal {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  align-content: center;
   min-width: 0;
+  min-height: var(--space-8);
 }
 
 .goalRow {
@@ -151,4 +156,18 @@
   width: 1rem;
   height: 1rem;
   color: var(--color-success);
+}
+
+/* Embaixo, na altura e na pílula da antiga barra de arrastar: o ajuste das metas para quem administra e, para o
+   resto do time, o aviso de quem as define. */
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: var(--control-height-md);
+  padding-inline: var(--space-4);
+  margin: 0;
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
 }
