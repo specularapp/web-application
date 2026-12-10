@@ -263,7 +263,7 @@ subject = "Confirme a troca de e-mail na Specular"
 content_path = "./supabase/templates/email-change.html"
 
 [auth.email.template.reauthentication]
-subject = "Seu código de confirmação da Specular"
+subject = "Seu código da Specular: {{ .Token }}"
 content_path = "./supabase/templates/reauthentication.html"
 
 # Uncomment to customize email template
