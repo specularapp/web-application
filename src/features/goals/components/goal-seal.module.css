@@ -26,13 +26,13 @@
   filter: grayscale(1);
 }
 
-/* O selo de verdade, revelado de baixo para cima pela máscara. A saturação e a sombra crescem junto: no
-   começo do mês ele é pálido e colado no fundo, perto da meta já descola com cor cheia. */
+/* O selo de verdade, revelado de baixo para cima pela máscara, sem sombra (a pedido, 2026-12-10). A saturação
+   cresce junto: no começo do mês ele é pálido, perto da meta já tem a cor cheia. */
 .fill {
   --seal-fill: calc(var(--progress) * 112% - 6%);
   -webkit-mask-image: linear-gradient(to top, #000 calc(var(--seal-fill) - 6%), transparent calc(var(--seal-fill) + 6%));
   mask-image: linear-gradient(to top, #000 calc(var(--seal-fill) - 6%), transparent calc(var(--seal-fill) + 6%));
-  filter: saturate(calc(0.45 + var(--progress) * 0.55)) drop-shadow(0 6px 16px rgb(0 0 0 / calc(0.06 + var(--progress) * 0.14)));
+  filter: saturate(calc(0.45 + var(--progress) * 0.55));
   animation: sealRise 1.2s var(--ease-settle) 0.25s both;
 }
 

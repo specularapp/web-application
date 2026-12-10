@@ -4,7 +4,7 @@ import { dbMessage } from "@/lib/db/message";
 import { houseDay } from "@/lib/utils/day";
 import type { Database } from "@/types/database";
 import type { SaveGoalsInput } from "./schemas";
-import { EMPTY_TARGETS, goalMetricValues, type GoalTargets, type GoalsSummary } from "./summary";
+import { EMPTY_TARGETS, goalMetricValues, paceOf, type GoalTargets, type GoalsSummary } from "./summary";
 
 /**
  * As metas contra o banco. O alvo é uma linha por equipe em `organization_goals`, que só dono e administrador
@@ -31,6 +31,7 @@ export function currentMonth(today = houseDay()) {
     from: `${today.slice(0, 7)}-01`,
     to: month === 12 ? `${year + 1}-01-01` : `${year}-${pad(month + 1)}-01`,
     daysLeft: daysInMonth - day + 1,
+    daysInMonth,
   };
 }
 
@@ -60,12 +61,15 @@ export async function getGoalsSummary(client: GoalsClient, organizationId: strin
     approvedQuotes: done?.approved_quotes ?? 0,
   };
 
+  const goals = goalMetricValues.filter((metric) => targets[metric] > 0).map((metric) => ({ metric, target: targets[metric], current: current[metric] }));
+
   return {
     month: range.month,
     daysLeft: range.daysLeft,
-    goals: goalMetricValues.filter((metric) => targets[metric] > 0).map((metric) => ({ metric, target: targets[metric], current: current[metric] })),
+    goals,
     targets,
     canEdit,
+    pace: paceOf(goals, range.daysLeft, range.daysInMonth),
   };
 }
 

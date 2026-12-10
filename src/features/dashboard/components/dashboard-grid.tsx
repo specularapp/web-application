@@ -14,6 +14,7 @@ import { ClientsBlock } from "./clients-block";
 import styles from "./dashboard-grid.module.css";
 import { FinanceBlock } from "./finance-block";
 import { GoalsBlock } from "./goals-block";
+import { PaceBlock } from "./pace-block";
 import { QuoteBlock } from "./quote-block";
 import { TasksBlock } from "./tasks-block";
 import { TeamBlock } from "./team-block";
@@ -48,6 +49,7 @@ export function DashboardGrid({
     clients: <ClientsBlock summary={clients} />,
     tasks: <TasksBlock summary={tasks} />,
     team: <TeamBlock summary={team} />,
+    pace: <PaceBlock summary={goals} />,
     quote: <QuoteBlock summary={quotes} />,
   };
 

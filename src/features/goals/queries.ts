@@ -12,7 +12,7 @@ import { EMPTY_TARGETS, type GoalsSummary } from "./summary";
 export async function getGoalsBlock(): Promise<GoalsSummary> {
   const context = await getOrganizationContext();
   const { month, daysLeft } = currentMonth();
-  if (!context) return { month, daysLeft, goals: [], targets: EMPTY_TARGETS, canEdit: false };
+  if (!context) return { month, daysLeft, goals: [], targets: EMPTY_TARGETS, canEdit: false, pace: null };
 
   const { supabase, organizationId, role } = context;
   const canEdit = role === "owner" || role === "admin";

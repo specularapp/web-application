@@ -27,6 +27,23 @@ export type GoalsSummary = {
   targets: GoalTargets;
   /** Dono e administrador ajustam as metas; o resto da equipe acompanha. */
   canEdit: boolean;
+  /** Se o time está adiantado ou atrasado em relação ao mês; sem meta nenhuma, nulo. */
+  pace: GoalsPace | null;
+};
+
+export type PaceStatus = "done" | "ahead" | "onTrack" | "behind";
+
+export type GoalsPace = {
+  status: PaceStatus;
+  /** De 0 a 1: quanto do mês já passou, contando hoje inteiro. */
+  elapsed: number;
+  /** De 0 a 1: o avanço das metas, o mesmo do selo. */
+  progress: number;
+  /** O dia de hoje no mês e quantos dias o mês tem. */
+  day: number;
+  daysInMonth: number;
+  /** Quanto falta faturar por dia até o fim do mês, em centavos; nulo sem meta de faturamento ou com ela batida. */
+  revenuePerDay: number | null;
 };
 
 export const goalMetrics: Record<GoalMetric, { label: string; hint: string; money?: boolean }> = {
@@ -53,4 +70,22 @@ const monthFormat = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: 
 /** "2026-12" vira "dezembro". */
 export function monthName(month: string) {
   return monthFormat.format(new Date(`${month}-15T12:00:00Z`));
+}
+
+/**
+ * O ritmo do mês (2026-12-10): o avanço das metas contra o pedaço do mês que já passou. Adiantado com cinco pontos
+ * à frente do calendário, atrasado com dez atrás; a folga maior para trás é porque venda chega em degrau, e um dia
+ * sem fechar nada no começo do mês não é atraso.
+ */
+export function paceOf(goals: Goal[], daysLeft: number, daysInMonth: number): GoalsPace | null {
+  if (goals.length === 0) return null;
+
+  const day = daysInMonth - daysLeft + 1;
+  const elapsed = day / daysInMonth;
+  const progress = overallRatio(goals);
+  const status: PaceStatus = progress >= 1 ? "done" : progress - elapsed >= 0.05 ? "ahead" : elapsed - progress >= 0.1 ? "behind" : "onTrack";
+  const revenue = goals.find((goal) => goal.metric === "revenue");
+  const missing = revenue ? revenue.target - revenue.current : 0;
+
+  return { status, elapsed, progress, day, daysInMonth, revenuePerDay: missing > 0 ? Math.ceil(missing / Math.max(1, daysLeft)) : null };
 }

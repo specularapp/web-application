@@ -9,7 +9,7 @@ export type GoalSealProps = {
   className?: string;
 };
 
-const SRC = "/bg/sticker-gamification.png";
+const SRC = "/bg/goal-seal.png";
 
 // O selo holográfico da casa como recompensa da meta (2026-12-10): começa apagado, como o espaço de uma
 // figurinha que ainda falta no álbum, e a cor sobe de baixo para cima conforme o mês avança. Batida a meta, ele

@@ -1,0 +1,58 @@
+/* O ritmo do mês num bloco de uma linha: o veredito em cima, a barra com a marca de hoje no meio e a frase
+   embaixo, distribuídos na altura do corpo. */
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  justify-content: center;
+  height: 100%;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.status {
+  margin: 0;
+}
+
+.block[data-status="done"] .status,
+.block[data-status="ahead"] .status {
+  color: var(--color-success);
+}
+
+.block[data-status="onTrack"] .status {
+  color: var(--color-accent);
+}
+
+.block[data-status="behind"] .status {
+  color: var(--color-warning);
+}
+
+/* A barra das metas com a marca de hoje por cima: um traço na cor do texto, um pouco mais alto que a barra,
+   na posição do mês que já passou. */
+.track {
+  --elapsed: 0;
+  position: relative;
+  padding-block: var(--space-1);
+}
+
+.today {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--elapsed) * 100%);
+  width: 0.125rem;
+  background-color: var(--color-label);
+  border-radius: var(--radius-full);
+  transform: translateX(-50%);
+}
+
+.note {
+  margin: 0;
+  text-wrap: pretty;
+}

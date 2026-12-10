@@ -11,6 +11,7 @@ import {
   CreditCardIcon,
   ExportIcon,
   EyeIcon,
+  GaugeIcon,
   PaperclipIcon,
   PaperPlaneTiltIcon,
   PersonArmsSpreadIcon,
@@ -35,7 +36,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { CodeInput } from "@/components/ui/code-input";
 import { MfaEnroll } from "@/features/auth/components/mfa-enroll";
 import { GoalsBlock } from "@/features/dashboard/components/goals-block";
-import { EMPTY_TARGETS, type GoalsSummary } from "@/features/goals/summary";
+import { PaceBlock } from "@/features/dashboard/components/pace-block";
+import { EMPTY_TARGETS, paceOf, type Goal, type GoalTargets } from "@/features/goals/summary";
 import { MfaVerify } from "@/features/auth/components/mfa-verify";
 import { industryOptions, memberRoleOptions } from "@/features/onboarding/labels";
 import { Container } from "@/components/ui/container";
@@ -114,49 +116,36 @@ function Sample({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/* As metas do painel em quatro momentos do mês, com dados de exemplo: sem meta, no começo, quase lá e batida. */
-const goalSamples: { label: string; summary: GoalsSummary }[] = [
-  { label: "sem metas", summary: { month: "2026-12", daysLeft: 22, goals: [], targets: EMPTY_TARGETS, canEdit: true } },
+/* As metas do painel em quatro momentos de um dezembro de 31 dias, com dados de exemplo: sem meta, no começo,
+   quase lá e batida. O ritmo sai da mesma conta do servidor. */
+function goalSample(daysLeft: number, canEdit: boolean, targets: GoalTargets, goals: Goal[]) {
+  return { month: "2026-12", daysLeft, canEdit, targets, goals, pace: paceOf(goals, daysLeft, 31) };
+}
+
+const goalSamples = [
+  { label: "sem metas", summary: goalSample(22, true, EMPTY_TARGETS, []) },
   {
     label: "40%",
-    summary: {
-      month: "2026-12",
-      daysLeft: 22,
-      canEdit: true,
-      targets: { revenue: 1500000, newClients: 5, approvedQuotes: 4 },
-      goals: [
-        { metric: "revenue", target: 1500000, current: 820000 },
-        { metric: "newClients", target: 5, current: 2 },
-        { metric: "approvedQuotes", target: 4, current: 1 },
-      ],
-    },
+    summary: goalSample(22, true, { revenue: 1500000, newClients: 5, approvedQuotes: 4 }, [
+      { metric: "revenue", target: 1500000, current: 820000 },
+      { metric: "newClients", target: 5, current: 2 },
+      { metric: "approvedQuotes", target: 4, current: 1 },
+    ]),
   },
   {
     label: "90%",
-    summary: {
-      month: "2026-12",
-      daysLeft: 6,
-      canEdit: true,
-      targets: { revenue: 1500000, newClients: 5, approvedQuotes: 4 },
-      goals: [
-        { metric: "revenue", target: 1500000, current: 1350000 },
-        { metric: "newClients", target: 5, current: 4 },
-        { metric: "approvedQuotes", target: 4, current: 4 },
-      ],
-    },
+    summary: goalSample(6, true, { revenue: 1500000, newClients: 5, approvedQuotes: 4 }, [
+      { metric: "revenue", target: 1500000, current: 1350000 },
+      { metric: "newClients", target: 5, current: 4 },
+      { metric: "approvedQuotes", target: 4, current: 4 },
+    ]),
   },
   {
     label: "batida",
-    summary: {
-      month: "2026-12",
-      daysLeft: 3,
-      canEdit: false,
-      targets: { revenue: 1500000, newClients: 5, approvedQuotes: 0 },
-      goals: [
-        { metric: "revenue", target: 1500000, current: 1720000 },
-        { metric: "newClients", target: 5, current: 6 },
-      ],
-    },
+    summary: goalSample(3, false, { revenue: 1500000, newClients: 5, approvedQuotes: 0 }, [
+      { metric: "revenue", target: 1500000, current: 1720000 },
+      { metric: "newClients", target: 5, current: 6 },
+    ]),
   },
 ];
 
@@ -1340,6 +1329,22 @@ const groups: Group[] = [
                 <div className={styles.goalsFrame}>
                   <GoalsBlock summary={summary} />
                 </div>
+              </Sample>
+            ))}
+          </div>
+        ),
+      },
+      {
+        name: "Ritmo do mês (prévia)",
+        note: "PaceBlock, o par do bloco da equipe no painel: o avanço das metas contra o pedaço do mês que já passou, com a marca de hoje na barra e quanto falta faturar por dia. Mesmos quatro momentos das metas.",
+        wide: true,
+        example: (
+          <div className={styles.goalsDemo}>
+            {goalSamples.map(({ label, summary }) => (
+              <Sample key={label} label={label}>
+                <Card title="Ritmo do mês" icon={<GaugeIcon />} className={styles.paceFrame}>
+                  <PaceBlock summary={summary} />
+                </Card>
               </Sample>
             ))}
           </div>
