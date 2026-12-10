@@ -1759,3 +1759,29 @@ A pedido ("ligar NPS e e-mail marketing ao banco"), saíram as amostras: `featur
   `inbox_quick_replies`, geridas pela janela que abre no painel de respostas do campo. Sem nenhuma salva valem as de
   partida (`features/inbox/defaults.ts`). Canal sem conexão mostra a caixa vazia com o convite para conectar, e não
   mais conversas de exemplo.
+
+## Logo nova (2026-12-09)
+
+- O símbolo agora é o S em traço único, com cantos arredondados e as pontas cortadas em paralelo à diagonal do meio.
+  Os arquivos de `public/logotipo` mantêm os nomes e os formatos de antes: o ícone segue quadrado (148) e a logo
+  empilhada segue em 512 por 360, então quem os usa não mudou. O texto "Specular" é o mesmo, na Inter.
+- A logo horizontal passou a começar no S, sem sobra à esquerda: o recorte é de 657,49 por 150, e a proporção está no
+  `Logo` e na imagem de compartilhamento (`opengraph-image.tsx`, 526 por 120).
+- `src/app/icon.svg` é o favicon com o S novo e segue ficando branco no tema escuro. O ícone dos e-mails
+  (`specular-icon-email.png`) é o azulejo branco com o S escuro, em 160 px.
+- As fontes de trabalho da marca (símbolo solto, perfil, banners e as versões descartadas) ficam em `marca-equipe/`,
+  fora do git.
+
+## Site público (2026-12-09)
+
+- `www.specular.com.br` e `specular.com.br` são o site, público; `app.specular.com.br` é o aplicativo, que pede login.
+  O proxy reconhece o site pelo endereço (`isSiteHost` em `src/lib/site-host.ts`) antes de qualquer outra regra: a
+  raiz serve por dentro a página de `src/app/(site)/site` (`SiteHome`), sem passar pelo login, e qualquer outro
+  caminho segue para o mesmo caminho no aplicativo. Arquivos com extensão e os estáticos seguem servidos no site.
+- Por enquanto a página é só a logo no centro da tela. O canônico dela aponta para o www, e o sitemap lista o site
+  junto do login e do cadastro.
+- Na máquina de quem desenvolve, o site abre em `http://www.localhost:<porta>`, porque o `localhost` é o aplicativo.
+- A imagem de compartilhamento (`opengraph-image.tsx`) foi refeita: fundo preto com um brilho leve, a logo, a frase
+  da descrição antes dos dois pontos como chamada em Inter de 60, o resto em cinza, o endereço do site no rodapé e o
+  S gigante, quase transparente, cortado à direita, como no banner da marca. As fontes vêm de `public/fonts/inter`.
+- Para o site responder de verdade, os dois nomes precisam estar no projeto da Vercel e apontados no DNS.

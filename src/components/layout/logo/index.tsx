@@ -5,7 +5,7 @@ import styles from "./logo.module.css";
 const variants = {
   icon: { file: "specular-icon-black.svg", ratio: "1 / 1" },
   logo: { file: "specular-logo-black.svg", ratio: "512 / 360" },
-  logotipo: { file: "specular-logotipo-black.svg", ratio: "700 / 150" },
+  logotipo: { file: "specular-logotipo-black.svg", ratio: "657.49 / 150" },
 } as const;
 
 type LogoProps = Omit<ComponentPropsWithoutRef<"span">, "children"> & {

@@ -1,10 +1,12 @@
 import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/metadata";
 
-// Só o acesso é indexável: o resto do aplicativo é privado e o robots.ts bloqueia.
+// O site e o acesso são indexáveis: o resto do aplicativo é privado e o robots.ts bloqueia.
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["/login", "/cadastro"].map((path) => ({
+  const site = { url: `https://${siteConfig.hosts.site}`, changeFrequency: "monthly" } as const;
+  const access = ["/login", "/cadastro"].map((path) => ({
     url: `${siteConfig.url}${path}`,
-    changeFrequency: "monthly",
+    changeFrequency: "monthly" as const,
   }));
+  return [site, ...access];
 }

@@ -1,0 +1,12 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: var(--space-8) var(--space-6);
+  background-color: var(--color-bg);
+}
+
+.title {
+  margin: 0;
+  line-height: 0;
+}

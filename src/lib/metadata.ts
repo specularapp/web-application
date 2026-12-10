@@ -28,7 +28,7 @@ export const siteConfig = {
   description:
     "Gestão completa para freelancers e agências: CRM, orçamentos, contratos, cobrança, projetos e portfólio em um só lugar",
   locale: "pt_BR",
-  hosts: { app: "app.specular.com.br" },
+  hosts: { app: "app.specular.com.br", site: "www.specular.com.br" },
   url: resolveSiteUrl(),
   themeColor: { light: "#ffffff", dark: "#000000", brand: "#007aff" },
 } as const;
