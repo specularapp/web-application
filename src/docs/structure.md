@@ -1788,3 +1788,16 @@ A pedido ("ligar NPS e e-mail marketing ao banco"), saíram as amostras: `featur
   da descrição antes dos dois pontos como chamada em Inter de 60, o resto em cinza, o endereço do site no rodapé e o
   S gigante, quase transparente, cortado à direita, como no banner da marca. As fontes vêm de `public/fonts/inter`.
 - Para o site responder de verdade, os dois nomes precisam estar no projeto da Vercel e apontados no DNS.
+
+## Autenticação do e-mail do domínio (2026-12-09)
+
+- O DNS de `specular.com.br` fica na Vercel. Tudo o que sai como `@specular.com.br` passa em SPF, DKIM e DMARC:
+  - SPF do domínio principal só para o Google Workspace (`include:_spf.google.com`); o Resend usa o subdomínio `send`,
+    com o SPF da Amazon SES e o retorno de devolução por lá.
+  - DKIM do Google (`google._domainkey`, ativo no painel do Workspace) e do Resend (`resend._domainkey`).
+  - DMARC em `quarantine`, alinhamento relaxado, relatórios para `admin@specular.com.br`. Serviço novo que mandar
+    e-mail como o domínio precisa assinar com DKIM dele antes de entrar, senão cai na quarentena.
+  - BIMI em `default._bimi`, apontando para `public/logotipo/specular-bimi.svg` (SVG Tiny PS, sem arcos no traçado,
+    só retas e curvas, como o formato exige). Sem certificado VMC ou CMC o Gmail e a Apple não mostram o logo; os
+    outros provedores que leem BIMI mostram.
+- O remetente do sistema é `Specular <no-reply@specular.com.br>` (`RESEND_FROM_EMAIL`).
