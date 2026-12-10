@@ -35,6 +35,13 @@
   min-width: 0;
 }
 
+/* A linha livre: o nome e a unidade lado a lado, que decide se ela é produto ou serviço. */
+.freeRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 11rem);
+  gap: var(--space-2);
+}
+
 .rowFields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -100,6 +107,10 @@
 }
 
 @container (max-width: 30rem) {
+  .freeRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .rowFields {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }

@@ -22,7 +22,8 @@ import { onlyDigits } from "@/lib/masks";
 import { formatMoney } from "@/lib/utils/format";
 import { createInvoiceAction } from "../actions";
 import { paymentMethodValues, salesLimits } from "../schemas";
-import { quantityLabel, toInvoice, type InvoiceKind, type SalesDocument, type SalesLookups } from "../types";
+import { quantityLabel, toInvoice, type CatalogKind, type InvoiceKind, type SalesDocument, type SalesLookups } from "../types";
+import { unitKind } from "@/features/catalog/units";
 import { blankLine, CopyLines, draftLineTotal, LineEditor, TotalsSummary, type CopyLine, type DraftLine } from "./form-parts";
 
 type Step = "invoice" | "items" | "billing";
@@ -37,8 +38,11 @@ const kindOptions = [
 const NO_CATEGORY = "__sem__";
 const fieldSteps: Record<string, Step> = { clientId: "invoice", title: "invoice", kind: "invoice", issuedOn: "invoice", notes: "invoice", lines: "items", discount: "billing", firstDueDate: "billing", installments: "billing", paymentMethod: "billing", accountId: "billing", categoryId: "billing" };
 
-/** O que a nota avulsa tira do pedido para decidir o tipo: produto pede NF-e, serviço pede NFS-e. */
-const guessKind = (lines: { trackStock: boolean }[]): InvoiceKind => (lines.some((line) => line.trackStock) ? "nfe" : "nfse");
+/** NF-e é de produto e NFS-e é de serviço (2026-12-10): o banco recusa a linha do outro tipo. */
+const lineKindOf = (kind: InvoiceKind): CatalogKind => (kind === "nfe" ? "product" : "service");
+
+/** A nota do pedido começa pelo que ainda falta faturar: produto primeiro, porque é ele que sai na entrega. */
+const guessKind = (order: SalesDocument): InvoiceKind => (order.lines.some((line) => line.kind === "product" && toInvoice(line) > 0) ? "nfe" : "nfse");
 
 /** As parcelas previstas: o total repartido, com a sobra dos centavos na última, como o banco faz. */
 function plan(total: number, count: number, firstDue: string) {
@@ -59,10 +63,13 @@ export function InvoiceWindow({ lookups, order, onClose }: InvoiceWindowProps) {
   const form = useRef<HTMLFormElement>(null);
   const today = houseDay();
   const defaultAccount = lookups.accounts.find((account) => account.isDefault) ?? lookups.accounts[0];
-  const rows: CopyLine[] = (order?.lines ?? []).map((line) => ({ line, max: toInvoice(line), hint: `Falta faturar ${quantityLabel(toInvoice(line))} de ${quantityLabel(line.quantity)}, entregue ${quantityLabel(line.delivered)}` }));
+  const allRows: CopyLine[] = (order?.lines ?? []).map((line) => ({ line, max: toInvoice(line), hint: `Falta faturar ${quantityLabel(toInvoice(line))} de ${quantityLabel(line.quantity)}, entregue ${quantityLabel(line.delivered)}` }));
 
   const [step, setStep] = useState<Step>("invoice");
-  const [kind, setKind] = useState<InvoiceKind>(order ? guessKind(order.lines) : "nfse");
+  const [kind, setKind] = useState<InvoiceKind>(order ? guessKind(order) : "nfse");
+  const lineKind = lineKindOf(kind);
+  /* Do pedido, só as linhas do tipo da nota: o pedido mistura produto e serviço, e cada um vai na nota dele. */
+  const rows = allRows.filter((row) => row.line.kind === lineKind);
   const [clientId, setClientId] = useState(order?.client.id ?? "");
   const [title, setTitle] = useState(order?.title ?? "");
   const [issuedOn, setIssuedOn] = useState(today);
@@ -72,8 +79,16 @@ export function InvoiceWindow({ lookups, order, onClose }: InvoiceWindowProps) {
   const [accountId, setAccountId] = useState(defaultAccount?.id ?? "");
   const [categoryId, setCategoryId] = useState(NO_CATEGORY);
   const [notes, setNotes] = useState("");
-  const [quantities, setQuantities] = useState<Record<string, number>>(() => Object.fromEntries(rows.map((row) => [row.line.id, row.max])));
-  const [lines, setLines] = useState<DraftLine[]>([blankLine()]);
+  const [quantities, setQuantities] = useState<Record<string, number>>(() => Object.fromEntries(allRows.map((row) => [row.line.id, row.max])));
+  const [lines, setLines] = useState<DraftLine[]>(() => [blankLine(lineKind)]);
+
+  /* Trocar o tipo da nota avulsa tira as linhas do outro tipo, e sobra ao menos uma em branco do tipo novo. */
+  const changeKind = (next: InvoiceKind) => {
+    setKind(next);
+    if (order) return;
+    const kept = lines.filter((line) => unitKind(line.unit) === lineKindOf(next));
+    setLines(kept.length > 0 ? kept : [blankLine(lineKindOf(next))]);
+  };
   const [discount, setDiscount] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ message: string; field?: string } | null>(null);
@@ -136,7 +151,7 @@ export function InvoiceWindow({ lookups, order, onClose }: InvoiceWindowProps) {
   const invoiceSegment = (
     <WindowForm>
       <WindowFormSection title="Nota">
-        <SegmentedControl<InvoiceKind> label="Tipo da nota" options={kindOptions} value={kind} onChange={setKind} />
+        <SegmentedControl<InvoiceKind> label="Tipo da nota" options={kindOptions} value={kind} onChange={changeKind} />
         {!order && (
           <>
             <Field label="Cliente" required revealError error={errorOf("clientId")}>
@@ -159,7 +174,17 @@ export function InvoiceWindow({ lookups, order, onClose }: InvoiceWindowProps) {
 
   const itemsSegment = (
     <WindowForm>
-      <WindowFormSection>{order ? <CopyLines rows={rows} values={quantities} disabled={saving} onChange={setQuantities} /> : <LineEditor lines={lines} catalog={lookups.catalog} disabled={saving} onChange={setLines} />}</WindowFormSection>
+      <WindowFormSection>
+        {order ? (
+          rows.length > 0 ? (
+            <CopyLines rows={rows} values={quantities} disabled={saving} onChange={setQuantities} />
+          ) : (
+            <WindowFormAlert>{kind === "nfe" ? "Este pedido não tem produto. Os serviços dele vão numa NFS-e." : "Este pedido não tem serviço. Os produtos dele vão numa NF-e."}</WindowFormAlert>
+          )
+        ) : (
+          <LineEditor lines={lines} catalog={lookups.catalog} only={lineKind} disabled={saving} onChange={setLines} />
+        )}
+      </WindowFormSection>
     </WindowForm>
   );
 

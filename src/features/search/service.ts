@@ -5,7 +5,7 @@ import { listApprovals } from "@/features/approvals/service";
 import { listAutomations as filterAutomations, parseAutomationsQuery } from "@/features/automations/list";
 import { automationStatuses } from "@/features/automations/labels";
 import { listAutomations } from "@/features/automations/service";
-import { kindLabels, unitLabels } from "@/features/catalog/list-options";
+import { kindLabels, scopePaths, unitLabels } from "@/features/catalog/list-options";
 import { parseCatalogQuery } from "@/features/catalog/list";
 import { listCatalog } from "@/features/catalog/service";
 import { parseClientsQuery } from "@/features/clients/list";
@@ -199,12 +199,12 @@ export async function searchEverything(client: SearchClient, organizationId: str
             id: item.id,
             title: item.name,
             detail: join(item.reference, item.category, `${formatMoney(item.price)} ${unitLabels[item.unit]}`),
-            href: `/catalogo/${item.id}`,
+            href: `${scopePaths[item.kind]}/${item.id}`,
             status: item.active ? { label: kindLabels[item.kind], tone: "neutral" } : { label: "Inativo", tone: "neutral" },
           })),
         };
       },
-      all: withSearch("/catalogo", term),
+      all: withSearch("/produtos", term),
     },
     forms: {
       run: async () => {

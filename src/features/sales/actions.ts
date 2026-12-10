@@ -35,7 +35,7 @@ import {
 type Failure = { ok: false; error: string; field?: string };
 type Done<T = undefined> = { ok: true; data: T } | Failure;
 
-const SALES_PATHS = ["/pedidos", "/notas-fiscais", "/financeiro", "/financeiro/a-receber", "/financeiro/recebimentos", "/cobrancas", "/catalogo", "/dashboard"];
+const SALES_PATHS = ["/pedidos", "/notas-fiscais", "/financeiro", "/financeiro/a-receber", "/financeiro/recebimentos", "/cobrancas", "/produtos", "/estoque", "/estoque/movimentacoes", "/dashboard"];
 
 async function run<I, T>(operation: string, schema: { safeParse: (value: unknown) => { success: true; data: I } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } }, input: unknown, work: (context: { supabase: Parameters<typeof saveOrder>[0]; organizationId: string }, data: I) => Promise<SalesResult<T>>): Promise<Done<T>> {
   const guard = await guardAction(operation);

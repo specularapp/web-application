@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { NumberStep } from "@/components/ui/number-step";
 import { Select } from "@/components/ui/select";
 import { Text } from "@/components/ui/text";
+import { catalogUnits, defaultUnit, unitKind, unitNouns, unitsFor } from "@/features/catalog/units";
 import { onlyDigits } from "@/lib/masks";
 import { formatMoney } from "@/lib/utils/format";
-import { quantityLabel, type CatalogUnit, type DocumentLine, type SalesCatalogOption } from "../types";
+import { lineKindLabels, quantityLabel, type CatalogKind, type CatalogUnit, type DocumentLine, type SalesCatalogOption } from "../types";
 import styles from "./form-parts.module.css";
 
 /* As peças que as janelas de pedido, entrega, nota e devolução dividem (2026-12-09). */
@@ -20,9 +21,16 @@ export type DraftLine = { key: string; catalogItemId: string | null; name: strin
 
 export const draftLineTotal = (line: DraftLine) => Math.round(line.quantity * Number(line.unitPrice || 0));
 
-export const blankLine = (): DraftLine => ({ key: crypto.randomUUID(), catalogItemId: null, name: "", unit: "unit", quantity: 1, unitPrice: "" });
+export const blankLine = (kind: CatalogKind = "product"): DraftLine => ({ key: crypto.randomUUID(), catalogItemId: null, name: "", unit: defaultUnit[kind], quantity: 1, unitPrice: "" });
 
-export const unitLabels: Record<CatalogUnit, string> = { project: "projeto", hour: "hora", month: "mês", unit: "unidade" };
+
+/** Quantos produtos e quantos serviços, em palavras: "2 produtos e 1 serviço". */
+export function kindCount(lines: { unit: CatalogUnit }[]) {
+  const products = lines.filter((line) => unitKind(line.unit) === "product").length;
+  const services = lines.length - products;
+  const part = (count: number, one: string, many: string) => (count === 1 ? `1 ${one}` : `${count} ${many}`);
+  return [products > 0 ? part(products, "produto", "produtos") : "", services > 0 ? part(services, "serviço", "serviços") : ""].filter(Boolean).join(" e ") || "Nenhum item";
+}
 
 const FREE = "__livre__";
 
@@ -32,6 +40,8 @@ export const available = (item: SalesCatalogOption) => item.onHand - item.commit
 type LineEditorProps = {
   lines: DraftLine[];
   catalog: SalesCatalogOption[];
+  /** Só um tipo, como na nota avulsa: a NF-e leva só produto, e a NFS-e, só serviço. Sem ele, o pedido aceita os dois. */
+  only?: CatalogKind;
   disabled?: boolean;
   onChange: (lines: DraftLine[]) => void;
 };
@@ -41,8 +51,19 @@ type LineEditorProps = {
  * preço) ou fica livre, e tem quantidade e preço. Item com estoque mostra quanto está disponível, em vermelho quando
  * a quantidade passa dele, para a pessoa ver antes de o banco recusar a entrega.
  */
-export function LineEditor({ lines, catalog, disabled, onChange }: LineEditorProps) {
-  const options = [{ value: FREE, label: "Item livre", caption: "Sem ligação com o catálogo" }, ...catalog.map((item) => ({ value: item.id, label: item.name, caption: item.trackStock ? `${formatMoney(item.price)}, ${quantityLabel(available(item))} disponíveis` : formatMoney(item.price) }))];
+export function LineEditor({ lines, catalog, only, disabled, onChange }: LineEditorProps) {
+  /* O catálogo em dois blocos, produtos e depois serviços, cada item dizendo o tipo na legenda: é a mesma lista que o
+     pedido mistura e que a nota separa. */
+  const offered = catalog.filter((item) => !only || item.kind === only).sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "product" ? -1 : 1));
+  const options = [
+    { value: FREE, label: "Item livre", caption: "Sem ligação com o cadastro" },
+    ...offered.map((item) => ({
+      value: item.id,
+      label: item.name,
+      caption: [lineKindLabels[item.kind], formatMoney(item.price), item.trackStock ? `${quantityLabel(available(item))} disponíveis` : ""].filter(Boolean).join(", "),
+    })),
+  ];
+  const unitOptions = (only ? unitsFor(only) : catalogUnits).map((unit) => ({ value: unit, label: unitNouns[unit].charAt(0).toUpperCase() + unitNouns[unit].slice(1), caption: only ? undefined : lineKindLabels[unitKind(unit)] }));
 
   const update = (key: string, patch: Partial<DraftLine>) => onChange(lines.map((line) => (line.key === key ? { ...line, ...patch } : line)));
 
@@ -67,11 +88,14 @@ export function LineEditor({ lines, catalog, disabled, onChange }: LineEditorPro
                 </IconButton>
               </div>
               {!line.catalogItemId && (
-                <Input type="text" aria-label={`Nome do item ${index + 1}`} value={line.name} maxLength={120} placeholder="O que está sendo vendido" disabled={disabled} onChange={(event) => update(line.key, { name: event.target.value })} />
+                <div className={styles.freeRow}>
+                  <Input type="text" aria-label={`Nome do item ${index + 1}`} value={line.name} maxLength={120} placeholder="O que está sendo vendido" disabled={disabled} onChange={(event) => update(line.key, { name: event.target.value })} />
+                  <Select<CatalogUnit> label={`Unidade do item ${index + 1}`} options={unitOptions} value={line.unit} disabled={disabled} onChange={(unit) => update(line.key, { unit })} />
+                </div>
               )}
               <div className={styles.rowFields}>
                 <Field label="Quantidade">
-                  <NumberStep label={`Quantidade do item ${index + 1}`} value={line.quantity} min={item?.trackStock ? 1 : 0.001} max={1_000_000} step={1} decimals={item?.trackStock ? 0 : 3} disabled={disabled} onChange={(quantity) => update(line.key, { quantity })} unit={unitLabels[line.unit]} />
+                  <NumberStep label={`Quantidade do item ${index + 1}`} value={line.quantity} min={item?.trackStock ? 1 : 0.001} max={1_000_000} step={1} decimals={item?.trackStock ? 0 : 3} disabled={disabled} onChange={(quantity) => update(line.key, { quantity })} unit={unitNouns[line.unit]} />
                 </Field>
                 <Field label="Preço unitário">
                   <Input type="text" mask="currency" inputMode="numeric" aria-label={`Preço do item ${index + 1}`} value={line.unitPrice} placeholder="0,00" disabled={disabled} onChange={(event) => update(line.key, { unitPrice: onlyDigits(event.target.value) })} />
@@ -79,6 +103,9 @@ export function LineEditor({ lines, catalog, disabled, onChange }: LineEditorPro
                 <span className={styles.rowTotal}>
                   <Text as="span" variant="subheadline" weight="semibold">
                     {formatMoney(draftLineTotal(line))}
+                  </Text>
+                  <Text as="span" variant="caption1" tone="secondary">
+                    {lineKindLabels[unitKind(line.unit)]}
                   </Text>
                   {free !== null && (
                     <Text as="span" variant="caption1" tone="tertiary" className={styles.stock} data-low={line.quantity > free ? "" : undefined}>
@@ -91,7 +118,7 @@ export function LineEditor({ lines, catalog, disabled, onChange }: LineEditorPro
           );
         })}
       </ul>
-      <Button className={styles.add} variant="secondary" size="sm" radius="md" iconStart={<PlusIcon />} disabled={disabled} onClick={() => onChange([...lines, blankLine()])}>
+      <Button className={styles.add} variant="outline" size="sm" radius="md" iconStart={<PlusIcon />} disabled={disabled} onClick={() => onChange([...lines, blankLine(only)])}>
         Adicionar item
       </Button>
     </>

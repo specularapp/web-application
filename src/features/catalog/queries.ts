@@ -9,7 +9,7 @@ import type { CatalogItem } from "./summary";
 const queryKey = (query: CatalogQuery) =>
   [query.search, query.kind, query.category, query.status, query.page, query.pageSize].join("|");
 
-export async function getCatalogPage(query: CatalogQuery, next = "/catalogo"): Promise<CatalogListPage> {
+export async function getCatalogPage(query: CatalogQuery, next = "/produtos"): Promise<CatalogListPage> {
   const { supabase, organizationId } = await requireOrganization(next);
 
   return cached(
@@ -19,7 +19,7 @@ export async function getCatalogPage(query: CatalogQuery, next = "/catalogo"): P
   );
 }
 
-export async function getCatalogItemById(id: string, next = "/catalogo"): Promise<CatalogItem | null> {
+export async function getCatalogItemById(id: string, next = "/produtos"): Promise<CatalogItem | null> {
   const { supabase, organizationId } = await requireOrganization(next);
   return getCatalogItem(supabase, organizationId, id);
 }

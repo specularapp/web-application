@@ -21,7 +21,7 @@ import { formatMoney } from "@/lib/utils/format";
 import { orderFromQuoteAction, saveOrderAction } from "../actions";
 import { paymentMethodValues, salesLimits } from "../schemas";
 import type { SalesDocument, SalesLookups } from "../types";
-import { blankLine, draftLineTotal, LineEditor, TotalsSummary, type DraftLine } from "./form-parts";
+import { blankLine, draftLineTotal, kindCount, LineEditor, TotalsSummary, type DraftLine } from "./form-parts";
 
 type Step = "order" | "items" | "payment";
 type Method = (typeof paymentMethodValues)[number];
@@ -213,7 +213,7 @@ export function OrderFormWindow({ lookups, order, onClose }: OrderFormWindowProp
             ...(fromQuote
               ? []
               : [
-                  { icon: ListBulletsIcon, label: `${lines.length} ${lines.length === 1 ? "item" : "itens"}` },
+                  { icon: ListBulletsIcon, label: kindCount(lines) },
                   { icon: CreditCardIcon, label: installments > 1 ? `Em ${installments}x` : "À vista" },
                   ...(deliveryDate ? [{ icon: CalendarBlankIcon, label: `Entrega em ${format(parseISO(deliveryDate), "dd/MM/yyyy")}` }] : []),
                 ]),

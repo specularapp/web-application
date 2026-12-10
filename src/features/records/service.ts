@@ -2,7 +2,7 @@ import "server-only";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { catalogArtworkUrl, kindLabels, unitLabels } from "@/features/catalog/list-options";
+import { catalogArtworkUrl, kindLabels, scopePaths, unitLabels } from "@/features/catalog/list-options";
 import { contractKinds, contractStatuses } from "@/features/contracts/labels";
 import { listTeamMembers } from "@/features/organizations/service";
 import { quoteStatuses } from "@/features/quotes/labels";
@@ -198,7 +198,7 @@ export async function listAppRecords(client: RecordsClient, organizationId: stri
     reference: item.reference,
     name: item.name,
     caption: item.category,
-    href: `/catalogo/${item.id}` as AppRecord["href"],
+    href: `${scopePaths[item.kind]}/${item.id}` as AppRecord["href"],
     media: { kind: "art", items: [{ url: catalogArtworkUrl({ id: item.id, hue: item.hue }), hue: `var(--sys-${item.hue})` }], total: 1 },
     tags: [
       { text: kindLabels[item.kind], tone: "neutral" as const },

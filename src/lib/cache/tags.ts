@@ -17,6 +17,8 @@ export const cacheTags = {
   finance: "finance",
   /** Pedidos, entregas, notas e devoluções (2026-12-09). */
   sales: "sales",
+  /** Saldos e movimentos do estoque (2026-12-10). */
+  stock: "stock",
   automations: "automations",
   forms: "forms",
   feedbacks: "feedbacks",
@@ -36,7 +38,7 @@ export type DomainTag = (typeof cacheTags)[keyof typeof cacheTags];
 /** O que cai quando um domínio é escrito, incluindo ele mesmo. */
 const fallout: Record<DomainTag, DomainTag[]> = {
   clients: ["clients", "records", "quotes", "projects", "crm", "contracts", "finance", "sales"],
-  catalog: ["catalog", "records", "quotes", "sales"],
+  catalog: ["catalog", "records", "quotes", "sales", "stock"],
   projects: ["projects", "records", "shell", "tasks", "contracts"],
   tasks: ["tasks", "records", "shell", "projects"],
   crm: ["crm", "shell"],
@@ -44,7 +46,9 @@ const fallout: Record<DomainTag, DomainTag[]> = {
   contracts: ["contracts", "records", "clients"],
   finance: ["finance", "shell", "clients", "sales"],
   /* A venda mexe no estoque do catálogo, no título a receber do financeiro e na conta corrente do cliente. */
-  sales: ["sales", "finance", "catalog", "clients", "quotes", "records", "shell"],
+  sales: ["sales", "finance", "catalog", "clients", "quotes", "records", "shell", "stock"],
+  /* O movimento muda o saldo e o custo médio da ficha, o disponível das janelas de venda e pode avisar no sino. */
+  stock: ["stock", "catalog", "sales", "shell"],
   automations: ["automations"],
   forms: ["forms", "clients", "records"],
   feedbacks: ["feedbacks", "projects"],

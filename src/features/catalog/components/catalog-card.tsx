@@ -6,7 +6,8 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
 import { rounded, roundedAuto } from "@/lib/corners";
 import { formatMoney } from "@/lib/utils/format";
-import { kindLabels, kindTones, readStock, unitLabels } from "../list-options";
+import { readStock, unitLabels } from "../list-options";
+import { unitQuantityLabels } from "../units";
 import type { CatalogItem } from "../summary";
 import { CatalogArtwork } from "./catalog-artwork";
 import { CatalogMenu } from "./catalog-menu";
@@ -44,12 +45,17 @@ export function CatalogCard({ item, active, onActiveChange, onOpen, onEdit, onDe
 
   // Os fatos em etiqueta, em ordem de peso: o tipo na cor dele e o estoque (só a quantidade, "49 un.", com a
   // cor do estado, a pedido de 2026-09-08) ou o prazo. A categoria sobe para o lado do nome.
-  const chips: { label: string; tone?: BadgeTone }[] = [
-    { label: kindLabels[item.kind], tone: kindTones[item.kind] },
-    stock
-      ? { label: stock.quantity === null ? "Sob demanda" : `${stock.quantity} un.`, tone: stock.tone === "neutral" ? undefined : stock.tone }
-      : { label: item.duration ? durationLabel(item.duration) : "Prazo indeterminado" },
-  ];
+  /* Desde que produto e serviço ganharam telas próprias (2026-12-10), o tipo saiu da fila: o produto mostra o estoque na
+     unidade dele e a marca; o serviço, o prazo e as revisões. */
+  const chips: { label: string; tone?: BadgeTone }[] = stock
+    ? [
+        { label: stock.quantity === null ? "Sob demanda" : `${stock.quantity} ${unitQuantityLabels[item.unit]}`, tone: stock.tone === "neutral" ? undefined : stock.tone },
+        ...(item.brand ? [{ label: item.brand }] : []),
+      ]
+    : [
+        { label: item.duration ? durationLabel(item.duration) : "Prazo a combinar" },
+        ...(item.revisions !== undefined ? [{ label: item.revisions === 1 ? "1 revisão" : `${item.revisions} revisões` }] : []),
+      ];
   const clients = Array.from(new Set(item.quotes.map((quote) => quote.client))).slice(0, SHOWN_CLIENTS);
   const quotesLabel = item.stats.quotes === 0 ? "Sem orçamento" : item.stats.quotes === 1 ? "1 orçamento" : `${item.stats.quotes} orçamentos`;
 
@@ -87,7 +93,7 @@ export function CatalogCard({ item, active, onActiveChange, onOpen, onEdit, onDe
               {item.name}
             </Text>
             <Text as="span" variant="caption1" tone="secondary" truncate>
-              {item.category}
+              {item.kind === "product" ? [item.sku, item.category].filter(Boolean).join(", ") : item.category}
             </Text>
           </span>
           <span className={styles.menu}>

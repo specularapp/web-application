@@ -5,7 +5,7 @@ import { hashString } from "@/lib/utils/hash";
 import { slugify } from "@/lib/utils/slug";
 import { gridPageSize as pageSizeForGrid, remapPage } from "@/lib/utils/paging";
 import type { BadgeTone } from "@/components/ui/badge";
-import type { CatalogHue, CatalogItem, CatalogKind, CatalogUnit } from "./summary";
+import type { CatalogHue, CatalogItem, CatalogKind } from "./summary";
 
 /**
  * O lado leve da listagem do catálogo: nomes dos parâmetros, padrões, rótulos e a lista de filtros em
@@ -80,12 +80,36 @@ export const kindTones: Record<CatalogKind, BadgeTone> = {
   service: "indigo",
 };
 
-/** Como o preço é cobrado, para ler junto do valor: "R$ 1.200,00 por projeto". */
-export const unitLabels: Record<CatalogUnit, string> = {
-  project: "por projeto",
-  hour: "por hora",
-  month: "por mês",
-  unit: "por unidade",
+/* As unidades e a fronteira entre produto e serviço moram em `units.ts`, sem dependência; seguem saindo daqui para quem
+   já as lia do catálogo. */
+export { unitLabels, unitShortLabels } from "./units";
+
+/**
+ * Produto e serviço em telas próprias (2026-12-10, a pedido: "venda tanto de produto quanto serviço segmentado"): a
+ * mesma prancha, com o tipo preso pela rota, as colunas e os campos que fazem sentido para cada um.
+ */
+export type CatalogScope = CatalogKind;
+
+export const scopePaths = { product: "/produtos", service: "/servicos" } as const satisfies Record<CatalogScope, string>;
+
+export const scopeKindFilter: Record<CatalogScope, Exclude<CatalogKindFilter, "todos">> = { product: "produtos", service: "servicos" };
+
+/** O nome da tela, do item e do item novo em cada tipo, para a barra, o vazio e a janela dizerem a mesma coisa. */
+export const scopeCopy: Record<CatalogScope, { plural: string; singular: string; create: string; search: string; empty: string }> = {
+  product: {
+    plural: "Produtos",
+    singular: "produto",
+    create: "Novo produto",
+    search: "Buscar produto por nome, código ou marca",
+    empty: "Cadastre o que você vende em unidade, caixa ou metro, com o estoque, e o produto passa a entrar no orçamento e no pedido em um clique.",
+  },
+  service: {
+    plural: "Serviços",
+    singular: "serviço",
+    create: "Novo serviço",
+    search: "Buscar serviço por nome ou categoria",
+    empty: "Cadastre o trabalho que você vende por projeto, hora ou mês, com prazo e revisões, e o serviço passa a entrar no orçamento em um clique.",
+  },
 };
 
 /** O que a URL carrega: o que a pessoa filtrou, em que página está e quantos por página. */

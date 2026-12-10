@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dbMessage, type DbError } from "@/lib/db/message";
 import { shareCredentials } from "@/lib/security/share-token";
+import { unitKind } from "@/features/catalog/units";
 import type { Database, Json } from "@/types/database";
 import type { CreateCreditNoteInput, CreateDeliveryInput, CreateInvoiceInput, OrderStepInput, ReconcileInvoiceInput, SaveOrderInput } from "./schemas";
 import type {
@@ -52,6 +53,7 @@ const orderLine = (row: OrderLineRow): DocumentLine => ({
   name: row.name,
   description: row.description,
   unit: row.unit,
+  kind: row.item_kind ?? unitKind(row.unit),
   quantity: Number(row.quantity),
   unitPrice: row.unit_price,
   catalogItemId: row.catalog_item_id,
@@ -66,6 +68,7 @@ const invoiceLine = (row: InvoiceLineRow): DocumentLine => ({
   name: row.name,
   description: row.description,
   unit: row.unit,
+  kind: row.item_kind ?? unitKind(row.unit),
   quantity: Number(row.quantity),
   unitPrice: row.unit_price,
   catalogItemId: row.catalog_item_id,
@@ -265,7 +268,7 @@ export async function getSalesLookups(client: SalesClient, organizationId: strin
       .limit(2000),
     client
       .from("catalog_items")
-      .select("id, name, unit, price, track_stock, stock_quantity")
+      .select("id, name, kind, unit, price, track_stock, stock_quantity")
       .eq("organization_id", organizationId)
       .eq("active", true)
       .order("name")
@@ -295,6 +298,7 @@ export async function getSalesLookups(client: SalesClient, organizationId: strin
     catalog: (catalog.data ?? []).map((row) => ({
       id: row.id,
       name: row.name,
+      kind: row.kind,
       unit: row.unit,
       price: row.price,
       trackStock: Boolean(row.track_stock),

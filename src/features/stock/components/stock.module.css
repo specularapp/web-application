@@ -1,0 +1,173 @@
+/*
+ * As telas do estoque (2026-12-10): a barra de busca e filtros e a lista, que rola por dentro no desktop, na moldura
+ * das listas do financeiro. Os cartões vivem na grade comum e cada um traz o próprio desenho.
+ */
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+  min-height: 100%;
+  padding: var(--space-4);
+}
+
+.table {
+  min-height: 0;
+}
+
+.area {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-height: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.grid > li {
+  display: grid;
+  min-width: 0;
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+}
+
+@media (min-width: 48rem) {
+  .board {
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    padding: var(--space-6);
+  }
+
+  .area {
+    padding-block-end: var(--space-6);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 47.9375rem) {
+  .screen {
+    grid-template-rows: auto auto;
+    align-content: start;
+    height: auto;
+    min-height: 100%;
+  }
+
+  .area {
+    padding-block-end: var(--floating-bar-inset, var(--space-6));
+  }
+}
+
+/* O número em colunas alinhadas: saldo, reserva e quantidade se comparam de cima a baixo. */
+.number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.number[data-tone="in"] {
+  color: var(--color-success);
+}
+
+.number[data-tone="out"] {
+  color: var(--color-danger);
+}
+
+.number[data-tone="muted"] {
+  color: var(--color-label-tertiary);
+}
+
+/* A seta de entrada ou saída, no círculo tingido, como a das movimentações do financeiro. */
+.direction {
+  --tone: var(--color-success);
+
+  display: grid;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--tone);
+  background-color: color-mix(in oklab, var(--tone) 14%, transparent);
+  border-radius: var(--radius-full);
+  place-items: center;
+}
+
+.direction[data-tone="out"] {
+  --tone: var(--color-danger);
+}
+
+.direction[data-tone="neutral"] {
+  --tone: var(--color-label-secondary);
+}
+
+.direction svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* O saldo do cartão: o disponível grande, a barra do que há sobre o que cabe e a reserva embaixo. */
+.level {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.levelLine {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+/* A lista de movimentos dentro da janela do produto: uma linha por movimento, com fio entre elas. */
+.history {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.historyRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 3rem;
+  padding-block: var(--space-2);
+}
+
+.historyRow + .historyRow {
+  border-block-start: 0.0375rem solid var(--color-border);
+}
+
+.historyCopy {
+  display: grid;
+  min-width: 0;
+}
+
+.historyBlock {
+  display: grid;
+  min-width: 0;
+}
+
+.historyMore {
+  justify-self: start;
+  margin-block-start: var(--space-3);
+}

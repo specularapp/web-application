@@ -54,6 +54,12 @@
   min-height: 2.75rem;
 }
 
+/* O nome com o tipo e a unidade embaixo (2026-12-10): produto vai na NF-e, serviço na NFS-e. */
+.lineName {
+  display: grid;
+  min-width: 0;
+}
+
 .line + .line {
   border-block-start: 0.0375rem solid var(--color-border);
 }

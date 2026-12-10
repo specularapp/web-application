@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, ListBulletsIcon, MinusCircleIcon, PlusIcon, SquaresFourIcon, TagIcon } from "@/components/ui/icon";
+import { ArrowCounterClockwiseIcon, ListBulletsIcon, MinusCircleIcon, PackageIcon, PlusIcon, SquaresFourIcon, TagIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -21,7 +21,6 @@ import {
   CATEGORY_PARAM,
   DEFAULT_CATEGORY,
   GRID_PER_PAGE_DEFAULT,
-  KIND_PARAM,
   MOBILE_PER_PAGE,
   PAGE_PARAM,
   PAGE_SIZE_PARAM,
@@ -31,11 +30,13 @@ import {
   clearedFilters,
   defaultQuery,
   gridPageSize,
-  kindFilterLabels,
-  kindValues,
   remapPage,
+  scopeCopy,
+  scopeKindFilter,
+  scopePaths,
   type CatalogListPage,
   type CatalogQuery,
+  type CatalogScope,
 } from "../list-options";
 import type { CatalogItem } from "../summary";
 import { saveCatalogGridSize, saveCatalogView, type CatalogView } from "../view-cookie";
@@ -54,6 +55,8 @@ const CatalogDrawer = dynamic(() => import("./catalog-drawer").then((module) => 
 const CatalogFormDialog = dynamic(() => import("./catalog-form-dialog").then((module) => module.CatalogFormDialog), { loading: () => null });
 
 export type CatalogBoardProps = {
+  /** Produtos ou serviços (2026-12-10): o tipo vem da rota e prende a lista, as colunas e a janela de cadastro. */
+  scope: CatalogScope;
   page: CatalogListPage;
   query: CatalogQuery;
   /** O jeito de ver que o cookie guardou: grade de cartões ou tabela. */
@@ -81,7 +84,9 @@ const viewOptions = [
 // servidor, então a página é compartilhável e volta igual pelo histórico; aqui ficam a espera do campo de
 // busca, o filtro adiantado, o item aberto na gaveta, o jeito de ver e o ativo trocado na tela. Trocar
 // qualquer filtro leva de volta para a primeira página.
-export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoardProps) {
+export function CatalogBoard({ scope, page, query, view: saved, editing }: CatalogBoardProps) {
+  const copy = scopeCopy[scope];
+  const base = scopePaths[scope];
   const router = useRouter();
   const { toast } = useToast();
   const [search, setSearch] = useState(query.search);
@@ -151,7 +156,7 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
       return;
     }
 
-    toast({ title: "Item excluído", description: `${target.name} saiu do catálogo.`, tone: "success" });
+    toast({ title: scope === "product" ? "Produto excluído" : "Serviço excluído", description: `${target.name} saiu de ${copy.plural.toLowerCase()}.`, tone: "success" });
   };
 
   useEffect(() => {
@@ -175,7 +180,7 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
     return () => window.removeEventListener("popstate", onPopState);
   }, [page.items]);
 
-  const editorPath = (next: CatalogEditor) => (next === null ? "/catalogo" : next === "new" ? "/catalogo/novo" : `/catalogo/${next.id}`);
+  const editorPath = useCallback((next: CatalogEditor) => (next === null ? base : next === "new" ? `${base}/novo` : `${base}/${next.id}`), [base]);
 
   const openEditor = (next: CatalogEditor) => {
     setEditor(next);
@@ -195,7 +200,6 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
       setLive(merged);
       const params = new URLSearchParams();
       if (merged.search) params.set(QUERY_PARAM, merged.search);
-      if (merged.kind !== defaultQuery.kind) params.set(KIND_PARAM, merged.kind);
       if (merged.category !== defaultQuery.category) params.set(CATEGORY_PARAM, merged.category);
       if (merged.status !== defaultQuery.status) params.set(STATUS_PARAM, merged.status);
       if (merged.page > 1) params.set(PAGE_PARAM, String(merged.page));
@@ -205,7 +209,7 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
       const base = editorPath(editor);
       startTransition(() => router.replace((search ? `${base}?${search}` : base) as Route, { scroll: false }));
     },
-    [live, editor, router],
+    [live, editor, editorPath, router],
   );
 
   // Cada tecla refaz a página no servidor, então o campo espera a pessoa parar de digitar.
@@ -274,34 +278,25 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
   const pages = Math.max(1, Math.ceil(total / live.pageSize));
   const from = (live.page - 1) * live.pageSize + 1;
   const to = Math.min(live.page * live.pageSize, total);
-  const active = activeCatalogFilters(live);
+  /* O tipo é a própria tela, e não um filtro: ele não aparece como etiqueta nem volta ao padrão ao limpar. */
+  const active = activeCatalogFilters(live).filter((filter) => filter.id !== "kind");
+  const cleared = { ...clearedFilters, kind: scopeKindFilter[scope] };
   const filtering = Boolean(live.search) || active.length > 0;
   /* Limpar leva a busca junto dos filtros: no vazio a pessoa quer a lista de volta inteira, e não metade. */
   const clearAll = () => {
     setSearch("");
-    go({ ...clearedFilters, search: "", page: 1 });
+    go({ ...cleared, search: "", page: 1 });
   };
 
   // No celular a paginação mora na barra flutuante do menu, junto do botão que abre a tela cheia, em vez de
   // uma segunda barra no pé da lista: é o mesmo lugar de salvar e sair de uma janela, e a lista rola até o
   // fim sem nada por cima. Passando de uma página; com uma só, a barra volta a ser busca e sino.
-  useFloatingPagerRegistration(mobile && pages > 1 ? { page: live.page, pageCount: pages, onPageChange: changePage, label: "Páginas do catálogo" } : null);
+  useFloatingPagerRegistration(mobile && pages > 1 ? { page: live.page, pageCount: pages, onPageChange: changePage, label: `Páginas de ${copy.plural.toLowerCase()}` } : null);
 
   /* O menu de filtros, no desenho do da base de clientes: tipo e categoria em escolha única, marcada pelo
      check; inativos em interruptor, porque quase tudo é ativo e o filtro útil é o de quem saiu de linha. As
      categorias vêm da base inteira, e não da página. Cada escolha vale na hora e não fecha o menu. */
   const filterSections: DropdownSection[] = [
-    {
-      id: "kind",
-      label: "Tipo",
-      items: kindValues.map((value) => ({
-        id: `kind-${value}`,
-        label: kindFilterLabels[value],
-        selected: live.kind === value,
-        keepOpen: true,
-        onSelect: () => go({ kind: value, page: 1 }),
-      })),
-    },
     {
       id: "category",
       label: "Categoria",
@@ -345,7 +340,7 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
                 id: "reset",
                 label: "Limpar filtros",
                 icon: ArrowCounterClockwiseIcon,
-                onSelect: () => go(clearedFilters),
+                onSelect: () => go(cleared),
               },
             ],
           },
@@ -359,8 +354,8 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
         search={{
           value: search,
           onChange: onSearch,
-          placeholder: "Buscar no catálogo",
-          label: "Buscar produto ou serviço",
+          placeholder: `Buscar ${copy.singular}`,
+          label: copy.search,
         }}
         filters={filterSections}
         activeFilters={active.map((filter) => ({
@@ -375,11 +370,12 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
           onChange: (next) => changeView(next === "tabela" ? "tabela" : "grade"),
           label: "Jeito de ver a lista",
         }}
-        action={<HeaderAction label="Novo item" onClick={createItem} />}
+        action={<HeaderAction label={copy.create} onClick={createItem} />}
       />
 
       {asTable ? (
         <CatalogTable
+          scope={scope}
           items={items}
           isActive={isActive}
           onActiveChange={setActive}
@@ -393,27 +389,23 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
           }}
           footer={
             pages > 1 ? (
-              <Pagination page={live.page} pageSize={live.pageSize} total={total} onPageChange={changePage} label="Páginas do catálogo" />
+              <Pagination page={live.page} pageSize={live.pageSize} total={total} onPageChange={changePage} label={`Páginas de ${copy.plural.toLowerCase()}`} />
             ) : undefined
           }
         />
       ) : items.length === 0 ? (
         <EmptyState
-          icon={TagIcon}
-          title={filtering ? "Nada encontrado no catálogo" : "Catálogo vazio"}
-          description={
-            filtering
-              ? "Nada bateu com o que você procurou. Tente outro nome, categoria ou descrição, ou limpe a busca."
-              : "Cadastre os produtos e serviços que você vende e eles passam a entrar no orçamento em um clique."
-          }
+          icon={scope === "product" ? PackageIcon : TagIcon}
+          title={filtering ? `Nenhum ${copy.singular} encontrado` : `Nenhum ${copy.singular} cadastrado`}
+          description={filtering ? "Nada bateu com o que você procurou. Tente outro nome, código ou categoria, ou limpe a busca." : copy.empty}
         >
           {filtering && (
-            <Button variant="secondary" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={clearAll}>
+            <Button variant="outline" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={clearAll}>
               Limpar busca
             </Button>
           )}
-          <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={createItem}>
-            Novo item
+          <Button variant="outline" size="sm" radius="md" iconStart={<PlusIcon />} onClick={createItem}>
+            {copy.create}
           </Button>
         </EmptyState>
       ) : (
@@ -442,7 +434,7 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
           <Text as="span" variant="footnote" tone="secondary">
             Mostrando {numberFormat.format(from)} a {numberFormat.format(to)} de {numberFormat.format(total)}
           </Text>
-          {pages > 1 && !mobile && <Pagination page={live.page} pageSize={live.pageSize} total={total} onPageChange={changePage} label="Páginas do catálogo" />}
+          {pages > 1 && !mobile && <Pagination page={live.page} pageSize={live.pageSize} total={total} onPageChange={changePage} label={`Páginas de ${copy.plural.toLowerCase()}`} />}
         </div>
       )}
 
@@ -459,13 +451,14 @@ export function CatalogBoard({ page, query, view: saved, editing }: CatalogBoard
       <ConfirmDialog
         open={deleting !== null}
         pending={removing}
-        title={`Excluir ${deleting?.name ?? "item"}?`}
-        description="O item sai do catálogo e deixa de ser oferecido em orçamento novo. Os orçamentos já feitos guardam o preço praticado e não mudam."
+        title={`Excluir ${deleting?.name ?? copy.singular}?`}
+        description={`O ${copy.singular} sai do cadastro e deixa de ser oferecido em orçamento e pedido novos. Os documentos já feitos guardam o preço praticado e não mudam.`}
         onClose={() => setDeleting(null)}
         onConfirm={() => void removeItem()}
       />
       {editorReady && (
         <CatalogFormDialog
+          scope={scope}
           editor={editor}
           categories={page.categories}
           onClose={() => openEditor(null)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, CoinsIcon, ListChecksIcon, PackageIcon, PercentIcon, ShieldCheckIcon, TagIcon, TimerIcon, UploadSimpleIcon, XIcon } from "@/components/ui/icon";
+import { BarcodeIcon, CheckIcon, CoinsIcon, ListChecksIcon, PackageIcon, PercentIcon, ShieldCheckIcon, TagIcon, TimerIcon, UploadSimpleIcon, XIcon } from "@/components/ui/icon";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { FloatingActions } from "@/components/layout/floating-actions";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -23,9 +23,10 @@ import { formatMoney } from "@/lib/utils/format";
 import { removeImage, uploadImage } from "@/features/uploads/upload";
 import { saveCatalogItemAction } from "../actions";
 import { catalogTagCatalog } from "../tags";
-import { catalogHueFor, kindLabels, kindTones, unitLabels } from "../list-options";
-import { catalogKinds, catalogLimits, catalogUnits, MAX_LIST_ITEMS, MAX_TAGS, type CatalogFormInput } from "../schemas";
+import { catalogHueFor, kindLabels, kindTones, scopeCopy, unitLabels, type CatalogScope } from "../list-options";
+import { catalogLimits, MAX_LIST_ITEMS, MAX_TAGS, type CatalogFormInput } from "../schemas";
 import type { CatalogItem, CatalogKind, CatalogUnit } from "../summary";
+import { defaultUnit, unitsFor } from "../units";
 import { CatalogArtwork } from "./catalog-artwork";
 import styles from "./catalog-form-dialog.module.css";
 
@@ -34,6 +35,8 @@ export type CatalogEditor = CatalogItem | "new" | null;
 
 export type CatalogFormDialogProps = {
   editor: CatalogEditor;
+  /** O tipo da tela (2026-12-10): o item novo nasce nele, e a janela mostra só os campos dele. */
+  scope: CatalogScope;
   /** As categorias que já existem na base, para sugerir enquanto a pessoa digita. */
   categories: string[];
   onClose: () => void;
@@ -43,20 +46,26 @@ export type CatalogFormDialogProps = {
 
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
-const kindOptions = catalogKinds.map((value) => ({ value, label: kindLabels[value] }));
-const unitOptions = catalogUnits.map((value) => ({ value, label: capitalize(unitLabels[value]) }));
+/* Serviço é cobrado por projeto, hora ou mês; produto, numa unidade física. A janela oferece só as do tipo. */
+const unitOptionsFor = (kind: CatalogKind) => unitsFor(kind).map((value) => ({ value, label: capitalize(unitLabels[value]) }));
 
 /* O formulário guarda texto cru (dinheiro e contagens em dígitos, como a máscara do campo pede); a ficha
    guarda tipos. A conversão mora aqui, num lugar só. */
-function valuesOf(item?: CatalogItem) {
+function valuesOf(scope: CatalogScope, item?: CatalogItem) {
   const digits = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
+  const kind: CatalogKind = item?.kind ?? scope;
   return {
-    kind: item?.kind ?? ("service" as CatalogKind),
+    kind,
     name: item?.name ?? "",
     description: item?.description ?? "",
     category: item?.category ?? "",
     price: digits(item?.price),
-    unit: item?.unit ?? ("project" as CatalogUnit),
+    unit: item?.unit ?? defaultUnit[kind],
+    sku: item?.sku ?? "",
+    barcode: item?.barcode ?? "",
+    ncm: item?.ncm ?? "",
+    brand: item?.brand ?? "",
+    serviceCode: item?.serviceCode ?? "",
     cost: digits(item?.cost),
     maxDiscount: digits(item?.maxDiscount ?? 10),
     supportDays: digits(item?.supportDays),
@@ -94,6 +103,11 @@ const fieldSteps: Record<string, Step> = {
   category: "item",
   description: "item",
   tags: "item",
+  sku: "item",
+  barcode: "item",
+  ncm: "item",
+  brand: "item",
+  serviceCode: "item",
   price: "price",
   unit: "price",
   cost: "price",
@@ -121,14 +135,14 @@ const durationText = (min: string, max: string) => (min === "" ? "Prazo a combin
  * e o envio é a action, que valida com zod de novo no servidor; erro de campo leva ao segmento do campo, e sucesso
  * avisa e fecha. Cada abertura monta a janela de novo, então o formulário nasce limpo.
  */
-export function CatalogFormDialog({ editor, categories, onClose, onSaved }: CatalogFormDialogProps) {
+export function CatalogFormDialog({ editor, scope, categories, onClose, onSaved }: CatalogFormDialogProps) {
   if (editor === null) return null;
-  return editor === "new" ? <CatalogForm key="novo" categories={categories} onClose={onClose} onSaved={onSaved} /> : <CatalogForm key={editor.id} item={editor} categories={categories} onClose={onClose} onSaved={onSaved} />;
+  return editor === "new" ? <CatalogForm key="novo" scope={scope} categories={categories} onClose={onClose} onSaved={onSaved} /> : <CatalogForm key={editor.id} scope={scope} item={editor} categories={categories} onClose={onClose} onSaved={onSaved} />;
 }
 
-function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogItem; categories: string[]; onClose: () => void; onSaved: () => void }) {
+function CatalogForm({ scope, item, categories, onClose, onSaved }: { scope: CatalogScope; item?: CatalogItem; categories: string[]; onClose: () => void; onSaved: () => void }) {
   const { toast } = useToast();
-  const [values, setValues] = useState<Values>(() => valuesOf(item));
+  const [values, setValues] = useState<Values>(() => valuesOf(scope, item));
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [step, setStep] = useState<Step>("item");
@@ -183,7 +197,10 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
   const digitsOf = (key: keyof Values) => (event: { target: { value: string } }) => set(key, onlyDigits(event.target.value) as never);
 
   const service = values.kind === "service";
+  const copy = scopeCopy[values.kind];
   const hasStock = values.stockQuantity !== "" || values.stockCapacity !== "" || values.stockMinimum !== "";
+  /* O saldo de quem já controla estoque muda pela tela de estoque, com o motivo; a ficha só o mostra. */
+  const stockLocked = Boolean(item?.stock);
 
   const close = () => {
     if (!saving) onClose();
@@ -214,6 +231,11 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
       tags: values.tags,
       notes: values.notes,
       active: values.active,
+      sku: service ? "" : values.sku,
+      barcode: service ? "" : values.barcode,
+      ncm: service ? "" : values.ncm,
+      brand: service ? "" : values.brand,
+      serviceCode: service ? values.serviceCode : "",
     };
 
     const result = await callAction(saveCatalogItemAction(input));
@@ -239,8 +261,8 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
     }
 
     toast({
-      title: editing ? "Item atualizado" : values.kind === "product" ? "Produto criado" : "Serviço criado",
-      description: `${values.name.trim()} já está no catálogo.`,
+      title: editing ? (service ? "Serviço atualizado" : "Produto atualizado") : service ? "Serviço criado" : "Produto criado",
+      description: `${values.name.trim()} já está em ${copy.plural.toLowerCase()}.`,
       tone: "success",
     });
     onSaved();
@@ -264,6 +286,7 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
   const name = values.name.trim() || (service ? "Nome do serviço" : "Nome do produto");
   const lines = [
     { icon: TagIcon, label: values.category.trim() || "Sem categoria" },
+    ...(service ? [] : [{ icon: BarcodeIcon, label: values.sku.trim() ? `Código ${values.sku.trim()}` : "Sem código interno" }]),
     service ? { icon: TimerIcon, label: durationText(values.durationMin, values.durationMax) } : { icon: PackageIcon, label: hasStock ? `${values.stockQuantity || 0} de ${values.stockCapacity || 0} em estoque` : "Sob demanda" },
     { icon: ShieldCheckIcon, label: values.supportDays === "" ? "Sem garantia informada" : `Garantia de ${values.supportDays} dias` },
     { icon: PercentIcon, label: `Desconto até ${values.maxDiscount || 0}%` },
@@ -301,12 +324,18 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
 
       <WindowFormSection title="Identificação">
         <WindowFormRow>
-          <Field label="Tipo" required>
-            <Select<CatalogKind> label="Tipo do item" options={kindOptions} value={values.kind} disabled={saving} onChange={(kind) => set("kind", kind)} />
-          </Field>
           <Field label="Categoria" required error={errorOf("category")}>
-            <Input type="text" name="category" list={categoriesId} value={values.category} maxLength={catalogLimits.category} placeholder="Aplicação web, Marketing" autoComplete="off" disabled={saving} onChange={(event) => set("category", event.target.value)} />
+            <Input type="text" name="category" list={categoriesId} value={values.category} maxLength={catalogLimits.category} placeholder={service ? "Aplicação web, Marketing" : "Chapas, Perfis, Acessórios"} autoComplete="off" disabled={saving} onChange={(event) => set("category", event.target.value)} />
           </Field>
+          {service ? (
+            <Field label="Código do serviço" error={errorOf("serviceCode")}>
+              <Input type="text" name="serviceCode" value={values.serviceCode} maxLength={catalogLimits.serviceCode} placeholder="01.07" autoComplete="off" disabled={saving} onChange={(event) => set("serviceCode", event.target.value)} />
+            </Field>
+          ) : (
+            <Field label="Marca" error={errorOf("brand")}>
+              <Input type="text" name="brand" value={values.brand} maxLength={catalogLimits.brand} placeholder="De quem é o produto" autoComplete="off" disabled={saving} onChange={(event) => set("brand", event.target.value)} />
+            </Field>
+          )}
         </WindowFormRow>
         <datalist id={categoriesId}>
           {categories.map((category) => (
@@ -314,7 +343,7 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
           ))}
         </datalist>
         <Field label="Nome" required error={errorOf("name")}>
-          <Input type="text" name="name" value={values.name} maxLength={catalogLimits.name} placeholder={service ? "Landing page" : "Certificado SSL"} required disabled={saving} onChange={(event) => set("name", event.target.value)} />
+          <Input type="text" name="name" value={values.name} maxLength={catalogLimits.name} placeholder={service ? "Landing page" : "Chapa de gesso 12,5 mm"} required disabled={saving} onChange={(event) => set("name", event.target.value)} />
         </Field>
         <Field label="Descrição" required error={errorOf("description")}>
           <Textarea name="description" value={values.description} rows={3} maxLength={catalogLimits.description} placeholder="O que é e o que a pessoa leva" disabled={saving} onChange={(event) => set("description", event.target.value)} />
@@ -323,6 +352,23 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
           <TagPicker catalog={catalogTagCatalog} label="Etiquetas do item" value={values.tags} max={MAX_TAGS} disabled={saving} onChange={(tags) => set("tags", tags)} />
         </Field>
       </WindowFormSection>
+
+      {/* Os códigos que a prateleira e a NF-e pedem (2026-12-10): o interno, o de barras e o NCM. Serviço não tem. */}
+      {!service && (
+        <WindowFormSection title="Códigos">
+          <WindowFormRow columns={3}>
+            <Field label="Código interno" error={errorOf("sku")}>
+              <Input type="text" name="sku" value={values.sku} maxLength={catalogLimits.sku} placeholder="CH-ST-12" autoComplete="off" disabled={saving} onChange={(event) => set("sku", event.target.value)} />
+            </Field>
+            <Field label="Código de barras" error={errorOf("barcode")}>
+              <Input type="text" name="barcode" value={values.barcode} maxLength={14} inputMode="numeric" placeholder="7891234567895" autoComplete="off" disabled={saving} onChange={digitsOf("barcode")} />
+            </Field>
+            <Field label="NCM" error={errorOf("ncm")}>
+              <Input type="text" name="ncm" value={values.ncm} maxLength={8} inputMode="numeric" placeholder="68091100" autoComplete="off" disabled={saving} onChange={digitsOf("ncm")} />
+            </Field>
+          </WindowFormRow>
+        </WindowFormSection>
+      )}
     </WindowForm>
   );
 
@@ -333,8 +379,8 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
           <Field label="Preço" required error={errorOf("price")}>
             <Input type="text" name="price" mask="currency" value={values.price} placeholder="0,00" disabled={saving} onChange={digitsOf("price")} />
           </Field>
-          <Field label="Cobrança" required>
-            <Select<CatalogUnit> label="Como o preço é cobrado" options={unitOptions} value={values.unit} disabled={saving} onChange={(unit) => set("unit", unit)} />
+          <Field label={service ? "Cobrança" : "Unidade"} required error={errorOf("unit")}>
+            <Select<CatalogUnit> label={service ? "Como o preço é cobrado" : "Unidade em que o produto é vendido e contado"} options={unitOptionsFor(values.kind)} value={values.unit} disabled={saving} onChange={(unit) => set("unit", unit)} />
           </Field>
         </WindowFormRow>
         <WindowFormRow>
@@ -369,8 +415,8 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
       ) : (
         <WindowFormSection title="Estoque e garantia">
           <WindowFormRow columns={3}>
-            <Field label="Em estoque" error={errorOf("stockQuantity")}>
-              <Input type="text" name="stockQuantity" mask="integer" value={values.stockQuantity} placeholder="48" inputMode="numeric" disabled={saving} onChange={digitsOf("stockQuantity")} />
+            <Field label={stockLocked ? "Saldo, muda no estoque" : "Saldo inicial"} error={errorOf("stockQuantity")}>
+              <Input type="text" name="stockQuantity" mask="integer" value={values.stockQuantity} placeholder="48" inputMode="numeric" disabled={saving || stockLocked} onChange={digitsOf("stockQuantity")} />
             </Field>
             <Field label="Capacidade" error={errorOf("stockCapacity")}>
               <Input type="text" name="stockCapacity" mask="integer" value={values.stockCapacity} placeholder="100" inputMode="numeric" disabled={saving} onChange={digitsOf("stockCapacity")} />
@@ -418,7 +464,7 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
       onClose={close}
       closeDisabled={saving}
       eyebrow={service ? "Serviço" : "Produto"}
-      title={editing ? "Editar item" : "Novo item"}
+      title={editing ? `Editar ${copy.singular}` : copy.create}
       formRef={form}
       floating={floating}
       onSubmit={(event) => void submit(event)}
@@ -450,7 +496,7 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
         />
       }
       segments={[
-        { id: "item", label: "Item", icon: TagIcon, content: itemSegment },
+        { id: "item", label: service ? "Serviço" : "Produto", icon: service ? TagIcon : PackageIcon, content: itemSegment },
         { id: "price", label: "Preço e condições", icon: CoinsIcon, content: priceSegment },
         { id: "scope", label: "Escopo", icon: ListChecksIcon, content: scopeSegment },
       ]}
@@ -463,7 +509,7 @@ function CatalogForm({ item, categories, onClose, onSaved }: { item?: CatalogIte
             Cancelar
           </Button>
           <Button type="submit" size="sm" radius="md" iconStart={<CheckIcon />} loading={saving}>
-            {saving ? "Salvando" : editing ? "Salvar" : "Criar item"}
+            {saving ? "Salvando" : editing ? "Salvar" : `Criar ${copy.singular}`}
           </Button>
         </>
       }

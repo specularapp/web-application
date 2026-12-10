@@ -22,7 +22,8 @@ const SAVE_FAILED = "Não foi possível salvar o item. Tente de novo em instante
 const columns = `
   id, reference, name, description, kind, category, price, unit, duration_min, duration_max,
   stock_quantity, stock_capacity, stock_minimum, image_url, hue, active, cost, max_discount, revisions,
-  support_days, deliverables, requirements, tags, notes, created_at, updated_at, created_by
+  support_days, deliverables, requirements, tags, notes, created_at, updated_at, created_by,
+  sku, barcode, ncm, brand, service_code
 `;
 
 type Row = Database["public"]["Tables"]["catalog_items"]["Row"];
@@ -44,6 +45,11 @@ function toItem(row: Row, authorName: string, stats: CatalogItem["stats"], quote
     description: row.description,
     kind: row.kind,
     category: row.category,
+    sku: row.sku,
+    barcode: row.barcode,
+    ncm: row.ncm,
+    brand: row.brand,
+    serviceCode: row.service_code,
     price: row.price,
     unit: row.unit,
     duration: row.duration_min !== null && row.duration_max !== null ? { min: row.duration_min, max: row.duration_max } : undefined,
@@ -152,7 +158,15 @@ export async function listCatalog(
   if (query.search) {
     const term = query.search.replace(/[%,()]/g, " ").trim();
     builder = builder.or(
-      [`name.ilike.%${term}%`, `description.ilike.%${term}%`, `category.ilike.%${term}%`, `reference.ilike.%${term}%`].join(","),
+      [
+        `name.ilike.%${term}%`,
+        `description.ilike.%${term}%`,
+        `category.ilike.%${term}%`,
+        `reference.ilike.%${term}%`,
+        `sku.ilike.%${term}%`,
+        `barcode.ilike.%${term}%`,
+        `brand.ilike.%${term}%`,
+      ].join(","),
     );
   }
   if (query.kind !== "todos") builder = builder.eq("kind", query.kind === "produtos" ? "product" : "service");
@@ -240,6 +254,11 @@ const historyLabels = {
   tags: "etiquetas",
   notes: "anotações",
   active: "situação",
+  sku: "código",
+  barcode: "código de barras",
+  ncm: "NCM",
+  brand: "marca",
+  service_code: "código do serviço",
 } as const;
 
 export async function saveCatalogItem(
@@ -263,6 +282,11 @@ export async function saveCatalogItem(
     stock_quantity: isProduct ? (input.stock?.quantity ?? null) : null,
     stock_capacity: isProduct ? (input.stock?.capacity ?? null) : null,
     stock_minimum: isProduct ? (input.stock?.minimum ?? null) : null,
+    sku: isProduct ? input.sku || null : null,
+    barcode: isProduct ? input.barcode || null : null,
+    ncm: isProduct ? input.ncm || null : null,
+    brand: isProduct ? input.brand || null : null,
+    service_code: isProduct ? null : input.serviceCode || null,
     cost: input.cost,
     max_discount: input.maxDiscount,
     revisions: isProduct ? null : input.revisions,
@@ -278,14 +302,21 @@ export async function saveCatalogItem(
     /* O que estava, para o histórico dizer o de e o para. Uma leitura a mais só na edição. */
     const { data: before } = await client
       .from("catalog_items")
-      .select("name, description, kind, category, price, unit, cost, max_discount, revisions, support_days, deliverables, requirements, tags, notes, active")
+      .select("name, description, kind, category, price, unit, cost, max_discount, revisions, support_days, deliverables, requirements, tags, notes, active, sku, barcode, ncm, brand, service_code, stock_quantity")
       .eq("organization_id", organizationId)
       .eq("id", input.id)
       .maybeSingle();
 
+    /* Produto que já controla estoque não tem o saldo trocado pela ficha (2026-12-10): o saldo muda pela tela de
+       estoque, com entrada, saída ou ajuste e o motivo de cada um. A ficha liga e desliga o controle e mexe no mínimo
+       e na capacidade; o número que está na prateleira fica onde está. */
+    const { stock_quantity: typed, ...rest } = values;
+    const keepsStock = before?.stock_quantity !== null && before?.stock_quantity !== undefined && typed !== null;
+    const changes = keepsStock ? rest : values;
+
     const { data, error } = await client
       .from("catalog_items")
-      .update(values)
+      .update(changes)
       .eq("id", input.id)
       .eq("organization_id", organizationId)
       .select("id")
@@ -293,14 +324,14 @@ export async function saveCatalogItem(
 
     if (error || !data) return { ok: false, error: dbMessage(error, SAVE_FAILED) };
 
-    const changes = diffFields(before, values, historyLabels);
-    if (changes.length > 0) {
+    const fields = diffFields(before, values, historyLabels);
+    if (fields.length > 0) {
       await logRecordEvent(client, organizationId, {
         recordType: "catalog",
         recordId: data.id,
         action: "updated",
-        summary: summarize(changes),
-        changes,
+        summary: summarize(fields),
+        changes: fields,
       });
     }
 

@@ -34,11 +34,12 @@ import {
   LightningIcon,
   ListChecksIcon,
   MegaphoneIcon,
+  PackageIcon,
   PaperPlaneTiltIcon,
   ReceiptIcon,
   SparkleIcon,
   SquaresFourIcon,
-  StorefrontIcon,
+  StackIcon,
   TrayIcon,
   TruckIcon,
   UserCircleIcon,
@@ -47,6 +48,7 @@ import {
   BuildingsIcon,
   WebhooksLogoIcon,
   WhatsappLogoIcon,
+  WrenchIcon,
 } from "@/components/ui/icon";
 import type { Route } from "next";
 import { tasksRoleAllows } from "@/features/organizations/tasks-role";
@@ -236,7 +238,10 @@ export const navGroups: NavGroup[] = [
         items: [
           { label: "Clientes", href: "/clientes", icon: AddressBookIcon },
           { label: "Fornecedores", href: "/fornecedores", icon: TruckIcon },
-          { label: "Produtos e serviços", href: "/catalogo", icon: StorefrontIcon },
+          /* Produto e serviço em páginas próprias (2026-12-10, a pedido: "venda tanto de produto quanto serviço
+             segmentado"): o catálogo único virou duas listas, cada uma com os campos e as colunas dela. */
+          { label: "Produtos", href: "/produtos", icon: PackageIcon },
+          { label: "Serviços", href: "/servicos", icon: WrenchIcon },
         ],
       },
     ],
@@ -293,6 +298,17 @@ export const navGroups: NavGroup[] = [
           { label: "Despesas", href: "/despesas", icon: ReceiptIcon },
           { label: "Contas bancárias", href: "/financeiro/contas", icon: BankIcon },
           { label: "Transferências", href: "/financeiro/transferencias", icon: ArrowsLeftRightIcon },
+        ],
+      },
+      /* O estoque (2026-12-10, a pedido: "faça também a parte para controle de estoque"): os saldos com a reserva e o
+         aviso de estoque baixo, e o histórico de entradas, saídas e ajustes. */
+      {
+        label: "Estoque",
+        icon: StackIcon,
+        hue: "var(--sys-brown)",
+        items: [
+          { label: "Saldos", href: "/estoque", icon: StackIcon },
+          { label: "Movimentações", href: "/estoque/movimentacoes", icon: ArrowsDownUpIcon },
         ],
       },
       {

@@ -3,8 +3,11 @@ import type { QuoteStatus } from "@/features/quotes/summary";
 /** Produto é coisa entregue; serviço é trabalho feito. É o que separa preço por unidade de preço por projeto ou hora. */
 export type CatalogKind = "product" | "service";
 
-/** Como o preço é cobrado: por projeto fechado, por hora, por mês ou por unidade entregue. */
-export type CatalogUnit = "project" | "hour" | "month" | "unit";
+/**
+ * Como o preço é cobrado. Serviço: por projeto fechado, por hora ou por mês. Produto: numa unidade física (2026-12-10),
+ * que é também a unidade em que o estoque é contado. A fronteira mora em `units.ts`.
+ */
+export type CatalogUnit = "project" | "hour" | "month" | "unit" | "box" | "pack" | "kit" | "roll" | "meter" | "square_meter" | "kilogram";
 
 /** Matiz da paleta do sistema que tinge a arte gerada, o azulejo dela e a etiqueta de preço. */
 export type CatalogHue = "red" | "orange" | "yellow" | "green" | "mint" | "teal" | "cyan" | "blue" | "indigo" | "purple" | "pink" | "brown" | "gray";
@@ -32,7 +35,7 @@ export type CatalogQuote = {
 /** O saldo do item e quanto dele os pedidos abertos já reservaram (o comprometido do B1, 2026-12-09). */
 export type CatalogStock = { quantity: number; capacity: number; minimum: number; committed: number };
 
-export type StockMovementKind = "opening" | "adjustment" | "delivery" | "delivery_reversal" | "invoice" | "invoice_reversal" | "return";
+export type StockMovementKind = "opening" | "adjustment" | "delivery" | "delivery_reversal" | "invoice" | "invoice_reversal" | "return" | "entry" | "exit";
 
 export type StockMovement = { id: string; kind: StockMovementKind; quantity: number; note: string; createdAt: string };
 
@@ -44,6 +47,8 @@ export const stockMovementLabels: Record<StockMovementKind, string> = {
   invoice: "Nota avulsa",
   invoice_reversal: "Cancelamento de nota",
   return: "Devolução",
+  entry: "Entrada",
+  exit: "Saída",
 };
 
 export type CatalogItem = {
@@ -56,6 +61,13 @@ export type CatalogItem = {
   kind: CatalogKind;
   /** Agrupamento livre, como "Aplicação web" ou "Identidade visual". */
   category: string;
+  /** Só produto (2026-12-10): o código interno, o código de barras (GTIN), o NCM que a NF-e pede e a marca. */
+  sku: string | null;
+  barcode: string | null;
+  ncm: string | null;
+  brand: string | null;
+  /** Só serviço: o código do serviço que a NFS-e pede, da lista da LC 116 ou da prefeitura. */
+  serviceCode: string | null;
   /** Em centavos. */
   price: number;
   unit: CatalogUnit;

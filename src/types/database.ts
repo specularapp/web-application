@@ -855,6 +855,8 @@ export type Database = {
       catalog_items: {
         Row: {
           active: boolean
+          barcode: string | null
+          brand: string | null
           category: string
           cost: number | null
           created_at: string
@@ -869,12 +871,15 @@ export type Database = {
           kind: Database["public"]["Enums"]["catalog_kind"]
           max_discount: number
           name: string
+          ncm: string | null
           notes: string | null
           organization_id: string
           price: number
           reference: string
           requirements: string[]
           revisions: number | null
+          service_code: string | null
+          sku: string | null
           stock_capacity: number | null
           stock_minimum: number | null
           stock_quantity: number | null
@@ -887,6 +892,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          barcode?: string | null
+          brand?: string | null
           category?: string
           cost?: number | null
           created_at?: string
@@ -901,12 +908,15 @@ export type Database = {
           kind: Database["public"]["Enums"]["catalog_kind"]
           max_discount?: number
           name: string
+          ncm?: string | null
           notes?: string | null
           organization_id: string
           price: number
           reference?: string
           requirements?: string[]
           revisions?: number | null
+          service_code?: string | null
+          sku?: string | null
           stock_capacity?: number | null
           stock_minimum?: number | null
           stock_quantity?: number | null
@@ -918,6 +928,8 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          barcode?: string | null
+          brand?: string | null
           category?: string
           cost?: number | null
           created_at?: string
@@ -932,12 +944,15 @@ export type Database = {
           kind?: Database["public"]["Enums"]["catalog_kind"]
           max_discount?: number
           name?: string
+          ncm?: string | null
           notes?: string | null
           organization_id?: string
           price?: number
           reference?: string
           requirements?: string[]
           revisions?: number | null
+          service_code?: string | null
+          sku?: string | null
           stock_capacity?: number | null
           stock_minimum?: number | null
           stock_quantity?: number | null
@@ -4396,6 +4411,7 @@ export type Database = {
           custom_domain: string | null
           custom_domain_verified_at: string | null
           email: string | null
+          horizontal_logo_url: string | null
           id: string
           industry: Database["public"]["Enums"]["organization_industry"] | null
           kind: Database["public"]["Enums"]["organization_kind"]
@@ -4418,6 +4434,7 @@ export type Database = {
           custom_domain?: string | null
           custom_domain_verified_at?: string | null
           email?: string | null
+          horizontal_logo_url?: string | null
           id?: string
           industry?: Database["public"]["Enums"]["organization_industry"] | null
           kind?: Database["public"]["Enums"]["organization_kind"]
@@ -4439,6 +4456,7 @@ export type Database = {
           custom_domain?: string | null
           custom_domain_verified_at?: string | null
           email?: string | null
+          horizontal_logo_url?: string | null
           id?: string
           industry?: Database["public"]["Enums"]["organization_industry"] | null
           kind?: Database["public"]["Enums"]["organization_kind"]
@@ -5073,6 +5091,7 @@ export type Database = {
           id: string
           installments: number
           issued_at: string
+          layout: Database["public"]["Enums"]["quote_layout"]
           notes: string
           organization_id: string
           owner_id: string | null
@@ -5104,6 +5123,7 @@ export type Database = {
           id?: string
           installments?: number
           issued_at?: string
+          layout?: Database["public"]["Enums"]["quote_layout"]
           notes?: string
           organization_id: string
           owner_id?: string | null
@@ -5134,6 +5154,7 @@ export type Database = {
           id?: string
           installments?: number
           issued_at?: string
+          layout?: Database["public"]["Enums"]["quote_layout"]
           notes?: string
           organization_id?: string
           owner_id?: string | null
@@ -5476,6 +5497,7 @@ export type Database = {
           description: string
           id: string
           invoice_id: string
+          item_kind: Database["public"]["Enums"]["catalog_kind"] | null
           moved_stock: boolean
           name: string
           order_line_id: string | null
@@ -5493,6 +5515,7 @@ export type Database = {
           description?: string
           id?: string
           invoice_id: string
+          item_kind?: never
           moved_stock?: boolean
           name: string
           order_line_id?: string | null
@@ -5509,6 +5532,7 @@ export type Database = {
           description?: string
           id?: string
           invoice_id?: string
+          item_kind?: never
           moved_stock?: boolean
           name?: string
           order_line_id?: string | null
@@ -5718,6 +5742,7 @@ export type Database = {
           description: string
           id: string
           invoiced_quantity: number
+          item_kind: Database["public"]["Enums"]["catalog_kind"] | null
           name: string
           order_id: string
           organization_id: string
@@ -5735,6 +5760,7 @@ export type Database = {
           description?: string
           id?: string
           invoiced_quantity?: number
+          item_kind?: never
           name: string
           order_id: string
           organization_id: string
@@ -5751,6 +5777,7 @@ export type Database = {
           description?: string
           id?: string
           invoiced_quantity?: number
+          item_kind?: never
           name?: string
           order_id?: string
           organization_id?: string
@@ -5912,12 +5939,16 @@ export type Database = {
           created_by: string | null
           credit_note_id: string | null
           delivery_id: string | null
+          document_number: string | null
           id: string
           invoice_id: string | null
           kind: Database["public"]["Enums"]["stock_movement_kind"]
           note: string
           organization_id: string
           quantity: number
+          reason: Database["public"]["Enums"]["stock_reason"] | null
+          supplier_id: string | null
+          unit_cost: number | null
         }
         ComputedFields: never
         Insert: {
@@ -5926,12 +5957,16 @@ export type Database = {
           created_by?: string | null
           credit_note_id?: string | null
           delivery_id?: string | null
+          document_number?: string | null
           id?: string
           invoice_id?: string | null
           kind: Database["public"]["Enums"]["stock_movement_kind"]
           note?: string
           organization_id: string
           quantity: number
+          reason?: Database["public"]["Enums"]["stock_reason"] | null
+          supplier_id?: string | null
+          unit_cost?: number | null
         }
         Update: {
           catalog_item_id?: string
@@ -5939,12 +5974,16 @@ export type Database = {
           created_by?: string | null
           credit_note_id?: string | null
           delivery_id?: string | null
+          document_number?: string | null
           id?: string
           invoice_id?: string | null
           kind?: Database["public"]["Enums"]["stock_movement_kind"]
           note?: string
           organization_id?: string
           quantity?: number
+          reason?: Database["public"]["Enums"]["stock_reason"] | null
+          supplier_id?: string | null
+          unit_cost?: number | null
         }
         Relationships: [
           {
@@ -5987,6 +6026,20 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "stock_movements_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
         ]
@@ -7568,6 +7621,10 @@ export type Database = {
         }
         Returns: string
       }
+      register_stock_movement: {
+        Args: { p_organization_id: string; p_payload: Json }
+        Returns: string
+      }
       reject_sales_invoice: {
         Args: {
           p_invoice_id: string
@@ -7790,7 +7847,18 @@ export type Database = {
       billing_cycle: "monthly" | "yearly"
       billing_plan: "free" | "pro" | "alliance"
       catalog_kind: "product" | "service"
-      catalog_unit: "project" | "hour" | "month" | "unit"
+      catalog_unit:
+        | "project"
+        | "hour"
+        | "month"
+        | "unit"
+        | "box"
+        | "pack"
+        | "kit"
+        | "roll"
+        | "meter"
+        | "square_meter"
+        | "kilogram"
       channel_kind: "whatsapp" | "instagram" | "messenger"
       charge_direction: "incoming" | "outgoing"
       charge_event_kind:
@@ -7964,6 +8032,7 @@ export type Database = {
         | "jest"
         | "vitejs"
       quote_courtesy: "no" | "yes" | "today"
+      quote_layout: "standard" | "essential" | "compact" | "summary"
       quote_status:
         | "draft"
         | "sent"
@@ -7991,6 +8060,17 @@ export type Database = {
         | "invoice"
         | "invoice_reversal"
         | "return"
+        | "entry"
+        | "exit"
+      stock_reason:
+        | "purchase"
+        | "production"
+        | "loss"
+        | "damage"
+        | "internal_use"
+        | "sample"
+        | "count"
+        | "other"
       subscription_status:
         | "incomplete"
         | "incomplete_expired"
@@ -8193,7 +8273,19 @@ export const Constants = {
       billing_cycle: ["monthly", "yearly"],
       billing_plan: ["free", "pro", "alliance"],
       catalog_kind: ["product", "service"],
-      catalog_unit: ["project", "hour", "month", "unit"],
+      catalog_unit: [
+        "project",
+        "hour",
+        "month",
+        "unit",
+        "box",
+        "pack",
+        "kit",
+        "roll",
+        "meter",
+        "square_meter",
+        "kilogram",
+      ],
       channel_kind: ["whatsapp", "instagram", "messenger"],
       charge_direction: ["incoming", "outgoing"],
       charge_event_kind: [
@@ -8374,6 +8466,7 @@ export const Constants = {
         "vitejs",
       ],
       quote_courtesy: ["no", "yes", "today"],
+      quote_layout: ["standard", "essential", "compact", "summary"],
       quote_status: [
         "draft",
         "sent",
@@ -8403,6 +8496,18 @@ export const Constants = {
         "invoice",
         "invoice_reversal",
         "return",
+        "entry",
+        "exit",
+      ],
+      stock_reason: [
+        "purchase",
+        "production",
+        "loss",
+        "damage",
+        "internal_use",
+        "sample",
+        "count",
+        "other",
       ],
       subscription_status: [
         "incomplete",

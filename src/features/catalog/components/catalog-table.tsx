@@ -14,13 +14,16 @@ import {
   type DataTableColumn,
 } from "@/components/ui/data-table";
 import { Text } from "@/components/ui/text";
-import { kindLabels, kindTones, readStock, UNLIMITED_STOCK, unitLabels } from "../list-options";
+import { formatMoney } from "@/lib/utils/format";
+import { readStock, unitLabels, unitShortLabels, type CatalogScope } from "../list-options";
 import type { CatalogItem } from "../summary";
 import { CatalogArtwork } from "./catalog-artwork";
 import { CatalogHoverCard } from "./catalog-hover-card";
 import { CatalogMenu } from "./catalog-menu";
 
 export type CatalogTableProps = {
+  /** Produtos ou serviços: cada um tem as colunas dele (2026-12-10). */
+  scope: CatalogScope;
   items: CatalogItem[];
   isActive: (item: CatalogItem) => boolean;
   onActiveChange: (item: CatalogItem) => (active: boolean) => void;
@@ -35,13 +38,7 @@ export type CatalogTableProps = {
 
 const durationLabel = ({ min, max }: { min: number; max: number }) => (min === max ? `${min} dias` : `${min} a ${max} dias`);
 
-/* A forma de cobrança encurtada para caber na linha fina: "por projeto" vira "/projeto". */
-const unitShort: Record<CatalogItem["unit"], string> = {
-  project: "/projeto",
-  hour: "/hora",
-  month: "/mês",
-  unit: "/un.",
-};
+const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
 // O catálogo em tabela, a visão de quem quer comparar muitos itens de uma vez, na densidade compacta e com
 // marcação por linha, como a referência: quem cadastrou (antes do item, a pedido), a identidade com a arte, o tipo, o preço com a cobrança na mesma
@@ -52,7 +49,8 @@ const unitShort: Record<CatalogItem["unit"], string> = {
 // orçamentos e desde (a pedido), pelo que está na página: a ordem da base inteira, no servidor, entra
 // quando a tabela vier do banco. A marcação ainda não tem ação em lote; ela mostra a contagem no pé e é o
 // gancho para excluir e desativar vários de uma vez.
-export function CatalogTable({ items, isActive, onActiveChange, onOpen, onEdit, onDelete, footer, range }: CatalogTableProps) {
+export function CatalogTable({ scope, items, isActive, onActiveChange, onOpen, onEdit, onDelete, footer, range }: CatalogTableProps) {
+  const product = scope === "product";
   const [selected, setSelected] = useState<string[]>([]);
 
   const columns: DataTableColumn<CatalogItem>[] = [
@@ -71,21 +69,11 @@ export function CatalogTable({ items, isActive, onActiveChange, onOpen, onEdit, 
     },
     {
       id: "name",
-      header: "Item",
+      header: product ? "Produto" : "Serviço",
       cell: (item) => (
         <CatalogHoverCard item={item} active={isActive(item)}>
-          <DataTableTitle title={item.name} caption={item.category} media={<CatalogArtwork item={item} size="xs" />} onClick={() => onOpen(item)} />
+          <DataTableTitle title={item.name} caption={product ? [item.sku, item.category].filter(Boolean).join(", ") : item.category} media={<CatalogArtwork item={item} size="xs" />} onClick={() => onOpen(item)} />
         </CatalogHoverCard>
-      ),
-    },
-    {
-      id: "kind",
-      header: "Tipo",
-      hideBelow: "md",
-      cell: (item) => (
-        <Badge tone={kindTones[item.kind]} size="sm">
-          {kindLabels[item.kind]}
-        </Badge>
       ),
     },
     {
@@ -98,31 +86,80 @@ export function CatalogTable({ items, isActive, onActiveChange, onOpen, onEdit, 
         <PriceLine>
           <DataTableMoney cents={item.price} />
           <Text as="span" variant="caption1" tone="tertiary" title={unitLabels[item.unit]}>
-            {unitShort[item.unit]}
+            {unitShortLabels[item.unit]}
           </Text>
         </PriceLine>
       ),
     },
-    {
-      id: "stock",
-      header: "Estoque",
-      hideBelow: "md",
-      cell: (item) => {
-        const stock = readStock(item);
-        if (!stock) return <Badge size="sm">{UNLIMITED_STOCK}</Badge>;
-        return (
-          <Badge tone={stock.tone} size="sm">
-            {stock.short}
-          </Badge>
-        );
-      },
-    },
-    {
-      id: "duration",
-      header: "Prazo",
-      hideBelow: "lg",
-      cell: (item) => <Badge size="sm">{item.duration ? durationLabel(item.duration) : "Indeterminado"}</Badge>,
-    },
+    ...(product
+      ? ([
+          {
+            id: "stock",
+            header: "Estoque",
+            hideBelow: "md",
+            cell: (item) => {
+              const stock = readStock(item);
+              return stock ? (
+                <Badge tone={stock.tone} size="sm" title={stock.label}>
+                  {stock.quantity === null ? "Sob demanda" : stock.short}
+                </Badge>
+              ) : (
+                <DataTableEmptyValue />
+              );
+            },
+          },
+          {
+            id: "margin",
+            header: "Margem",
+            align: "end",
+            hideBelow: "lg",
+            sortable: true,
+            sortValue: (item) => (item.cost === null ? -1 : percent(item.price - item.cost, item.price)),
+            cell: (item) =>
+              item.cost === null ? (
+                <DataTableEmptyValue />
+              ) : (
+                <Text as="span" variant="footnote" weight="medium" title={`Custo de ${formatMoney(item.cost)} ${unitLabels[item.unit]}`}>
+                  {percent(item.price - item.cost, item.price)}%
+                </Text>
+              ),
+          },
+          {
+            id: "brand",
+            header: "Marca",
+            hideBelow: "lg",
+            cell: (item) =>
+              item.brand ? (
+                <Text as="span" variant="footnote" truncate>
+                  {item.brand}
+                </Text>
+              ) : (
+                <DataTableEmptyValue />
+              ),
+          },
+        ] satisfies DataTableColumn<CatalogItem>[])
+      : ([
+          {
+            id: "duration",
+            header: "Prazo",
+            hideBelow: "md",
+            cell: (item) => <Badge size="sm">{item.duration ? durationLabel(item.duration) : "A combinar"}</Badge>,
+          },
+          {
+            id: "revisions",
+            header: "Revisões",
+            align: "end",
+            hideBelow: "lg",
+            cell: (item) =>
+              item.revisions === undefined ? (
+                <DataTableEmptyValue />
+              ) : (
+                <Text as="span" variant="footnote" weight="medium">
+                  {item.revisions === 1 ? "1 rodada" : `${item.revisions} rodadas`}
+                </Text>
+              ),
+          },
+        ] satisfies DataTableColumn<CatalogItem>[])),
     {
       id: "status",
       header: "Situação",
@@ -161,7 +198,7 @@ export function CatalogTable({ items, isActive, onActiveChange, onOpen, onEdit, 
 
   return (
     <DataTable
-      label="Base do catálogo"
+      label={product ? "Produtos" : "Serviços"}
       columns={columns}
       rows={items}
       rowKey={(item) => item.id}

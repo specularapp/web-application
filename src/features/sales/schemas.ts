@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { catalogUnits } from "@/features/catalog/units";
 
 /**
  * O zod da venda: o que chega das janelas de pedido, entrega, nota, conciliação, devolução e recebimento é entrada de
@@ -24,7 +25,8 @@ const quantity = z.number().positive("A quantidade precisa ser maior que zero").
 
 export const paymentMethodValues = ["pix", "transfer", "boleto", "card", "cash"] as const;
 export const invoiceKindValues = ["nfse", "nfe"] as const;
-export const unitValues = ["project", "hour", "month", "unit"] as const;
+/* Serviço por projeto, hora ou mês; produto numa unidade física. A unidade decide a nota em que a linha pode ir. */
+export const unitValues = catalogUnits;
 
 const freeLine = z.object({
   catalogItemId: idSchema.nullable(),

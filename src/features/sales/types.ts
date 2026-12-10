@@ -1,4 +1,7 @@
+import type { CatalogKind, CatalogUnit } from "@/features/catalog/summary";
 import type { QuotePaymentMethod } from "@/features/quotes/summary";
+
+export type { CatalogKind, CatalogUnit };
 
 /*
  * A venda depois do orçamento aprovado, no caminho do SAP B1 (2026-12-09): pedido de venda, entrega, nota fiscal de
@@ -27,14 +30,14 @@ export type DocumentPerson = { name: string; avatarUrl: string | null };
 
 export type DocumentClient = DocumentPerson & { id: string | null; company?: string; email?: string; document?: string };
 
-export type CatalogUnit = "project" | "hour" | "month" | "unit";
-
 /** Uma linha do documento, com preço unitário em centavos e o quanto dela já seguiu adiante. */
 export type DocumentLine = {
   id: string;
   name: string;
   description: string;
   unit: CatalogUnit;
+  /** Produto ou serviço, pela unidade (2026-12-10): é o que decide se a linha vai na NF-e ou na NFS-e. */
+  kind: CatalogKind;
   quantity: number;
   unitPrice: number;
   catalogItemId: string | null;
@@ -125,6 +128,7 @@ export type SalesClientOption = {
 export type SalesCatalogOption = {
   id: string;
   name: string;
+  kind: CatalogKind;
   unit: CatalogUnit;
   price: number;
   trackStock: boolean;
@@ -149,6 +153,9 @@ export type DocumentsData = {
   documents: SalesDocument[];
   lookups: SalesLookups;
 };
+
+/** O nome de cada tipo numa linha da venda (2026-12-10): produto vai na NF-e, serviço na NFS-e. */
+export const lineKindLabels: Record<CatalogKind, string> = { product: "Produto", service: "Serviço" };
 
 export const lineTotal = (line: Pick<DocumentLine, "quantity" | "unitPrice">) => Math.round(line.quantity * line.unitPrice);
 

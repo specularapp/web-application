@@ -4,7 +4,9 @@ import {
   ArrowCircleDownIcon,
   ArrowCircleUpIcon,
   ArrowsClockwiseIcon,
+  BarcodeIcon,
   BellRingingIcon,
+  HashIcon,
   CoinsIcon,
   PackageIcon,
   PercentIcon,
@@ -128,7 +130,7 @@ export function CatalogDrawer({ item, active, onActiveChange, onClose, onEdit, o
                     <Fact icon={TagIcon} label="Preço">
                       {formatMoney(item.price)}
                     </Fact>
-                    <Fact icon={WalletIcon} label="Cobrança">
+                    <Fact icon={WalletIcon} label={item.kind === "product" ? "Unidade" : "Cobrança"}>
                       {unitLabels[item.unit]}
                     </Fact>
                     <Fact icon={CoinsIcon} label="Custo">
@@ -166,14 +168,55 @@ export function CatalogDrawer({ item, active, onActiveChange, onClose, onEdit, o
                 </div>
               </ProfileSection>
 
+              {/* Os códigos de cada tipo (2026-12-10): o produto com o que a prateleira e a NF-e pedem, o serviço com o código
+                  que a NFS-e pede. Só aparece o que foi preenchido. */}
+              {item.kind === "product" && (item.sku || item.barcode || item.ncm || item.brand) && (
+                <ProfileSection title="Códigos">
+                  <div className={styles.grid}>
+                    <ProfileFacts>
+                      <Fact icon={HashIcon} label="Código interno">
+                        {item.sku ?? "Não informado"}
+                      </Fact>
+                      <Fact icon={BarcodeIcon} label="Código de barras">
+                        {item.barcode ?? "Não informado"}
+                      </Fact>
+                      <Fact icon={ReceiptIcon} label="NCM">
+                        {item.ncm ? `${item.ncm.slice(0, 4)}.${item.ncm.slice(4, 6)}.${item.ncm.slice(6)}` : "Não informado"}
+                      </Fact>
+                      <Fact icon={TagIcon} label="Marca">
+                        {item.brand ?? "Não informada"}
+                      </Fact>
+                    </ProfileFacts>
+                  </div>
+                </ProfileSection>
+              )}
+              {item.kind === "service" && item.serviceCode && (
+                <ProfileSection title="Nota de serviço">
+                  <div className={styles.grid}>
+                    <ProfileFacts>
+                      <Fact icon={ReceiptIcon} label="Código do serviço">
+                        {item.serviceCode}
+                      </Fact>
+                    </ProfileFacts>
+                  </div>
+                </ProfileSection>
+              )}
+
               {/* O histórico do estoque (2026-12-09): cada entrada e saída, das entregas, notas, devoluções e ajustes. */}
               {item.stock && item.movements && item.movements.length > 0 && (
-                <ProfileSection title="Movimentos de estoque">
+                <ProfileSection
+                  title="Movimentos de estoque"
+                  aside={
+                    <TextLink href={`/estoque/movimentacoes?produto=${item.id}` as Route} className={styles.more}>
+                      Ver todos
+                    </TextLink>
+                  }
+                >
                   <ProfileList>
                     {item.movements.slice(0, 10).map((movement) => (
                       <ProfileRow
                         key={movement.id}
-                        href={(movement.kind.startsWith("delivery") ? "/pedidos" : movement.kind === "opening" || movement.kind === "adjustment" ? `/catalogo/${item.id}` : "/notas-fiscais") as Route}
+                        href={(movement.kind.startsWith("delivery") ? "/pedidos" : movement.kind.startsWith("invoice") || movement.kind === "return" ? "/notas-fiscais" : `/estoque/movimentacoes?produto=${item.id}`) as Route}
                         icon={movement.quantity > 0 ? ArrowCircleDownIcon : ArrowCircleUpIcon}
                         title={stockMovementLabels[movement.kind]}
                         caption={[shortDate(movement.createdAt.slice(0, 10)), movement.note].filter(Boolean).join(", ")}

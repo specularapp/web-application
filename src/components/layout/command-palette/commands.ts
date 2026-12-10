@@ -16,7 +16,9 @@ export const createCommands: PaletteCommand[] = [
   { label: "Nova cobrança", href: "/cobrancas/nova", list: "/cobrancas" },
   { label: "Nova despesa", href: "/despesas/nova", list: "/despesas" },
   { label: "Novo projeto", href: "/projetos/novo", list: "/projetos" },
-  { label: "Novo produto ou serviço", href: "/catalogo/novo", list: "/catalogo" },
+  { label: "Novo produto", href: "/produtos/novo", list: "/produtos" },
+  { label: "Novo serviço", href: "/servicos/novo", list: "/servicos" },
+  { label: "Nova movimentação de estoque", href: "/estoque/movimentacoes/nova", list: "/estoque/movimentacoes" },
   { label: "Novo formulário", href: "/formularios/novo", list: "/formularios" },
   { label: "Nova automação", href: "/automacoes/nova", list: "/automacoes" },
 ];

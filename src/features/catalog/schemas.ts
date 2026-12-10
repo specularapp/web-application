@@ -2,10 +2,11 @@ import { z } from "zod";
 import { MAX_TAGS } from "@/lib/tags";
 import { catalogHues } from "./list-options";
 import { catalogTagValues } from "./tags";
-import type { CatalogKind, CatalogUnit } from "./summary";
+import type { CatalogKind } from "./summary";
+import { catalogUnits, unitKind } from "./units";
 
 export const catalogKinds = ["product", "service"] as const satisfies readonly CatalogKind[];
-export const catalogUnits = ["project", "hour", "month", "unit"] as const satisfies readonly CatalogUnit[];
+export { catalogUnits };
 
 /* A lista de matizes mora em `list-options.ts`, junto de quem deriva a cor pelo nome do item: ela roda no
    cliente também, e este arquivo carrega o zod. Segue saindo daqui para quem já a importava. */
@@ -36,7 +37,29 @@ export const catalogLimits = {
   category: 40,
   listItem: 80,
   notes: 1000,
+  sku: 40,
+  brand: 60,
+  serviceCode: 20,
 } as const;
+
+/* Os códigos de produto e de serviço chegam como a pessoa digita ("7891234567895", "1234.56.78", "01.07") e são
+   fechados aqui no formato que o banco confere. Vazio é nulo: os campos são opcionais, e o aplicativo antigo nem os
+   manda. */
+const optionalCode = (max: number, pattern: RegExp, message: string) =>
+  z
+    .string()
+    .trim()
+    .max(max, message)
+    .refine((value) => value === "" || pattern.test(value), message)
+    .default("");
+
+const optionalDigits = (lengths: number[], message: string) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value === "" || lengths.includes(value.length), message)
+    .default("");
 
 export const catalogFormSchema = z
   .object({
@@ -69,8 +92,20 @@ export const catalogFormSchema = z
     tags: z.array(z.enum(catalogTagValues, { message: "Escolha uma etiqueta da lista" })).max(MAX_TAGS, `No máximo ${MAX_TAGS} etiquetas`),
     notes: z.string().trim().max(catalogLimits.notes, "Anotação longa demais"),
     active: z.boolean(),
+    sku: optionalCode(catalogLimits.sku, /^[0-9A-Za-z._/-]+$/, "O código tem só letras, números, ponto, traço e barra"),
+    barcode: optionalDigits([8, 12, 13, 14], "O código de barras tem 8, 12, 13 ou 14 dígitos"),
+    ncm: optionalDigits([8], "O NCM tem 8 dígitos"),
+    brand: z.string().trim().max(catalogLimits.brand, "Marca longa demais").default(""),
+    serviceCode: optionalCode(catalogLimits.serviceCode, /^[0-9A-Za-z./-]+$/, "O código tem só letras, números, ponto, traço e barra"),
   })
   .superRefine((data, ctx) => {
+    if (unitKind(data.unit) !== data.kind) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["unit"],
+        message: data.kind === "service" ? "Serviço é cobrado por projeto, hora ou mês" : "Produto é contado numa unidade física, como unidade, caixa ou metro",
+      });
+    }
     if (data.duration && data.duration.max < data.duration.min) {
       ctx.addIssue({ code: "custom", path: ["duration", "max"], message: "O prazo máximo não pode ser menor que o mínimo" });
     }

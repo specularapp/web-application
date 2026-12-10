@@ -30,7 +30,8 @@ import { houseDay } from "@/lib/utils/day";
 import { formatMoney } from "@/lib/utils/format";
 import { cancelDeliveryAction } from "../actions";
 import { documentActions, invoicesKind, statusLook, type DocumentActionId, type DocumentKind } from "../kinds";
-import { invoiceOpen, invoiceReceived, lineTotal, quantityLabel, type OrderDelivery, type SalesDocument } from "../types";
+import { unitNouns } from "@/features/catalog/units";
+import { invoiceOpen, invoiceReceived, lineKindLabels, lineTotal, quantityLabel, type OrderDelivery, type SalesDocument } from "../types";
 import styles from "./document-dialog.module.css";
 
 const longDate = (iso: string) => format(parseISO(iso), "d 'de' MMMM 'de' yyyy", { locale: ptBR });
@@ -147,9 +148,14 @@ export function DocumentDialog({ kind, document, onClose, onAction, onOpenRelate
         <ul className={styles.lines} aria-label="Itens">
           {document.lines.map((line) => (
             <li key={line.id} className={styles.line}>
-              <Text as="span" variant="footnote" weight="medium" truncate>
-                {line.name}
-              </Text>
+              <span className={styles.lineName}>
+                <Text as="span" variant="footnote" weight="medium" truncate>
+                  {line.name}
+                </Text>
+                <Text as="span" variant="caption1" tone="tertiary" truncate>
+                  {lineKindLabels[line.kind]}, {unitNouns[line.unit]}
+                </Text>
+              </span>
               <Text as="span" variant="footnote" tone="secondary" data-num="">
                 {quantityLabel(line.quantity)}
               </Text>

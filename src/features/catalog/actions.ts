@@ -6,6 +6,9 @@ import { catalogFormSchema, catalogIdsSchema } from "./schemas";
 import { deleteCatalogItems, getCatalogItem, saveCatalogItem } from "./service";
 import type { CatalogItem } from "./summary";
 
+/* As telas que mostram um item: as duas listas e o estoque, que lê o saldo, o mínimo e o custo da ficha. */
+const CATALOG_PATHS = ["/produtos", "/servicos", "/estoque"];
+
 export type CatalogSaveResult = { ok: true; id: string } | { ok: false; error: string; field?: string };
 export type CatalogDeleteResult = { ok: true; deleted: number } | { ok: false; error: string };
 
@@ -33,7 +36,7 @@ export async function saveCatalogItemAction(input: unknown): Promise<CatalogSave
   const saved = await saveCatalogItem(supabase, organizationId, user.id, parsed.data);
   if (!saved.ok) return { ok: false, error: saved.error };
 
-  await revalidateDomain(guard.context.organizationId, [cacheTags.catalog], ["/catalogo"]);
+  await revalidateDomain(guard.context.organizationId, [cacheTags.catalog], CATALOG_PATHS);
   return { ok: true, id: saved.data.id };
 }
 
@@ -47,6 +50,6 @@ export async function deleteCatalogItemsAction(input: unknown): Promise<CatalogD
   const removed = await deleteCatalogItems(guard.context.supabase, guard.context.organizationId, parsed.data);
   if (!removed.ok) return { ok: false, error: removed.error };
 
-  await revalidateDomain(guard.context.organizationId, [cacheTags.catalog], ["/catalogo"]);
+  await revalidateDomain(guard.context.organizationId, [cacheTags.catalog], CATALOG_PATHS);
   return { ok: true, deleted: removed.data.deleted };
 }
