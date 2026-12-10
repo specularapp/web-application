@@ -132,7 +132,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
     }));
 
   /* Na caixa de verdade, o que muda na conversa vai para o servidor; a tela já mostrou, e a falha só avisa. */
-  const persist = (id: string, change: { status?: InboxConversation["status"]; assigneeId?: string | null; pinned?: boolean; starred?: boolean; unread?: 0 | 1; stage?: string; tags?: string[] }) => {
+  const persist = (id: string, change: { status?: InboxConversation["status"]; assigneeId?: string | null; pinned?: boolean; starred?: boolean; unread?: 0 | 1; stage?: string; tags?: string[]; handoff?: boolean }) => {
     if (!live || Object.keys(change).length === 0) return;
     void callAction(updateInboxConversationAction({ id, ...change })).then((result) => {
       if (!result.ok) toast({ title: "Não deu para guardar a mudança", description: result.error, tone: "danger" });
@@ -273,6 +273,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
       assigneeId: me,
       unread: 0,
       pinned: false,
+      handoff: null,
       starred: false,
       waitingSince: null,
       windowExpiresAt: null,
@@ -353,6 +354,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
                 ...(change.assigneeId !== undefined ? { assigneeId: change.assigneeId } : {}),
                 ...(change.pinned !== undefined ? { pinned: change.pinned } : {}),
                 ...(change.starred !== undefined ? { starred: change.starred } : {}),
+                ...(change.handoff !== undefined ? { handoff: change.handoff !== null } : {}),
               });
               if (notice) notify(notice);
             }}

@@ -1,0 +1,171 @@
+# Roteiro da análise da Meta (WhatsApp e Instagram)
+
+Atualizado em 9 de dezembro de 2026. Graph API **v27.0**. Tudo em HTTPS.
+
+Este roteiro diz o que colar em cada campo do painel da Meta, o que o sistema já faz e o que falta. Nenhum segredo fica aqui: App Secret e token de verificação vão direto para as variáveis da Vercel, nunca por chat.
+
+## 1. Comum aos dois apps
+
+| Campo no painel | Valor |
+| --- | --- |
+| Domínios do app | `specular.com.br`, `www.specular.com.br`, `app.specular.com.br` |
+| URL do site | `https://www.specular.com.br` |
+| Política de privacidade | `https://www.specular.com.br/privacidade` |
+| Termos de uso | `https://www.specular.com.br/termos` |
+| Exclusão de dados (callback) | `https://app.specular.com.br/api/meta/exclusao-de-dados` |
+| Exclusão de dados (instruções, se pedir URL) | `https://www.specular.com.br/exclusao-de-dados` |
+| Desautorização (callback) | `https://app.specular.com.br/api/meta/desautorizar` |
+| E-mail de contato e de privacidade | `admin@specular.com.br` |
+| Ícone 1024 x 1024 | `marca-equipe/simbolo-s/perfil-s-fundo-preto.png` |
+| Categoria | Negócios (a mais próxima de "Business" na lista) |
+
+As páginas abrem sem login, no www e no app. A página de status da exclusão é `https://www.specular.com.br/exclusao-de-dados/status?codigo=<código>`.
+
+### Serviços que guardam ou processam dados
+
+Esta lista também está na Política de Privacidade (seção dos operadores).
+
+| Serviço | Para quê | Onde |
+| --- | --- | --- |
+| Vercel | Hospedagem do sistema e entrega das páginas | Estados Unidos |
+| Supabase | Banco de dados, autenticação e arquivos | Estados Unidos (Oregon) |
+| Upstash | Cache e controle de acesso por tempo | Estados Unidos |
+| Resend | Envio de e-mails | Brasil (São Paulo) |
+| Stripe | Pagamento da assinatura | Estados Unidos |
+| Cloudflare Turnstile | Proteção contra robôs nos formulários | Global |
+| OpenAI | Recursos de IA, quando usados | Estados Unidos |
+| Meta | Mensagens do WhatsApp e do Instagram conectados pela equipe | Global |
+
+### Como os callbacks respondem (testado localmente com assinatura de teste)
+
+- **Exclusão de dados**: recebe `signed_request`, confere o HMAC-SHA256 com o App Secret, apaga as conexões e as conversas daquela conta e responde `{"url": "...", "confirmation_code": "XXXXXXXXXXXX"}`. Assinatura errada recebe 400.
+- **Desautorização**: confere a assinatura, apaga as conexões daquela conta e responde 200.
+- **Webhook**: a verificação (GET) compara o token em tempo constante e devolve o `hub.challenge`; o POST confere `X-Hub-Signature-256` antes de tudo, responde 200 na hora, processa depois e ignora reentregas (id da mensagem único na conversa) e ecos do Instagram.
+
+### Usuário de teste para o revisor
+
+Ainda falta criar. A sugestão é uma conta `revisor@specular.com.br` (ou um alias do admin) numa equipe de demonstração, com WhatsApp e Instagram de teste já conectados. A senha vai no campo de instruções da submissão, não aqui.
+
+### Pré-requisitos da Meta
+
+- **Verificação da empresa** concluída no Business Manager. Sem ela não há Acesso Avançado nem Tech Provider.
+- **Acesso Avançado** pedido em cada permissão, com o app em modo Live.
+- **Um vídeo por permissão**, com legendas em inglês ou interface em inglês. Vídeo juntando permissões é reprovado.
+
+## 2. App do WhatsApp (coexistência)
+
+### Painel
+
+1. Produtos: **WhatsApp** e **Login do Facebook para empresas**.
+2. Login do Facebook para empresas, Configurações: ligar Client OAuth, Web OAuth, Enforce HTTPS, Embedded Browser OAuth, Strict Mode e **Login with JavaScript SDK**.
+   - Domínios permitidos do SDK: `https://app.specular.com.br`
+   - URIs de redirecionamento válidas: `https://app.specular.com.br/api/meta/conectar/retorno`
+3. Login do Facebook para empresas, Configurações (Configurations): criar uma com a variação **Embedded Signup** e as permissões `whatsapp_business_management` e `whatsapp_business_messaging`. O id dela é o `config_id`.
+4. WhatsApp, Configuração, Webhook:
+   - URL de retorno: `https://app.specular.com.br/api/webhooks/meta`
+   - Token de verificação: o mesmo valor de `META_VERIFY_TOKEN` na Vercel
+   - Campos: `messages`, `smb_message_echoes`, `history`, `smb_app_state_sync`, `account_update`, `message_template_status_update`
+5. Webhooks do objeto **Application**: assinar `business_integration_uninstall` na mesma URL. É por ele que a casa sabe que o cliente tirou a integração.
+
+### Variáveis na Vercel
+
+| Variável | O que é |
+| --- | --- |
+| `META_APP_ID` | ID do app |
+| `META_APP_SECRET` | Chave secreta do app |
+| `META_WHATSAPP_CONFIG_ID` | `config_id` do cadastro incorporado |
+| `META_VERIFY_TOKEN` | Texto aleatório longo (gere com `openssl rand -hex 32`) |
+| `META_GRAPH_VERSION` | `v27.0` (já é o padrão) |
+
+### O que o sistema faz
+
+- **Onde fica o botão**: Configurações, Integrações, Canais, WhatsApp, **Conectar WhatsApp**. Ele abre o popup da Meta pelo SDK com `featureType: "whatsapp_business_app_onboarding"`.
+- **Ordem das chamadas** (no servidor, nunca no navegador):
+  1. Troca o `code` pelo token (o código vale 5 minutos).
+  2. `POST /{waba-id}/subscribed_apps`.
+  3. `GET /{phone-number-id}?fields=is_on_biz_app,platform_type`. Só segue na coexistência se vier `true` e `CLOUD_API`.
+  4. `POST /{phone-number-id}/smb_app_data` com `smb_app_state_sync` (contatos).
+  5. Cinco segundos depois, a mesma chamada com `history` (histórico de até 180 dias).
+- **Na coexistência o número não é registrado de novo.** Chamar `register` derrubaria o app do celular. Número novo, fora do app, é registrado na Cloud API como antes.
+- **Guarda**: id de quem autorizou, portfólio do cliente, `platform_type`, se é coexistência e quando os contatos e o histórico foram pedidos.
+- **Webhook da coexistência**:
+  - O que a pessoa manda pelo celular (`smb_message_echoes`) entra na conversa como mensagem da equipe, e a automação para de responder aquela conversa.
+  - O histórico (`history`) entra nas conversas sem marcar centenas de não lidas.
+  - Os contatos do celular (`smb_app_state_sync`) preenchem o nome das conversas sem nome.
+  - `account_update` com `PARTNER_REMOVED` ou `ACCOUNT_OFFBOARDED` apaga a conexão.
+- **Desconectar** tira a inscrição do app na conta (`DELETE subscribed_apps`) antes de apagar.
+- **Telas para o vídeo**: conversas em `/whatsapp`, modelos em `/whatsapp/modelos`, transmissões em `/whatsapp/transmissoes`.
+
+### Vídeos da análise
+
+- `whatsapp_business_messaging`: mandar uma mensagem pela Specular e mostrá-la chegando no WhatsApp do celular.
+- `whatsapp_business_management`: criar um modelo em `/whatsapp/modelos` e mostrá-lo em análise na Meta.
+
+### Limites da coexistência para avisar o cliente
+
+- Vazão fixa de 20 mensagens por segundo.
+- App WhatsApp Business 2.24.17 ou mais novo.
+- Grupos, mensagens temporárias, visualização única, chamadas, status e etiquetas não passam pela API.
+- Pelo celular a mensagem segue grátis; pela API é cobrada e respeita a janela de 24 horas.
+- A janela para pedir contatos e histórico é de 24 horas depois do cadastro, e cada pedido só pode ser feito uma vez.
+
+## 3. App do Instagram (login unificado)
+
+Pode ser o **mesmo app** do WhatsApp (mais simples) ou um app próprio. O sistema aceita os dois jeitos.
+
+### Painel
+
+1. Produtos: **Instagram** (API do Instagram com login unificado) e **Login do Facebook para empresas**.
+2. Login do Facebook para empresas, Configurações: as mesmas chaves do WhatsApp.
+   - URIs de redirecionamento válidas: `https://app.specular.com.br/api/meta/conectar/retorno`
+3. Configuração própria do Instagram com as permissões `instagram_basic` e `instagram_manage_messages`. O id dela é o `config_id`.
+4. Webhook do objeto **Instagram**:
+   - URL de retorno: `https://app.specular.com.br/api/webhooks/meta`
+   - Token de verificação: o mesmo `META_VERIFY_TOKEN`
+   - Campos: `messages`, `messaging_postbacks`, `message_reactions`, `messaging_seen`, `messaging_referral`
+5. Exclusão de dados, desautorização, privacidade, termos e site: os mesmos endereços da seção 1.
+
+### Variáveis na Vercel
+
+| Variável | Quando |
+| --- | --- |
+| `META_INSTAGRAM_CONFIG_ID` | Sempre: liga o login unificado |
+| `META_INSTAGRAM_APP_ID` e `META_INSTAGRAM_APP_SECRET` | Só se o Instagram tiver app próprio. No mesmo app, deixe sem, e vale `META_APP_ID` e `META_APP_SECRET` |
+
+### O que o sistema faz
+
+- **Botão**: Configurações, Integrações, Canais, Instagram, **Conectar com a Meta**. A pessoa entra com o Instagram ou com o Facebook, **sem precisar de Página**.
+- Troca o código no servidor e lê as contas por `GET /me/assigned_instagram_accounts`.
+- Inscreve a conta com `POST /{ig-account-id}/subscribed_apps` em todos os campos acima. Falhou a inscrição, a conexão não é salva.
+- Envia e lê perfis por `graph.facebook.com`, como o login unificado exige.
+- Uma conta do Instagram por equipe: se a pessoa compartilhar várias no login, entra a primeira.
+
+### Vídeo da análise (`instagram_manage_messages`)
+
+1. Login pela Meta e permissões concedidas.
+2. Uma automação respondendo em até 30 segundos.
+3. **Passar para humano**: o passo da automação tira a conversa do robô, avisa a equipe e a pessoa responde pela caixa de entrada.
+4. Uma mensagem apagada pelo contato não aparece como nova.
+
+## 4. Passar para humano
+
+- Passo novo nas automações: **Passar para humano**, com mensagem opcional para o contato, motivo e quem avisar.
+- A conversa ganha o selo **Com atendente** e as automações param de responder nela.
+- Responder à mão pela caixa de entrada também assume a conversa.
+- No menu da conversa: **Assumir o atendimento** e **Devolver para a automação**.
+
+## 5. Pendências
+
+- [ ] Razão social, CNPJ e endereço (`src/lib/company.ts`). Aparecem no rodapé das páginas legais e no site.
+- [ ] Criar os apps na Meta e passar `META_APP_ID`, `META_WHATSAPP_CONFIG_ID` e `META_INSTAGRAM_CONFIG_ID` (os ids não são segredo).
+- [ ] Gerar `META_VERIFY_TOKEN` e colar, junto com `META_APP_SECRET`, direto na Vercel.
+- [ ] Usuário de teste do revisor.
+- [ ] Verificação da empresa e cadastro como Tech Provider.
+- [ ] Gravar os vídeos, um por permissão.
+
+## 6. Pontos que a documentação da Meta não fecha
+
+- A Meta já tem o **cadastro incorporado v5** (20 de outubro de 2026), com coexistência ligada por padrão. O sistema usa a v4, como pedido, e já lê o evento das duas versões. Para trocar, basta mudar o `extras` em `use-embedded-signup.ts`.
+- Não há documentação atual do callback de desautorização para tokens de usuário do sistema. Por isso o sistema também escuta `business_integration_uninstall` e `account_update`.
+- O `user_id` que chega na exclusão de dados é o da pessoa no Facebook. Com token de usuário do sistema, ele pode não bater com o guardado. Nesse caso a página de status diz que não havia nada guardado, e a pessoa ainda tem o caminho por e-mail descrito em `/exclusao-de-dados`.
+- Para responder no Instagram depois de 24 horas é preciso o recurso **Human Agent**, com análise própria. Ainda não está pedido.

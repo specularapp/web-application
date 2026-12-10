@@ -8,6 +8,8 @@
  * login do Supabase (`db/supabase/templates`).
  */
 
+import { company, companyLines } from "../company.ts";
+
 export type EmailTone = "billing" | "reminder" | "success" | "contract" | "invite" | "account" | "security" | "survey";
 
 export type EmailBlock =
@@ -40,18 +42,8 @@ export type EmailDocument = {
   reason: string;
 };
 
-/** Os dados da empresa no rodapé. O que estiver vazio não aparece. */
-export const emailCompany = {
-  name: "Specular",
-  tagline: "Seu negócio em um só lugar",
-  site: "https://www.specular.com.br",
-  support: "admin@specular.com.br",
-  legalName: "",
-  document: "",
-  address: "",
-  links: [] as Array<[label: string, url: string]>,
-  social: [] as Array<[label: string, url: string, icon: "instagram" | "linkedin"]>,
-};
+/* Os dados da empresa vêm de um lugar só (`lib/company.ts`), o mesmo das páginas legais do site. */
+export const emailCompany = company;
 
 const FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 const MONO = "'SF Mono', ui-monospace, Menlo, Consolas, monospace";
@@ -123,16 +115,15 @@ function contactCard(sender: EmailSender): EmailCard {
 }
 
 function footer(assets: string, recipient: string, reason: string) {
-  const company = emailCompany;
   const gap = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
   const link = (label: string, href: string) => `<a href="${escapeHtml(href)}" style="color:${C.ink};text-decoration:none;font-weight:700;">${escapeHtml(label)}</a>`;
-  const links = [link("specular.com.br", company.site), link("Central de ajuda", `mailto:${company.support}`), ...company.links.map(([label, href]) => link(label, href))];
+  const links = [link("specular.com.br", company.site), link("Central de ajuda", `mailto:${company.support}`), link("Termos de uso", `${company.site}/termos`), link("Privacidade", `${company.site}/privacidade`)];
   const social = company.social.length
     ? `<tr><td align="center" style="padding:36px 8px 0;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${company.social
         .map(([label, href, icon]) => `<td style="padding:0 6px;"><a href="${escapeHtml(href)}"><img src="${assets}/bg/email-${icon}.png" alt="${escapeHtml(label)}" width="44" height="44" style="display:block;width:44px;height:44px;border:0;" /></a></td>`)
         .join("")}</tr></table></td></tr>`
     : "";
-  const legal = [company.legalName && `${company.name}, ${company.legalName}`, company.document, company.address].filter(Boolean).map((line) => escapeHtml(line as string));
+  const legal = companyLines().map(escapeHtml);
   return `${social}
 <tr><td align="center" style="padding:${social ? "24px" : "36px"} 8px 0;${font(15, "line-height:1.5;")}">${links.join(gap)}</td></tr>
 <tr><td align="center" style="padding:24px 24px 0;${font(14, `line-height:1.65;color:${C.body};`)}">Este e-mail foi enviado para <strong style="font-weight:600;color:${C.ink};">${escapeHtml(recipient)}</strong>. ${reason}</td></tr>

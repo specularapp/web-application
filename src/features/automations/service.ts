@@ -303,6 +303,35 @@ export function effectsFor(organizationId: string): RunEffects {
       return error ? { ok: false, error: "Não deu para criar o aviso." } : { ok: true, count: targets.length };
     },
     sendChannel: ({ channel, to, text }) => sendThroughChannel(admin, organizationId, channel, to, text),
+    /* A conversa do contato passa para a equipe: as automações param de responder e quem cuida é avisado. */
+    handoff: async ({ channel, contact, contactName, reason, audience }) => {
+      const digits = channel === "whatsapp" ? contact.replace(/\D/g, "") : contact;
+      const { data: conversation } = await admin
+        .from("inbox_conversations")
+        .update({ handoff_at: new Date().toISOString(), handoff_reason: reason })
+        .eq("organization_id", organizationId)
+        .eq("channel", channel)
+        .eq("contact_external_id", digits)
+        .select("id")
+        .maybeSingle();
+      if (!conversation) return { ok: false, error: "A conversa do contato não foi achada na caixa de entrada." };
+      const { data: members } = await admin.from("organization_members").select("user_id, role").eq("organization_id", organizationId);
+      const targets = (members ?? []).filter((member) => audience === "everyone" || member.role === "owner" || member.role === "admin");
+      if (targets.length > 0) {
+        await admin.from("notifications").insert(
+          targets.map((member) => ({
+            organization_id: organizationId,
+            user_id: member.user_id,
+            kind: "sistema" as const,
+            title: `${contactName || "Um contato"} precisa de atendimento`,
+            description: reason,
+            action_label: "Abrir conversa",
+            action_href: channel === "whatsapp" ? "/whatsapp" : "/instagram",
+          })),
+        );
+      }
+      return { ok: true };
+    },
   };
 }
 

@@ -48,6 +48,8 @@ export const updateInboxConversationSchema = z
     /** A ficha do contato: a etapa do funil e as etiquetas. */
     stage: z.enum(["novo", "conversa", "proposta", "negociacao", "fechado"]).optional(),
     tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    /** Verdadeiro: uma pessoa assume e as automações param; falso: devolve para as automações. */
+    handoff: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 1, "Nada para mudar");
 

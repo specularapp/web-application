@@ -139,6 +139,8 @@ function stepOutput(node: AutomationNode, input: FlowItem, context: RunContext, 
       return { para: config.to === "custom" ? String(config.phone ?? "") : config.to === "client" ? context.cliente.nome : context.mensagem.de, texto: render(String(config.message ?? ""), context), enviado: true };
     case "action.instagram_message":
       return { para: "@marina.costa", texto: render(String(config.message ?? ""), context), enviado: true };
+    case "action.human_handoff":
+      return { conversa: context.mensagem.nome, motivo: render(String(config.reason ?? ""), context), com_atendente: true };
     default:
       return input;
   }

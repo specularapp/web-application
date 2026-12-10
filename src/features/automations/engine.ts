@@ -100,6 +100,8 @@ export type RunEffects = {
   createTask: (input: { title: string; notes: string; dueInDays: number; priority: string }) => Promise<{ ok: true; reference: string } | { ok: false; error: string }>;
   notifyTeam: (input: { audience: "admins" | "everyone"; title: string; message: string }) => Promise<{ ok: true; count: number } | { ok: false; error: string }>;
   sendChannel: (input: { channel: "whatsapp" | "instagram"; to: string; text: string }) => Promise<{ ok: true } | { ok: false; error: string; unconnected?: boolean }>;
+  /** Passa a conversa do contato para uma pessoa da equipe e tira das automações (2026-12-09). */
+  handoff: (input: { channel: "whatsapp" | "instagram"; contact: string; contactName: string; reason: string; audience: "admins" | "everyone" }) => Promise<{ ok: true } | { ok: false; error: string }>;
   /** A autenticação de uma credencial da equipe, aberta no servidor (2026-12-06). */
   credential: (id: string, kind?: string) => Promise<{ ok: true; headers: Record<string, string>; query: Record<string, string> } | { ok: false; error: string }>;
 };
@@ -286,6 +288,20 @@ async function attempt(automation: Automation, node: AutomationNode, input: RunI
       const sent = await input.effects.sendChannel({ channel, to, text });
       if (!sent.ok) return { status: sent.unconnected ? "skipped" : "failed", detail: sent.error };
       return { status: "done", detail: mode === "test" && channel === "whatsapp" ? `Mensagem enviada para você (${to}) no lugar do destinatário.` : `Mensagem enviada pelo ${label}.` };
+    }
+    case "action.human_handoff": {
+      const channel = context.mensagem.canal;
+      if (channel !== "whatsapp" && channel !== "instagram") return { status: "failed", detail: "Passar para humano precisa de uma conversa: use o gatilho de mensagem no WhatsApp ou no Instagram." };
+      if (!input.effects) return { status: "skipped", detail: "A passagem para uma pessoa só roda no servidor da Specular." };
+      if (mode === "test") return { status: "skipped", detail: "No teste nenhuma conversa é passada para a equipe." };
+      const reason = render(String(node.config.reason ?? ""), context).trim().slice(0, 200) || "Pediu para falar com uma pessoa";
+      const message = render(String(node.config.message ?? ""), context).trim().slice(0, 4000);
+      if (message) {
+        const sent = await input.effects.sendChannel({ channel, to: context.mensagem.de, text: message });
+        if (!sent.ok && !sent.unconnected) return { status: "failed", detail: sent.error };
+      }
+      const handed = await input.effects.handoff({ channel, contact: context.mensagem.de, contactName: context.mensagem.nome, reason, audience: node.config.audience === "admins" ? "admins" : "everyone" });
+      return handed.ok ? { status: "done", detail: `Conversa com ${context.mensagem.nome || "o contato"} passada para a equipe: ${reason}.` } : { status: "failed", detail: handed.error };
     }
     default:
       return { status: "done", detail: spec.summary(node.config) };

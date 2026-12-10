@@ -5,7 +5,7 @@ import { isHomologation } from "@/lib/env";
 import { siteConfig } from "@/lib/metadata";
 import { hasSkippedMfa, MFA_SKIP_COOKIE } from "@/lib/mfa";
 import { applyContentSecurityPolicy, buildContentSecurityPolicy, createNonce } from "@/lib/security/csp";
-import { isSiteHost, LOCAL_SITE_HOST, SITE_PATH } from "@/lib/site-host";
+import { isLegalPath, isSiteHost, LOCAL_SITE_HOST, SITE_PATH } from "@/lib/site-host";
 import { updateSession } from "@/lib/supabase/proxy";
 
 // A vitrine monta as telas de MFA de verdade, que chamam as actions: fora de homologação ela fica atrás do login.
@@ -17,6 +17,7 @@ const openPrefixes = ["/auth/"];
 function isPublic(pathname: string) {
   return (
     openPaths.has(pathname) ||
+    isLegalPath(pathname) ||
     openPrefixes.some((prefix) => pathname.startsWith(prefix)) ||
     sharedPrefixes.some((prefix) => pathname.startsWith(prefix))
   );
@@ -92,7 +93,8 @@ export async function proxy(request: NextRequest) {
   // O site público (2026-12-09, a pedido: "o www e a rota normal do domínio é público, o app é privado e vai com
   // login apenas"): a raiz do site mostra a página dele, sem login, e qualquer outro caminho é do aplicativo.
   if (isSiteHost(host) && !isFile) {
-    return pathname === "/" ? rewriteTo(request, SITE_PATH, false) : redirectToApp(request, host);
+    if (pathname === "/") return rewriteTo(request, SITE_PATH, false);
+    return isLegalPath(pathname) ? rewriteTo(request, pathname, false) : redirectToApp(request, host);
   }
 
   // O domínio próprio de uma pessoa (2026-10-29; da pessoa desde 2026-12-07, a pedido: "o cliente acessar o portfólio direto pela URL dele"):

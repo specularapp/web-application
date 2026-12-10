@@ -34,6 +34,7 @@ import {
   WarningCircleIcon,
   WebhooksLogoIcon,
   PaperPlaneTiltIcon,
+  HeadsetIcon,
 } from "@/components/ui/icon";
 import type { NodeCategory, NodeConfig, NodeKind } from "./summary";
 import { parsePairs } from "./template";
@@ -761,6 +762,24 @@ export const nodeCatalog: Record<NodeKind, NodeSpec> = {
     summary: (config) => (text(config.message) ? `"${text(config.message).slice(0, 40)}"` : "Sem mensagem"),
     outputs: ["next"],
   },
+  /* Passar para humano (2026-12-09, exigência da análise da Meta): a conversa sai da automação, a pessoa recebe a
+     mensagem de que um atendente vai continuar e a equipe é avisada. Até alguém devolver pela caixa de entrada, as
+     automações não respondem mais aquela conversa. */
+  "action.human_handoff": {
+    kind: "action.human_handoff",
+    category: "action",
+    label: "Passar para humano",
+    description: "Tira a conversa da automação e avisa a equipe para uma pessoa continuar o atendimento",
+    icon: HeadsetIcon,
+    fields: [
+      { key: "message", label: "Mensagem para o contato", type: "textarea", placeholder: "Um atendente vai continuar por aqui.", variables: true, hint: "Vai pelo mesmo canal da conversa. Deixe vazio para não mandar nada." },
+      { key: "reason", label: "Motivo para a equipe", type: "text", placeholder: "Pediu para falar com uma pessoa" },
+      { key: "audience", label: "Avisar", type: "select", options: [{ value: "admins", label: "Dono e administradores" }, { value: "everyone", label: "Toda a equipe" }] },
+    ],
+    defaults: { message: "Oi, {{mensagem.nome}}! Um atendente da equipe vai continuar a conversa por aqui.", reason: "Pediu para falar com uma pessoa", audience: "everyone" },
+    summary: (config) => (text(config.reason) ? `Motivo: ${text(config.reason).slice(0, 40)}` : "Passa a conversa para a equipe"),
+    outputs: ["next"],
+  },
 };
 
 export const nodeKinds = Object.keys(nodeCatalog) as NodeKind[];
@@ -886,7 +905,7 @@ export const stepGroups: NodeGroup[] = [
     label: "Ação num app",
     description: "Notificação no WhatsApp, e-mail, tarefa e aviso no sistema",
     icon: LightningIcon,
-    kinds: ["action.whatsapp_message", "action.send_email", "action.notify_team", "action.create_task", "action.app_notification"],
+    kinds: ["action.whatsapp_message", "action.human_handoff", "action.send_email", "action.notify_team", "action.create_task", "action.app_notification"],
   },
   { id: "data", label: "Transformar dados", description: "Criar e ajustar campos, datas e horários", icon: PencilSimpleIcon, kinds: ["data.set_fields", "data.date_time"] },
   { id: "flow", label: "Fluxo", description: "Decidir o caminho, filtrar, esperar e parar", icon: ArrowsSplitIcon, kinds: ["logic.condition", "logic.filter", "logic.wait", "logic.noop", "logic.stop_error"] },

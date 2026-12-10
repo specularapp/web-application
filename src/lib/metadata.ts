@@ -66,3 +66,10 @@ export function createMetadata({
     ...(noIndex && { robots: { index: false, follow: false } }),
   };
 }
+
+/** Páginas do site público (www): o canônico e o Open Graph apontam para o site, e não para o aplicativo. */
+export function createSiteMetadata({ title, description, path, absoluteTitle = false }: { title: string; description: string; path: string; absoluteTitle?: boolean }): Metadata {
+  const base = createMetadata({ title, description, absoluteTitle });
+  const url = `https://${siteConfig.hosts.site}${path === "/" ? "" : path}`;
+  return { ...base, alternates: { canonical: url }, openGraph: { ...base.openGraph, url } };
+}

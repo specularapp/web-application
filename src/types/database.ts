@@ -961,14 +961,20 @@ export type Database = {
         Row: {
           account_id: string | null
           auth_method: string
+          business_id: string | null
           channel: Database["public"]["Enums"]["channel_kind"]
+          coexistence: boolean
           connected_by: string | null
+          contacts_synced_at: string | null
           created_at: string
           display_name: string
           external_id: string
+          history_synced_at: string | null
           id: string
+          meta_user_id: string | null
           organization_id: string
           pin_cipher: string | null
+          platform_type: string | null
           token_cipher: string
           token_expires_at: string | null
           updated_at: string
@@ -977,14 +983,20 @@ export type Database = {
         Insert: {
           account_id?: string | null
           auth_method?: string
+          business_id?: string | null
           channel: Database["public"]["Enums"]["channel_kind"]
+          coexistence?: boolean
           connected_by?: string | null
+          contacts_synced_at?: string | null
           created_at?: string
           display_name?: string
           external_id: string
+          history_synced_at?: string | null
           id?: string
+          meta_user_id?: string | null
           organization_id: string
           pin_cipher?: string | null
+          platform_type?: string | null
           token_cipher: string
           token_expires_at?: string | null
           updated_at?: string
@@ -992,14 +1004,20 @@ export type Database = {
         Update: {
           account_id?: string | null
           auth_method?: string
+          business_id?: string | null
           channel?: Database["public"]["Enums"]["channel_kind"]
+          coexistence?: boolean
           connected_by?: string | null
+          contacts_synced_at?: string | null
           created_at?: string
           display_name?: string
           external_id?: string
+          history_synced_at?: string | null
           id?: string
+          meta_user_id?: string | null
           organization_id?: string
           pin_cipher?: string | null
+          platform_type?: string | null
           token_cipher?: string
           token_expires_at?: string | null
           updated_at?: string
@@ -2444,6 +2462,8 @@ export type Database = {
           contact_tags: string[]
           contact_username: string | null
           created_at: string
+          handoff_at: string | null
+          handoff_reason: string | null
           id: string
           last_message_at: string | null
           organization_id: string
@@ -2470,6 +2490,8 @@ export type Database = {
           contact_tags?: string[]
           contact_username?: string | null
           created_at?: string
+          handoff_at?: string | null
+          handoff_reason?: string | null
           id?: string
           last_message_at?: string | null
           organization_id: string
@@ -2495,6 +2517,8 @@ export type Database = {
           contact_tags?: string[]
           contact_username?: string | null
           created_at?: string
+          handoff_at?: string | null
+          handoff_reason?: string | null
           id?: string
           last_message_at?: string | null
           organization_id?: string
@@ -3387,6 +3411,40 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      meta_deletion_requests: {
+        Row: {
+          app: string
+          completed_at: string | null
+          confirmation_code: string
+          connections_removed: number
+          created_at: string
+          id: string
+          meta_user_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          app: string
+          completed_at?: string | null
+          confirmation_code: string
+          connections_removed?: number
+          created_at?: string
+          id?: string
+          meta_user_id: string
+          status?: string
+        }
+        Update: {
+          app?: string
+          completed_at?: string | null
+          confirmation_code?: string
+          connections_removed?: number
+          created_at?: string
+          id?: string
+          meta_user_id?: string
+          status?: string
+        }
+        Relationships: []
       }
       notifications: {
         Row: {

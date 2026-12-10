@@ -12,3 +12,10 @@ const siteHosts = new Set<string>([siteConfig.hosts.site, siteConfig.hosts.site.
 export function isSiteHost(host: string) {
   return siteHosts.has(host.toLowerCase());
 }
+
+/* As páginas legais: públicas no site e no aplicativo, porque a Meta exige que as do app fiquem no domínio dele. */
+const legalPaths = new Set(["/privacidade", "/termos", "/exclusao-de-dados"]);
+
+export function isLegalPath(pathname: string) {
+  return legalPaths.has(pathname) || pathname.startsWith("/exclusao-de-dados/");
+}

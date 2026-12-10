@@ -1,8 +1,9 @@
 "use server";
 
 import { firstIssue, guardAction, revalidateDomain } from "@/features/organizations/context";
-import { channelOnlySchema, connectChannelSchema, disconnectChannelSchema } from "./schemas";
-import { connectChannel, disconnectChannel, startChannelOAuth, type ChannelConnection } from "./service";
+import { createAdminClient } from "@/lib/supabase/server";
+import { channelOnlySchema, connectChannelSchema, disconnectChannelSchema, whatsappSignupSchema } from "./schemas";
+import { completeWhatsAppSignup, connectChannel, disconnectChannel, startChannelOAuth, type ChannelConnection } from "./service";
 
 export type ActionError = { ok: false; error: string; field?: string };
 
@@ -43,8 +44,27 @@ export async function disconnectChannelAction(input: unknown): Promise<{ ok: tru
   const parsed = disconnectChannelSchema.safeParse(input);
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
 
-  const result = await disconnectChannel(guard.context.supabase, guard.context.organizationId, parsed.data.channel);
+  const result = await disconnectChannel(guard.context.supabase, createAdminClient(), guard.context.organizationId, parsed.data.channel);
   if (!result.ok) return result;
   await revalidateDomain(guard.context.organizationId, [], [CHANNELS_PATH]);
   return { ok: true };
+}
+
+/**
+ * A volta do cadastro incorporado do WhatsApp (2026-12-09): o código do popup da Meta e o que o evento informou. A troca
+ * e a sequência da coexistência rodam no servidor; o token nunca passa pela tela.
+ */
+export async function connectWhatsAppSignupAction(input: unknown): Promise<{ ok: true; connection: ChannelConnection } | ActionError> {
+  const guard = await guardAction("channel-oauth");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  if (guard.context.role !== "owner" && guard.context.role !== "admin") return { ok: false, error: "Só o dono e os administradores conectam canais." };
+
+  const parsed = whatsappSignupSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+
+  const { code, ...hint } = parsed.data;
+  const result = await completeWhatsAppSignup(createAdminClient(), guard.context.organizationId, guard.context.user.id, code, hint);
+  if (!result.ok) return result;
+  await revalidateDomain(guard.context.organizationId, [], [CHANNELS_PATH]);
+  return result;
 }

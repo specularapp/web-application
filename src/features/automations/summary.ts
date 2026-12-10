@@ -44,7 +44,7 @@ export type LogicKind = "wait" | "condition" | "filter" | "noop" | "stop_error";
 /** Os passos que mexem nos dados do fluxo, como o "Data transformation" do n8n (2026-12-06). */
 export type DataKind = "set_fields" | "date_time";
 
-export type ActionKind = "send_email" | "notify_team" | "webhook" | "http_request" | "create_task" | "app_notification" | "whatsapp_message" | "instagram_message";
+export type ActionKind = "send_email" | "notify_team" | "webhook" | "http_request" | "create_task" | "app_notification" | "whatsapp_message" | "instagram_message" | "human_handoff";
 
 export type NodeKind = `trigger.${TriggerKind}` | `logic.${LogicKind}` | `data.${DataKind}` | `action.${ActionKind}`;
 

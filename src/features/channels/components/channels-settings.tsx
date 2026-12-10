@@ -22,10 +22,11 @@ import type { AiUsage } from "@/features/ai/summary";
 import record from "@/features/settings/components/domain-settings.module.css";
 import { SettingsPage } from "@/features/settings/components/settings-page";
 import { callAction } from "@/lib/action";
-import { connectChannelAction, disconnectChannelAction, startChannelOAuthAction } from "../actions";
+import { connectChannelAction, connectWhatsAppSignupAction, disconnectChannelAction, startChannelOAuthAction } from "../actions";
 import type { ChannelKind } from "../meta";
 import type { ChannelConnection } from "../service";
 import styles from "./channels-settings.module.css";
+import { useEmbeddedSignup, type EmbeddedSignupConfig } from "./use-embedded-signup";
 
 type ChannelInfo = { channel: ChannelKind; label: string; logo: string; idLabel: string; idHint: string; tokenHint: string };
 
@@ -68,6 +69,8 @@ export type ChannelsSettingsProps = {
   oauthRedirectUrl: string;
   metaReady: boolean;
   loginReady: Record<ChannelKind, boolean>;
+  metaUrls: { deauthorize: string; deletion: string; deletionInfo: string; privacy: string; terms: string };
+  embeddedSignup: EmbeddedSignupConfig | null;
   outcome: OAuthOutcome | null;
   ai: AiUsage;
 };
@@ -82,7 +85,7 @@ const ago = (iso: string) => formatDistanceStrict(parseISO(iso), new Date(), { a
  * situação, a conta e a data; o clique na linha abre a janela em segmentos do canal, com a conta conectada e os
  * endereços para colar no painel da Meta, e as ações (login da Meta, token, desconectar) na coluna e no "…" da linha.
  */
-export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedirectUrl, metaReady, loginReady, outcome, ai }: ChannelsSettingsProps) {
+export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedirectUrl, metaReady, loginReady, metaUrls, embeddedSignup, outcome, ai }: ChannelsSettingsProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [openChannel, setOpenChannel] = useState<ChannelKind | null>(null);
@@ -102,7 +105,36 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
     router.replace("/configuracoes/integracoes/canais", { scroll: false });
   }, [outcome, router, toast]);
 
+  const signup = useEmbeddedSignup(canManage ? embeddedSignup : null);
+
+  /* WhatsApp pelo cadastro incorporado: o popup da Meta abre no clique e o código vai para o servidor. */
+  const connectWhatsApp = () => {
+    setRedirecting("whatsapp");
+    const opened = signup.launch((outcome) => {
+      if (outcome.status !== "code") {
+        setRedirecting(null);
+        if (outcome.status === "error") toast({ title: "O cadastro do WhatsApp parou", description: outcome.message, tone: "danger" });
+        else toast({ title: "Cadastro do WhatsApp não terminou", description: "Nada foi conectado. Quando quiser, abra de novo e vá até o fim.", tone: "neutral" });
+        return;
+      }
+      void callAction(connectWhatsAppSignupAction({ code: outcome.code, ...outcome.session })).then((result) => {
+        setRedirecting(null);
+        if (!result.ok) {
+          toast({ title: "Não deu para conectar o WhatsApp", description: result.error, tone: "danger" });
+          return;
+        }
+        toast({ title: "WhatsApp conectado", description: result.connection.coexistence ? `${result.connection.displayName}: o app do celular segue funcionando junto.` : result.connection.displayName, tone: "success" });
+        router.refresh();
+      });
+    });
+    if (!opened) {
+      setRedirecting(null);
+      toast({ title: "A Meta ainda está carregando", description: "Espere um instante e clique de novo.", tone: "warning" });
+    }
+  };
+
   const login = async (row: Row) => {
+    if (row.channel === "whatsapp" && embeddedSignup) return connectWhatsApp();
     setRedirecting(row.channel);
     const result = await callAction(startChannelOAuthAction({ channel: row.channel }));
     if (!result.ok) {
@@ -148,7 +180,7 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
     const connectLabel = row.connection ? "Reconectar" : "Conectar";
     return [
       ...(loginReady[row.channel]
-        ? [{ label: redirecting === row.channel ? "Abrindo a Meta" : `${connectLabel} com a Meta`, icon: LinkIcon, disabled: redirecting !== null, onClick: () => void login(row) }]
+        ? [{ label: redirecting === row.channel ? "Abrindo a Meta" : row.channel === "whatsapp" && embeddedSignup ? `${connectLabel} WhatsApp` : `${connectLabel} com a Meta`, icon: LinkIcon, disabled: redirecting !== null, onClick: () => void login(row) }]
         : []),
       ...(row.connection ? [{ label: "Desconectar", icon: XIcon, tone: "danger" as const, onClick: () => setRemoving(row) }] : []),
     ];
@@ -189,6 +221,7 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
           row={opened}
           webhookUrl={webhookUrl}
           oauthRedirectUrl={oauthRedirectUrl}
+          metaUrls={metaUrls}
           metaReady={metaReady}
           loginReady={loginReady[opened.channel]}
           canManage={canManage}
@@ -230,6 +263,7 @@ function ChannelWindow({
   row,
   webhookUrl,
   oauthRedirectUrl,
+  metaUrls,
   metaReady,
   loginReady,
   canManage,
@@ -243,6 +277,7 @@ function ChannelWindow({
   row: Row;
   webhookUrl: string;
   oauthRedirectUrl: string;
+  metaUrls: ChannelsSettingsProps["metaUrls"];
   metaReady: boolean;
   loginReady: boolean;
   canManage: boolean;
@@ -263,6 +298,7 @@ function ChannelWindow({
             ? [
                 { label: "Conta", value: connection.displayName, span: 2, strong: true },
                 { label: "Forma", value: connection.authMethod === "oauth" ? "Login da Meta" : "Token", span: 2 },
+                ...(connection.coexistence ? [{ label: "App do celular", value: "Segue funcionando junto (coexistência)", span: 2 as const }] : []),
                 { label: row.idLabel, value: <code>{connection.externalId}</code>, span: 2 },
                 { label: "Conectado em", value: dayLabel(connection.connectedAt), span: 2 },
                 ...(connection.tokenExpiresAt ? [{ label: "Token vale até", value: dayLabel(connection.tokenExpiresAt), span: 2 as const }] : []),
@@ -285,6 +321,11 @@ function ChannelWindow({
           [
             ["Webhook", webhookUrl],
             ["Retorno", oauthRedirectUrl],
+            ["Revogação", metaUrls.deauthorize],
+            ["Exclusão", metaUrls.deletion],
+            ["Instruções", metaUrls.deletionInfo],
+            ["Privacidade", metaUrls.privacy],
+            ["Termos", metaUrls.terms],
           ] as const
         ).map(([label, value]) => (
           <div key={label}>

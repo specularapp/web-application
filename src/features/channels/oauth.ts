@@ -6,11 +6,12 @@ import { getRedis } from "@/lib/redis/client";
 import { facebookGraph, graph, instagramGraph, whatsappName, type ChannelKind, type GraphResult } from "./meta";
 
 /*
- * A conexão de um canal pelo login da Meta (2026-12-07). WhatsApp e Messenger passam pelo Login do Facebook para
- * empresas, cada um com a configuração criada no painel da Meta (`config_id`): a do WhatsApp com o cadastro
- * incorporado e token de usuário do sistema, a do Messenger com as permissões da página. O Instagram passa pelo login
- * do Instagram, com o app do Instagram. Em todos, o código volta para `/api/meta/conectar/retorno`, é trocado aqui, no
- * servidor, e o token nunca passa pelo navegador.
+ * A conexão de um canal pelo login da Meta (2026-12-07; refeita em 2026-12-09 para a análise da Meta). WhatsApp e
+ * Messenger passam pelo Login do Facebook para empresas, cada um com a configuração criada no painel da Meta
+ * (`config_id`). O WhatsApp, na tela, abre o cadastro incorporado com coexistência no popup do SDK, e o código vem por
+ * action (`discoverWhatsAppSignup`); o retorno por URL segue para o aplicativo. O Instagram vai pelo login unificado
+ * (com META_INSTAGRAM_CONFIG_ID) ou, sem ele, pelo login do Instagram antigo. O código é trocado aqui, no servidor, e o
+ * token nunca passa pelo navegador.
  *
  * O `state` não é guardado: é a equipe, quem pediu, o canal, um acaso e o vencimento, assinados com uma chave derivada
  * do segredo da casa. Vale dez minutos e uma vez só (o acaso vai para o Redis na volta). Por ser autossuficiente, serve
@@ -64,7 +65,7 @@ export async function consumeState(raw: string): Promise<OAuthState | null> {
 /** O endereço do login da Meta para o canal, com o `state` assinado. */
 export function authorizeUrl(channel: ChannelKind, state: string) {
   const config = env.metaLogin();
-  if (channel === "instagram") {
+  if (channel === "instagram" && !config.META_INSTAGRAM_CONFIG_ID) {
     const params = new URLSearchParams({
       client_id: config.META_INSTAGRAM_APP_ID ?? "",
       redirect_uri: oauthRedirectUri(),
@@ -75,10 +76,10 @@ export function authorizeUrl(channel: ChannelKind, state: string) {
     return `https://www.instagram.com/oauth/authorize?${params.toString()}`;
   }
   const params = new URLSearchParams({
-    client_id: config.META_APP_ID ?? "",
+    client_id: (channel === "instagram" ? instagramApp().id : config.META_APP_ID) ?? "",
     redirect_uri: oauthRedirectUri(),
     state,
-    config_id: (channel === "whatsapp" ? config.META_WHATSAPP_CONFIG_ID : config.META_MESSENGER_CONFIG_ID) ?? "",
+    config_id: (channel === "whatsapp" ? config.META_WHATSAPP_CONFIG_ID : channel === "instagram" ? config.META_INSTAGRAM_CONFIG_ID : config.META_MESSENGER_CONFIG_ID) ?? "",
     response_type: "code",
     override_default_response_type: "true",
   });
@@ -92,6 +93,15 @@ export type DiscoveredChannel = {
   token: string;
   tokenExpiresAt: string | null;
   pin: string | null;
+  /** Quem autorizou na Meta (o `user_id` do `debug_token`): a exclusão de dados e a desautorização acham a conexão por ele. */
+  metaUserId?: string | null;
+  /** O portfólio do cliente: a desinstalação da integração chega por ele. */
+  businessId?: string | null;
+  /** `CLOUD_API` no WhatsApp; `UNIFIED_LOGIN` no Instagram conectado pelo login unificado. */
+  platformType?: string | null;
+  /** O número segue no app WhatsApp Business do celular e na Cloud API ao mesmo tempo. */
+  coexistence?: boolean;
+  contactsSyncedAt?: string | null;
 };
 
 type Discovery = { ok: true; channel: DiscoveredChannel } | { ok: false; error: string };
@@ -100,10 +110,37 @@ const text = (value: unknown) => (typeof value === "string" ? value : typeof val
 const expiresAt = (seconds: unknown) => (Number(seconds) > 0 ? new Date(Date.now() + Number(seconds) * 1000).toISOString() : null);
 const why = (result: Extract<GraphResult, { ok: false }>, step: string) => `${step}: ${result.error}`;
 
-/** O código do Login do Facebook para empresas trocado pelo token, no servidor. */
-async function exchangeFacebookCode(code: string) {
+const record = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+const list = (value: unknown) => (Array.isArray(value) ? value.map(record) : []);
+const isMetaId = (value: string) => /^[0-9]{5,30}$/.test(value);
+
+/* O que a Meta diz do token: quem autorizou, o que foi compartilhado em cada permissão e quando vence (zero é nunca). */
+type MetaApp = { id: string; secret: string };
+
+/* O app da Meta de cada canal. O Instagram do login unificado pode morar no mesmo app do WhatsApp ou num app só
+   dele: com META_INSTAGRAM_APP_ID e o segredo dele, vale o app próprio; sem, o app principal. */
+const mainApp = (): MetaApp => ({ id: env.metaLogin().META_APP_ID ?? "", secret: env.metaLogin().META_APP_SECRET ?? "" });
+export const instagramApp = (): MetaApp => {
   const config = env.metaLogin();
-  const params = new URLSearchParams({ client_id: config.META_APP_ID ?? "", client_secret: config.META_APP_SECRET ?? "", redirect_uri: oauthRedirectUri(), code });
+  return config.META_INSTAGRAM_APP_ID && config.META_INSTAGRAM_APP_SECRET ? { id: config.META_INSTAGRAM_APP_ID, secret: config.META_INSTAGRAM_APP_SECRET } : mainApp();
+};
+
+async function inspectToken(token: string, app: MetaApp = mainApp()) {
+  const debug = await graph(facebookGraph(`debug_token?${new URLSearchParams({ input_token: token, access_token: `${app.id}|${app.secret}` }).toString()}`), { method: "GET" });
+  if (!debug.ok) return debug;
+  const data = record(debug.data.data);
+  const scopes = list(data.granular_scopes);
+  const targetsOf = (scope: string) => {
+    const targets = scopes.find((entry) => entry.scope === scope)?.target_ids;
+    return Array.isArray(targets) ? targets.map(text).filter(isMetaId) : [];
+  };
+  const expires = Number(data.expires_at);
+  return { ok: true as const, userId: isMetaId(text(data.user_id)) ? text(data.user_id) : null, targetsOf, expiresAt: expires > 0 ? new Date(expires * 1000).toISOString() : null };
+}
+
+/** O código do Login do Facebook para empresas trocado pelo token, no servidor. */
+async function exchangeFacebookCode(code: string, app: MetaApp = mainApp()) {
+  const params = new URLSearchParams({ client_id: app.id, client_secret: app.secret, redirect_uri: oauthRedirectUri(), code });
   return graph(facebookGraph(`oauth/access_token?${params.toString()}`), { method: "GET" });
 }
 
@@ -145,7 +182,8 @@ async function discoverWhatsApp(code: string): Promise<Discovery> {
     if (!registered.ok) return { ok: false, error: why(registered, "A Meta não registrou o número na Cloud API") };
   }
 
-  return { ok: true, channel: { externalId: phoneNumberId, accountId: wabaId, displayName: whatsappName(phone, phoneNumberId), token, tokenExpiresAt: expiresAt(exchanged.data.expires_in), pin } };
+  const authorizer = text(record(debug.data.data).user_id);
+  return { ok: true, channel: { externalId: phoneNumberId, accountId: wabaId, displayName: whatsappName(phone, phoneNumberId), token, tokenExpiresAt: expiresAt(exchanged.data.expires_in), pin, metaUserId: isMetaId(authorizer) ? authorizer : null, platformType: "CLOUD_API" } };
 }
 
 /*
@@ -208,10 +246,144 @@ async function discoverInstagram(code: string): Promise<Discovery> {
   return { ok: true, channel: { externalId: accountId, accountId: null, displayName: me.data.username ? `@${text(me.data.username)}` : accountId, token, tokenExpiresAt: expiresAt(long.data.expires_in), pin: null } };
 }
 
+/* ---------- WhatsApp: cadastro incorporado com coexistência (2026-12-09) ---------- */
+
+/** O que o evento `WA_EMBEDDED_SIGNUP` mandou para a tela. São dicas: o servidor confere tudo no token. */
+export type SignupHint = { wabaId?: string; phoneNumberId?: string; businessId?: string };
+
+/*
+ * O cadastro incorporado roda no popup do SDK da Meta, então o código volta para a tela e vem para cá por uma action,
+ * sem `redirect_uri` na troca. O código vale cinco minutos. A ordem é a da Meta: trocar o código, inscrever o app na
+ * conta do WhatsApp Business, conferir o número (`is_on_biz_app` e `platform_type`) e, se ele segue no app do celular
+ * (coexistência), pedir os contatos; o histórico sai alguns segundos depois, em `requestWhatsAppHistory`. Na
+ * coexistência o número já está registrado: chamar `register` derrubaria o app do celular. Número novo, fora do app,
+ * segue o caminho de sempre e é registrado na Cloud API com o PIN que o servidor escolhe.
+ */
+export async function discoverWhatsAppSignup(code: string, hint: SignupHint): Promise<Discovery> {
+  const config = env.metaLogin();
+  const params = new URLSearchParams({ client_id: config.META_APP_ID ?? "", client_secret: config.META_APP_SECRET ?? "", code });
+  const exchanged = await graph(facebookGraph(`oauth/access_token?${params.toString()}`), { method: "GET" });
+  if (!exchanged.ok) return { ok: false, error: why(exchanged, "A Meta recusou o código do cadastro (ele vale cinco minutos)") };
+  const token = text(exchanged.data.access_token);
+  if (!token) return { ok: false, error: "A Meta não devolveu o token do cadastro." };
+
+  const inspected = await inspectToken(token);
+  if (!inspected.ok) return { ok: false, error: why(inspected, "Não deu para ler o que foi compartilhado") };
+  const shared = inspected.targetsOf("whatsapp_business_management");
+  const wabaId = hint.wabaId && isMetaId(hint.wabaId) && (shared.length === 0 || shared.includes(hint.wabaId)) ? hint.wabaId : (shared[0] ?? "");
+  if (!isMetaId(wabaId)) return { ok: false, error: "Nenhuma conta do WhatsApp Business foi compartilhada no cadastro. Refaça e escolha a conta e o número." };
+
+  const numbers = await graph(facebookGraph(`${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,platform_type`), { method: "GET", token });
+  if (!numbers.ok) return { ok: false, error: why(numbers, "Não deu para ler os números da conta") };
+  const phones = list(numbers.data.data);
+  const phone = phones.find((entry) => hint.phoneNumberId && text(entry.id) === hint.phoneNumberId) ?? phones[0];
+  const phoneNumberId = text(phone?.id);
+  if (!phone || !isMetaId(phoneNumberId)) return { ok: false, error: "A conta do WhatsApp Business não tem número. Adicione um número no cadastro e refaça." };
+
+  const subscribed = await graph(facebookGraph(`${wabaId}/subscribed_apps`), { method: "POST", token });
+  if (!subscribed.ok) return { ok: false, error: why(subscribed, "A Meta não inscreveu o app na conta do WhatsApp") };
+
+  const status = await graph(facebookGraph(`${phoneNumberId}?fields=is_on_biz_app,platform_type`), { method: "GET", token });
+  if (!status.ok) return { ok: false, error: why(status, "Não deu para conferir o número") };
+  const onBusinessApp = status.data.is_on_biz_app === true;
+  const platformType = text(status.data.platform_type) || text(phone.platform_type) || null;
+
+  let pin: string | null = null;
+  let contactsSyncedAt: string | null = null;
+  if (onBusinessApp) {
+    if (platformType !== "CLOUD_API") return { ok: false, error: "O número ainda está terminando a ligação com a Cloud API. Espere alguns minutos e conecte de novo." };
+    /* Uma chamada só, dentro de 24 horas do cadastro: se falhar aqui, o número funciona, só sem os contatos do celular. */
+    const synced = await graph(facebookGraph(`${phoneNumberId}/smb_app_data`), { method: "POST", token, body: { messaging_product: "whatsapp", sync_type: "smb_app_state_sync" } });
+    if (synced.ok) contactsSyncedAt = new Date().toISOString();
+    else console.error("contatos da coexistência não sincronizaram:", synced.error);
+  } else if (platformType !== "CLOUD_API") {
+    pin = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    const registered = await graph(facebookGraph(`${phoneNumberId}/register`), { method: "POST", token, body: { messaging_product: "whatsapp", pin } });
+    if (!registered.ok) return { ok: false, error: why(registered, "A Meta não registrou o número na Cloud API") };
+  }
+
+  const owner = await graph(facebookGraph(`${wabaId}?fields=owner_business_info`), { method: "GET", token });
+  const ownerId = owner.ok ? text(record(owner.data.owner_business_info).id) : "";
+  const businessId = isMetaId(ownerId) ? ownerId : hint.businessId && isMetaId(hint.businessId) ? hint.businessId : null;
+
+  return {
+    ok: true,
+    channel: {
+      externalId: phoneNumberId,
+      accountId: wabaId,
+      displayName: whatsappName(phone, phoneNumberId),
+      token,
+      tokenExpiresAt: expiresAt(exchanged.data.expires_in) ?? inspected.expiresAt,
+      pin,
+      metaUserId: inspected.userId,
+      businessId,
+      platformType,
+      coexistence: onBusinessApp,
+      contactsSyncedAt,
+    },
+  };
+}
+
+/** O histórico de até 180 dias do app do celular, pedido uma vez, alguns segundos depois dos contatos. Chega pelo webhook `history`. */
+export async function requestWhatsAppHistory(phoneNumberId: string, token: string) {
+  const result = await graph(facebookGraph(`${phoneNumberId}/smb_app_data`), { method: "POST", token, body: { messaging_product: "whatsapp", sync_type: "history" } });
+  if (!result.ok) console.error("histórico da coexistência não foi pedido:", result.error);
+  return result.ok;
+}
+
+/* ---------- Instagram: login unificado (2026-12-09) ---------- */
+
+export const INSTAGRAM_FIELDS = "messages,messaging_postbacks,message_reactions,messaging_seen,messaging_referral";
+
+/*
+ * O Instagram pelo login unificado: o Login do Facebook para empresas, com a configuração do Instagram, deixa entrar
+ * com o Instagram ou com o Facebook e não exige página. O token é de usuário do sistema da empresa do cliente (sem troca
+ * por longa duração: o prazo vem da configuração) e tudo roda em `graph.facebook.com`. As contas vêm de
+ * `me/assigned_instagram_accounts`; a primeira é a da equipe (uma por equipe), inscrita no webhook com todos os campos
+ * de mensagem. Falha na inscrição é erro: conectado sem webhook, nada chegaria.
+ */
+async function discoverInstagramUnified(code: string): Promise<Discovery> {
+  const app = instagramApp();
+  const exchanged = await exchangeFacebookCode(code, app);
+  if (!exchanged.ok) return { ok: false, error: why(exchanged, "A Meta recusou o código do login") };
+  const token = text(exchanged.data.access_token);
+  if (!token) return { ok: false, error: "A Meta não devolveu o token do login." };
+
+  const inspected = await inspectToken(token, app);
+  if (!inspected.ok) return { ok: false, error: why(inspected, "Não deu para ler o que foi compartilhado") };
+
+  const accounts = await graph(facebookGraph("me/assigned_instagram_accounts?fields=id,username"), { method: "GET", token });
+  if (!accounts.ok) return { ok: false, error: why(accounts, "Não deu para ler as contas do Instagram") };
+  const account = list(accounts.data.data).find((entry) => isMetaId(text(entry.id)));
+  const accountId = text(account?.id);
+  if (!account || !accountId) return { ok: false, error: "Nenhuma conta profissional do Instagram foi compartilhada no login. Refaça e escolha a conta." };
+
+  const subscribed = await graph(facebookGraph(`${accountId}/subscribed_apps?subscribed_fields=${INSTAGRAM_FIELDS}`), { method: "POST", token });
+  if (!subscribed.ok) return { ok: false, error: why(subscribed, "A Meta não inscreveu a conta do Instagram no app") };
+
+  const me = await graph(facebookGraph("me?fields=client_business_id"), { method: "GET", token });
+  const business = me.ok ? text(me.data.client_business_id) : "";
+
+  return {
+    ok: true,
+    channel: {
+      externalId: accountId,
+      accountId: null,
+      displayName: account.username ? `@${text(account.username)}` : accountId,
+      token,
+      tokenExpiresAt: expiresAt(exchanged.data.expires_in) ?? inspected.expiresAt,
+      pin: null,
+      metaUserId: inspected.userId,
+      businessId: isMetaId(business) ? business : null,
+      platformType: "UNIFIED_LOGIN",
+    },
+  };
+}
+
 export function discoverChannel(channel: ChannelKind, code: string): Promise<Discovery> {
   if (channel === "whatsapp") return discoverWhatsApp(code);
   if (channel === "messenger") return discoverMessenger(code);
-  return discoverInstagram(code);
+  return env.metaLogin().META_INSTAGRAM_CONFIG_ID ? discoverInstagramUnified(code) : discoverInstagram(code);
 }
 
 /** Renova o token do Instagram (precisa ter ao menos 24 horas e não ter vencido): mais 60 dias. */

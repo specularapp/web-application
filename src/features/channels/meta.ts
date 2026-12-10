@@ -26,7 +26,10 @@ type GraphInit = { method: "GET" | "POST" | "DELETE"; token?: string; body?: unk
 
 /* Ids da Meta passam de 2^53 (o id da conta do Instagram, por exemplo): lidos como número, perderiam os últimos
    dígitos. Antes do `JSON.parse`, todo id numérico longo vira texto. */
-const keepLongIds = (text: string) => text.replace(/"(id|user_id|recipient_id|page_id)"\s*:\s*(\d{15,})/g, '"$1":"$2"');
+const keepLongIds = (text: string) => text.replace(/"(id|user_id|recipient_id|page_id|business_manager_id|business_id|client_business_id|waba_id|phone_number_id)"\s*:\s*(\d{15,})/g, '"$1":"$2"');
+
+/** O corpo do webhook lido sem perder os dígitos dos ids longos. */
+export const readMetaPayload = (raw: string): unknown => JSON.parse(keepLongIds(raw));
 
 export async function graph(url: string, init: GraphInit): Promise<GraphResult> {
   const controller = new AbortController();
@@ -157,8 +160,9 @@ export async function sendWhatsAppTemplate(phoneNumberId: string, token: string,
 }
 
 /** Uma resposta no direct do Instagram, para quem escreveu (o id do contato vem do webhook). */
-export async function sendInstagram(accountId: string, token: string, to: string, body: string, replyTo?: string | null): Promise<SendResult> {
-  const result = await graph(instagramGraph(`${accountId}/messages`), {
+export async function sendInstagram(accountId: string, token: string, to: string, body: string, replyTo?: string | null, unified = false): Promise<SendResult> {
+  /* Pelo login unificado, a conta fala por `graph.facebook.com`; pelo login do Instagram, por `graph.instagram.com`. */
+  const result = await graph((unified ? facebookGraph : instagramGraph)(`${accountId}/messages`), {
     method: "POST",
     token,
     body: { recipient: { id: to }, message: { text: body.slice(0, 1000) }, ...(replyTo ? { reply_to: { mid: replyTo } } : {}) },
@@ -340,7 +344,21 @@ export type DeliveryUpdate = { type: "status"; channel: ChannelKind; accountId: 
 /** O Messenger diz "leu tudo até aqui" por um instante, sem os ids das mensagens. */
 export type ReadUntil = { type: "read_until"; channel: ChannelKind; accountId: string; contactId: string; until: string };
 
-export type MetaEvent = InboundMessage | DeliveryUpdate | ReadUntil;
+/*
+ * Coexistência do WhatsApp (2026-12-09): o número segue no app WhatsApp Business do celular e na Cloud API ao mesmo
+ * tempo. O que a pessoa manda pelo celular volta como eco (`smb_message_echoes`); o histórico de até 180 dias chega em
+ * pedaços (`history`); os contatos do celular, em `smb_app_state_sync`. Nada disso dispara automação.
+ */
+export type OutboundEcho = { type: "echo"; channel: "whatsapp"; accountId: string; contactId: string; messageId: string; at: string; kind: InboundKind; text: string; attachment: { name: string; mime: string | null } | null };
+
+export type HistoryMessage = { type: "history"; channel: "whatsapp"; accountId: string; contactId: string; fromBusiness: boolean; messageId: string; at: string; kind: InboundKind; text: string; attachment: { name: string; mime: string | null } | null };
+
+export type ContactSync = { type: "contact_sync"; channel: "whatsapp"; accountId: string; contactId: string; name: string; removed: boolean };
+
+/** A conta saiu: o cliente tirou o app da conta do WhatsApp Business (`account_update`) ou desinstalou a integração. */
+export type AccountRemoved = { type: "account_removed"; channel: ChannelKind; accountId: string };
+
+export type MetaEvent = InboundMessage | DeliveryUpdate | ReadUntil | OutboundEcho | HistoryMessage | ContactSync | AccountRemoved;
 
 const asArray = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? (value.filter((entry) => entry && typeof entry === "object") as Record<string, unknown>[]) : []);
 const record = (value: unknown) => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});
@@ -356,11 +374,79 @@ const attachmentKind = (type: string): InboundKind => (type === "image" || type 
 
 const attachmentLabels: Record<string, string> = { image: "Imagem", video: "Vídeo", sticker: "Figurinha", audio: "Áudio", document: "Documento", file: "Arquivo", story_mention: "Menção no story", share: "Compartilhamento", ig_reel: "Reel", reel: "Reel", location: "Localização", contacts: "Contato" };
 
+/* O conteúdo de uma mensagem do WhatsApp, igual no que chega, no eco e no histórico. */
+function whatsappContent(message: Record<string, unknown>) {
+  const type = text(message.type);
+  const media = record(message[type]);
+  const isMedia = ["image", "video", "audio", "document", "sticker"].includes(type);
+  const body =
+    text(record(message.text).body) ||
+    text(record(message.button).text) ||
+    text(record(record(message.interactive).button_reply).title) ||
+    text(record(record(message.interactive).list_reply).title) ||
+    text(media.caption);
+  if (!body && !isMedia && type !== "location" && type !== "contacts") return null;
+  return {
+    kind: isMedia ? attachmentKind(type) : ("text" as InboundKind),
+    text: (body || (isMedia ? "" : (attachmentLabels[type] ?? ""))).slice(0, 4096),
+    attachment: isMedia ? { name: text(media.filename) || attachmentLabels[type] || "Arquivo", mime: text(media.mime_type) || null } : null,
+  };
+}
+
+const digitsOf = (value: string) => value.replace(/\D/g, "");
+
+/* Os campos da coexistência e da conta. O número vem em `metadata`; sem ele, vale a conta do WhatsApp Business
+   (o `id` da entrada), que a busca da equipe também aceita. */
+function coexistenceEvents(field: string, value: Record<string, unknown>, accountId: string): MetaEvent[] {
+  const events: MetaEvent[] = [];
+  if (field === "smb_message_echoes") {
+    for (const echo of asArray(value.message_echoes)) {
+      const to = digitsOf(text(echo.to));
+      const id = text(echo.id);
+      const content = whatsappContent(echo);
+      if (!to || !id || !content) continue;
+      events.push({ type: "echo", channel: "whatsapp", accountId, contactId: to, messageId: id, at: instant(echo.timestamp), ...content });
+    }
+  }
+  if (field === "history") {
+    for (const chunk of asArray(value.history)) {
+      for (const thread of asArray(chunk.threads)) {
+        const contactId = digitsOf(text(thread.id));
+        if (!contactId) continue;
+        for (const message of asArray(thread.messages)) {
+          const id = text(message.id);
+          const content = whatsappContent(message);
+          if (!id || !content) continue;
+          events.push({ type: "history", channel: "whatsapp", accountId, contactId, fromBusiness: digitsOf(text(message.from)) !== contactId, messageId: id, at: instant(message.timestamp), ...content });
+        }
+      }
+    }
+  }
+  if (field === "smb_app_state_sync") {
+    for (const item of asArray(value.state_sync)) {
+      const contact = record(item.contact);
+      const phone = digitsOf(text(contact.phone_number));
+      if (text(item.type) !== "contact" || !/^[0-9]{8,15}$/.test(phone)) continue;
+      events.push({ type: "contact_sync", channel: "whatsapp", accountId, contactId: phone, name: (text(contact.full_name) || text(contact.first_name)).slice(0, 120), removed: text(item.action) === "remove" });
+    }
+  }
+  if (field === "account_update" && ["PARTNER_REMOVED", "ACCOUNT_OFFBOARDED"].includes(text(value.event))) {
+    events.push({ type: "account_removed", channel: "whatsapp", accountId });
+  }
+  return events;
+}
+
 function whatsappEvents(body: Record<string, unknown>): MetaEvent[] {
   const events: MetaEvent[] = [];
   for (const entry of asArray(body.entry)) {
     for (const change of asArray(entry.changes)) {
-      if (change.field !== "messages") continue;
+      const field = text(change.field);
+      if (field !== "messages") {
+        const value = record(change.value);
+        const accountId = field === "account_update" ? text(entry.id) : text(record(value.metadata).phone_number_id) || text(entry.id);
+        if (accountId) events.push(...coexistenceEvents(field, value, accountId));
+        continue;
+      }
       const value = record(change.value);
       const phoneNumberId = text(record(value.metadata).phone_number_id);
       if (!phoneNumberId) continue;
@@ -372,16 +458,8 @@ function whatsappEvents(body: Record<string, unknown>): MetaEvent[] {
         const id = text(message.id);
         if (!contactId || !id) continue;
         const contact = contacts.find((entry) => (from && entry.wa_id === from) || (userId && entry.user_id === userId));
-        const type = text(message.type);
-        const media = record(message[type]);
-        const isMedia = ["image", "video", "audio", "document", "sticker"].includes(type);
-        const body =
-          text(record(message.text).body) ||
-          text(record(message.button).text) ||
-          text(record(record(message.interactive).button_reply).title) ||
-          text(record(record(message.interactive).list_reply).title) ||
-          text(media.caption);
-        if (!body && !isMedia && type !== "location" && type !== "contacts") continue;
+        const content = whatsappContent(message);
+        if (!content) continue;
         events.push({
           type: "message",
           channel: "whatsapp",
@@ -391,9 +469,7 @@ function whatsappEvents(body: Record<string, unknown>): MetaEvent[] {
           contactName: text(record(contact?.profile).name).slice(0, 120),
           messageId: id,
           at: instant(message.timestamp),
-          kind: isMedia ? attachmentKind(type) : "text",
-          text: (body || (isMedia ? "" : attachmentLabels[type] ?? "")).slice(0, 4096),
-          attachment: isMedia ? { name: text(media.filename) || attachmentLabels[type] || "Arquivo", mime: text(media.mime_type) || null } : null,
+          ...content,
           replyTo: text(record(message.context).id) || null,
         });
       }
@@ -462,6 +538,21 @@ function messagingEvents(body: Record<string, unknown>, channel: "instagram" | "
   return events;
 }
 
+/* O cliente tirou a integração no gerenciador de negócios (`business_integration_uninstall`, do objeto
+   `application`): as conexões da empresa dele saem, pelo id do portfólio guardado ao conectar. */
+function uninstallEvents(body: Record<string, unknown>): MetaEvent[] {
+  const events: MetaEvent[] = [];
+  for (const entry of asArray(body.entry)) {
+    for (const change of asArray(entry.changes)) {
+      if (change.field !== "business_integration_uninstall") continue;
+      const value = record(change.value);
+      const business = text(value.business_manager_id) || text(value.business_id);
+      if (/^[0-9]{5,30}$/.test(business)) events.push({ type: "account_removed", channel: "whatsapp", accountId: `business:${business}` });
+    }
+  }
+  return events;
+}
+
 /**
  * O que chegou num webhook da Meta: mensagens recebidas, situação de entrega das que saíram e leitura. Vale para o
  * WhatsApp (`whatsapp_business_account`), o Instagram (`instagram`) e o Messenger (`page`). O eco das próprias
@@ -472,5 +563,6 @@ export function parseMetaEvents(payload: unknown): MetaEvent[] {
   if (body.object === "whatsapp_business_account") return whatsappEvents(body);
   if (body.object === "instagram") return messagingEvents(body, "instagram");
   if (body.object === "page") return messagingEvents(body, "messenger");
+  if (body.object === "application") return uninstallEvents(body);
   return [];
 }

@@ -15,6 +15,8 @@ import {
   CaretRightIcon,
   StarIcon,
   UserIcon,
+  HeadsetIcon,
+  RobotIcon,
 } from "@/components/ui/icon";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -145,6 +147,7 @@ export function ConversationThread({
           <span className={styles.title}>
             <strong>{contact.name}</strong>
             <Badge size="sm" tone={open ? "success" : "warning"} icon={open ? <LockSimpleOpenIcon /> : <LockSimpleIcon />} label={windowHint} title={windowHint} />
+            {conversation.handoff && <Badge size="sm" tone="info" icon={<HeadsetIcon />} label="Com atendente" title={conversation.handoff.reason ? `Com atendente: ${conversation.handoff.reason}` : "Com atendente: as automações não respondem"} />}
           </span>
           <span className={styles.subline}>{channel.address(contact)}</span>
         </span>
@@ -195,6 +198,9 @@ export function ConversationThread({
                     onSelect: () => onPatch({ pinned: !conversation.pinned }, conversation.pinned ? "Conversa desafixada" : "Conversa fixada"),
                   },
                   { id: "nao-lida", label: "Marcar como não lida", icon: ChatsCircleIcon, onSelect: onMarkUnread },
+                  conversation.handoff
+                    ? { id: "automacao", label: "Devolver para a automação", icon: RobotIcon, onSelect: () => onPatch({ handoff: null }, "As automações voltam a responder esta conversa") }
+                    : { id: "assumir", label: "Assumir o atendimento", icon: HeadsetIcon, onSelect: () => onPatch({ handoff: { at: new Date().toISOString(), reason: "Assumida pela equipe" } }, "Conversa com você: as automações param de responder") },
                   conversation.status === "resolvida"
                     ? { id: "reabrir", label: "Reabrir conversa", icon: ChatsCircleIcon, onSelect: () => onPatch({ status: "aberta" }, "Conversa reaberta") }
                     : { id: "resolver", label: "Resolver conversa", icon: CheckCircleIcon, onSelect: () => onPatch({ status: "resolvida", waitingSince: null }, "Conversa resolvida") },

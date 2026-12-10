@@ -20,7 +20,7 @@ export type InboxClient = SupabaseClient<Database>;
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const CONVERSATION_COLUMNS =
-  "id, channel, contact_external_id, contact_name, contact_phone, contact_username, contact_email, contact_company, contact_role, contact_city, contact_tags, contact_stage, status, assignee_id, unread, pinned, starred, waiting_since, window_expires_at, last_message_at, created_at";
+  "id, channel, contact_external_id, contact_name, contact_phone, contact_username, contact_email, contact_company, contact_role, contact_city, contact_tags, contact_stage, status, assignee_id, unread, pinned, starred, waiting_since, window_expires_at, last_message_at, created_at, handoff_at, handoff_reason";
 const MESSAGE_COLUMNS = "id, conversation_id, external_id, author, author_name, kind, body, status, error, attachment, template, reply_to_id, created_at";
 
 type ConversationRow = Pick<
@@ -46,6 +46,8 @@ type ConversationRow = Pick<
   | "window_expires_at"
   | "last_message_at"
   | "created_at"
+  | "handoff_at"
+  | "handoff_reason"
 >;
 type MessageRow = Pick<
   Database["public"]["Tables"]["inbox_messages"]["Row"],
@@ -110,8 +112,14 @@ function toConversation(row: ConversationRow, messages: InboxMessage[]): InboxCo
     starred: row.starred,
     waitingSince: row.waiting_since,
     windowExpiresAt: row.window_expires_at,
+    handoff: row.handoff_at ? { at: row.handoff_at, reason: row.handoff_reason } : null,
     messages,
   };
+}
+
+/* Quem responde à mão assume a conversa: a partir dali as automações não respondem mais por cima da pessoa. */
+async function takeOver(client: InboxClient, conversationId: string, reason: string) {
+  await client.from("inbox_conversations").update({ handoff_at: new Date().toISOString(), handoff_reason: reason }).eq("id", conversationId).is("handoff_at", null);
 }
 
 const CONVERSATION_LIMIT = 200;
@@ -232,6 +240,7 @@ export async function sendInboxMessage(client: InboxClient, admin: InboxClient, 
   if (note) return { ok: true, data: { message: toMessage(created, new Map()), error: null } };
 
   const sent = await sendThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), input.text, replyExternal);
+  if (sent.ok) await takeOver(client, conversation.id, "Respondida pela equipe");
   const settled = (await settle(admin, created.id, sent)) ?? created;
   return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error } };
 }
@@ -275,6 +284,7 @@ async function sendTemplateIn(client: InboxClient, admin: InboxClient, organizat
     .single();
   if (error || !created) return { ok: false, error: dbMessage(error, "Não deu para guardar a mensagem. Tente de novo em instantes.") };
   const sent = await sendTemplateThroughChannel(admin, organizationId, recipientOf(conversation), { name: template.name, language: template.language, values });
+  if (sent.ok) await takeOver(client, conversation.id, "Respondida pela equipe");
   const settled = (await settle(admin, created.id, sent)) ?? created;
   return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error } };
 }
@@ -349,6 +359,10 @@ export async function updateInboxConversation(client: InboxClient, organizationI
   if (input.unread !== undefined) values.unread = input.unread;
   if (input.stage) values.contact_stage = input.stage;
   if (input.tags) values.contact_tags = [...new Set(input.tags)];
+  if (input.handoff !== undefined) {
+    values.handoff_at = input.handoff ? new Date().toISOString() : null;
+    values.handoff_reason = input.handoff ? "Assumida pela equipe" : null;
+  }
   const { data, error } = await client.from("inbox_conversations").update(values).eq("organization_id", organizationId).eq("id", input.id).select("id").maybeSingle();
   if (error) return { ok: false, error: dbMessage(error, "Não deu para mudar a conversa agora.") };
   if (!data) return { ok: false, error: "Conversa não encontrada." };
@@ -387,7 +401,8 @@ async function conversationFor(admin: InboxClient, organizationId: string, event
   return null;
 }
 
-export type RecordedMessage = InboundMessage & { organizationId: string };
+/** `handedOff`: a conversa está com uma pessoa, e as automações não devem responder. */
+export type RecordedMessage = InboundMessage & { organizationId: string; handedOff?: boolean };
 
 /**
  * Grava no banco o que o webhook da Meta trouxe e devolve as mensagens novas (com a equipe), para as automações. A
@@ -406,11 +421,50 @@ export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]):
   const { error: missing } = await admin.from("inbox_conversations").select("id").limit(1);
 
   const recorded: RecordedMessage[] = [];
+  /* O histórico da coexistência é antigo: as conversas que ele tocou não ficam com centenas de não lidas. */
+  const historyTouched = new Map<string, string>();
   for (const event of events) {
+    if (event.type === "account_removed") {
+      await removeConnectionsOf(admin, event.accountId);
+      continue;
+    }
     const organizationId = await teamOf(event.channel, event.accountId);
     if (!organizationId) continue;
     if (missing) {
       if (event.type === "message") recorded.push({ ...event, organizationId });
+      continue;
+    }
+
+    if (event.type === "echo" || event.type === "history") {
+      const fromTeam = event.type === "echo" || event.fromBusiness;
+      const conversationId = await conversationFor(admin, organizationId, { type: "message", channel: "whatsapp", accountId: event.accountId, contactId: event.contactId, contactPhone: /^[0-9]{8,15}$/.test(event.contactId) ? event.contactId : null, contactName: "", messageId: event.messageId, at: event.at, kind: event.kind, text: event.text, attachment: event.attachment, replyTo: null });
+      if (!conversationId) continue;
+      const { error } = await admin.from("inbox_messages").insert({
+        organization_id: organizationId,
+        conversation_id: conversationId,
+        external_id: event.messageId,
+        author: fromTeam ? "agent" : "contact",
+        author_name: fromTeam ? "WhatsApp Business" : "",
+        kind: event.kind,
+        body: event.text,
+        status: fromTeam ? "sent" : null,
+        attachment: event.attachment ? { name: event.attachment.name, mime: event.attachment.mime } : null,
+        created_at: event.at,
+      });
+      if (error) {
+        if (error.code !== "23505") console.error("mensagem da coexistência não gravou:", error.message);
+        continue;
+      }
+      /* Quem respondeu pelo celular assumiu a conversa: a automação não responde por cima. */
+      if (event.type === "echo") await takeOver(admin, conversationId, "Respondida pelo app do WhatsApp Business");
+      else if ((historyTouched.get(conversationId) ?? "") < event.at) historyTouched.set(conversationId, event.at);
+      continue;
+    }
+
+    if (event.type === "contact_sync") {
+      if (!event.removed && event.name) {
+        await admin.from("inbox_conversations").update({ contact_name: event.name }).eq("organization_id", organizationId).eq("channel", "whatsapp").eq("contact_external_id", event.contactId).eq("contact_name", "");
+      }
       continue;
     }
 
@@ -438,9 +492,12 @@ export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]):
         if (error.code !== "23505") console.error("mensagem da Meta não gravou:", error.message);
         continue;
       }
-      recorded.push({ ...event, organizationId });
+      const { data: state } = await admin.from("inbox_conversations").select("handoff_at").eq("id", conversationId).maybeSingle();
+      recorded.push({ ...event, organizationId, handedOff: Boolean(state?.handoff_at) });
       continue;
     }
+
+    if (event.type !== "read_until" && event.type !== "status") continue;
 
     if (event.type === "status") {
       const query = admin.from("inbox_messages").update(event.status === "failed" ? { status: "failed", error: event.error ?? "A Meta não entregou a mensagem." } : { status: event.status }).eq("organization_id", organizationId).eq("external_id", event.messageId);
@@ -458,7 +515,21 @@ export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]):
       .in("status", lowerThan("read"))
       .lte("created_at", event.until);
   }
+  for (const [conversationId, newest] of historyTouched) {
+    await admin.from("inbox_conversations").update({ unread: 0, waiting_since: null }).eq("id", conversationId).lte("last_message_at", newest);
+  }
   return recorded;
+}
+
+/* A conta saiu do lado da Meta: pelo número ou pela conta do WhatsApp Business, ou pelo portfólio inteiro
+   ("business:<id>") quando a integração foi desinstalada. O token já não vale; a conexão sai e a tela pede outra. */
+async function removeConnectionsOf(admin: InboxClient, accountId: string) {
+  if (accountId.startsWith("business:")) {
+    const business = accountId.slice("business:".length);
+    if (/^[0-9]{5,30}$/.test(business)) await admin.from("channel_connections").delete().eq("business_id", business);
+    return;
+  }
+  if (/^[0-9]{5,30}$/.test(accountId)) await admin.from("channel_connections").delete().eq("channel", "whatsapp").or(`external_id.eq.${accountId},account_id.eq.${accountId}`);
 }
 
 /** Quem manda pela `api/v1`: o nome do perfil, como a action lê da sessão. */

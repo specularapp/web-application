@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { dbMessage } from "@/lib/db/message";
 import { hasMetaLogin } from "@/lib/env";
 import type { Database } from "@/types/database";
@@ -21,7 +22,7 @@ import {
   type SendResult,
   type WhatsAppTemplate,
 } from "./meta";
-import { authorizeUrl, createState, discoverChannel, refreshInstagramToken, type DiscoveredChannel, type OAuthState } from "./oauth";
+import { authorizeUrl, createState, discoverChannel, discoverWhatsAppSignup, refreshInstagramToken, requestWhatsAppHistory, type DiscoveredChannel, type OAuthState, type SignupHint } from "./oauth";
 import type { ConnectChannelInput } from "./schemas";
 
 /**
@@ -39,9 +40,11 @@ export type ChannelConnection = {
   connectedAt: string;
   authMethod: "manual" | "oauth";
   tokenExpiresAt: string | null;
+  /** O número segue no app WhatsApp Business do celular junto com a Cloud API. */
+  coexistence: boolean;
 };
 
-type ConnectionRow = { channel: ChannelKind; external_id: string; display_name: string; created_at: string; auth_method: string; token_expires_at: string | null };
+type ConnectionRow = { channel: ChannelKind; external_id: string; display_name: string; created_at: string; auth_method: string; token_expires_at: string | null; coexistence: boolean };
 
 const toConnection = (row: ConnectionRow): ChannelConnection => ({
   channel: row.channel,
@@ -50,9 +53,10 @@ const toConnection = (row: ConnectionRow): ChannelConnection => ({
   connectedAt: row.created_at,
   authMethod: row.auth_method === "oauth" ? "oauth" : "manual",
   tokenExpiresAt: row.token_expires_at,
+  coexistence: row.coexistence,
 });
 
-const CONNECTION_COLUMNS = "channel, external_id, display_name, created_at, auth_method, token_expires_at";
+const CONNECTION_COLUMNS = "channel, external_id, display_name, created_at, auth_method, token_expires_at, coexistence";
 
 export async function listChannels(client: ChannelsClient, organizationId: string): Promise<ChannelConnection[]> {
   const { data } = await client.from("channel_connections").select(CONNECTION_COLUMNS).eq("organization_id", organizationId);
@@ -62,7 +66,9 @@ export async function listChannels(client: ChannelsClient, organizationId: strin
 type Saved = { ok: true; connection: ChannelConnection } | { ok: false; error: string; field?: string };
 
 /* Uma conexão por canal e equipe: a nova substitui a anterior, inclusive trocando de número, página ou conta. */
-async function saveConnection(client: ChannelsClient, organizationId: string, userId: string, channel: ChannelKind, values: { externalId: string; accountId: string | null; displayName: string; token: string; tokenExpiresAt: string | null; pin: string | null; authMethod: "manual" | "oauth" }): Promise<Saved> {
+type ConnectionValues = { externalId: string; accountId: string | null; displayName: string; token: string; tokenExpiresAt: string | null; pin: string | null; authMethod: "manual" | "oauth" } & Partial<Pick<DiscoveredChannel, "metaUserId" | "businessId" | "platformType" | "coexistence" | "contactsSyncedAt">>;
+
+async function saveConnection(client: ChannelsClient, organizationId: string, userId: string, channel: ChannelKind, values: ConnectionValues): Promise<Saved> {
   const row = {
     organization_id: organizationId,
     channel,
@@ -74,6 +80,13 @@ async function saveConnection(client: ChannelsClient, organizationId: string, us
     ...(values.pin ? { pin_cipher: sealToken(values.pin) } : {}),
     auth_method: values.authMethod,
     connected_by: userId,
+    /* O que identifica a conexão do lado da Meta (2026-12-09): a troca de conta limpa o que era da anterior. */
+    meta_user_id: values.metaUserId ?? null,
+    business_id: values.businessId ?? null,
+    platform_type: values.platformType ?? null,
+    coexistence: values.coexistence ?? false,
+    contacts_synced_at: values.contactsSyncedAt ?? null,
+    history_synced_at: null,
   };
   const { data: existing } = await client.from("channel_connections").select("id").eq("organization_id", organizationId).eq("channel", channel).maybeSingle();
   const { data, error } = existing
@@ -122,20 +135,60 @@ export async function completeChannelOAuth(admin: ChannelsClient, state: OAuthSt
   return saveConnection(admin, state.organizationId, state.userId, state.channel, { ...channel, authMethod: "oauth" });
 }
 
-export async function disconnectChannel(client: ChannelsClient, organizationId: string, channel: ChannelKind) {
+/**
+ * O cadastro incorporado do WhatsApp (2026-12-09): a tela manda o código do popup e as dicas do evento; aqui o servidor
+ * confere quem pediu, faz a sequência da Meta e guarda. Na coexistência, o histórico do celular é pedido alguns
+ * segundos depois dos contatos, depois da resposta, como a Meta orienta.
+ */
+export async function completeWhatsAppSignup(admin: ChannelsClient, organizationId: string, userId: string, code: string, hint: SignupHint): Promise<Saved> {
+  if (!hasMetaLogin("whatsapp")) return { ok: false, error: "O cadastro do WhatsApp não está configurado neste ambiente." };
+  const discovered = await discoverWhatsAppSignup(code, hint);
+  if (!discovered.ok) return discovered;
+  const channel = discovered.channel;
+  const saved = await saveConnection(admin, organizationId, userId, "whatsapp", { ...channel, authMethod: "oauth" });
+  if (saved.ok && channel.coexistence) {
+    after(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      if (await requestWhatsAppHistory(channel.externalId, channel.token)) {
+        await admin.from("channel_connections").update({ history_synced_at: new Date().toISOString() }).eq("organization_id", organizationId).eq("channel", "whatsapp").eq("external_id", channel.externalId);
+      }
+    });
+  }
+  return saved;
+}
+
+/* Tira a inscrição do app na Meta antes de apagar: sem isso, a conta continuaria mandando webhook para a casa. Melhor
+   esforço: o token pode já não valer, e a conexão sai do mesmo jeito. */
+async function unsubscribe(admin: ChannelsClient, organizationId: string, channel: ChannelKind) {
+  const { data } = await admin.from("channel_connections").select("external_id, account_id, token_cipher, platform_type").eq("organization_id", organizationId).eq("channel", channel).maybeSingle();
+  const token = data ? openToken(data.token_cipher) : null;
+  if (!data || !token) return;
+  const target = channel === "whatsapp" ? (data.account_id ? facebookGraph(`${data.account_id}/subscribed_apps`) : null) : channel === "messenger" || data.platform_type === "UNIFIED_LOGIN" ? facebookGraph(`${data.external_id}/subscribed_apps`) : null;
+  if (!target) return;
+  const result = await graph(target, { method: "DELETE", token });
+  if (!result.ok) console.error(`inscrição do ${channelLabels[channel]} não saiu na Meta:`, result.error);
+}
+
+export async function disconnectChannel(client: ChannelsClient, admin: ChannelsClient, organizationId: string, channel: ChannelKind) {
+  await unsubscribe(admin, organizationId, channel);
   const { error } = await client.from("channel_connections").delete().eq("organization_id", organizationId).eq("channel", channel);
   return error ? { ok: false as const, error: dbMessage(error, "Não deu para desconectar agora.") } : { ok: true as const };
 }
 
 /** A equipe de uma mensagem que chegou: pelo canal e pelo id externo que a Meta mandou. Chave secreta. */
 export async function teamOfChannel(admin: ChannelsClient, channel: ChannelKind, externalId: string): Promise<string | null> {
+  /* Sem o número no evento (histórico e ecos da coexistência), vale a conta do WhatsApp Business guardada. */
+  if (channel === "whatsapp" && /^[0-9]{5,30}$/.test(externalId)) {
+    const { data } = await admin.from("channel_connections").select("organization_id").eq("channel", channel).or(`external_id.eq.${externalId},account_id.eq.${externalId}`).limit(1).maybeSingle();
+    return data?.organization_id ?? null;
+  }
   const { data } = await admin.from("channel_connections").select("organization_id").eq("channel", channel).eq("external_id", externalId).maybeSingle();
   return data?.organization_id ?? null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
 
-type OpenConnection = { ok: true; externalId: string; accountId: string | null; token: string } | { ok: false; error: string; unconnected?: boolean };
+type OpenConnection = { ok: true; externalId: string; accountId: string | null; token: string; unified: boolean } | { ok: false; error: string; unconnected?: boolean };
 
 /*
  * A conexão aberta para mandar. O token do Instagram vale 60 dias e a casa não tem relógio: cada envio renova o que
@@ -145,7 +198,7 @@ async function openConnection(admin: ChannelsClient, organizationId: string, cha
   const label = channelLabels[channel];
   const { data, error } = await admin
     .from("channel_connections")
-    .select("id, external_id, account_id, token_cipher, token_expires_at, updated_at")
+    .select("id, external_id, account_id, token_cipher, token_expires_at, updated_at, platform_type")
     .eq("organization_id", organizationId)
     .eq("channel", channel)
     .maybeSingle();
@@ -154,14 +207,16 @@ async function openConnection(admin: ChannelsClient, organizationId: string, cha
   if (!token) return { ok: false, error: `A conexão do ${label} precisa ser refeita: o token guardado não abre mais.` };
   if (data.token_expires_at && Date.parse(data.token_expires_at) < Date.now()) return { ok: false, error: `O token do ${label} venceu. Reconecte em Configurações, Canais.` };
 
-  if (channel === "instagram" && data.token_expires_at && Date.parse(data.token_expires_at) - Date.now() < 30 * DAY && Date.now() - Date.parse(data.updated_at) > DAY) {
+  /* O Instagram do login unificado tem token de usuário do sistema, que não se renova por aqui. */
+  const unified = data.platform_type === "UNIFIED_LOGIN";
+  if (channel === "instagram" && !unified && data.token_expires_at && Date.parse(data.token_expires_at) - Date.now() < 30 * DAY && Date.now() - Date.parse(data.updated_at) > DAY) {
     const refreshed = await refreshInstagramToken(token);
     if (refreshed) {
       token = refreshed.token;
       await admin.from("channel_connections").update({ token_cipher: sealToken(refreshed.token), token_expires_at: refreshed.expiresAt }).eq("id", data.id);
     }
   }
-  return { ok: true, externalId: data.external_id, accountId: data.account_id, token };
+  return { ok: true, externalId: data.external_id, accountId: data.account_id, token, unified };
 }
 
 export type ChannelSendResult = SendResult & { unconnected?: boolean };
@@ -174,7 +229,7 @@ export async function sendThroughChannel(admin: ChannelsClient, organizationId: 
   const connection = await openConnection(admin, organizationId, channel);
   if (!connection.ok) return connection;
   if (channel === "whatsapp") return sendWhatsApp(connection.externalId, connection.token, to, text, replyTo);
-  if (channel === "instagram") return sendInstagram(connection.externalId, connection.token, to, text, replyTo);
+  if (channel === "instagram") return sendInstagram(connection.externalId, connection.token, to, text, replyTo, connection.unified);
   return sendMessenger(connection.externalId, connection.token, to, text);
 }
 
@@ -210,7 +265,7 @@ export async function contactProfileOf(admin: ChannelsClient, organizationId: st
   const connection = await openConnection(admin, organizationId, channel);
   if (!connection.ok || !/^[0-9]{5,40}$/.test(contactId)) return { name: "", username: null };
   if (channel === "instagram") {
-    const result = await graph(instagramGraph(`${contactId}?fields=name,username`), { method: "GET", token: connection.token });
+    const result = await graph((connection.unified ? facebookGraph : instagramGraph)(`${contactId}?fields=name,username`), { method: "GET", token: connection.token });
     if (!result.ok) return { name: "", username: null };
     const username = typeof result.data.username === "string" ? result.data.username.slice(0, 60) : null;
     return { name: (typeof result.data.name === "string" ? result.data.name : "").slice(0, 120), username };

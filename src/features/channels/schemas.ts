@@ -29,3 +29,11 @@ export const oauthReturnSchema = z.union([
   z.object({ code: z.string().min(10).max(2000), state: z.string().min(20).max(600) }),
   z.object({ error: z.string().max(200), error_description: z.string().max(500).optional(), state: z.string().max(600).optional() }),
 ]);
+
+/** A volta do cadastro incorporado do WhatsApp: o código do popup (vale cinco minutos) e as dicas do evento. */
+export const whatsappSignupSchema = z.object({
+  code: z.string().trim().min(10).max(2000),
+  wabaId: metaId.optional(),
+  phoneNumberId: metaId.optional(),
+  businessId: metaId.optional(),
+});

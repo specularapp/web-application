@@ -81,6 +81,8 @@ export type InboxConversation = {
   waitingSince: string | null;
   /** Até quando a janela de 24 horas fica aberta; nula quando o contato nunca escreveu. */
   windowExpiresAt: string | null;
+  /** Com uma pessoa da equipe (2026-12-09): enquanto houver, as automações não respondem esta conversa. */
+  handoff: { at: string; reason: string | null } | null;
   messages: InboxMessage[];
 };
 

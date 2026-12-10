@@ -189,7 +189,15 @@ export function SignUpForm({ next, turnstileSiteKey }: SignUpFormProps) {
         </Button>
 
         <Text variant="caption1" tone="secondary" align="center">
-          Ao criar a conta, você concorda com os Termos de uso e a Política de Privacidade do Specular.
+          Ao criar a conta, você concorda com os{" "}
+          <TextLink href="/termos" tone="inherit" underline="always" target="_blank">
+            Termos de uso
+          </TextLink>{" "}
+          e a{" "}
+          <TextLink href="/privacidade" tone="inherit" underline="always" target="_blank">
+            Política de Privacidade
+          </TextLink>{" "}
+          da Specular.
         </Text>
       </form>
 

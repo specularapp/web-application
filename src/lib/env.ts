@@ -41,7 +41,9 @@ export function hasMeta() {
 
 /** O canal tem o que o login da Meta pede neste ambiente: o app (e a configuração) da Meta, ou o app do Instagram. */
 export function hasMetaLogin(channel: "whatsapp" | "instagram" | "messenger") {
-  if (channel === "instagram") return Boolean(process.env.META_INSTAGRAM_APP_ID && process.env.META_INSTAGRAM_APP_SECRET);
+  /* Instagram: o login unificado (app da Meta com configuração própria, 2026-12-09) ou o login do Instagram antigo. */
+  /* Com a configuração, vale o app próprio do Instagram (META_INSTAGRAM_APP_*) ou o principal (META_APP_*). */
+  if (channel === "instagram") return Boolean((process.env.META_INSTAGRAM_APP_ID && process.env.META_INSTAGRAM_APP_SECRET) || (process.env.META_INSTAGRAM_CONFIG_ID && process.env.META_APP_ID && process.env.META_APP_SECRET));
   const config = channel === "whatsapp" ? process.env.META_WHATSAPP_CONFIG_ID : process.env.META_MESSENGER_CONFIG_ID;
   return Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET && config);
 }
@@ -156,6 +158,7 @@ export const env = {
       META_APP_SECRET: z.string().min(16).optional(),
       META_WHATSAPP_CONFIG_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
       META_MESSENGER_CONFIG_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
+      META_INSTAGRAM_CONFIG_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
       META_INSTAGRAM_APP_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
       META_INSTAGRAM_APP_SECRET: z.string().min(16).optional(),
       META_GRAPH_VERSION: z.string().regex(/^v[0-9]{2}\.0$/).default("v27.0"),
@@ -167,6 +170,7 @@ export const env = {
         META_APP_SECRET: read("META_APP_SECRET"),
         META_WHATSAPP_CONFIG_ID: read("META_WHATSAPP_CONFIG_ID"),
         META_MESSENGER_CONFIG_ID: read("META_MESSENGER_CONFIG_ID"),
+        META_INSTAGRAM_CONFIG_ID: read("META_INSTAGRAM_CONFIG_ID"),
         META_INSTAGRAM_APP_ID: read("META_INSTAGRAM_APP_ID"),
         META_INSTAGRAM_APP_SECRET: read("META_INSTAGRAM_APP_SECRET"),
         META_GRAPH_VERSION: read("META_GRAPH_VERSION"),
