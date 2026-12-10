@@ -184,7 +184,7 @@ Paleta de cores do sistema Apple (Human Interface Guidelines, System colors), em
 ### Comemoração (Celebration)
 
 - **O retorno comum de uma ação concluída** (`components/ui/celebration/` e o provedor em `components/providers/celebration-provider/`). A janela abre com um valor, um glifo ou a identidade concreta do registro, como a foto do cliente, seguida do que aconteceu, do efeito da ação e do caminho de continuar.
-- O `ToastProvider` promove automaticamente todo `tone: "success"` e os resultados neutros de remoção, cancelamento, restauração e encerramento para essa janela. `feedback` permite trocar foto, ícone, matiz, texto, ação e confete; `feedback: false` conserva o recibo discreto quando a interação é frequente demais para interromper. Avisos e erros continuam no canto.
+- **O `ToastProvider` não promove mais nada sozinho** (2026-12-10, a pedido: "todos os toast serem o mesmo componente"). Até então todo "criado" com sucesso abria esta janela no lugar do toast, e a pessoa via dois retornos diferentes para a mesma coisa. Agora a janela só abre para a tela que a monta de propósito, com `feedback` próprio, quando algo nasceu e deu certo: hoje é o cadastro de cliente e de fornecedor. `feedback` segue trocando foto, ícone, matiz, texto, ação e confete, e quem precisa de composição própria chama `useCelebration().celebrate({...})`.
 - **Confete segue o peso do acontecimento**: criar, enviar, receber, aprovar e concluir comemoram; salvar, copiar, renomear e excluir usam a mesma janela sem papel voando. Assim o feedback é consistente sem dizer que toda correção é uma conquista.
 - Nasceu como o fim do arrasto de pontos do painel, em 2026-09-07, e saiu de lá para a casa. O `ClaimReward` ficou só com os pontos; telas que precisam de uma composição própria ainda podem chamar `useCelebration().celebrate({...})` diretamente. Uma por vez, para cada ação ter uma mensagem clara.
 - A janela só monta quando há festa, porque a explosão roda na entrada; montada e fechada, ela rodaria escondida e não apareceria na hora certa. Movimento reduzido tira o confete e as entradas em mola.
@@ -193,7 +193,7 @@ Paleta de cores do sistema Apple (Human Interface Guidelines, System colors), em
 
 - Todo toast tem ícone, título, descrição e um botão de ação, sem botão de fechar. Sem `action` o botão vira "Entendi" e só fecha. Contrato e comportamento em `libs.md`.
 - `Toast` em `components/ui/toast/` é só o visual, e por isso aparece estático na vitrine. Fila, timer e posição ficam no `ToastProvider` de `components/providers/toast-provider/`, montado no layout raiz dentro do `EmotionRegistry`. `useToast()` devolve `toast(options)` e `dismiss(id)`.
-- O provedor fica dentro do `CelebrationProvider`: sucesso entra na camada de feedback principal; `warning`, `danger` e informações transitórias seguem pela fila visual do toast.
+- O provedor fica dentro do `CelebrationProvider`. **Todo retorno é o mesmo `Toast`, com um ícone por ação e a cor pelo resultado** (2026-12-10, a pedido: "um ícone para cada ação, cor e tudo mais"). O ícone diz **o quê**: `toastKindOf(title)`, em `components/ui/toast/kind.ts`, lê a ação no título (copiar, duplicar, salvar, criar, excluir, arquivar, restaurar, enviar, pagamento, aprovar, cancelar, conectar e desconectar, pessoas, subir, baixar, tempo, pausar, pôr no ar, acesso, mover e abrir), e o radical cobre o que deu certo e o que falhou ("Link copiado" e "Não deu para copiar" levam o mesmo ícone). A cor diz **como terminou**: o tom (`success` verde, `danger` vermelho, `warning` laranja, `info` azul, `neutral` cinza) pinta o ícone e o azulejo atrás dele, tingido a 12%. Quem chama sem `tone` ganha o tom pelo título (`toastToneOf`: o que falhou é perigo, a ação que constrói deu certo, e desfazer, parar e tirar ficam neutros). Assim as mais de 400 chamadas da casa ficaram padronizadas sem mudar uma por uma; `kind` e `icon` existem para o caso que o título não resolve. Título sem ação nenhuma leva o ícone do tom.
 - Geometria concêntrica: raio `--radius-xl` (24) com padding 12 dá 12 de raio interno, então o botão de ação é `Button size="sm" radius="md"`. Canto nativo declarado direto, como o Tooltip; fora do recorte do fallback porque contém um botão com anel de foco.
 - Animação só de `transform` e `opacity`, que o compositor resolve sem layout: entra com `--ease-spring` em `--duration-slow`, sai em `--duration-base`. A saída existe porque `dismiss` primeiro marca `open: false` e só remove 240ms depois. `prefers-reduced-motion` corta as duas.
 - Timer por item, com pausa em hover e foco: o efeito começa um `setTimeout` com o tempo restante e, ao pausar, desconta o que passou. Erro (`danger`) não fecha sozinho; os outros fecham em 5s. Escape fecha o toast focado.
@@ -690,7 +690,7 @@ Regra que ficou: item sem regra **sai** do leque em vez de ficar de pé e mudo; 
 | Paginação | `Pagination` |
 | Identificador que a pessoa lê | `lib/utils/reference.ts` e o gatilho do banco |
 | Canto arredondado | `squircle()` de `lib/corners.ts` |
-| Retorno de sucesso, aviso e erro | `useToast()`; sucesso é promovido para `Celebration` pelo provedor |
+| Retorno de sucesso, aviso e erro | `useToast()`; o ícone sai da ação citada no título e a cor, do tom |
 | Situação em etiqueta | `Badge` com o tom de `features/<dominio>/labels.ts` |
 | Quem responde por um registro | id do usuário, nunca o nome |
 

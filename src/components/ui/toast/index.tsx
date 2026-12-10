@@ -6,15 +6,21 @@ import { InfoIcon, SealCheckIcon, WarningCircleIcon, WarningIcon, type Icon } fr
 import { useId, type ComponentPropsWithoutRef, type KeyboardEvent } from "react";
 import { Button } from "../button";
 import { Text } from "../text";
+import { toastKindIcon, toastKindOf, toastToneOf, type ToastKind, type ToastTone } from "./kind";
 
-export type ToastTone = "neutral" | "info" | "success" | "warning" | "danger";
+export { toastKindIcon, toastKindOf, toastToneOf, type ToastKind, type ToastTone };
 
 export type ToastAction = { label: string; onClick?: () => void };
 
 export type ToastProps = Omit<ComponentPropsWithoutRef<"div">, "title" | "role"> & {
   title: string;
   description: string;
+  /** Como a ação terminou, que é o que dá a cor. Sem ele, o título decide (`toastToneOf`). */
   tone?: ToastTone;
+  /** A ação de que o toast fala, que é o que dá o ícone. Sem ela, o título decide (`toastKindOf`). */
+  kind?: ToastKind;
+  /** Um ícone fora da lista, para o caso raro que nenhuma ação cobre. */
+  icon?: Icon;
   action?: ToastAction;
   state?: "open" | "closed";
   onDismiss: () => void;
@@ -84,15 +90,21 @@ const Root = styled.div`
   }
 `;
 
+/* O ícone num azulejo tingido no tom: a cor diz como terminou antes de a pessoa ler, e o desenho diz o quê. */
 const Glyph = styled.span`
-  display: inline-flex;
+  display: inline-grid;
   flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
   color: var(--toast-tone);
   line-height: 0;
+  background-color: color-mix(in oklab, var(--toast-tone) 12%, transparent);
+  border-radius: var(--radius-md);
 
   & svg {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 1.25rem;
+    height: 1.25rem;
     fill: currentColor;
   }
 `;
@@ -114,7 +126,9 @@ const Description = styled.p`
 export function Toast({
   title,
   description,
-  tone = "neutral",
+  tone: declaredTone,
+  kind: declaredKind,
+  icon,
   action = defaultToastAction,
   state = "open",
   onDismiss,
@@ -122,7 +136,9 @@ export function Toast({
   ...props
 }: ToastProps) {
   const id = useId();
-  const Glyphicon = toneIcon[tone];
+  const tone = declaredTone ?? toastToneOf(title);
+  const kind = declaredKind ?? toastKindOf(title);
+  const Glyphicon = icon ?? (kind ? toastKindIcon[kind] : toneIcon[tone]);
   const alert = tone === "danger" || tone === "warning";
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -139,6 +155,7 @@ export function Toast({
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-description`}
       data-tone={tone}
+      data-kind={kind ?? undefined}
       data-state={state}
       onKeyDown={handleKeyDown}
       {...props}

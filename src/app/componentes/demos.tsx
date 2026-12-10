@@ -301,23 +301,26 @@ export function ToastDemo() {
   );
 }
 
+/* Um toast por ação: o ícone sai do título (`toastKindOf`) e a cor, do tom. */
+const toastSamples: { title: string; description: string; tone?: "neutral" | "info" | "success" | "warning" | "danger" }[] = [
+  { title: "Orçamento aprovado", description: "Estúdio Bravo aceitou a proposta de R$ 18.400,00", tone: "success" },
+  { title: "Link copiado", description: "Cole onde quiser enviar.", tone: "success" },
+  { title: "Cliente criado", description: "Marina Duarte já está na base.", tone: "success" },
+  { title: "Etapas salvas", description: "O funil já usa a nova ordem.", tone: "success" },
+  { title: "Cobrança enviada", description: "O cliente recebe o link por e-mail.", tone: "success" },
+  { title: "Pagamento confirmado", description: "R$ 2.400,00 entrou no caixa.", tone: "success" },
+  { title: "Tarefa excluída", description: "Ela saiu do quadro.", tone: "neutral" },
+  { title: "Cobrança vence amanhã", description: "Faltam R$ 1.200,00 da parcela 2.", tone: "warning" },
+  { title: "Não deu para enviar a mensagem", description: "O WhatsApp está desconectado.", tone: "danger" },
+  { title: "Essa conversa já existe", description: "Abrimos a conversa que já estava na caixa.", tone: "info" },
+];
+
 export function ToastPreview() {
   return (
     <>
-      <Toast
-        tone="success"
-        title="Orçamento aprovado"
-        description="Estúdio Bravo aceitou a proposta de R$ 18.400,00"
-        action={{ label: "Gerar contrato" }}
-        onDismiss={() => undefined}
-      />
-      <Toast
-        tone="danger"
-        title="Falha ao enviar"
-        description="O e-mail do cliente foi recusado pelo servidor"
-        action={{ label: "Corrigir e-mail" }}
-        onDismiss={() => undefined}
-      />
+      {toastSamples.map((sample) => (
+        <Toast key={sample.title} {...sample} onDismiss={() => undefined} />
+      ))}
     </>
   );
 }
