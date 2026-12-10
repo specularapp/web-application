@@ -1769,6 +1769,9 @@ A pedido ("ligar NPS e e-mail marketing ao banco"), saíram as amostras: `featur
   `Logo` e na imagem de compartilhamento (`opengraph-image.tsx`, 526 por 120).
 - `src/app/icon.svg` é o favicon com o S novo e segue ficando branco no tema escuro. O ícone dos e-mails
   (`specular-icon-email.png`) é o azulejo branco com o S escuro, em 160 px.
+- O adesivo holográfico do bloco de conquistas é `public/bg/sticker-gamification.png` (415 por 414, fundo
+  transparente): o S recortado em folha holográfica, com borda branca de vinil, sombra e a ponta de cima descolando.
+  O nome mudou junto com o desenho para nenhum cache de imagem servir o adesivo antigo.
 - As fontes de trabalho da marca (símbolo solto, perfil, banners e as versões descartadas) ficam em `marca-equipe/`,
   fora do git.
 

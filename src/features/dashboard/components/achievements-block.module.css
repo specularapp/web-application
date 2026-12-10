@@ -31,7 +31,7 @@
   min-height: 0;
 }
 
-/* O adesivo é a ilustração da casa em `public/bg/logo-gamification.png`, quadrado, do tamanho que a metade
+/* O adesivo é a ilustração da casa em `public/bg/sticker-gamification.png`, quadrado, do tamanho que a metade
    der entre um piso e um teto, com uma sombra leve para descolar do fundo. */
 .sticker {
   width: clamp(4rem, 100%, 6rem);
