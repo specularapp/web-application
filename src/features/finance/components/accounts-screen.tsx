@@ -49,11 +49,11 @@ export function MovementsScreen(data: MovementsScreenData & { view: ChargesView 
   );
 }
 
-export function ReceiptsScreen({ data, initialClientId }: { data: ReceiptsScreenData; initialClientId: string | null }) {
+export function ReceiptsScreen({ data, initialClientId, view }: { data: ReceiptsScreenData; initialClientId: string | null; view: ChargesView }) {
   return (
     <div className={styles.screen}>
       <Topbar />
-      <ReceiptsBoard data={data} initialClientId={initialClientId} />
+      <ReceiptsBoard data={data} initialClientId={initialClientId} view={view} />
     </div>
   );
 }

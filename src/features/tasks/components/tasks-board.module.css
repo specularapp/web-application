@@ -52,3 +52,14 @@
   margin: 0;
   list-style: none;
 }
+
+.table {
+  display: grid;
+  min-height: 0;
+}
+
+.people {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}

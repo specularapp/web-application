@@ -3,6 +3,7 @@
 import {
   ArrowCounterClockwiseIcon,
   CalendarDotsIcon,
+  CardsIcon,
   CaretDownIcon,
   ChartBarIcon,
   CopyIcon,
@@ -12,6 +13,7 @@ import {
   PaperPlaneTiltIcon,
   PencilSimpleIcon,
   PlusIcon,
+  TableIcon,
   TrashIcon,
   UserIcon,
   UsersThreeIcon,
@@ -25,6 +27,7 @@ import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableTitle, type DataTableColumn, type DataTableSort } from "@/components/ui/data-table";
 import { Dialog, DialogHeader } from "@/components/ui/dialog";
@@ -33,6 +36,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { NameDialog } from "@/components/ui/name-dialog";
 import { Pagination } from "@/components/ui/pagination";
 import { Text } from "@/components/ui/text";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { slugify } from "@/lib/utils/slug";
 import { callAction } from "@/lib/action";
@@ -94,6 +98,9 @@ export function EmailBoard({ data }: EmailBoardProps) {
   const [removing, setRemoving] = useState<EmailCampaign[] | null>(null);
   const [templating, setTemplating] = useState<EmailCampaign | null>(null);
   const reportReady = useOpenedOnce(report !== null);
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const [view, setView] = useState<"table" | "cards">("table");
+  const asTable = view === "table" && !mobile;
 
   const listName = (id: string) => data.lists.find((list) => list.id === id)?.name ?? "Lista removida";
   const owners = useMemo(() => [...new Set(campaigns.map((campaign) => campaign.createdBy))].toSorted(), [campaigns]);
@@ -472,6 +479,67 @@ export function EmailBoard({ data }: EmailBoardProps) {
 
   const emptyTitle = filtering ? "Nada encontrado" : "Nenhum e-mail ainda";
   const emptyDescription = filtering ? "Nenhum e-mail bate com a busca e os filtros. Tente outra palavra ou limpe tudo." : "Comece por um modelo pronto: o texto, as cores e os blocos ficam todos editáveis.";
+  const empty = (size: "sm" | "md") => (
+    <EmptyState icon={EnvelopeSimpleIcon} title={emptyTitle} description={emptyDescription} size={size}>
+      {filtering && (
+        <Button variant="secondary" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={clearAll}>
+          Limpar busca
+        </Button>
+      )}
+      <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setPicking(true)}>
+        Criar e-mail
+      </Button>
+    </EmptyState>
+  );
+
+  const actionsOf = (campaign: EmailCampaign) => <DropdownMenu label={`Ações de ${campaign.name}`} triggerLabel={`Mais ações de ${campaign.name}`} icon={<DotsThreeIcon />} size="sm" searchable={false} sections={menu(campaign)} />;
+  const pager = pageCount > 1 ? <Pagination page={currentPage} pageSize={PAGE_SIZE} total={visible.length} onPageChange={setPage} label="Páginas de e-mails" /> : undefined;
+
+  const card = (campaign: EmailCampaign) => {
+    const look = statusLooks[campaign.status];
+    const reach = estimateReach(data.lists, campaign.audience);
+    return (
+      <Card as="article" flush title={campaign.name} icon={<span className={styles.hue} style={{ "--hue": campaign.doc.settings.linkColor } as CSSProperties} />} action={actionsOf(campaign)}>
+        <button type="button" className={styles.cardButton} onClick={() => open(campaign)} aria-label={campaign.status === "sent" ? `Ver o relatório de ${campaign.name}` : `Editar ${campaign.name}`}>
+          <span className={styles.sentence}>{campaign.subject.replace(/\{\{primeiro_nome\}\}/g, "Nome") || "Sem assunto"}</span>
+          <span className={styles.facts}>
+            <span>{campaign.audience.length === 0 ? "Sem público" : campaign.audience.map(listName).join(", ")}</span>
+            <span>
+              Alcance estimado de {formatCount(reach)} {reach === 1 ? "contato" : "contatos"}
+            </span>
+          </span>
+          {campaign.stats && (
+            <span className={styles.cardStats}>
+              <span>
+                <small>Abertos</small>
+                <strong>{formatRate(campaign.stats.opens, campaign.stats.delivered)}</strong>
+              </span>
+              <span>
+                <small>Cliques</small>
+                <strong>{formatRate(campaign.stats.clicks, campaign.stats.delivered)}</strong>
+              </span>
+              <span>
+                <small>Por abertura</small>
+                <strong>{formatRate(campaign.stats.clicks, campaign.stats.opens)}</strong>
+              </span>
+            </span>
+          )}
+          <span className={styles.cardFoot}>
+            <Badge size="sm" tone={look.tone} icon={<look.icon />}>
+              {campaign.status === "scheduled" && campaign.scheduledAt ? formatWhen(campaign.scheduledAt) : look.label}
+            </Badge>
+            {campaign.status !== "scheduled" && <span className={styles.muted}>{formatWhen(campaign.sentAt ?? campaign.updatedAt)}</span>}
+            <span className={styles.cardOwner}>
+              <Avatar name={campaign.createdBy} size="xs" aria-hidden="true" />
+              <Text as="span" variant="footnote" truncate>
+                {campaign.createdBy.split(" ")[0]}
+              </Text>
+            </span>
+          </span>
+        </button>
+      </Card>
+    );
+  };
 
   return (
     <div className={styles.board}>
@@ -482,11 +550,13 @@ export function EmailBoard({ data }: EmailBoardProps) {
           }, placeholder: "Buscar por nome ou assunto", label: "Buscar e-mail" }}
         filters={filterSections}
         activeFilters={activeFilters}
-        selection={bulk}
+        view={{ value: view, onChange: (next) => setView(next === "cards" ? "cards" : "table"), label: "Jeito de ver os e-mails", options: [{ value: "table", label: "Tabela", icon: <TableIcon /> }, { value: "cards", label: "Cartões", icon: <CardsIcon /> }] }}
+        selection={asTable ? bulk : undefined}
         action={createButton}
       />
 
       <div className={styles.content}>
+        {asTable ? (
           <DataTable
             label="E-mails"
             columns={columns}
@@ -500,22 +570,23 @@ export function EmailBoard({ data }: EmailBoardProps) {
             }}
             selection={{ selected, onChange: setSelected, rowLabel: (campaign) => `Selecionar ${campaign.name}` }}
             onRowClick={open}
-            actions={(campaign) => <DropdownMenu label={`Ações de ${campaign.name}`} triggerLabel={`Mais ações de ${campaign.name}`} icon={<DotsThreeIcon />} size="sm" searchable={false} sections={menu(campaign)} />}
+            actions={actionsOf}
             range={{ page: currentPage, pageSize: PAGE_SIZE, total: visible.length }}
-            footer={pageCount > 1 ? <Pagination page={currentPage} pageSize={PAGE_SIZE} total={visible.length} onPageChange={setPage} label="Páginas de e-mails" /> : undefined}
-            empty={
-              <EmptyState icon={EnvelopeSimpleIcon} title={emptyTitle} description={emptyDescription} size="sm">
-                {filtering && (
-                  <Button variant="secondary" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={clearAll}>
-                    Limpar busca
-                  </Button>
-                )}
-                <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => setPicking(true)}>
-                  Criar e-mail
-                </Button>
-              </EmptyState>
-            }
+            footer={pager}
+            empty={empty("sm")}
           />
+        ) : visible.length === 0 ? (
+          empty("md")
+        ) : (
+          <div className={styles.cards}>
+            <ul className={styles.grid}>
+              {rows.map((campaign) => (
+                <li key={campaign.id}>{card(campaign)}</li>
+              ))}
+            </ul>
+            {pager}
+          </div>
+        )}
       </div>
 
       <Dialog open={picking} onClose={() => setPicking(false)} label="Criar e-mail" size="lg" surface="solid">

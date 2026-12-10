@@ -643,6 +643,28 @@
   pointer-events: auto;
 }
 
+/* Na troca de tela a página anima numa camada que o navegador desenha acima de tudo, e a barra sumia embaixo dela
+   até a troca acabar (2026-12-10). Enquanto a troca corre ela ganha nome e atravessa ao vivo, parada e na camada
+   dela: sem a imagem velha e sem animação própria. Só enquanto corre: com nome a barra vira raiz de fundo e o vidro
+   deixa de desfocar a página, então com o nome fixo ela perderia o vidro o tempo todo. As regras ficam aqui, e não
+   no CSS global, porque o módulo dá escopo ao nome e os dois lados precisam do mesmo. */
+:root:active-view-transition .bar {
+  view-transition-name: floating-bar;
+}
+
+::view-transition-group(floating-bar) {
+  z-index: var(--z-floating-bar);
+  animation: none;
+}
+
+::view-transition-old(floating-bar) {
+  display: none;
+}
+
+::view-transition-new(floating-bar) {
+  animation: none;
+}
+
 /* A pílula: vidro da casa, o mesmo do painel do login, com o fundo em 0% e o blur desenhando a barra.
    O canto é concêntrico com os botões de dentro, o raio deles mais o recuo que os separa da borda; com
    32 a curva passava da metade da altura e a barra fechava em pílula. `corner-shape` declarado direto,
@@ -866,9 +888,6 @@
 .screen .panel {
   --menu-padding: var(--space-3);
 
-  /* Sem o start, o stretch do grid trava o painel na altura da tela e espreme o topo e a busca
-     quando a lista passa da dobra. */
-  align-self: start;
   height: auto;
   min-height: 100%;
   /* A folga da barra flutuante mora no painel, e não na tela: padding de fim em container rolável
@@ -915,11 +934,14 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-menu-screen);
-  display: grid;
+  /* Bloco, e não grade (2026-12-10): na grade a linha do painel ficava do tamanho da tela, o degradê do pé caía na
+     linha seguinte, no meio da lista, e ao abrir um grupo a faixa desbotada aparecia no meio do menu. */
   /* No app salvo na tela inicial do iOS, a barra de status fica por cima: o menu começa abaixo dela (2026-12-09). */
   padding-block-start: env(safe-area-inset-top);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* O que fica coberto em cima e embaixo: a pasta que abre e o foco por teclado rolam para fora das duas barras. */
+  scroll-padding-block: env(safe-area-inset-top) var(--floating-bar-inset);
   background-color: var(--color-bg);
 }
 
@@ -936,6 +958,7 @@
    mais o respiro dela e não pega toque. */
 .screen::after {
   content: "";
+  display: block;
   position: sticky;
   bottom: 0;
   height: var(--space-10);

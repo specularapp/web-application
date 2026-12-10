@@ -139,6 +139,13 @@
   gap: var(--space-4);
 }
 
+/* As faturas viram cartões no celular, como a tela de verdade; a tabela do esqueleto já sai sozinha lá. */
+@media (min-width: 48rem) {
+  .mobileOnly {
+    display: none;
+  }
+}
+
 /* A foto, o nome e as tecnologias no mesmo recuo das partes, maior a partir de 48rem. */
 @media (min-width: 48rem) {
   .identity,

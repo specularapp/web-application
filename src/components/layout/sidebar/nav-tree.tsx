@@ -115,6 +115,8 @@ export type NavTreeProps = {
   label: string;
   /** Chamado ao escolher uma folha: na tela cheia do celular, fecha o menu. */
   onNavigate?: () => void;
+  /** Os tipos da navegação que sai da árvore: no celular, a troca de tela não anima por cima do menu. */
+  transitionTypes?: string[];
   /** A raiz pende da pasta do menu, cada item no seu galho, como as subpáginas (2026-10-25). */
   branched?: boolean;
   /** Só navegar, sem criar nem editar: o cargo só de tarefas vê a árvore e não mexe nela (2026-10-28). */
@@ -175,7 +177,7 @@ type Opened =
   | { kind: "delete-leaf"; node: Leaf }
   | { kind: "access"; target: TaskAccessTarget };
 
-export function NavTree({ items, basePath, current, openFolders, label, onNavigate, branched = false, readOnly = false }: NavTreeProps) {
+export function NavTree({ items, basePath, current, openFolders, label, onNavigate, transitionTypes, branched = false, readOnly = false }: NavTreeProps) {
   const router = useRouter();
   const { toast } = useToast();
   const domain = basePath === "/tarefas" ? "tarefas" : "funis";
@@ -217,7 +219,7 @@ export function NavTree({ items, basePath, current, openFolders, label, onNaviga
     const result = await saveFunnelAction(input);
     if (!result.ok) return result.error;
     done(input.id ? "Funil renomeado" : "Funil criado", input.id ? `Agora ele se chama ${input.name}.` : `${input.name} já está na árvore.`, !input.id);
-    if (!input.id) router.push(`/crm/${result.slug}` as Route);
+    if (!input.id) router.push(`/crm/${result.slug}` as Route, { transitionTypes });
     return undefined;
   };
 
@@ -230,7 +232,7 @@ export function NavTree({ items, basePath, current, openFolders, label, onNaviga
       return undefined;
     }
     done("Página criada", `${input.name} já está na árvore.`, true);
-    router.push(`/tarefas/${result.slug}` as Route);
+    router.push(`/tarefas/${result.slug}` as Route, { transitionTypes });
     onNavigate?.();
     return undefined;
   };
@@ -238,7 +240,7 @@ export function NavTree({ items, basePath, current, openFolders, label, onNaviga
   /* A página que some da árvore leva quem estava nela para a lista de todas, senão o endereço daria 404. */
   const leaveBoard = (node: Leaf) => {
     setOpened(null);
-    if (node.slug === current) router.push("/tarefas" as Route);
+    if (node.slug === current) router.push("/tarefas" as Route, { transitionTypes });
     else router.refresh();
   };
 
@@ -574,6 +576,7 @@ export function NavTree({ items, basePath, current, openFolders, label, onNaviga
           className={cx(styles.row, tree.node)}
           data-active={node.slug === current || undefined}
           onClick={onNavigate}
+          transitionTypes={transitionTypes}
           {...rounded("md")}
         >
           {/* O projeto é um arquivo genérico, sem logo nem matiz (2026-09-22, a pedido): a árvore lê como

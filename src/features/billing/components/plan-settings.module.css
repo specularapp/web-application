@@ -216,3 +216,78 @@
   gap: var(--space-3);
   min-width: 0;
 }
+
+/* As faturas em cartões, no molde das listas da casa: o valor grande, o motivo e o período, e no pé as datas com a
+   situação. O cartão inteiro abre o detalhe; o leque fica no cabeçalho. */
+.invoiceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.invoiceSwatch {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-accent);
+  background-color: color-mix(in oklab, var(--color-accent) 16%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.invoiceSwatch svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.invoiceButton {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.invoiceButton:hover {
+  background-color: var(--color-fill-quaternary);
+}
+
+.invoiceButton:focus-visible {
+  outline: 0.125rem solid var(--color-accent);
+  outline-offset: -0.125rem;
+}
+
+.invoiceFacts {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-3);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  border-inline-start: 0.125rem solid var(--color-border);
+}
+
+.invoiceFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block-start: var(--space-3);
+  border-block-start: 0.0375rem dashed var(--color-border);
+}
+
+.invoiceDates {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}

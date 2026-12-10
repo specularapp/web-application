@@ -4,6 +4,7 @@ import {
   ArrowClockwiseIcon,
   InfoIcon,
   CalendarBlankIcon,
+  CardsIcon,
   GlobeSimpleIcon,
   LightningIcon,
   ArrowCounterClockwiseIcon,
@@ -20,6 +21,7 @@ import {
   PlayIcon,
   PlusIcon,
   SignatureIcon,
+  TableIcon,
   TrashIcon,
   UsersIcon,
   WarningCircleIcon,
@@ -33,6 +35,7 @@ import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
@@ -43,6 +46,7 @@ import { SegmentedWindow, WindowFields, WindowForm, WindowFormAlert, WindowFormS
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { SettingsPage } from "@/features/settings/components/settings-page";
 import { callAction } from "@/lib/action";
 import {
@@ -60,8 +64,11 @@ import { ago, ChoicePicker, dateTime, normalize, SecretDialog, useCopy, type Cho
 import styles from "./integrations.module.css";
 
 type StatusFilter = "all" | "active" | "paused";
+type View = "table" | "cards";
 
 const allEvents = webhookEvents.map((event) => event.id);
+
+const eventsLabel = (webhook: WebhookView) => (webhook.events.length === allEvents.length ? `Todos, ${allEvents.length}` : webhook.events.length === 1 ? eventLabel(webhook.events[0]) : `${webhook.events.length} eventos`);
 
 /** A resposta de uma entrega em palavras, com o tom do glifo. */
 function deliveryResult(delivery: WebhookDeliveryView | null) {
@@ -84,7 +91,7 @@ function DeliveryResult({ delivery }: { delivery: WebhookDeliveryView | null }) 
 /**
  * Os webhooks da equipe (2026-10-29, a pedido: "integração deixe completo tudo igual temos na Le Ange, crie uma
  * página dedicada para cada"; enxugada em 2026-12-06, a pedido: "tire esse título, descrição e botão, já cai direto na
- * tabela"). A página abre na busca com o filtro de situação e na tabela com o destino, os eventos, a situação e a
+ * tabela"). A página abre na busca com o filtro de situação e na tabela (ou nos cartões, sempre no celular) com o destino, os eventos, a situação e a
  * última entrega; "Novo webhook" mora no topo fixo. A linha abre o detalhe, com as entregas, o reenvio e o teste; o
  * leque testa, edita, pausa, gira o segredo e apaga. O bloco "Como conferir a assinatura" saiu no mesmo pedido.
  */
@@ -93,6 +100,9 @@ export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhook
   const [webhooks, setWebhooks] = useState(initial);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [view, setView] = useState<View>("table");
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const asTable = view === "table" && !mobile;
   const [editing, setEditing] = useState<WebhookView | "new" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<SecretReveal | null>(null);
@@ -189,7 +199,7 @@ export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhook
       header: "Eventos",
       cell: (webhook) => (
         <Badge tone="neutral" size="sm">
-          {webhook.events.length === allEvents.length ? `Todos, ${allEvents.length}` : webhook.events.length === 1 ? eventLabel(webhook.events[0]) : `${webhook.events.length} eventos`}
+          {eventsLabel(webhook)}
         </Badge>
       ),
     },
@@ -251,6 +261,12 @@ export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhook
     />
   );
 
+  const filteredEmpty = (
+    <Text variant="footnote" tone="secondary">
+      Nenhum webhook com essa busca ou situação.
+    </Text>
+  );
+
   const filterSections: DropdownSection[] = [
     {
       id: "status",
@@ -293,20 +309,51 @@ export function WebhooksSettings({ webhooks: initial, canManage, ai }: { webhook
             search={{ value: query, onChange: setQuery, placeholder: "Buscar webhook", label: "Buscar webhook pela descrição, endereço ou evento" }}
             filters={filterSections}
             activeFilters={status === "all" ? [] : [{ id: "status", label: status === "active" ? "Ativos" : "Pausados", icon: status === "active" ? PlayIcon : PauseIcon, onClear: () => setStatus("all") }]}
+            view={{ value: view, onChange: (next) => setView(next === "cards" ? "cards" : "table"), label: "Jeito de ver os webhooks", options: [{ value: "table", label: "Tabela", icon: <TableIcon /> }, { value: "cards", label: "Cartões", icon: <CardsIcon /> }] }}
           />
-          <DataTable
-            label="Webhooks"
-            rows={visible}
-            rowKey={(webhook) => webhook.id}
-            columns={columns}
-            onRowClick={(webhook) => setOpenId(webhook.id)}
-            actions={menuOf}
-            empty={
-              <Text variant="footnote" tone="secondary">
-                Nenhum webhook com essa busca ou situação.
-              </Text>
-            }
-          />
+          {asTable ? (
+            <DataTable label="Webhooks" rows={visible} rowKey={(webhook) => webhook.id} columns={columns} onRowClick={(webhook) => setOpenId(webhook.id)} actions={menuOf} empty={filteredEmpty} />
+          ) : visible.length === 0 ? (
+            filteredEmpty
+          ) : (
+            <ul className={styles.grid} aria-label="Webhooks">
+              {visible.map((webhook) => {
+                const name = webhookName(webhook);
+                const delivery = webhook.lastDelivery;
+                return (
+                  <li key={webhook.id}>
+                    <Card
+                      as="article"
+                      flush
+                      title={name}
+                      icon={
+                        <span className={styles.swatch}>
+                          <WebhooksLogoIcon weight="fill" />
+                        </span>
+                      }
+                      action={menuOf(webhook)}
+                    >
+                      <button type="button" className={styles.cardButton} onClick={() => setOpenId(webhook.id)} aria-label={`Abrir ${name}`}>
+                        <span className={styles.facts}>
+                          <span className={styles.url}>{webhook.url}</span>
+                          <span>{eventsLabel(webhook)}</span>
+                          <span>{delivery ? `Última entrega ${ago(delivery.createdAt)}${delivery.durationMs != null ? `, ${delivery.durationMs} ms` : ""}` : "Nenhuma entrega ainda"}</span>
+                        </span>
+                        <span className={styles.foot}>
+                          <span className={styles.when}>
+                            <DeliveryResult delivery={delivery} />
+                          </span>
+                          <Badge tone={webhook.active ? "success" : "neutral"} size="sm">
+                            {webhook.active ? "Ativo" : "Pausado"}
+                          </Badge>
+                        </span>
+                      </button>
+                    </Card>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           <Text variant="footnote" tone="secondary">
             {webhooks.length} de {MAX_WEBHOOKS} webhooks
           </Text>

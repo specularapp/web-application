@@ -1,68 +1,49 @@
 "use client";
 
-import styled from "@emotion/styled";
-import { HandCoinsIcon, ListBulletsIcon, UsersThreeIcon } from "@/components/ui/icon";
+import { ArrowCounterClockwiseIcon, HandCoinsIcon, ListBulletsIcon, UsersThreeIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { HeaderAction } from "@/components/layout/app-header";
-import { PageToolbar } from "@/components/layout/page-toolbar";
+import { PageToolbar, type PageToolbarFilter } from "@/components/layout/page-toolbar";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableDate, DataTableEmptyValue, DataTableMoney, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
+import type { DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Text } from "@/components/ui/text";
 import { slugify } from "@/lib/utils/slug";
 import { formatMoney } from "@/lib/utils/format";
-import { agingBuckets, creditAvailable, type ClientStatement, type FinanceReceipt, type ReceiptsScreenData } from "../receipts";
+import { creditAvailable, type ClientStatement, type FinanceReceipt, type ReceiptsScreenData } from "../receipts";
 import { chargeMethods } from "../labels";
+import type { ChargesView } from "../view-cookie";
+import { useFinanceView } from "./finance-view";
 import { NewReceiptWindow } from "./new-receipt-window";
+import { Aging, ReceiptCard, StatementCard } from "./receipt-card";
 import { ReceiptWindow } from "./receipt-window";
+import cards from "./finance-cards.module.css";
 import boardStyles from "./installments-board.module.css";
-import styles from "./receipts.module.css";
 
-type View = "recebimentos" | "clientes";
+type List = "recebimentos" | "clientes";
 
-/* A fatia da barra de idade: a largura é dado, e estilo em atributo é barrado pela CSP, então entra por classe gerada. */
-const Slice = styled("span", { shouldForwardProp: (prop) => prop !== "share" })<{ share: number }>`
-  width: ${({ share }) => share}%;
-`;
-
-const viewOptions = [
-  { value: "recebimentos", label: "Ver recebimentos", icon: <ListBulletsIcon /> },
-  { value: "clientes", label: "Ver conta corrente por cliente", icon: <UsersThreeIcon /> },
-];
-
-/** A idade do que o cliente deve, numa barra dividida pelas faixas; a legenda conta o valor de cada uma. */
-function Aging({ statement }: { statement: ClientStatement }) {
-  const total = agingBuckets.reduce((sum, bucket) => sum + statement.aging[bucket.id], 0);
-  if (total === 0) return <DataTableEmptyValue />;
-  const parts = agingBuckets.filter((bucket) => statement.aging[bucket.id] > 0);
-  return (
-    <span className={styles.cell}>
-      <span className={styles.aging} role="img" aria-label={parts.map((bucket) => `${bucket.label}: ${formatMoney(statement.aging[bucket.id])}`).join(", ")}>
-        {parts.map((bucket) => (
-          <Slice key={bucket.id} data-bucket={bucket.id} share={(statement.aging[bucket.id] / total) * 100} />
-        ))}
-      </span>
-      <Text as="span" variant="caption1" tone="tertiary" truncate>
-        {parts.map((bucket) => `${bucket.label} ${formatMoney(statement.aging[bucket.id])}`).join(", ")}
-      </Text>
-    </span>
-  );
-}
+const lists: Record<List, { label: string; icon: typeof ListBulletsIcon }> = {
+  recebimentos: { label: "Recebimentos", icon: ListBulletsIcon },
+  clientes: { label: "Conta corrente por cliente", icon: UsersThreeIcon },
+};
 
 /**
  * A tela de recebimentos (2026-12-09, no caminho do Contas a Receber do SAP B1): a lista do que entrou de cada cliente
  * e, na outra visão, a conta corrente de quem deve ou tem crédito, com o vencido por idade e o limite de crédito. O
  * botão do topo abre o recebimento; `?cliente=` na URL abre a janela já com o cliente escolhido, que é por onde a nota
- * e a ficha do cliente chegam aqui.
+ * e a ficha do cliente chegam aqui. Qual das duas listas vai no filtro, e a barra troca entre tabela e cartões, como
+ * as outras listas do financeiro (2026-12-10).
  */
-export function ReceiptsBoard({ data, initialClientId }: { data: ReceiptsScreenData; initialClientId: string | null }) {
+export function ReceiptsBoard({ data, initialClientId, view }: { data: ReceiptsScreenData; initialClientId: string | null; view: ChargesView }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [view, setView] = useState<View>("recebimentos");
+  const [list, setList] = useState<List>("recebimentos");
+  const { asTable, toolbar } = useFinanceView("recebimentos", view);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState<{ key: number; clientId: string | null } | null>(initialClientId ? { key: 1, clientId: initialClientId } : null);
   const [viewing, setViewing] = useState<FinanceReceipt | null>(null);
@@ -189,28 +170,75 @@ export function ReceiptsBoard({ data, initialClientId }: { data: ReceiptsScreenD
     },
   ];
 
+  const filtering = Boolean(term) || list !== "recebimentos";
+  const clear = () => {
+    setQuery("");
+    setList("recebimentos");
+  };
+  const filters: DropdownSection[] = [
+    {
+      id: "list",
+      label: "Lista",
+      items: (Object.keys(lists) as List[]).map((value) => ({ id: `list-${value}`, label: lists[value].label, icon: lists[value].icon, selected: list === value, keepOpen: true, onSelect: () => setList(value) })),
+    },
+    ...(list !== "recebimentos" ? [{ id: "reset", items: [{ id: "reset", label: "Limpar filtros", icon: ArrowCounterClockwiseIcon, onSelect: clear }] }] : []),
+  ];
+  const active: PageToolbarFilter[] = list === "recebimentos" ? [] : [{ id: "list", label: "Conta corrente", icon: UsersThreeIcon, onClear: () => setList("recebimentos") }];
+
   const empty = (
     <EmptyState
       icon={HandCoinsIcon}
-      title={term ? "Nada encontrado" : view === "recebimentos" ? "Nenhum recebimento ainda" : "Ninguém devendo"}
-      description={term ? "Ajuste a busca." : view === "recebimentos" ? "Quando um cliente pagar, registre aqui: o valor reparte entre as parcelas dele e o que sobrar vira crédito." : "Os clientes com parcela em aberto, crédito ou pedido a faturar aparecem aqui."}
-    />
+      title={term ? "Nada encontrado" : list === "recebimentos" ? "Nenhum recebimento ainda" : "Ninguém devendo"}
+      description={term ? "Ajuste a busca." : list === "recebimentos" ? "Quando um cliente pagar, registre aqui: o valor reparte entre as parcelas dele e o que sobrar vira crédito." : "Os clientes com parcela em aberto, crédito ou pedido a faturar aparecem aqui."}
+    >
+      {filtering && (
+        <Button variant="outline" size="sm" radius="md" onClick={clear}>
+          Limpar filtros
+        </Button>
+      )}
+    </EmptyState>
   );
+
+  const shown = list === "recebimentos" ? receipts.length : statements.length;
 
   return (
     <div className={boardStyles.board}>
       <PageToolbar
-        search={{ value: query, onChange: setQuery, placeholder: view === "recebimentos" ? "Buscar recebimento ou cliente" : "Buscar cliente", label: "Buscar por número ou cliente" }}
-        view={{ value: view, options: viewOptions, onChange: (next) => setView(next === "clientes" ? "clientes" : "recebimentos"), label: "Jeito de ver" }}
+        search={{ value: query, onChange: setQuery, placeholder: list === "recebimentos" ? "Buscar recebimento ou cliente" : "Buscar cliente", label: "Buscar por número ou cliente" }}
+        filters={filters}
+        activeFilters={active}
+        view={toolbar}
         action={<HeaderAction label="Novo recebimento" onClick={() => receive(null)} />}
       />
-      <div className={boardStyles.table}>
-        {view === "recebimentos" ? (
-          <DataTable label="Recebimentos" rows={receipts} rowKey={(receipt) => receipt.id} columns={receiptColumns} fill onRowClick={setViewing} empty={empty} />
-        ) : (
-          <DataTable label="Conta corrente por cliente" rows={statements} rowKey={(statement) => statement.clientId} columns={statementColumns} fill empty={empty} />
-        )}
-      </div>
+      {asTable ? (
+        <div className={boardStyles.table}>
+          {list === "recebimentos" ? (
+            <DataTable label="Recebimentos" rows={receipts} rowKey={(receipt) => receipt.id} columns={receiptColumns} fill onRowClick={setViewing} empty={empty} />
+          ) : (
+            <DataTable label="Conta corrente por cliente" rows={statements} rowKey={(statement) => statement.clientId} columns={statementColumns} fill empty={empty} />
+          )}
+        </div>
+      ) : (
+        <div className={cards.area}>
+          {shown === 0 ? (
+            empty
+          ) : (
+            <ul className={cards.grid} aria-label={lists[list].label}>
+              {list === "recebimentos"
+                ? receipts.map((receipt) => (
+                    <li key={receipt.id}>
+                      <ReceiptCard receipt={receipt} accountName={accountName(receipt.accountId)} onOpen={() => setViewing(receipt)} />
+                    </li>
+                  ))
+                : statements.map((statement) => (
+                    <li key={statement.clientId}>
+                      <StatementCard statement={statement} onReceive={() => receive(statement.clientId)} />
+                    </li>
+                  ))}
+            </ul>
+          )}
+        </div>
+      )}
       {creating && <NewReceiptWindow key={creating.key} data={data} clientId={creating.clientId} onClose={closeCreating} />}
       {viewing && <ReceiptWindow key={viewing.id} receipt={viewing} accountName={accountName(viewing.accountId)} onClose={() => setViewing(null)} />}
     </div>

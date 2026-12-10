@@ -51,6 +51,7 @@ import { searchable, type SearchGroupKey } from "@/features/search/summary";
 import { slugify } from "@/lib/utils/slug";
 import { callAction } from "@/lib/action";
 import { rounded } from "@/lib/corners";
+import { LAYER_NAVIGATION } from "@/lib/page-transition";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { readCookie } from "@/lib/cookies";
 import {
@@ -644,7 +645,7 @@ export function CommandPalette({ open, onClose, restricted = false }: CommandPal
       setRecent(next);
     }
     onClose();
-    router.push(item.href as Route);
+    router.push(item.href as Route, { transitionTypes: [LAYER_NAVIGATION] });
   };
 
   const navigate = (event: ReactKeyboardEvent<HTMLInputElement>) => {

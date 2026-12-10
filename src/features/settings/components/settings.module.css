@@ -9,10 +9,12 @@
 }
 
 /* No celular a tela não tem altura fixa: a prancha cresce em fluxo e quem rola é a coluna de conteúdo da
-   concha, como nas outras telas. */
+   concha, como nas outras telas. As linhas ficam no alto (2026-12-10): com a altura mínima da tela, duas linhas
+   `auto` esticavam para dividir a sobra, e a página curta abria um vão acima da barra. */
 @media (max-width: 47.9375rem) {
   .screen {
     grid-template-rows: auto auto;
+    align-content: start;
     height: auto;
     min-height: 100%;
   }

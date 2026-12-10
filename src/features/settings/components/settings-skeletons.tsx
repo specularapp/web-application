@@ -1,4 +1,4 @@
-import { PageSkeleton, SkeletonTable, SkeletonToolbar } from "@/components/layout/page-skeleton";
+import { PageSkeleton, SkeletonCards, SkeletonTable, SkeletonToolbar } from "@/components/layout/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import styles from "./settings-skeletons.module.css";
 
@@ -47,7 +47,8 @@ export function AccountSkeleton({ label = "Carregando a sua conta" }: { label?: 
   );
 }
 
-/** O plano: o título, o cartão da assinatura com o preço e os quatro dados, e as faturas com a busca e a tabela. */
+/** O plano: o título, o cartão da assinatura com o preço e os quatro dados, e as faturas com a busca e a tabela, que no
+    celular são cartões. */
 export function PlanSkeleton() {
   return (
     <PageSkeleton toolbar={false} label="Carregando o plano">
@@ -73,8 +74,11 @@ export function PlanSkeleton() {
           </div>
         </div>
         <Skeleton width="5rem" height="1.125rem" />
-        <SkeletonToolbar />
+        <SkeletonToolbar view />
         <SkeletonTable columns={[13, 11, 8, 8, 7, 7]} rows={6} />
+        <div className={styles.mobileOnly}>
+          <SkeletonCards count={4} />
+        </div>
       </div>
     </PageSkeleton>
   );

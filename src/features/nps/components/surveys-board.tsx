@@ -230,7 +230,7 @@ export function SurveysBoard({ data }: { data: NpsData }) {
               const zone = survey.nps === null ? null : zoneOf(survey.nps);
               return (
                 <li key={survey.id}>
-                  <Card as="article" title={survey.name} icon={swatch(survey)} action={actionsOf(survey)} heading="h2">
+                  <Card as="article" flush title={survey.name} icon={swatch(survey)} action={actionsOf(survey)} heading="h2">
                     <Link href={`${NPS_BASE}/pesquisas/${survey.id}` as Route} className={styles.cardMain} aria-label={`Editar ${survey.name}`}>
                       <p className={styles.intro}>{fillSurveyText(survey.intro, { name: null, project: "seu projeto" })}</p>
                       <ul className={styles.rules}>

@@ -424,6 +424,7 @@ export function DispatchBoard({ data, part: view, sender }: { data: NpsData; par
                   <li key={rule.id}>
                     <Card
                       as="article"
+                      flush
                       title={rule.name}
                       icon={
                         <span className={styles.channelSwatch} style={{ "--swatch": channelHues[rule.channel] } as CSSProperties}>

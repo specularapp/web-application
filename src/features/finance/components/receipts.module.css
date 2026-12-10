@@ -113,3 +113,28 @@
   gap: var(--space-1);
   min-width: 8rem;
 }
+
+/* A conta corrente em cartão (2026-12-10): a caixa é a do cartão do financeiro, mas não abre nada no clique, então
+   fica sem o tom de clique; o que falta dizer vai em linhas com o fio do lado, como nas listas do WhatsApp. */
+.statement {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .statement:hover {
+    background-color: var(--color-bg);
+  }
+}
+
+.statement:active {
+  background-color: var(--color-bg);
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-3);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  border-inline-start: 0.125rem solid var(--color-border);
+}

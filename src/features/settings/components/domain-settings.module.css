@@ -125,6 +125,98 @@
   color: var(--color-label);
 }
 
+/* ---------- Os cartões ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.swatch {
+  --tone: var(--color-success);
+
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--tone);
+  background-color: color-mix(in oklab, var(--tone) 16%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.swatch[data-status="pending"] {
+  --tone: var(--color-warning);
+}
+
+.swatch[data-status="failing"] {
+  --tone: var(--color-danger);
+}
+
+.swatch svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.cardButton {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.cardButton:hover {
+  background-color: var(--color-fill-quaternary);
+}
+
+.cardButton:focus-visible {
+  outline: 0.125rem solid var(--color-accent);
+  outline-offset: -0.125rem;
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-inline-start: var(--space-3);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  border-inline-start: 0.125rem solid var(--color-border);
+}
+
+.facts code {
+  font-family: var(--font-code);
+  color: var(--color-label);
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block-start: var(--space-3);
+  border-block-start: 0.0375rem dashed var(--color-border);
+}
+
+.footText {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
 /* ---------- As janelas ---------- */
 
 .form {

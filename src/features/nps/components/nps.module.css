@@ -9,6 +9,7 @@
 @media (max-width: 47.9375rem) {
   .screen:not([data-fill]) {
     grid-template-rows: auto auto;
+    align-content: start;
     height: auto;
     min-height: 100%;
   }

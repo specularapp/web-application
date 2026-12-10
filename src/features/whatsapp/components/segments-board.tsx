@@ -154,6 +154,7 @@ export function SegmentsBoard({ data }: { data: WhatsappModuleData }) {
             <li key={segment.id}>
               <Card
                 as="article"
+                flush
                 title={segment.name}
                 icon={
                   <span className={styles.swatch}>

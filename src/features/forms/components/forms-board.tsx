@@ -120,6 +120,7 @@ export function FormsBoard({ forms }: { forms: IntakeFormListItem[]; projects: I
             <Card
               key={form.id}
               as="article"
+              flush
               className={styles.card}
               title={form.title}
               icon={<ProjectMark project={{ ...form.project, hue: form.project.hue as never }} size="sm" />}

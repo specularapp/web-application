@@ -184,7 +184,7 @@ export function FeedbacksBoard({ initialFeedbacks, projects }: { initialFeedback
       ) : (
         <div className={styles.grid}>
           {filtered.map((item) => (
-            <Card key={item.id} as="article" title={item.project.name} icon={<ProjectMark project={{ ...item.project, hue: item.project.hue as never }} size="sm" />} action={actionsOf(item)}>
+            <Card key={item.id} as="article" flush title={item.project.name} icon={<ProjectMark project={{ ...item.project, hue: item.project.hue as never }} size="sm" />} action={actionsOf(item)}>
               <div className={styles.cardBody}>
                 <div className={styles.row}>
                   <span>{item.project.clientName ?? item.project.reference}</span>

@@ -13,6 +13,9 @@ export type CardProps = Omit<ComponentPropsWithoutRef<"section">, "title"> & {
   as?: ElementType;
   /** Nível do título: `h2` por padrão, porque o cartão é uma seção da página. */
   heading?: "h2" | "h3";
+  /** Corpo sem recuo, para o cartão de lista cujo corpo é um botão ou link de ponta a ponta: o recuo mora nele, o
+   *  conteúdo alinha com o título e o tom do mouse cobre o corpo inteiro, sem virar caixa dentro do cartão. */
+  flush?: boolean;
 };
 
 // Cartão de bloco: cabeçalho com ícone, título e uma ação discreta, separado do corpo por um fio, e o
@@ -26,6 +29,7 @@ export function Card({
   action,
   as: Tag = "section",
   heading = "h2",
+  flush = false,
   className,
   children,
   ...props
@@ -46,7 +50,9 @@ export function Card({
           </Text>
           {action && <span className={styles.action}>{action}</span>}
         </header>
-        <div className={styles.body}>{children}</div>
+        <div className={styles.body} data-flush={flush ? "" : undefined}>
+          {children}
+        </div>
       </div>
     </Tag>
   );

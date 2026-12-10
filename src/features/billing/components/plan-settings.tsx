@@ -3,6 +3,7 @@
 import {
   ArrowCounterClockwiseIcon,
   CalendarBlankIcon,
+  CardsIcon,
   CheckCircleIcon,
   CreditCardIcon,
   DotsThreeIcon,
@@ -14,6 +15,7 @@ import {
   ProhibitIcon,
   ReceiptIcon,
   RocketLaunchIcon,
+  TableIcon,
   WalletIcon,
   WarningCircleIcon,
 } from "@/components/ui/icon";
@@ -29,7 +31,8 @@ import { PageToolbar } from "@/components/layout/page-toolbar";
 import { slugify } from "@/lib/utils/slug";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar, AvatarGroup } from "@/components/ui/avatar";
-import type { BadgeTone } from "@/components/ui/badge";
+import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableMoney, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog, DialogHeader } from "@/components/ui/dialog";
@@ -39,6 +42,7 @@ import { Progress } from "@/components/ui/progress";
 import { SegmentedWindow, WindowFields, WindowIdentity, WindowPill } from "@/components/ui/segmented-window";
 import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { SettingsPage } from "@/features/settings/components/settings-page";
 import { cancelSubscriptionAction, confirmPaymentMethodAction, resumeSubscriptionAction, startPaymentMethodUpdateAction } from "../actions";
 import { chargeCents, cycleMonths, formatMoney, formatPrice, plans, type BillingCycle } from "../plans";
@@ -109,6 +113,9 @@ export function PlanSettings({ now, state, invoices, seats, ai }: PlanSettingsPr
   const [openedInvoice, setOpenedInvoice] = useState<Invoice | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("todas");
+  const [view, setView] = useState<"table" | "cards">("table");
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const asTable = view === "table" && !mobile;
 
   const status = statusLabels[state.status];
 
@@ -263,6 +270,15 @@ export function PlanSettings({ now, state, invoices, seats, ai }: PlanSettingsPr
       />
     );
   };
+
+  const invoicesEmpty =
+    invoices.length > 0 ? (
+      <Text variant="footnote" tone="secondary">
+        Nenhuma fatura com essa busca ou situação.
+      </Text>
+    ) : (
+      <EmptyState icon={ReceiptIcon} size="sm" title="Nenhuma fatura por enquanto" description="As faturas aparecem aqui a cada cobrança da assinatura, com o PDF para baixar." />
+    );
 
   const term = slugify(query.trim(), 80);
   const shownInvoices = invoices.filter((invoice) => {
@@ -454,25 +470,55 @@ export function PlanSettings({ now, state, invoices, seats, ai }: PlanSettingsPr
             search={{ value: query, onChange: setQuery, placeholder: "Buscar por número, motivo ou período", label: "Buscar nas faturas" }}
             filters={filterSections}
             activeFilters={statusFilter === "todas" ? [] : [{ id: "situacao", label: invoiceLabels[statusFilter]?.label ?? statusFilter, icon: ReceiptIcon, onClear: () => setStatusFilter("todas") }]}
+            view={{ value: view, onChange: (next) => setView(next === "cards" ? "cards" : "table"), label: "Jeito de ver as faturas", options: [{ value: "table", label: "Tabela", icon: <TableIcon /> }, { value: "cards", label: "Cartões", icon: <CardsIcon /> }] }}
           />
         )}
-        <DataTable
-          label="Faturas da assinatura"
-          rows={shownInvoices}
-          rowKey={(invoice) => invoice.id}
-          columns={columns}
-          actions={invoiceActions}
-          onRowClick={setOpenedInvoice}
-          empty={
-            invoices.length > 0 ? (
-              <Text variant="footnote" tone="secondary">
-                Nenhuma fatura com essa busca ou situação.
-              </Text>
-            ) : (
-              <EmptyState icon={ReceiptIcon} size="sm" title="Nenhuma fatura por enquanto" description="As faturas aparecem aqui a cada cobrança da assinatura, com o PDF para baixar." />
-            )
-          }
-        />
+        {asTable ? (
+          <DataTable label="Faturas da assinatura" rows={shownInvoices} rowKey={(invoice) => invoice.id} columns={columns} actions={invoiceActions} onRowClick={setOpenedInvoice} empty={invoicesEmpty} />
+        ) : shownInvoices.length === 0 ? (
+          invoicesEmpty
+        ) : (
+          <ul className={styles.invoiceGrid}>
+            {shownInvoices.map((invoice) => {
+              const meta = invoiceMeta(invoice);
+              return (
+                <li key={invoice.id}>
+                  <Card
+                    as="article"
+                    flush
+                    heading="h3"
+                    title={`Fatura ${invoice.number ?? "sem número"}`}
+                    icon={
+                      <span className={styles.invoiceSwatch}>
+                        <ReceiptIcon weight="fill" />
+                      </span>
+                    }
+                    action={invoiceActions(invoice)}
+                  >
+                    <button type="button" className={styles.invoiceButton} onClick={() => setOpenedInvoice(invoice)} aria-label={`Ver os detalhes da fatura ${invoice.number ?? "sem número"}`}>
+                      <Text as="span" variant="title3" weight="semibold">
+                        {formatMoney(invoice.totalCents, invoice.currency)}
+                      </Text>
+                      <span className={styles.invoiceFacts}>
+                        <span>{reasonOf(invoice.reason)}</span>
+                        <span>{periodOf(invoice)}</span>
+                      </span>
+                      <span className={styles.invoiceFoot}>
+                        <span className={styles.invoiceDates}>
+                          Emitida em {shortDate(invoice.createdAt)}
+                          {invoice.paidAt ? `, paga em ${shortDate(invoice.paidAt)}` : ", não paga"}
+                        </span>
+                        <Badge tone={meta.tone} size="sm">
+                          {meta.label}
+                        </Badge>
+                      </span>
+                    </button>
+                  </Card>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       {/* Trocar o cartão numa janela (a pedido, 2026-12-06), e não aberto dentro do cartão da assinatura. */}

@@ -47,6 +47,7 @@ import { usePresence } from "@/hooks/use-presence";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
 import { rounded } from "@/lib/corners";
+import { LAYER_NAVIGATION } from "@/lib/page-transition";
 import { AccountMenu, ThemePicker, accountLinks } from "../account-menu";
 import { onCommandPaletteRequest } from "../command-palette/trigger";
 import { useFloatingActions } from "../floating-actions";
@@ -165,7 +166,7 @@ const createSections = (tree: "tarefas" | "funis", onCreate: (kind: Creating) =>
   },
 ];
 
-function Row({ item, active, onNavigate }: { item: NavLink; active: boolean; onNavigate?: () => void }) {
+function Row({ item, active, onNavigate, transitionTypes }: { item: NavLink; active: boolean; onNavigate?: () => void; transitionTypes?: string[] }) {
   if (item.locked) {
     return (
       <button type="button" className={styles.row} data-locked="" aria-disabled="true" {...rounded("md")}>
@@ -181,6 +182,7 @@ function Row({ item, active, onNavigate }: { item: NavLink; active: boolean; onN
       className={styles.row}
       data-active={active || undefined}
       onClick={onNavigate}
+      transitionTypes={transitionTypes}
       {...rounded("md")}
     >
       <item.icon aria-hidden="true" />
@@ -219,6 +221,9 @@ export function SidebarPanel({
   const router = useRouter();
   const { toast } = useToast();
   const navRef = useRef<HTMLElement>(null);
+  const mobile = variant === "mobile";
+  /* No celular o menu cobre a página, e é ele fechando que mostra a tela nova: a troca de tela não anima por cima. */
+  const transitionTypes = mobile ? [LAYER_NAVIGATION] : undefined;
   /* Uma pasta aberta por vez: abrir uma fecha a outra. Nasce aberta a da página em vigor, e navegar para
      dentro de outra pasta passa a abrir aquela. */
   const [expanded, setExpanded] = useState<string | null>(() => {
@@ -266,7 +271,7 @@ export function SidebarPanel({
     const result = await saveBoardAction({ name, folderId: null });
     if (!result.ok) return result.error;
     toast({ title: "Página criada", description: `${name} já está na árvore.`, tone: "success" });
-    router.push(`/tarefas/${result.slug}` as Route);
+    router.push(`/tarefas/${result.slug}` as Route, { transitionTypes });
     onNavigate?.();
     return undefined;
   };
@@ -275,7 +280,7 @@ export function SidebarPanel({
     const result = await saveFunnelAction({ ...value, folderId: null });
     if (!result.ok) return result.error;
     toast({ title: "Funil criado", description: "Ele nasceu com as etapas padrão. Arrume pelo chevron da linha.", tone: "success" });
-    router.push(`/crm/${result.slug}` as Route);
+    router.push(`/crm/${result.slug}` as Route, { transitionTypes });
     return undefined;
   };
   // O projeto aberto sai do endereço (`/tarefas/<slug>`): é ele que marca a linha da árvore, e o caminho de
@@ -297,23 +302,27 @@ export function SidebarPanel({
       const region = scrollRegion(navRef.current);
       const opened = navRef.current?.querySelector<HTMLElement>(`[data-folder="${CSS.escape(expanded)}"]`);
       if (!region || !opened) return;
-      const box = region.getBoundingClientRect();
+      /* À vista é o que sobra da área que rola menos o `scroll-padding` dela: no celular, a barra de status em cima e
+         a barra flutuante embaixo, que cobriam o fim da pasta aberta. */
+      const frame = region.getBoundingClientRect();
+      const padding = getComputedStyle(region);
+      const top = frame.top + (parseFloat(padding.scrollPaddingTop) || 0);
+      const bottom = frame.bottom - (parseFloat(padding.scrollPaddingBottom) || 0);
       const item = opened.getBoundingClientRect();
       const gap = 8;
       const delta =
-        item.height > box.height - gap * 2
-          ? item.top - box.top - gap
-          : item.bottom > box.bottom
-            ? item.bottom - box.bottom + gap
-            : item.top < box.top
-              ? item.top - box.top - gap
+        item.height > bottom - top - gap * 2
+          ? item.top - top - gap
+          : item.bottom > bottom
+            ? item.bottom - bottom + gap
+            : item.top < top
+              ? item.top - top - gap
               : 0;
       if (Math.abs(delta) > 1) region.scrollBy({ top: delta, behavior: reduced ? "auto" : "smooth" });
     }, reduced ? 0 : FOLDER_SLIDE_MS);
     return () => window.clearTimeout(settle);
   }, [expanded]);
   const [alertVisible, setAlertVisible] = useState(true);
-  const mobile = variant === "mobile";
 
   // O aviso muda de lugar por moldura: no desktop entra acima do perfil, no celular segue por último,
   // depois das ações da conta. Posição por árvore, para a leitura seguir a tela. Quem está envolvido vira
@@ -369,7 +378,7 @@ export function SidebarPanel({
           tone="inherit"
           underline="always"
           className={styles.promoAction}
-          {...(external && { target: "_blank", rel: "noreferrer" })}
+          {...(external ? { target: "_blank", rel: "noreferrer" } : { onClick: onNavigate, transitionTypes })}
         >
           {alert.action.label}
           <CaretRightIcon aria-hidden="true" weight="bold" />
@@ -440,10 +449,10 @@ export function SidebarPanel({
             </div>
             <div className={styles.group} role="group" aria-label={layerFolder.label}>
               {layerFolder.items.map((item) => (
-                <Row key={item.href} item={item} active={isCurrent(pathname, item.href)} onNavigate={onNavigate} />
+                <Row key={item.href} item={item} active={isCurrent(pathname, item.href)} onNavigate={onNavigate} transitionTypes={transitionTypes} />
               ))}
               {layerFolder.tree === "tarefas" && (
-                <NavTree items={fromTaskTree(tasks)} basePath="/tarefas" current={currentProject} openFolders={openBranch} label="Pastas e projetos" onNavigate={onNavigate} readOnly={restricted} />
+                <NavTree items={fromTaskTree(tasks)} basePath="/tarefas" current={currentProject} openFolders={openBranch} label="Pastas e projetos" onNavigate={onNavigate} transitionTypes={transitionTypes} readOnly={restricted} />
               )}
             </div>
           </div>
@@ -457,7 +466,7 @@ export function SidebarPanel({
               <div className={styles.group} role="group" aria-label={group.title}>
                 {group.entries.map((entry) => {
                   if (!isFolder(entry)) {
-                    return <Row key={entry.href} item={entry} active={isCurrent(pathname, entry.href)} onNavigate={onNavigate} />;
+                    return <Row key={entry.href} item={entry} active={isCurrent(pathname, entry.href)} onNavigate={onNavigate} transitionTypes={transitionTypes} />;
                   }
                   if (entry.layer && !entry.locked) {
                   return (
@@ -529,17 +538,17 @@ export function SidebarPanel({
                               last={itemIndex === pages.length - 1}
                               tone={itemIndex === activeIndex ? "active" : itemIndex < activeIndex ? "path" : undefined}
                             >
-                              <Row item={item} active={isCurrent(pathname, item.href)} onNavigate={onNavigate} />
+                              <Row item={item} active={isCurrent(pathname, item.href)} onNavigate={onNavigate} transitionTypes={transitionTypes} />
                             </Branch>
                           ))}
                           {entry.tree === "tarefas" && (
                             <div className={styles.treeBranch}>
-                              <NavTree items={fromTaskTree(tasks)} basePath="/tarefas" current={currentProject} openFolders={openBranch} label="Pastas e projetos" onNavigate={onNavigate} branched readOnly={restricted} />
+                              <NavTree items={fromTaskTree(tasks)} basePath="/tarefas" current={currentProject} openFolders={openBranch} label="Pastas e projetos" onNavigate={onNavigate} transitionTypes={transitionTypes} branched readOnly={restricted} />
                             </div>
                           )}
                           {entry.tree === "funis" && (
                             <div className={styles.treeBranch}>
-                              <NavTree items={fromCrmTree(funnels)} basePath="/crm" current={currentFunnel} openFolders={funnelBranch} label="Pastas e funis" onNavigate={onNavigate} branched />
+                              <NavTree items={fromCrmTree(funnels)} basePath="/crm" current={currentFunnel} openFolders={funnelBranch} label="Pastas e funis" onNavigate={onNavigate} transitionTypes={transitionTypes} branched />
                             </div>
                           )}
                         </div>
@@ -631,6 +640,7 @@ export function SidebarPanel({
                 key={action.href}
                 href={action.href}
                 onClick={onNavigate}
+                transitionTypes={transitionTypes}
                 className={styles.row}
                 {...rounded("md")}
               >

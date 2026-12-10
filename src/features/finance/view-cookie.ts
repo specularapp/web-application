@@ -27,6 +27,7 @@ export const financeViews = {
   pagar: { cookie: "sp-pagar-visao", fallback: "tabela" },
   movimentacoes: { cookie: "sp-movimentacoes-visao", fallback: "tabela" },
   transferencias: { cookie: "sp-transferencias-visao", fallback: "tabela" },
+  recebimentos: { cookie: "sp-recebimentos-visao", fallback: "tabela" },
 } as const satisfies Record<string, { cookie: string; fallback: ChargesView }>;
 
 export type FinanceViewScreen = keyof typeof financeViews;

@@ -16,7 +16,7 @@ import {
   type ScreenReaderInstructions,
 } from "@dnd-kit/core";
 import { restrictToWindowEdges } from "@dnd-kit/modifiers";
-import { ArrowCounterClockwiseIcon, ListChecksIcon, WarningCircleIcon } from "@/components/ui/icon";
+import { ArrowCounterClockwiseIcon, FlagIcon, KanbanIcon, ListChecksIcon, PlusIcon, TableIcon, WarningCircleIcon } from "@/components/ui/icon";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
@@ -27,9 +27,13 @@ import { HeaderAction } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useOpenedOnce } from "@/hooks/use-opened-once";
+import { Avatar, AvatarGroup } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DropdownSection } from "@/components/ui/dropdown-menu";
+import { Text } from "@/components/ui/text";
 import { saveStageOverrides, type StageOverrides } from "../board-cookie";
 import {
   DEADLINE_PARAM,
@@ -50,7 +54,8 @@ import {
   type TasksColumnSort,
   type TasksQuery,
 } from "../list-options";
-import type { TaskStage, TaskStageId } from "../stages";
+import { stageHue, stageIcon, type TaskStage, type TaskStageId } from "../stages";
+import { dueOf, priorityLabels, priorityTones } from "../labels";
 import type { AppRecord } from "@/features/records/records";
 import type { Task, TaskPerson } from "../summary";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -67,6 +72,7 @@ import { TaskCard } from "./task-card";
 import { kanbanStyles } from "@/components/ui/kanban";
 import { TaskColumn } from "./task-column";
 import { TaskCreated } from "./task-created";
+import { TaskMenu } from "./task-menu";
 import type { TaskProjectOption } from "./task-dialog";
 import styles from "./tasks-board.module.css";
 import { callAction } from "@/lib/action";
@@ -152,6 +158,13 @@ const screenReaderInstructions: ScreenReaderInstructions = {
 /* Toda coluna abre na ordem padrão da casa, o prazo; o que a pessoa escolher fica aqui, por etapa. Sem lista
    fechada de etapas, o mapa nasce vazio e quem não está nele usa o padrão. */
 type ColumnSorts = Record<TaskStageId, TasksColumnSort>;
+
+type View = "board" | "table";
+
+/** Quantos rostos a linha da tabela mostra antes de resumir o resto, o mesmo do cartão. */
+const SHOWN_FACES = 3;
+
+const priorityOrder: Task["priority"][] = ["urgent", "high", "normal", "low"];
 
 // O quadro de tarefas: a barra de busca e filtros em cima, como em toda tela da aplicação, e embaixo o
 // trilho com as cinco etapas. O filtro vive na URL e quem faz o trabalho é o servidor, então a página é
@@ -407,6 +420,8 @@ export function TasksBoard({ board, query, collapsed: saved, basePath, team, vie
    * "Mover para" do leque do cartão, que valem no toque e no teclado.
    */
   const mobile = useMediaQuery(MOBILE_QUERY);
+  const [view, setView] = useState<View>("board");
+  const asTable = view === "table" && !mobile;
   /**
    * Para onde cada tarefa foi arrastada, por id (2026-09-10, a pedido). É um mapa de destinos, e não uma
    * cópia da lista: o quadro em si continua vindo do servidor a cada filtro, e uma cópia sairia de sincronia
@@ -636,6 +651,107 @@ export function TasksBoard({ board, query, collapsed: saved, basePath, team, vie
     go({ ...clearedFilters, search: "" });
   };
 
+  /* A tabela lê as mesmas colunas do quadro, na ordem das etapas e na ordem que cada coluna escolheu. */
+  const boardStages = board.columns.map((column) => column.stage);
+  const tableRows = useMemo(() => columns.flatMap((column) => sortColumn(column.tasks, sorts[column.stage.id] ?? DEFAULT_COLUMN_SORT)), [columns, sorts]);
+  const stagePosition = new Map(columns.map((column, index) => [column.stage.id, index]));
+
+  const tableColumns: DataTableColumn<Task>[] = [
+    {
+      id: "title",
+      header: "Tarefa",
+      sortable: true,
+      sortValue: (task) => task.title,
+      cell: (task) => <DataTableTitle title={task.title} caption={task.project ? `${task.project.name} / ${task.reference}` : task.reference} onClick={() => showTask(task)} />,
+    },
+    {
+      id: "stage",
+      header: "Etapa",
+      sortable: true,
+      sortValue: (task) => stagePosition.get(task.stage.id) ?? 99,
+      cell: (task) => {
+        const Glyph = stageIcon(task.stage);
+        return (
+          <Badge size="sm" hue={stageHue(task.stage)} icon={<Glyph />}>
+            {task.stage.name}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "priority",
+      header: "Prioridade",
+      hideBelow: "md",
+      sortable: true,
+      sortValue: (task) => priorityOrder.indexOf(task.priority),
+      cell: (task) => (
+        <Badge tone={priorityTones[task.priority]} size="sm" icon={<FlagIcon />}>
+          {priorityLabels[task.priority]}
+        </Badge>
+      ),
+    },
+    {
+      id: "due",
+      header: "Prazo",
+      sortable: true,
+      sortValue: (task) => task.dueDate,
+      cell: (task) => {
+        const due = dueOf(task);
+        return (
+          <Badge tone={due.tone} size="sm">
+            {due.label}
+          </Badge>
+        );
+      },
+    },
+    {
+      id: "people",
+      header: "Envolvidos",
+      hideBelow: "lg",
+      cell: (task) => {
+        const faces = task.people.slice(0, SHOWN_FACES);
+        const rest = task.people.length - faces.length;
+        if (faces.length === 0) {
+          return (
+            <Text as="span" variant="footnote" tone="tertiary">
+              Ninguém
+            </Text>
+          );
+        }
+        return (
+          <span className={styles.people} title={task.people.map((person) => person.name).join(", ")}>
+            <AvatarGroup>
+              {faces.map((person) => (
+                <Avatar key={person.name} name={person.name} src={person.avatarUrl ?? undefined} size="xs" />
+              ))}
+            </AvatarGroup>
+            {rest > 0 && (
+              <Text as="span" variant="caption1" tone="secondary">
+                +{rest}
+              </Text>
+            )}
+          </span>
+        );
+      },
+    },
+  ];
+
+  const notFound = (
+    <EmptyState
+      icon={ListChecksIcon}
+      title="Nenhuma tarefa encontrada"
+      description="Nada bateu com o que você procurou. Tente outro título, etiqueta ou nome de quem está envolvido, ou limpe a busca."
+    >
+      <Button variant="secondary" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={clearAll}>
+        Limpar busca
+      </Button>
+    </EmptyState>
+  );
+
+  const tableMenu = (task: Task) => (
+    <TaskMenu task={task} onOpen={() => showTask(task)} stages={boardStages} onMove={(stage) => moveTask(task, stage, task.stage)} onDelete={() => setDeleting(task)} />
+  );
+
   /**
    * O quadro pendura a **navegação das etapas** na barra flutuante do celular (2026-09-11, a pedido), pelo
    * modo de paginação que a barra já tem: anterior, "3/8" e próxima, no lugar da busca e do sino. É o encaixe
@@ -706,6 +822,15 @@ export function TasksBoard({ board, query, collapsed: saved, basePath, team, vie
         search={{ value: search, onChange: onSearch, placeholder: "Buscar tarefas", label: "Buscar tarefa" }}
         filters={filterSections}
         activeFilters={active.map((filter) => ({ id: filter.id, label: filter.label, icon: filter.icon, onClear: () => go(filter.clear) }))}
+        view={{
+          value: view,
+          onChange: (next) => setView(next === "table" ? "table" : "board"),
+          label: "Jeito de ver as tarefas",
+          options: [
+            { value: "board", label: "Quadro", icon: <KanbanIcon /> },
+            { value: "table", label: "Tabela", icon: <TableIcon /> },
+          ],
+        }}
         action={<HeaderAction label="Nova tarefa" onClick={() => createTask(columns[0]?.stage ?? stages[0])} />}
       />
 
@@ -714,15 +839,30 @@ export function TasksBoard({ board, query, collapsed: saved, basePath, team, vie
           pedido): ali as etapas ficam, vazias, porque coluna é lugar e não conteúdo, e é vendo o caminho
           inteiro que a pessoa entende onde a primeira tarefa vai nascer. Cada coluna já traz o "+" dela. */}
       {board.matched === 0 && filtering ? (
-        <EmptyState
-          icon={ListChecksIcon}
-          title="Nenhuma tarefa encontrada"
-          description="Nada bateu com o que você procurou. Tente outro título, etiqueta ou nome de quem está envolvido, ou limpe a busca."
-        >
-          <Button variant="secondary" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={clearAll}>
-            Limpar busca
-          </Button>
-        </EmptyState>
+        notFound
+      ) : asTable ? (
+        <div className={styles.table}>
+          <DataTable
+            label="Tarefas"
+            rows={tableRows}
+            rowKey={(task) => task.id}
+            columns={tableColumns}
+            onRowClick={showTask}
+            actions={tableMenu}
+            fill
+            empty={
+              filtering || typed ? (
+                notFound
+              ) : (
+                <EmptyState icon={ListChecksIcon} title="Nenhuma tarefa ainda" description="As tarefas do quadro aparecem aqui, uma por linha, com a etapa, a prioridade e o prazo.">
+                  <Button size="sm" radius="md" iconStart={<PlusIcon />} onClick={() => createTask(columns[0]?.stage ?? stages[0])}>
+                    Nova tarefa
+                  </Button>
+                </EmptyState>
+              )
+            }
+          />
+        </div>
       ) : (
         // O arraste do quadro: pegar o cartão, passear pelas etapas e soltar. `closestCorners` acha a coluna
         // pela quina mais perto, que é o que funciona com alvos altos e estreitos lado a lado, e o cartão que

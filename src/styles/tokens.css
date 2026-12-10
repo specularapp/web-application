@@ -64,6 +64,9 @@
      um hexágono regular, na quadrada fica esticado. */
   --shape-hexagon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M21.5 7 Q25 0 32 0L68 0 Q75 0 78.5 7L96.5 43 Q100 50 96.5 57L78.5 93 Q75 100 68 100L32 100 Q25 100 21.5 93L3.5 57 Q0 50 3.5 43Z'/%3E%3C/svg%3E");
 
+  /* O topo que gruda dentro da página, como a moldura do perfil na Conta: acima do que rola com ela e abaixo da
+     moldura do celular. Em 200 ele passava por cima da tela cheia do menu e da barra (2026-12-10). */
+  --z-sticky: 40;
   /* A barra flutuante do celular: acima da tela cheia do menu (50) e abaixo de tudo o mais. Com ela em
      modo de ações, as janelas descem para logo abaixo dela, em vez de a barra subir. */
   --z-floating-bar: 60;
@@ -72,7 +75,6 @@
      tela para `--z-modal` e a barra para um degrau acima dela. */
   --z-menu-screen: 50;
   --z-dropdown: 100;
-  --z-sticky: 200;
   --z-overlay: 300;
   --z-modal: 400;
   /* Menus, listas e dicas que abrem a partir de algo: acima das janelas, porque abrem de dentro delas. */

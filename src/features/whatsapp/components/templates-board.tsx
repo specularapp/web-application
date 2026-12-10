@@ -197,6 +197,7 @@ export function TemplatesBoard({ data }: { data: WhatsappModuleData }) {
             <li key={template.id}>
               <Card
                 as="article"
+                flush
                 title={template.name}
                 icon={
                   <span className={styles.swatch}>

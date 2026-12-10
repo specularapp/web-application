@@ -4,6 +4,7 @@ import {
   ArrowClockwiseIcon,
   BriefcaseIcon,
   CalendarBlankIcon,
+  CardsIcon,
   CheckIcon,
   ClockCounterClockwiseIcon,
   ClockIcon,
@@ -30,6 +31,7 @@ import {
   PlayIcon,
   PlusIcon,
   ProhibitIcon,
+  TableIcon,
   TrashIcon,
 } from "@/components/ui/icon";
 import { useMemo, useRef, useState, type FormEvent } from "react";
@@ -39,6 +41,7 @@ import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
@@ -51,6 +54,7 @@ import { Switch } from "@/components/ui/switch";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
 import type { AiUsage } from "@/features/ai/summary";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { SettingsPage } from "@/features/settings/components/settings-page";
 import { callAction } from "@/lib/action";
 import {
@@ -78,11 +82,14 @@ import { ago, ChoicePicker, dateTime, normalize, SecretDialog, useCopy, type Cho
 import styles from "./integrations.module.css";
 
 type StatusFilter = ApiKeyStatus | "all";
+type View = "table" | "cards";
 
 const statusTone: Record<ApiKeyStatus, BadgeTone> = { active: "success", paused: "neutral", expired: "warning", revoked: "danger" };
 
 const allScopes = apiScopes.map((scope) => scope.id);
 const readScopes = allScopes.filter((scope) => scope.endsWith(":ler"));
+
+const scopesLabel = (key: ApiKeyView) => (key.scopes.length === allScopes.length ? `Todas, ${allScopes.length}` : key.scopes.length === 1 ? scopeLabel(key.scopes[0]) : `${key.scopes.length} permissões`);
 
 const dateOnly = (iso: string) => new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
 
@@ -93,7 +100,7 @@ const curlOf = (baseUrl: string, key = "$SPECULAR_API_KEY") => `curl --request G
 /**
  * A API da equipe (2026-10-29, a pedido: "integração deixe completo tudo igual temos na Le Ange, crie uma página
  * dedicada para cada"; enxugada em 2026-12-06 nos mesmos princípios de Webhooks, a pedido). A página abre na busca
- * com o filtro de situação e na tabela das chaves com as permissões, a validade, o limite e o último uso; "Nova
+ * com o filtro de situação e na tabela das chaves (ou nos cartões, sempre no celular) com as permissões, a validade, o limite e o último uso; "Nova
  * chave" mora no topo fixo. O alto com o nome, a documentação "Como usar" e as chamadas recentes saíram; as chamadas
  * de cada chave seguem no detalhe dela. O valor da chave aparece uma vez, ao criar e ao renovar.
  */
@@ -116,6 +123,9 @@ export function ApiSettings({
   const [requests, setRequests] = useState(initialRequests);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [view, setView] = useState<View>("table");
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const asTable = view === "table" && !mobile;
   const [editing, setEditing] = useState<ApiKeyView | "new" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [reveal, setReveal] = useState<SecretReveal | null>(null);
@@ -193,7 +203,7 @@ export function ApiSettings({
       header: "Permissões",
       cell: (key) => (
         <Badge tone="neutral" size="sm">
-          {key.scopes.length === allScopes.length ? `Todas, ${allScopes.length}` : key.scopes.length === 1 ? scopeLabel(key.scopes[0]) : `${key.scopes.length} permissões`}
+          {scopesLabel(key)}
         </Badge>
       ),
     },
@@ -259,6 +269,12 @@ export function ApiSettings({
     );
   };
 
+  const filteredEmpty = (
+    <Text variant="footnote" tone="secondary">
+      Nenhuma chave com essa busca ou situação.
+    </Text>
+  );
+
   const filterSections: DropdownSection[] = [
     {
       id: "status",
@@ -299,20 +315,51 @@ export function ApiSettings({
             search={{ value: query, onChange: setQuery, placeholder: "Buscar chave", label: "Buscar chave pelo nome, prefixo ou permissão" }}
             filters={filterSections}
             activeFilters={status === "all" ? [] : [{ id: "status", label: `${apiKeyStatusLabel[status]}s`, icon: KeyIcon, onClear: () => setStatus("all") }]}
+            view={{ value: view, onChange: (next) => setView(next === "cards" ? "cards" : "table"), label: "Jeito de ver as chaves", options: [{ value: "table", label: "Tabela", icon: <TableIcon /> }, { value: "cards", label: "Cartões", icon: <CardsIcon /> }] }}
           />
-          <DataTable
-            label="Chaves de API"
-            rows={visible}
-            rowKey={(key) => key.id}
-            columns={columns}
-            onRowClick={(key) => setOpenId(key.id)}
-            actions={menuOf}
-            empty={
-              <Text variant="footnote" tone="secondary">
-                Nenhuma chave com essa busca ou situação.
-              </Text>
-            }
-          />
+          {asTable ? (
+            <DataTable label="Chaves de API" rows={visible} rowKey={(key) => key.id} columns={columns} onRowClick={(key) => setOpenId(key.id)} actions={menuOf} empty={filteredEmpty} />
+          ) : visible.length === 0 ? (
+            filteredEmpty
+          ) : (
+            <ul className={styles.grid} aria-label="Chaves de API">
+              {visible.map((key) => {
+                const state = apiKeyStatus(key);
+                return (
+                  <li key={key.id}>
+                    <Card
+                      as="article"
+                      flush
+                      title={key.name}
+                      icon={
+                        <span className={styles.swatch}>
+                          <KeyIcon weight="fill" />
+                        </span>
+                      }
+                      action={menuOf(key)}
+                    >
+                      <button type="button" className={styles.cardButton} onClick={() => setOpenId(key.id)} aria-label={`Abrir ${key.name}`}>
+                        {key.description && <span className={styles.sentence}>{key.description}</span>}
+                        <span className={styles.facts}>
+                          <span className={styles.url}>{key.prefix}…</span>
+                          <span>{scopesLabel(key)}</span>
+                          <span>
+                            {key.expiresAt ? `Vale até ${dateOnly(key.expiresAt)}` : "Sem prazo de validade"}, {key.rateLimit}/min
+                          </span>
+                        </span>
+                        <span className={styles.foot}>
+                          <span className={styles.when}>{key.lastUsedAt ? `Usada ${ago(key.lastUsedAt)}` : "Nunca usada"}</span>
+                          <Badge tone={statusTone[state]} size="sm">
+                            {apiKeyStatusLabel[state]}
+                          </Badge>
+                        </span>
+                      </button>
+                    </Card>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </>
       )}
 

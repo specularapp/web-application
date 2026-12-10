@@ -89,3 +89,10 @@
   min-height: 0;
   padding: var(--card-pad);
 }
+
+/* O corpo de quem é preenchido de ponta a ponta por um botão ou link (`flush`): o recuo mora no filho, que estica
+   até o pé do cartão. */
+.body[data-flush] {
+  display: grid;
+  padding: 0;
+}

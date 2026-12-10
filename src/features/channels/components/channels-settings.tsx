@@ -1,16 +1,20 @@
 "use client";
 
-import { CalendarBlankIcon, CheckIcon, ClockIcon, CopySimpleIcon, InfoIcon, KeyIcon, LinkIcon, WebhooksLogoIcon, XIcon } from "@/components/ui/icon";
+import { ArrowCounterClockwiseIcon, CalendarBlankIcon, CardsIcon, ChatsCircleIcon, CheckIcon, ClockIcon, CopySimpleIcon, InfoIcon, KeyIcon, LinkIcon, TableIcon, WebhooksLogoIcon, XIcon } from "@/components/ui/icon";
 import { formatDistanceStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
+import { Badge } from "@/components/ui/badge";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -18,10 +22,13 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { SegmentedWindow, WindowFields, WindowIdentity, type WindowAction } from "@/components/ui/segmented-window";
 import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
+import cards from "@/features/integrations/components/integrations.module.css";
 /* A tabela de endereços com o copiar é a mesma do registro de DNS da janela de domínio. */
 import record from "@/features/settings/components/domain-settings.module.css";
 import { SettingsPage } from "@/features/settings/components/settings-page";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { callAction } from "@/lib/action";
+import { slugify } from "@/lib/utils/slug";
 import { connectChannelAction, connectWhatsAppSignupAction, disconnectChannelAction, startChannelOAuthAction } from "../actions";
 import type { ChannelKind } from "../meta";
 import type { ChannelConnection } from "../service";
@@ -58,6 +65,7 @@ const channels: ChannelInfo[] = [
 ];
 
 type Row = ChannelInfo & { connection: ChannelConnection | null };
+type View = "table" | "cards";
 
 /** O resultado do login da Meta, que volta pela URL da página. */
 export type OAuthOutcome = { status: "conectado" | "erro"; channel: ChannelKind | null; reason: string | null };
@@ -81,7 +89,7 @@ const ago = (iso: string) => formatDistanceStrict(parseISO(iso), new Date(), { a
 
 /**
  * Os canais de mensagem da equipe (2026-12-06; refeita em 2026-12-07 no padrão das outras páginas de configurações, a
- * pedido: "precisa ficar igual as páginas que temos em configurações, tire tantos textos"). A tabela com a logo, a
+ * pedido: "precisa ficar igual as páginas que temos em configurações, tire tantos textos"). A busca e a tabela ou os cartões (sempre no celular) com a logo, a
  * situação, a conta e a data; o clique na linha abre a janela em segmentos do canal, com a conta conectada e os
  * endereços para colar no painel da Meta, e as ações (login da Meta, token, desconectar) na coluna e no "…" da linha.
  */
@@ -93,8 +101,14 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
   const [removing, setRemoving] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const [redirecting, setRedirecting] = useState<ChannelKind | null>(null);
+  const [query, setQuery] = useState("");
+  const [view, setView] = useState<View>("table");
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const asTable = view === "table" && !mobile;
   const rows: Row[] = channels.map((info) => ({ ...info, connection: connections.find((entry) => entry.channel === info.channel) ?? null }));
   const opened = rows.find((row) => row.channel === openChannel) ?? null;
+  const term = slugify(query, 80);
+  const visible = term ? rows.filter((row) => slugify(`${row.label} ${row.connection?.displayName ?? ""}`, 200).includes(term)) : rows;
 
   /* O login da Meta volta para cá com o resultado na URL: avisa uma vez e limpa o endereço. */
   useEffect(() => {
@@ -200,6 +214,14 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
     return <DropdownMenu label={`Ações de ${row.label}`} triggerLabel={`Abrir ações de ${row.label}`} size="sm" sections={sections} />;
   };
 
+  const empty = (
+    <EmptyState icon={ChatsCircleIcon} title="Nenhum canal encontrado" description="Nada bateu com a busca. Procure pelo nome do canal ou da conta conectada." size="sm">
+      <Button variant="outline" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} onClick={() => setQuery("")}>
+        Limpar busca
+      </Button>
+    </EmptyState>
+  );
+
   const columns: DataTableColumn<Row>[] = [
     { id: "channel", header: "Canal", cell: (row) => <DataTableTitle title={row.label} media={<BrandIcon name={row.logo} color className={styles.logo} />} /> },
     { id: "status", header: "Situação", cell: (row) => <DataTableStatus tone={row.connection ? "success" : "neutral"}>{row.connection ? "Conectado" : "Não conectado"}</DataTableStatus> },
@@ -209,7 +231,36 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
 
   return (
     <SettingsPage ai={ai}>
-      <DataTable label="Canais de mensagem" rows={rows} rowKey={(row) => row.channel} columns={columns} onRowClick={(row) => open(row)} actions={menuOf} />
+      <PageToolbar
+        search={{ value: query, onChange: setQuery, placeholder: "Buscar canal", label: "Buscar canal pelo nome ou pela conta" }}
+        view={{ value: view, onChange: (next) => setView(next === "cards" ? "cards" : "table"), label: "Jeito de ver os canais", options: [{ value: "table", label: "Tabela", icon: <TableIcon /> }, { value: "cards", label: "Cartões", icon: <CardsIcon /> }] }}
+      />
+      {asTable ? (
+        <DataTable label="Canais de mensagem" rows={visible} rowKey={(row) => row.channel} columns={columns} onRowClick={(row) => open(row)} actions={menuOf} empty={empty} />
+      ) : visible.length === 0 ? (
+        empty
+      ) : (
+        <ul className={cards.grid} aria-label="Canais de mensagem">
+          {visible.map((row) => (
+            <li key={row.channel}>
+              <Card as="article" flush title={row.label} icon={<BrandIcon name={row.logo} color className={styles.logo} />} action={menuOf(row)}>
+                <button type="button" className={cards.cardButton} onClick={() => open(row)} aria-label={`Abrir ${row.label}`}>
+                  <span className={cards.facts}>
+                    <span>{row.connection?.displayName ?? "Nenhuma conta conectada"}</span>
+                    {row.connection && <span>{row.connection.authMethod === "oauth" ? "Login da Meta" : "Token"}</span>}
+                  </span>
+                  <span className={cards.foot}>
+                    <span className={cards.when}>{row.connection ? `Desde ${dayLabel(row.connection.connectedAt)}` : "Sem conexão"}</span>
+                    <Badge tone={row.connection ? "success" : "neutral"} size="sm">
+                      {row.connection ? "Conectado" : "Não conectado"}
+                    </Badge>
+                  </span>
+                </button>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
       {!canManage && (
         <Text variant="footnote" tone="secondary">
           Só o dono e os administradores conectam canais.

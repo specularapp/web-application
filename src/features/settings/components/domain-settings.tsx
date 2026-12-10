@@ -4,6 +4,7 @@ import {
   ArrowClockwiseIcon,
   ArrowSquareOutIcon,
   BriefcaseIcon,
+  CardsIcon,
   CheckIcon,
   ClockIcon,
   CopySimpleIcon,
@@ -12,6 +13,7 @@ import {
   InfoIcon,
   ListMagnifyingGlassIcon,
   PlusIcon,
+  TableIcon,
   TrashIcon,
   WarningCircleIcon,
 } from "@/components/ui/icon";
@@ -23,6 +25,7 @@ import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, DataTableDate, type DataTableColumn } from "@/components/ui/data-table";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
@@ -34,6 +37,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { usePlanGate } from "@/features/billing/components/plan-gate";
 import { planBadges } from "@/features/billing/plans";
 import { callAction } from "@/lib/action";
@@ -54,6 +58,8 @@ const normalize = (text: string) => text.toLocaleLowerCase("pt-BR");
 
 const dateTimeLabel = (iso: string) => format(parseISO(iso), "dd/MM/yyyy, HH:mm", { locale: ptBR });
 
+const dayLabel = (iso: string) => format(parseISO(iso), "dd/MM/yyyy", { locale: ptBR });
+
 /**
  * Os domínios do portfólio (2026-10-29, a pedido: "uma interface semelhante à da Cloudflare, para o cliente colocar
  * a URL do domínio dele e acessar o portfólio direto por ela"). No alto o nome da página com o que ela faz e as
@@ -72,6 +78,9 @@ export function DomainSettings({ overview, ai }: { overview: DomainsOverview; ai
   const [removing, setRemoving] = useState<PortfolioDomain | null>(null);
   const [checking, setChecking] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [view, setView] = useState<"table" | "cards">("table");
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const asTable = view === "table" && !mobile;
 
   const opened = domains.find((domain) => domain.id === openId) ?? null;
   const full = domains.length >= MAX_DOMAINS;
@@ -186,6 +195,12 @@ export function DomainSettings({ overview, ai }: { overview: DomainsOverview; ai
     { id: "created", header: "Adicionado", hideBelow: "lg", sortable: true, sortValue: (domain) => domain.createdAt, cell: (domain) => <DataTableDate iso={domain.createdAt.slice(0, 10)} /> },
   ];
 
+  const notFound = (
+    <Text variant="footnote" tone="secondary">
+      Nenhum domínio com esse nome.
+    </Text>
+  );
+
   const menuOf = (domain: PortfolioDomain) => (
     <DropdownMenu
       label={`Ações de ${domain.domain}`}
@@ -256,20 +271,62 @@ export function DomainSettings({ overview, ai }: { overview: DomainsOverview; ai
         </div>
       ) : (
         <>
-          <PageToolbar search={{ value: query, onChange: setQuery, placeholder: "Pesquisar por nome de domínio", label: "Pesquisar os domínios pelo nome" }} />
-          <DataTable
-            label="Domínios do portfólio"
-            rows={visible}
-            rowKey={(domain) => domain.id}
-            columns={columns}
-            onRowClick={(domain) => setOpenId(domain.id)}
-            actions={menuOf}
-            empty={
-              <Text variant="footnote" tone="secondary">
-                Nenhum domínio com esse nome.
-              </Text>
-            }
+          <PageToolbar
+            search={{ value: query, onChange: setQuery, placeholder: "Pesquisar por nome de domínio", label: "Pesquisar os domínios pelo nome" }}
+            view={{ value: view, onChange: (next) => setView(next === "cards" ? "cards" : "table"), label: "Jeito de ver os domínios", options: [{ value: "table", label: "Tabela", icon: <TableIcon /> }, { value: "cards", label: "Cartões", icon: <CardsIcon /> }] }}
           />
+          {asTable ? (
+            <DataTable label="Domínios do portfólio" rows={visible} rowKey={(domain) => domain.id} columns={columns} onRowClick={(domain) => setOpenId(domain.id)} actions={menuOf} empty={notFound} />
+          ) : visible.length === 0 ? (
+            notFound
+          ) : (
+            <ul className={styles.grid}>
+              {visible.map((domain) => {
+                const state = domainStatusOf(domain);
+                const status = statuses[state];
+                return (
+                  <li key={domain.id}>
+                    <Card
+                      as="article"
+                      flush
+                      heading="h3"
+                      title={domain.domain}
+                      icon={
+                        <span className={styles.swatch} data-status={state}>
+                          <GlobeIcon weight="fill" />
+                        </span>
+                      }
+                      action={menuOf(domain)}
+                    >
+                      <button type="button" className={styles.cardButton} onClick={() => setOpenId(domain.id)} aria-label={`Ver a configuração de DNS de ${domain.domain}`}>
+                        <span className={styles.status} data-status={state}>
+                          <status.icon aria-hidden="true" weight="bold" />
+                          {status.label}
+                          <Text as="span" variant="caption1" tone="tertiary">
+                            {domain.record.type === "A" ? "Raiz" : "Subdomínio"}
+                          </Text>
+                        </span>
+                        <span className={styles.facts}>
+                          <span>
+                            Registro {domain.record.type} em <code>{domain.record.name}</code>
+                          </span>
+                          <span>
+                            Aponta para <code>{domain.record.value}</code>
+                          </span>
+                        </span>
+                        <span className={styles.foot}>
+                          <span className={styles.footText}>{domain.checkedAt ? `Conferido ${ago(domain.checkedAt)}` : "Ainda não conferido"}</span>
+                          <Badge tone="neutral" variant="outline" size="sm">
+                            Desde {dayLabel(domain.createdAt)}
+                          </Badge>
+                        </span>
+                      </button>
+                    </Card>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {full && (
             <Text variant="footnote" tone="secondary">
               Cada conta cadastra até {MAX_DOMAINS} domínios.

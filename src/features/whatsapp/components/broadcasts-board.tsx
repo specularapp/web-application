@@ -191,6 +191,7 @@ export function BroadcastsBoard({ data, draft }: { data: WhatsappModuleData; dra
             <li key={broadcast.id}>
               <Card
                 as="article"
+                flush
                 title={broadcast.name}
                 icon={
                   <span className={styles.swatch}>

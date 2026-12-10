@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowSquareOutIcon, BriefcaseIcon, CheckIcon, CopySimpleIcon, GlobeHemisphereWestIcon, GlobeIcon, PencilSimpleIcon, PlusIcon } from "@/components/ui/icon";
+import { ArrowSquareOutIcon, BriefcaseIcon, CardsIcon, CheckIcon, CopySimpleIcon, GlobeHemisphereWestIcon, GlobeIcon, PencilSimpleIcon, PlusIcon, TableIcon } from "@/components/ui/icon";
 import { useMemo, useRef, useState } from "react";
 import { HeaderAction, HeaderSlot } from "@/components/layout/app-header";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { DataTable, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
@@ -16,6 +17,7 @@ import { Text } from "@/components/ui/text";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { AiUsage } from "@/features/ai/summary";
 import { ProjectMark } from "@/features/projects/components/project-mark";
+import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { projectStatuses } from "@/features/projects/labels";
 /* O alto da página e a linha do endereço são os da página de Domínio, para as duas telas do portfólio lerem igual. */
 import hero from "@/features/settings/components/domain-settings.module.css";
@@ -44,6 +46,9 @@ export function PortfolioSettings({ publicUrl: initialUrl, slug: initialSlug, pr
   const [initialShown] = useState(() => initial.filter((project) => project.shown).length);
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState(false);
+  const [view, setView] = useState<"table" | "cards">("table");
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const asTable = view === "table" && !mobile;
   const copiedTimer = useRef<number | null>(null);
   const shown = projects.filter((project) => project.shown).length;
 
@@ -151,6 +156,12 @@ export function PortfolioSettings({ publicUrl: initialUrl, slug: initialSlug, pr
 
   const address = publicUrl.replace(/^https?:\/\//, "");
 
+  const notFound = (
+    <Text variant="footnote" tone="secondary">
+      Nenhum projeto com esse nome.
+    </Text>
+  );
+
   return (
     <SettingsPage ai={ai}>
       <header className={hero.hero}>
@@ -199,18 +210,52 @@ export function PortfolioSettings({ publicUrl: initialUrl, slug: initialSlug, pr
         </div>
       ) : (
         <>
-          <PageToolbar search={{ value: query, onChange: setQuery, placeholder: "Buscar por projeto, equipe, cliente ou descrição", label: "Buscar nos projetos do portfólio" }} />
-          <DataTable
-            label="Projetos do portfólio"
-            rows={visible}
-            rowKey={(project) => project.id}
-            columns={columns}
-            empty={
-              <Text variant="footnote" tone="secondary">
-                Nenhum projeto com esse nome.
-              </Text>
-            }
+          <PageToolbar
+            search={{ value: query, onChange: setQuery, placeholder: "Buscar por projeto, equipe, cliente ou descrição", label: "Buscar nos projetos do portfólio" }}
+            view={{ value: view, onChange: (next) => setView(next === "cards" ? "cards" : "table"), label: "Jeito de ver os projetos do portfólio", options: [{ value: "table", label: "Tabela", icon: <TableIcon /> }, { value: "cards", label: "Cartões", icon: <CardsIcon /> }] }}
           />
+          {asTable ? (
+            <DataTable label="Projetos do portfólio" rows={visible} rowKey={(project) => project.id} columns={columns} empty={notFound} />
+          ) : visible.length === 0 ? (
+            notFound
+          ) : (
+            <ul className={styles.grid}>
+              {visible.map((project) => (
+                <li key={project.id}>
+                  <Card
+                    as="article"
+                    flush
+                    heading="h3"
+                    title={project.name}
+                    icon={<ProjectMark size="sm" className={styles.mark} project={{ id: project.id, name: project.name, hue: project.hue, logoUrl: project.logoUrl, client: null }} />}
+                    action={
+                      <Switch size="sm" checked={project.shown} aria-label={`${project.shown ? "Tirar" : "Colocar"} ${project.name} no seu portfólio`} onChange={(event) => void toggle(project.id, event.target.checked)} />
+                    }
+                  >
+                    <div className={styles.cardBody}>
+                      {project.description ? (
+                        <span className={styles.sentence}>{project.description}</span>
+                      ) : (
+                        <Text as="span" variant="footnote" tone="tertiary">
+                          Sem descrição
+                        </Text>
+                      )}
+                      <span className={styles.facts}>
+                        <span>{clientOf(project)}</span>
+                        <span>Equipe {project.team}</span>
+                      </span>
+                      <span className={styles.foot}>
+                        <span className={styles.footText}>{project.shown ? "No seu portfólio" : "Fora do portfólio"}</span>
+                        <Badge tone={projectStatuses[project.status].tone} size="sm">
+                          {projectStatuses[project.status].label}
+                        </Badge>
+                      </span>
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
           {initialShown !== shown && (
             <Text variant="caption1" tone="secondary">
               O seu portfólio já mudou. O que está ligado aqui é o que quem abrir o link vê agora.
