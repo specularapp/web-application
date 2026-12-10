@@ -111,7 +111,7 @@ export const ink = {
   secondary: "rgba(60, 60, 67, 0.6)",
   tertiary: "rgba(60, 60, 67, 0.3)",
   border: "rgba(60, 60, 67, 0.12)",
-  sheet: "#fbfbfc",
+  sheet: "#fcfcfb",
   /** `color-mix(in oklab, var(--color-label) 4%, var(--color-bg))`, resolvido. */
   card: "#eeeeef",
 };

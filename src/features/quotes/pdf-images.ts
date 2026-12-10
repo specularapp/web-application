@@ -37,7 +37,7 @@ const FETCH_TIMEOUT = 4000;
 export const LOGO_RING = 3;
 
 /** A cor do anel é a da folha, `--color-bg` no tema claro. */
-const RING_COLOR = "#fbfbfc";
+const RING_COLOR = "#fcfcfb";
 
 /** O azulejo do rosto desenhado: o cinza quase branco do `Avatar` no tema claro (`--color-bg-secondary`). */
 const AVATAR_TILE = "#f2f2f7";

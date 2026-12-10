@@ -164,7 +164,7 @@
   /* As cores da conversa no WhatsApp (2026-10-26, a pedido de a prévia da oportunidade ser igual ao chat do
      lead da pousada): o fundo da conversa, os balões de cada autor e o tique de lida, nos mesmos valores de lá. */
   --chat-bg: light-dark(#f4f4f7, #0d0d0f);
-  --chat-tone-contact: light-dark(#ffffff, #1f1f22);
+  --chat-tone-contact: light-dark(#fcfcfb, #1f1f22);
   --chat-tone-agent: light-dark(#dcecff, #16314f);
   --chat-tone-template: light-dark(#ddf5e3, #183823);
   --chat-tick-read: light-dark(#1f8fe0, #53bdeb);
@@ -210,12 +210,12 @@
   --color-border: light-dark(rgb(60 60 67 / 0.12), rgb(235 235 245 / 0.13));
   --color-separator-opaque: light-dark(#c6c6c8, #38383a);
 
-  --color-bg: light-dark(#fbfbfc, #000000);
-  --color-bg-secondary: light-dark(#f2f2f7, #1c1c1e);
-  --color-bg-tertiary: light-dark(#ffffff, #2c2c2e);
-  --color-bg-grouped: light-dark(#f2f2f7, #000000);
-  --color-bg-grouped-secondary: light-dark(#ffffff, #1c1c1e);
-  --color-bg-grouped-tertiary: light-dark(#f2f2f7, #2c2c2e);
+  --color-bg: light-dark(#fcfcfb, #000000);
+  --color-bg-secondary: light-dark(#f2f2f0, #1c1c1e);
+  --color-bg-tertiary: light-dark(#fcfcfb, #2c2c2e);
+  --color-bg-grouped: light-dark(#f2f2f0, #000000);
+  --color-bg-grouped-secondary: light-dark(#fcfcfb, #1c1c1e);
+  --color-bg-grouped-tertiary: light-dark(#f2f2f0, #2c2c2e);
 
   --color-fill: light-dark(rgb(120 120 128 / 0.2), rgb(120 120 128 / 0.36));
   --color-fill-secondary: light-dark(rgb(120 120 128 / 0.16), rgb(120 120 128 / 0.32));
