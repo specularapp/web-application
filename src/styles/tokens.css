@@ -99,6 +99,10 @@
      curva de entrada saía num tranco, porque a que assenta gasta quase todo o movimento no primeiro quarto
      do tempo e, saindo, isso lê como a camada sumindo de repente (2026-09-08). */
   --ease-leave: cubic-bezier(0.4, 0, 0.2, 1);
+  /* A curva de quem recolhe ou passa de um ponto a outro em cena: começa macia, corre no meio e pousa devagar, para o
+     movimento ler inteiro do começo ao fim. É a da abertura depois do login: o nome voltando para o S, o S indo ao
+     centro e o círculo fechando (2026-12-10). */
+  --ease-collapse: cubic-bezier(0.76, 0, 0.24, 1);
 
   --control-height-sm: 2.25rem;
   --control-height-md: 2.75rem;
@@ -123,7 +127,8 @@
   --floating-bar-inset: calc(var(--control-height-md) + var(--space-2) + var(--space-4) * 2 + env(safe-area-inset-bottom));
 }
 
-/* A paleta, o vidro e as sombras num bloco de dois seletores: a raiz e qualquer ilha que peça o tema claro.
+/* A paleta, o vidro e as sombras num bloco de três seletores: a raiz e qualquer ilha que peça o tema claro ou o
+   escuro (a escura entrou em 2026-12-10, para a abertura depois do login ser sempre preta como as telas de entrada).
    Todo valor de cor aqui é `light-dark()`, e ele resolve pelo `color-scheme` do elemento **onde a variável é
    declarada**, e não onde ela é usada: declarar a mesma lista dentro de uma ilha com `color-scheme: light` dá
    a paleta clara ali dentro, sem duplicar valor nenhum (2026-09-09). É assim que o documento do orçamento é
@@ -131,7 +136,8 @@
    porque as variáveis chegavam lá já resolvidas pela raiz. O vidro e a tinta da gamificação vêm junto porque
    nascem das cores. */
 :root,
-[data-scheme="light"] {
+[data-scheme="light"],
+[data-scheme="dark"] {
   --sys-red: light-dark(#ff3b30, #ff453a);
   --sys-orange: light-dark(#ff9500, #ff9f0a);
   --sys-yellow: light-dark(#ffcc00, #ffd60a);
@@ -260,6 +266,11 @@
    formulário e a barra de rolagem de dentro seguem junto. */
 [data-scheme="light"] {
   color-scheme: light;
+}
+
+/* A ilha de tema escuro, o espelho da clara: a paleta acima nos valores escuros, em qualquer tema da página. */
+[data-scheme="dark"] {
+  color-scheme: dark;
 }
 
 :root[data-theme="light"] {

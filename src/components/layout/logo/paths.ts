@@ -5,11 +5,23 @@
  */
 export const LOGO_VIEWBOX = "42.51 0 657.49 150";
 
+/** O enquadramento em números: onde começa e o tamanho, para converter medidas do desenho em porcentagem. */
+export const LOGO_BOX = { x: 42.51, width: 657.49, height: 150 } as const;
+
 /** O S, no tamanho em que ele entra na logo horizontal. */
 export const MARK_TRANSFORM = "translate(42.508 7.415) scale(0.515484)";
 
 export const MARK_PATH =
   "M40.21 33.34L72.75 94.68A3.5 3.5 0 0 0 76.95 96.36L106 86.66A3.5 3.5 0 0 0 107.99 81.7L96.37 59.8L153.28 91.98L11.65 139.26A17.05 17.05 0 0 0 8.66 170.27L148.28 249.24A22.7 22.7 0 0 0 179.51 218.85L146.98 157.51A3.5 3.5 0 0 0 142.78 155.83L113.72 165.53A3.5 3.5 0 0 0 111.73 170.49L123.35 192.39L66.45 160.2L208.07 112.92A17.05 17.05 0 0 0 211.06 81.91L71.44 2.94A22.7 22.7 0 0 0 40.21 33.34Z";
+
+/**
+ * Quanto o S anda para ficar no centro do desenho quando o nome sai, em unidades do `viewBox`: o centro do S (99,14 por
+ * 72,41, medido pela caixa do traço no navegador) até o centro da logo (371,26 por 75).
+ */
+export const MARK_TO_CENTER = { x: 272.12, y: 2.59 } as const;
+
+/** Onde o nome começa no desenho, em unidades do `viewBox` (a borda esquerda do "S" de "Specular"). */
+export const WORDMARK_START_X = 199.77;
 
 /** "Specular" e o sinal de marca registrada. */
 export const WORDMARK_PATHS = [

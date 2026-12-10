@@ -1,138 +1,102 @@
 /* A abertura cobre tudo, acima até dos avisos, mas nunca segura clique nem foco: some sozinha e o painel já está
-   pronto por baixo. A linha do tempo, em segundos: persianas e luz de 0 a 1,6; contorno do S de 0,15 a 1,05;
-   preenchimento de 0,9 a 1,35; nome de 1 a 1,6; saída de 1,95 a 2,5. */
+   pronto por baixo. Fundo preto e logo branca pela ilha de tema escuro (`data-scheme="dark"`). A linha do tempo, em
+   segundos, com cada passo começando antes de o anterior assentar, para não haver tranco nem pausa morta:
+     0,10 a 0,80  o S surge, crescendo de leve;
+     0,45 a 1,15  o nome sai de trás do S, da esquerda para a direita;
+     1,40 a 1,90  o nome se recolhe de volta para dentro do S;
+     1,50 a 2,20  o S desliza até o meio da tela, sem mudar de tamanho;
+     2,00 a 2,85  o preto fecha num círculo até o centro, recortando o S no último ponto. */
 .splash {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-toast) + 1);
   display: grid;
   place-items: center;
-  overflow: hidden;
   color: var(--color-label);
   pointer-events: none;
   background-color: var(--color-bg);
-  animation: splashOut 0.55s var(--ease-leave) 1.95s both;
+  clip-path: circle(75vmax at 50% 50%);
+  animation: splashClose 0.85s var(--ease-collapse) 2s both;
 }
 
-.splash > * {
-  grid-area: 1 / 1;
-}
-
-/* As persianas da tela de entrada, em CSS: faixas inclinadas no mesmo ângulo, cada uma clareando de um lado ao
-   outro, apagadas nas bordas por uma máscara para a luz ficar no meio. Entram deslizando devagar. */
-.blinds {
-  width: 140%;
-  height: 140%;
-  background: repeating-linear-gradient(
-    102deg,
-    transparent 0,
-    color-mix(in oklab, var(--color-label) 9%, transparent) calc(100vmax / 14)
-  );
-  -webkit-mask-image: radial-gradient(ellipse 50% 45% at 50% 50%, #000, transparent 80%);
-  mask-image: radial-gradient(ellipse 50% 45% at 50% 50%, #000, transparent 80%);
-  animation: blindsIn 1.6s var(--ease-settle) both;
-}
-
-.glow {
-  width: min(40rem, 120vw);
-  aspect-ratio: 1;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-label) 10%, transparent), transparent);
-  animation: glowIn 1.4s var(--ease-settle) 0.2s both;
-}
-
+/* A caixa da logo, pequena como a do topo das telas de entrada, com o S e o nome em duas camadas sobrepostas no
+   mesmo enquadramento: cada uma anda sozinha e o navegador compõe as duas sem redesenhar o desenho. */
 .logo {
   position: relative;
-  width: min(20rem, 72vw);
-  height: auto;
+  width: min(11rem, 50vw);
+  aspect-ratio: 657.49 / 150;
+}
+
+.logo > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: visible;
-  animation: logoOut 0.55s var(--ease-leave) 1.95s both;
 }
 
-/* O S: primeiro o contorno se desenha, depois o miolo enche e o contorno se recolhe nele. */
 .mark {
-  fill: currentColor;
-  fill-opacity: 0;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  vector-effect: non-scaling-stroke;
+  will-change: transform, opacity;
   animation:
-    markDraw 0.9s var(--ease-standard) 0.15s both,
-    markFill 0.45s var(--ease-standard) 0.9s both;
+    markIn 0.7s var(--ease-settle) 0.1s both,
+    markCenter 0.7s var(--ease-collapse) 1.5s both;
 }
 
-/* O nome entra da esquerda para a direita, como se o S o puxasse. */
+/* O nome nasce e se recolhe rente ao S: o recorte vai do começo do nome até a ponta e volta, e ele anda um pouco
+   para o lado do S, como se saísse de dentro dele e voltasse. */
 .word {
-  fill: currentColor;
-  animation: wordIn 0.6s var(--ease-settle) 1s both;
+  clip-path: inset(0 0 0 0);
+  will-change: transform, opacity, clip-path;
+  animation:
+    wordIn 0.7s var(--ease-settle) 0.45s both,
+    wordOut 0.5s var(--ease-collapse) 1.4s both;
 }
 
-@keyframes blindsIn {
+@keyframes markIn {
   from {
     opacity: 0;
-    transform: translateX(-6%);
+    scale: 0.9;
   }
 }
 
-@keyframes glowIn {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-}
-
-@keyframes markDraw {
+@keyframes markCenter {
   to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes markFill {
-  to {
-    fill-opacity: 1;
-    stroke-opacity: 0;
+    translate: var(--mark-x) var(--mark-y);
   }
 }
 
 @keyframes wordIn {
   from {
     opacity: 0;
-    clip-path: inset(0 100% 0 0);
-    transform: translateX(-1rem);
-  }
-
-  to {
-    opacity: 1;
-    clip-path: inset(0 0 0 0);
-    transform: none;
+    clip-path: inset(0 var(--word-hidden) 0 0);
+    translate: -6% 0;
   }
 }
 
-@keyframes logoOut {
+@keyframes wordOut {
   to {
-    transform: scale(1.06);
+    opacity: 0;
+    clip-path: inset(0 var(--word-hidden) 0 0);
+    translate: -6% 0;
   }
 }
 
-@keyframes splashOut {
+/* A saída redonda (a pedido: "muito fluida e com efeito redondo ao centro"): o recorte em círculo vai da tela inteira
+   a um ponto no meio, na curva que começa macia, corre no meio e pousa devagar sobre o S. */
+@keyframes splashClose {
   to {
     visibility: hidden;
-    opacity: 0;
+    clip-path: circle(0 at 50% 50%);
   }
 }
 
-/* Movimento reduzido: o reset da casa já encurta as animações; aqui some a espera, e a logo fica parada um
-   instante antes de sair. */
+/* Movimento reduzido: o reset da casa já encurta as animações; aqui some a espera, e o S aparece parado no centro um
+   instante antes de a tela sair. */
 @media (prefers-reduced-motion: reduce) {
-  .splash,
-  .logo {
+  .splash {
     animation-delay: 0.6s;
   }
 
-  .blinds,
-  .glow,
   .mark,
   .word {
     animation-delay: 0s;

@@ -1352,7 +1352,7 @@ const groups: Group[] = [
       },
       {
         name: "Abertura do login (prévia)",
-        note: "WelcomeSplash, a abertura que cobre a área logada uma vez depois de entrar: persianas e luz no fundo, o contorno do S se desenha, o S enche, o nome entra e tudo se dissolve no painel.",
+        note: "WelcomeSplash, a abertura que cobre a área logada uma vez depois de entrar: fundo preto em qualquer tema, o S surge e o nome sai de trás dele; o nome volta para dentro do S, o S desliza ao meio sem mudar de tamanho e o preto fecha num círculo até o centro, revelando o painel.",
         example: <WelcomeSplashDemo />,
       },
       {
