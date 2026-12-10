@@ -158,16 +158,13 @@
   color: var(--color-success);
 }
 
-/* Embaixo, na altura e na pílula da antiga barra de arrastar: o ajuste das metas para quem administra e, para o
-   resto do time, o aviso de quem as define. */
+/* Embaixo, na altura da antiga barra de arrastar: o ajuste das metas para quem administra (o botão de contorno da
+   casa) e, para o resto do time, o aviso de quem as define, só texto, sem caixa. */
 .note {
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
   height: var(--control-height-md);
-  padding-inline: var(--space-4);
   margin: 0;
-  background-color: var(--color-fill-quaternary);
-  border-radius: var(--radius-full);
 }

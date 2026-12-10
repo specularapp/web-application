@@ -11,14 +11,14 @@ const GoalsWindow = dynamic(() => import("./goals-window").then((module) => modu
 
 export type GoalsButtonProps = { summary: GoalsSummary };
 
-// O pé do bloco de metas, na pílula e na altura da antiga barra de arrastar os pontos: abre a janela de ajuste em
-// vez de levar a uma tela. Sem meta nenhuma ainda, o convite é definir.
+// O pé do bloco de metas, no botão de contorno de largura toda da casa, com os 44px da antiga barra de arrastar os
+// pontos: abre a janela de ajuste em vez de levar a uma tela. Sem meta nenhuma ainda, o convite é definir.
 export function GoalsButton({ summary }: GoalsButtonProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <Button variant="secondary" size="md" radius="full" fullWidth aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button variant="outline" radius="md" fullWidth aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {summary.goals.length === 0 ? "Definir metas" : "Ajustar metas"}
       </Button>
       {open && <GoalsWindow summary={summary} onClose={() => setOpen(false)} />}
