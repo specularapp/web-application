@@ -15,6 +15,7 @@ import {
   createInviteSchema,
   notificationIdsSchema,
   imageAttachSchema,
+  imageClearSchema,
   imageUploadSchema,
   inviteRemovalSchema,
   inviteRoleChangeSchema,
@@ -32,6 +33,7 @@ import {
   cancelInvite,
   changeInviteRole,
   changeMemberRole,
+  clearImage,
   completeOnboarding,
   createImageUpload,
   getTeamPeople,
@@ -71,6 +73,11 @@ async function withinActionLimit(operation: string, userId: string) {
  */
 async function dropTeamCache(organizationId: string) {
   await revalidateDomain(organizationId, [cacheTags.organization], [], false);
+}
+
+/* As imagens da equipe também vão no documento do orçamento, e a lista de orçamentos guarda o emissor no cache. */
+async function dropTeamImageCache(organizationId: string) {
+  await revalidateDomain(organizationId, [cacheTags.organization, cacheTags.quotes], [], false);
 }
 
 export async function saveTeamAction(input: unknown): Promise<ServiceResult<Team>> {
@@ -220,7 +227,20 @@ export async function attachImageAction(input: unknown): Promise<ServiceResult<s
   const supabase = await createClient();
   const result = await attachImage(supabase, parsed.data);
   /* A logo e o banner novos aparecem no menu e no seletor, que leem a equipe do cache. */
-  if (result.ok) await dropTeamCache(parsed.data.organizationId);
+  if (result.ok) await dropTeamImageCache(parsed.data.organizationId);
+  return result;
+}
+
+export async function clearImageAction(input: unknown): Promise<ServiceResult<undefined>> {
+  const user = await requireUser(DASHBOARD_PATH);
+  if (!(await withinActionLimit("image-clear", user.id))) return { ok: false, error: TOO_MANY };
+
+  const parsed = imageClearSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: INVALID };
+
+  const supabase = await createClient();
+  const result = await clearImage(supabase, parsed.data);
+  if (result.ok) await dropTeamImageCache(parsed.data.organizationId);
   return result;
 }
 

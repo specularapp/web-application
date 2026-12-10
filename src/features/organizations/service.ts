@@ -37,6 +37,8 @@ export type Team = {
   state: string | null;
   logoUrl: string | null;
   bannerUrl: string | null;
+  /** A logo horizontal, o símbolo com o nome: é ela que vai no cabeçalho dos documentos. */
+  horizontalLogoUrl: string | null;
   completed: boolean;
 };
 
@@ -105,7 +107,7 @@ const logoExtensions: Record<LogoContentType, string> = {
   "image/webp": "webp",
 };
 
-const teamColumns = "id, name, slug, industry, website, email, phone, city, state, logo_url, banner_url, onboarding_completed_at";
+const teamColumns = "id, name, slug, industry, website, email, phone, city, state, logo_url, banner_url, horizontal_logo_url, onboarding_completed_at";
 
 const SLUG_TAKEN = "Já existe um time com esse endereço. Mude o nome do time.";
 const SAVE_FAILED = "Não foi possível salvar os dados do time. Tente de novo em instantes.";
@@ -122,6 +124,7 @@ type TeamRow = {
   state: string | null;
   logo_url: string | null;
   banner_url: string | null;
+  horizontal_logo_url: string | null;
   onboarding_completed_at: string | null;
 };
 
@@ -138,6 +141,7 @@ function toTeam(row: TeamRow): Team {
     state: row.state,
     logoUrl: row.logo_url,
     bannerUrl: row.banner_url,
+    horizontalLogoUrl: row.horizontal_logo_url,
     completed: Boolean(row.onboarding_completed_at),
   };
 }
@@ -291,7 +295,7 @@ export async function listTeamMembers(client: TeamClient, organizationId: string
 export async function getIssuer(client: TeamClient, organizationId: string) {
   const { data } = await client
     .from("organizations")
-    .select("name, logo_url, banner_url, website, email, phone, city, state")
+    .select("name, logo_url, banner_url, horizontal_logo_url, website, email, phone, city, state")
     .eq("id", organizationId)
     .maybeSingle();
 
@@ -299,6 +303,7 @@ export async function getIssuer(client: TeamClient, organizationId: string) {
     name: data?.name ?? "Equipe",
     logoUrl: data?.logo_url ?? null,
     bannerUrl: data?.banner_url ?? null,
+    horizontalLogoUrl: data?.horizontal_logo_url ?? null,
     website: data?.website ?? undefined,
     email: data?.email ?? undefined,
     phone: data?.phone ?? undefined,
@@ -678,6 +683,15 @@ export async function createImageUpload(
   return { ok: true, data: { path: data.path, token: data.token } };
 }
 
+type ImageColumns = { logo_url: string | null; banner_url: string | null; horizontal_logo_url: string | null };
+
+/* A coluna de cada imagem escrita por extenso, e não montada em texto: assim o tipo gerado do banco confere a escrita. */
+const imageUrlOf = (row: ImageColumns | null, kind: ImageKind) =>
+  kind === "logo" ? row?.logo_url : kind === "banner" ? row?.banner_url : row?.horizontal_logo_url;
+
+const imagePatch = (kind: ImageKind, url: string | null): TablesUpdate<"organizations"> =>
+  kind === "logo" ? { logo_url: url } : kind === "banner" ? { banner_url: url } : { horizontal_logo_url: url };
+
 export async function attachImage(
   client: TeamClient,
   input: { organizationId: string; path: string; kind: ImageKind },
@@ -688,7 +702,7 @@ export async function attachImage(
 
   const { data: current } = await client
     .from("organizations")
-    .select("logo_url, banner_url")
+    .select("logo_url, banner_url, horizontal_logo_url")
     .eq("id", input.organizationId)
     .maybeSingle();
 
@@ -696,19 +710,44 @@ export async function attachImage(
     data: { publicUrl },
   } = client.storage.from(LOGO_BUCKET).getPublicUrl(input.path);
 
-  const values: TablesUpdate<"organizations"> =
-    input.kind === "logo" ? { logo_url: publicUrl } : { banner_url: publicUrl };
-
-  const { error } = await client.from("organizations").update(values).eq("id", input.organizationId);
+  const { error } = await client.from("organizations").update(imagePatch(input.kind, publicUrl)).eq("id", input.organizationId);
 
   if (error) return { ok: false, error: "Não foi possível salvar a imagem." };
 
-  const previous = storagePathOf(input.kind === "logo" ? current?.logo_url : current?.banner_url);
+  const previous = storagePathOf(imageUrlOf(current, input.kind));
   if (previous && previous !== input.path) {
     await client.storage.from(LOGO_BUCKET).remove([previous]);
   }
 
   return { ok: true, data: publicUrl };
+}
+
+/** Tira uma imagem da equipe: limpa a coluna e apaga o arquivo. Sem logo horizontal, o documento volta ao ícone com o nome. */
+export async function clearImage(
+  client: TeamClient,
+  input: { organizationId: string; kind: ImageKind },
+): Promise<ServiceResult<undefined>> {
+  const { data: current } = await client
+    .from("organizations")
+    .select("logo_url, banner_url, horizontal_logo_url")
+    .eq("id", input.organizationId)
+    .maybeSingle();
+
+  if (!current) return { ok: false, error: "Equipe não encontrada." };
+
+  const { data: updated, error } = await client
+    .from("organizations")
+    .update(imagePatch(input.kind, null))
+    .eq("id", input.organizationId)
+    .select("id")
+    .maybeSingle();
+
+  if (error || !updated) return { ok: false, error: "Não foi possível tirar a imagem. Só o dono e os administradores mudam a equipe." };
+
+  const previous = storagePathOf(imageUrlOf(current, input.kind));
+  if (previous) await client.storage.from(LOGO_BUCKET).remove([previous]);
+
+  return { ok: true, data: undefined };
 }
 
 export async function acceptInvite(client: TeamClient, token: string): Promise<ServiceResult<string>> {

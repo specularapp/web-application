@@ -82,6 +82,7 @@ export function TeamStep({ team, demo = false, onDone }: TeamStepProps) {
         state: null,
         logoUrl: logo.preview,
         bannerUrl: banner.preview,
+        horizontalLogoUrl: null,
         completed: false,
       });
       return;

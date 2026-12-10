@@ -115,7 +115,8 @@ export const inviteRoleChangeSchema = z.object({
   role: invitableRoleSchema,
 });
 
-export const imageKindSchema = z.enum(["logo", "banner"]);
+/** `logo` é o ícone quadrado do avatar e do menu; `horizontal` é o símbolo com o nome, que os documentos levam. */
+export const imageKindSchema = z.enum(["logo", "banner", "horizontal"]);
 export type ImageKind = z.infer<typeof imageKindSchema>;
 
 export const imageUploadSchema = z.object({
@@ -127,6 +128,11 @@ export const imageUploadSchema = z.object({
 export const imageAttachSchema = z.object({
   organizationId: z.uuid(),
   path: z.string().trim().min(3).max(200),
+  kind: imageKindSchema,
+});
+
+export const imageClearSchema = z.object({
+  organizationId: z.uuid(),
   kind: imageKindSchema,
 });
 

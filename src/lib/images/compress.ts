@@ -17,7 +17,7 @@
 /** O maior arquivo que vale a pena abrir no navegador. Acima disso o celular trava ao decodificar. */
 export const SOURCE_MAX_BYTES = 25 * 1024 * 1024;
 
-export type ImagePreset = "avatar" | "logo" | "cover" | "banner" | "photo";
+export type ImagePreset = "avatar" | "logo" | "horizontal" | "cover" | "banner" | "photo";
 
 type Recipe = {
   /** A caixa em que a imagem precisa caber. Nunca aumenta: uma imagem menor que a caixa fica como está. */
@@ -39,6 +39,8 @@ type Recipe = {
 export const imagePresets: Record<ImagePreset, Recipe> = {
   avatar: { width: 512, height: 512, quality: 0.86, alpha: true },
   logo: { width: 512, height: 512, quality: 0.92, alpha: true },
+  /* A logo horizontal da equipe, larga e sem corte, com folga para o cabeçalho do PDF a 300 pontos por polegada. */
+  horizontal: { width: 1600, height: 640, quality: 0.92, alpha: true },
   cover: { width: 1440, height: 810, quality: 0.82, alpha: false },
   banner: { width: 2048, height: 768, quality: 0.82, alpha: false },
   photo: { width: 1600, height: 1600, quality: 0.85, alpha: false },
@@ -126,12 +128,57 @@ export async function compressImage(file: File, preset: ImagePreset): Promise<Fi
   const canvas = scaleTo(source, { width, height }, { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });
   if ("close" in source) source.close();
 
+  return encode(canvas, recipe, file.name);
+}
+
+async function encode(canvas: HTMLCanvasElement, recipe: Recipe, name: string): Promise<File> {
   /* Onde o navegador não grava WebP ele devolve PNG calado, então o tipo do que voltou é que decide. */
   const encoded = await toBlob(canvas, "image/webp", recipe.quality);
   const ready = encoded?.type === "image/webp" ? encoded : await toBlob(canvas, recipe.alpha ? "image/png" : "image/jpeg", recipe.quality);
   if (!ready) throw new Error("Sem imagem");
 
-  return new File([ready], renamed(file.name, ready.type), { type: ready.type });
+  return new File([ready], renamed(name, ready.type), { type: ready.type });
+}
+
+export const isSvgFile = (file: File) => file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+
+/**
+ * A medida do desenho pelo `viewBox` da raiz, ou pela largura e altura dela, porque o `<img>` dá 300 por 150 a quem não
+ * diz. Sem `viewBox` o desenho não acompanha a caixa ao ser desenhado maior, então ele ganha um com a própria medida.
+ */
+function measuredSvg(text: string) {
+  const root = /<svg\b[^>]*>/i.exec(text)?.[0] ?? "";
+  const box = /viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(root);
+  const width = Number(box?.[1] ?? /\swidth\s*=\s*["']\s*([\d.]+)(px)?\s*["']/i.exec(root)?.[1]);
+  const height = Number(box?.[2] ?? /\sheight\s*=\s*["']\s*([\d.]+)(px)?\s*["']/i.exec(root)?.[1]);
+  if (!(width > 0 && height > 0)) return { text, size: null };
+  return { text: box ? text : text.replace(/<svg\b/i, `<svg viewBox="0 0 ${width} ${height}"`), size: { width, height } };
+}
+
+/**
+ * O SVG desenhado em imagem comum, na maior medida que cabe na caixa do lugar, e não guardado como SVG (2026-12-10).
+ * O balde é público e quem administra a equipe escreve direto na pasta dela, então um SVG ali, aberto pelo endereço
+ * do Storage, rodaria o script que trouxesse. Desenhado pelo `<img>`, ele não roda nada nem busca endereço de fora,
+ * e o traço sai nítido porque o vetor é desenhado já no tamanho final, sem ampliar pixel. Levanta quando o navegador
+ * não abre o arquivo ou recusa ler o desenho de volta, e quem chama decide o que dizer.
+ */
+export async function rasterizeSvg(file: File, preset: ImagePreset): Promise<File> {
+  const recipe = imagePresets[preset];
+  const measured = measuredSvg(await file.text());
+  const url = URL.createObjectURL(new Blob([measured.text], { type: "image/svg+xml" }));
+  try {
+    const image = document.createElement("img");
+    image.src = url;
+    await image.decode();
+    const size = measured.size ?? { width: image.naturalWidth, height: image.naturalHeight };
+    if (!size.width || !size.height) throw new Error("Sem medida");
+
+    const scale = Math.min(recipe.width / size.width, recipe.height / size.height);
+    const canvas = paint(Math.max(1, Math.round(size.width * scale)), Math.max(1, Math.round(size.height * scale)), image);
+    return await encode(canvas, recipe, file.name);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 /**
