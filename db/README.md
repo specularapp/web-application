@@ -29,7 +29,7 @@ Com 300 migrações você abre a pasta do domínio e vê só a história dele, e
 Arquivo: `<versao>_<acao>.sql` dentro de `migrations/<dominio>/`
 
 - `versao`: 14 dígitos UTC (`YYYYMMDDHHMMSS`), gerada por `db:new`. Garante ordem global e não colide entre pessoas.
-- `dominio`: pasta em `src/features` (auth, organizations, crm, clients, quotes, contracts, billing, projects, portfolio, resume, finance, automations, ai, gamification, settings) ou `security` para regras transversais.
+- `dominio`: pasta em `src/features` (auth, organizations, crm, clients, quotes, contracts, billing, projects, portfolio, resume, finance, automations, ai, gamification, goals, settings) ou `security` para regras transversais.
 - `acao`: verbo curto em inglês: `create_tables`, `add_column_x`, `add_policies`, `create_functions`.
 
 No ledger gerado o nome vira `<versao>_<dominio>_<acao>.sql`. O Supabase só registra a versão, então mover ou renomear a parte textual não quebra nada; a versão nunca muda.

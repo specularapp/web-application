@@ -5,7 +5,8 @@ import { DashboardScreen } from "@/features/dashboard/components/dashboard-scree
 import { LAYOUT_COOKIE, parseDashboardLayout } from "@/features/dashboard/layout";
 import { parsePeriod, PERIOD_PARAM } from "@/features/dashboard/period";
 import { getFinanceBlock } from "@/features/finance/queries";
-import { getGamificationBlocks } from "@/features/gamification/queries";
+import { recordDailyAccess } from "@/features/gamification/queries";
+import { getGoalsBlock } from "@/features/goals/queries";
 import { getOnboardingGate } from "@/features/onboarding/guard";
 import { getOrganizationContext } from "@/features/organizations/context";
 import { getTeamSummary } from "@/features/organizations/service";
@@ -24,7 +25,7 @@ const OnboardingFlow = dynamic(() =>
 
 export const metadata = createMetadata({
   title: "Painel",
-  description: "Visão geral de oportunidades, cobranças, projetos e finanças",
+  description: "Metas do mês e visão geral de clientes, tarefas, orçamentos e finanças",
   path: "/dashboard",
 });
 
@@ -49,13 +50,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
   /* Os blocos saem juntos: cada um é do domínio dele, e esperar um pelo outro faria o painel abrir no
      tempo da soma em vez de no tempo do mais lento. */
-  const [finance, clients, tasks, team, quotes, gamification] = await Promise.all([
+  const [finance, clients, tasks, team, quotes, goals] = await Promise.all([
     getFinanceBlock(),
     getClientsBlock(),
     getTasksBlock(),
     context ? getTeamSummary(context.supabase, context.organizationId) : EMPTY_TEAM,
     getQuotesBlock(),
-    getGamificationBlocks(),
+    getGoalsBlock(),
+    recordDailyAccess(),
   ]);
 
   return (
@@ -67,9 +69,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         clients={clients}
         tasks={tasks}
         team={team}
-        challenge={gamification.challenge}
         quotes={quotes}
-        achievements={gamification.points}
+        goals={goals}
         layout={layout}
       />
 

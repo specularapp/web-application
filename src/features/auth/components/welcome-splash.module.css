@@ -1,0 +1,140 @@
+/* A abertura cobre tudo, acima até dos avisos, mas nunca segura clique nem foco: some sozinha e o painel já está
+   pronto por baixo. A linha do tempo, em segundos: persianas e luz de 0 a 1,6; contorno do S de 0,15 a 1,05;
+   preenchimento de 0,9 a 1,35; nome de 1 a 1,6; saída de 1,95 a 2,5. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-toast) + 1);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--color-label);
+  pointer-events: none;
+  background-color: var(--color-bg);
+  animation: splashOut 0.55s var(--ease-leave) 1.95s both;
+}
+
+.splash > * {
+  grid-area: 1 / 1;
+}
+
+/* As persianas da tela de entrada, em CSS: faixas inclinadas no mesmo ângulo, cada uma clareando de um lado ao
+   outro, apagadas nas bordas por uma máscara para a luz ficar no meio. Entram deslizando devagar. */
+.blinds {
+  width: 140%;
+  height: 140%;
+  background: repeating-linear-gradient(
+    102deg,
+    transparent 0,
+    color-mix(in oklab, var(--color-label) 9%, transparent) calc(100vmax / 14)
+  );
+  -webkit-mask-image: radial-gradient(ellipse 50% 45% at 50% 50%, #000, transparent 80%);
+  mask-image: radial-gradient(ellipse 50% 45% at 50% 50%, #000, transparent 80%);
+  animation: blindsIn 1.6s var(--ease-settle) both;
+}
+
+.glow {
+  width: min(40rem, 120vw);
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-label) 10%, transparent), transparent);
+  animation: glowIn 1.4s var(--ease-settle) 0.2s both;
+}
+
+.logo {
+  position: relative;
+  width: min(20rem, 72vw);
+  height: auto;
+  overflow: visible;
+  animation: logoOut 0.55s var(--ease-leave) 1.95s both;
+}
+
+/* O S: primeiro o contorno se desenha, depois o miolo enche e o contorno se recolhe nele. */
+.mark {
+  fill: currentColor;
+  fill-opacity: 0;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  vector-effect: non-scaling-stroke;
+  animation:
+    markDraw 0.9s var(--ease-standard) 0.15s both,
+    markFill 0.45s var(--ease-standard) 0.9s both;
+}
+
+/* O nome entra da esquerda para a direita, como se o S o puxasse. */
+.word {
+  fill: currentColor;
+  animation: wordIn 0.6s var(--ease-settle) 1s both;
+}
+
+@keyframes blindsIn {
+  from {
+    opacity: 0;
+    transform: translateX(-6%);
+  }
+}
+
+@keyframes glowIn {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes markDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes markFill {
+  to {
+    fill-opacity: 1;
+    stroke-opacity: 0;
+  }
+}
+
+@keyframes wordIn {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transform: translateX(-1rem);
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+
+@keyframes logoOut {
+  to {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes splashOut {
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+/* Movimento reduzido: o reset da casa já encurta as animações; aqui some a espera, e a logo fica parada um
+   instante antes de sair. */
+@media (prefers-reduced-motion: reduce) {
+  .splash,
+  .logo {
+    animation-delay: 0.6s;
+  }
+
+  .blinds,
+  .glow,
+  .mark,
+  .word {
+    animation-delay: 0s;
+  }
+}

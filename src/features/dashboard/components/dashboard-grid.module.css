@@ -1,13 +1,14 @@
-/* Sete blocos, sempre na mesma ordem de leitura; o que muda por largura é quantas colunas há. Todo
-   bloco tem duas linhas de altura, menos o par que divide uma coluna: equipe com desafio diário. O id de cada bloco é a área, então mover um bloco é mexer só no mapa. */
+/* Seis blocos, sempre na mesma ordem de leitura; o que muda por largura é quantas colunas há. Todo bloco tem
+   duas linhas de altura (equipe voltou a ter duas em 2026-12-10, quando o desafio diário que dividia a coluna
+   com ela saiu). O id de cada bloco é a área, então mover um bloco é mexer só no mapa. */
 .grid {
   --block-row: 12.5rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: repeat(12, var(--block-row));
   grid-template-areas:
-    "achievements"
-    "achievements"
+    "goals"
+    "goals"
     "finance"
     "finance"
     "clients"
@@ -15,7 +16,7 @@
     "tasks"
     "tasks"
     "team"
-    "challenge"
+    "team"
     "quote"
     "quote";
   gap: var(--space-2);
@@ -24,7 +25,7 @@
 }
 
 /* Cada bloco surge com um fade e um deslize curto de baixo para cima, em cascata pela ordem de leitura
-   (`--index`, escrito pela grade): 45ms entre um e outro, então o último dos oito entra 315ms depois do
+   (`--index`, escrito pela grade): 45ms entre um e outro, então o último dos seis entra 225ms depois do
    primeiro e a página inteira assenta em pouco mais de meio segundo. Só opacidade e transformação, que o
    compositor resolve sem layout, e `both` para o bloco não piscar antes do atraso. Movimento reduzido já
    zera as animações no reset da casa. */
@@ -65,8 +66,8 @@
   border-radius: var(--bare-corner);
 }
 
-.grid > [data-block="achievements"] {
-  grid-area: achievements;
+.grid > [data-block="goals"] {
+  grid-area: goals;
 }
 
 .grid > [data-block="finance"] {
@@ -83,10 +84,6 @@
 
 .grid > [data-block="team"] {
   grid-area: team;
-}
-
-.grid > [data-block="challenge"] {
-  grid-area: challenge;
 }
 
 .grid > [data-block="quote"] {
@@ -111,7 +108,7 @@
 }
 
 /* Duas colunas de 48rem a 72rem, quando o menu vira coluna fixa e sobra meia tela: três pares de
-   blocos altos, com equipe e desafio dividindo a primeira coluna do último par. Aqui e no celular a página é alta por natureza e rola, e a linha é fixa em
+   blocos altos. Aqui e no celular a página é alta por natureza e rola, e a linha é fixa em
    12,5rem em vez de crescer com o conteúdo (decisão de 2026-09-07): bloco com lista rola por dentro, e
    não estica a página. */
 @media (min-width: 48rem) {
@@ -119,12 +116,12 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(6, var(--block-row));
     grid-template-areas:
-      "achievements finance"
-      "achievements finance"
+      "goals finance"
+      "goals finance"
       "tasks clients"
       "tasks clients"
       "team quote"
-      "challenge quote";
+      "team quote";
   }
 
   .grid[data-custom] {
@@ -149,10 +146,10 @@
     grid-template-rows: repeat(4, minmax(var(--block-row), 1fr));
     max-height: 60rem;
     grid-template-areas:
-      "achievements finance clients"
-      "achievements finance clients"
+      "goals finance clients"
+      "goals finance clients"
       "tasks team quote"
-      "tasks challenge quote";
+      "tasks team quote";
   }
 
   .grid[data-custom] {

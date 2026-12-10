@@ -15,6 +15,7 @@ import { useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
 import { CheckoutPanel } from "@/features/billing/components/checkout-panel";
+import { WelcomeSplash } from "@/features/auth/components/welcome-splash";
 import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { Listbox, type ListboxPlacement } from "@/components/ui/listbox";
@@ -471,5 +472,19 @@ export function RichTextDemo() {
       </Text>
       <RichTextView doc={doc} />
     </Stack>
+  );
+}
+
+/** A abertura depois do login, de novo a cada clique: a mesma peça que a área logada monta quando a pessoa acaba de entrar. */
+export function WelcomeSplashDemo() {
+  const [run, setRun] = useState(0);
+
+  return (
+    <>
+      <Button variant="outline" size="sm" radius="md" onClick={() => setRun((value) => value + 1)}>
+        Ver abertura
+      </Button>
+      {run > 0 && <WelcomeSplash key={run} />}
+    </>
   );
 }

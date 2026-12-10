@@ -10,9 +10,12 @@ export { LAYOUT_COOKIE, saveDashboardLayout, serializeDashboardLayout, type Dash
 const ids = dashboardBlocks.map((block) => block.id) as [DashboardBlockId, ...DashboardBlockId[]];
 const known = new Set<string>(ids);
 const isBlockId = (id: string): id is DashboardBlockId => known.has(id);
-/* Id que não existe mais (o bloco de projetos saiu em 2026-10-25) é descartado, e não derruba o layout
-   inteiro da pessoa de volta ao padrão. */
-const idListSchema = z.array(z.string()).transform((list) => list.filter(isBlockId));
+/* O bloco de conquistas virou o de metas em 2026-12-10, no mesmo lugar: quem tinha mexido no layout continua
+   com as metas onde estavam as conquistas. */
+const renamed: Record<string, DashboardBlockId> = { achievements: "goals" };
+/* Id que não existe mais (o bloco de projetos saiu em 2026-10-25, o desafio diário em 2026-12-10) é
+   descartado, e não derruba o layout inteiro da pessoa de volta ao padrão. */
+const idListSchema = z.array(z.string()).transform((list) => list.map((id) => renamed[id] ?? id).filter(isBlockId));
 const layoutSchema = z.object({ order: idListSchema, hidden: idListSchema });
 
 /** A ordem de leitura de `blocks.ts`, com todo bloco à vista. */

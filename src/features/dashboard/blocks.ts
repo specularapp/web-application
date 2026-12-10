@@ -5,12 +5,11 @@ import {
   ListChecksIcon,
   ReceiptIcon,
   TargetIcon,
-  TrophyIcon,
   UsersThreeIcon,
 } from "@/components/ui/icon";
 import type { Route } from "next";
 
-export type DashboardBlockId = "achievements" | "finance" | "clients" | "tasks" | "team" | "challenge" | "quote";
+export type DashboardBlockId = "goals" | "finance" | "clients" | "tasks" | "team" | "quote";
 
 export type DashboardBlock = {
   id: DashboardBlockId;
@@ -24,15 +23,14 @@ export type DashboardBlock = {
   tall?: boolean;
 };
 
-/** Os sete blocos do painel, na ordem de leitura padrão; a pessoa reordena e esconde pelo ajuste do
+/** Os seis blocos do painel, na ordem de leitura padrão; a pessoa reordena e esconde pelo ajuste do
  *  painel, guardado em cookie. O ícone é o mesmo da rota no menu, para o bloco e a tela que ele abre
  *  falarem a mesma língua. */
 export const dashboardBlocks: DashboardBlock[] = [
-  { id: "achievements", title: "Conquistas", icon: TrophyIcon, bare: true, tall: true },
+  { id: "goals", title: "Metas do mês", icon: TargetIcon, bare: true, tall: true },
   { id: "finance", title: "Financeiro", icon: CurrencyCircleDollarIcon, action: { label: "Ver tudo", href: "/financeiro" }, tall: true },
   { id: "clients", title: "Clientes", icon: BuildingsIcon, action: { label: "Ver todos", href: "/clientes" }, tall: true },
   { id: "tasks", title: "Tarefas", icon: ListChecksIcon, action: { label: "Ver todas", href: "/tarefas" }, tall: true },
-  { id: "team", title: "Sua equipe", icon: UsersThreeIcon, action: { label: "Gerenciar", href: "/configuracoes/equipe" } },
-  { id: "challenge", title: "Desafio diário", icon: TargetIcon },
+  { id: "team", title: "Sua equipe", icon: UsersThreeIcon, action: { label: "Gerenciar", href: "/configuracoes/equipe" }, tall: true },
   { id: "quote", title: "Último orçamento", icon: ReceiptIcon, action: { label: "Ver todos", href: "/orcamentos" }, tall: true },
 ];

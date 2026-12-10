@@ -4190,6 +4190,42 @@ export type Database = {
           },
         ]
       }
+      organization_goals: {
+        Row: {
+          approved_quotes: number
+          new_clients: number
+          organization_id: string
+          revenue: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approved_quotes?: number
+          new_clients?: number
+          organization_id: string
+          revenue?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          approved_quotes?: number
+          new_clients?: number
+          organization_id?: string
+          revenue?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_goals_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organization_invites: {
         Row: {
           accepted_at: string | null
@@ -7369,6 +7405,14 @@ export type Database = {
           points: number
           rank: number
           since: string
+        }[]
+      }
+      goals_progress: {
+        Args: { p_from: string; p_organization_id: string; p_to: string }
+        Returns: {
+          approved_quotes: number
+          new_clients: number
+          revenue: number
         }[]
       }
       has_role: {

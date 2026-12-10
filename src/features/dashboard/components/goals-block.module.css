@@ -1,6 +1,6 @@
-/* O cartão do bloco sem cabeçalho: o fundo e o fio dos outros cartões, herdados do invólucro `bare` da
-   grade, sem efeito de cor por trás (as bolas das quinas saíram em 2026-10-25, a pedido). O recuo de 16
-   direto no cartão, e os containers empilhados com a sobra entre eles. */
+/* O cartão do bloco sem cabeçalho, na receita do que ele substituiu: o fundo e o fio dos outros cartões,
+   herdados do invólucro `bare` da grade, o recuo de 16 direto no cartão e os containers empilhados com a sobra
+   entre eles. */
 .block {
   display: flex;
   flex-direction: column;
@@ -14,7 +14,7 @@
   background-color: var(--color-bg);
 }
 
-/* Meio a meio: o adesivo de um lado e os números do outro, centrados na altura. */
+/* Meio a meio: o selo de um lado e os números do outro, centrados na altura. */
 .top {
   display: grid;
   flex: 1 1 auto;
@@ -31,21 +31,18 @@
   min-height: 0;
 }
 
-/* O adesivo é a ilustração da casa em `public/bg/sticker-gamification.png`, quadrado, do tamanho que a metade
-   der entre um piso e um teto, com uma sombra leve para descolar do fundo. */
-.sticker {
-  width: clamp(4rem, 100%, 6rem);
-  height: auto;
-  filter: drop-shadow(0 6px 16px rgb(0 0 0 / 0.18));
+/* O selo do tamanho que a metade der, entre um piso e um teto. */
+.seal {
+  width: clamp(4.5rem, 100%, 7rem);
 }
 
 .numbers {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 }
 
-/* O total: o número grande e a unidade menor e apagada ao lado, na linha de base. */
+/* O avanço: o número grande e a unidade menor e apagada ao lado, na linha de base. */
 .total {
   display: flex;
   flex-wrap: wrap;
@@ -57,6 +54,15 @@
 
 .total > * {
   line-height: inherit;
+}
+
+/* A frase do momento; batida a meta, ela ganha a cor de destaque junto com o selo. */
+.mood {
+  margin: 0;
+}
+
+.mood[data-complete] {
+  color: var(--color-accent);
 }
 
 /* Os dois fatos em duas colunas iguais, rótulo apagado em cima e valor em semibold embaixo. */
@@ -89,55 +95,60 @@
   white-space: nowrap;
 }
 
-/* As missões de hoje: título pequeno com a contagem de pendentes na outra ponta e, embaixo, as três linhas
-   sobre o fundo do botão secundário, o mesmo da ficha do cliente. Feita
-   ganha o check cheio na cor de destaque e o título apagado; pendente fica com o anel vazio. */
-.missions {
+/* As metas: o título com o mês e o atalho de ajuste na outra ponta e, embaixo, uma linha por meta sobre o
+   fundo do botão secundário, com o feito e o alvo e a barra lisa da casa. Batida ganha o check cheio. */
+.goals {
   display: grid;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.missionsHead {
+.goalsHead {
   display: flex;
   gap: var(--space-2);
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   min-width: 0;
+  min-height: var(--space-8);
 }
 
-.missionList {
+.goalList,
+.empty {
   display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-3);
+  padding: var(--space-3);
   margin: 0;
   list-style: none;
   background-color: var(--color-fill-quaternary);
   border-radius: var(--radius-md);
 }
 
-.mission {
+.goal {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.goalRow {
+  display: flex;
   gap: var(--space-2);
   align-items: center;
-  min-height: var(--space-8);
+  min-width: 0;
+}
+
+.goalTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.goalValue {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .check {
-  width: 1.125rem;
-  height: 1.125rem;
-  color: var(--color-label-secondary);
-}
-
-.mission[data-done] .check {
-  color: var(--color-accent);
-}
-
-.mission[data-done] .missionTitle {
-  color: var(--color-label-secondary);
-}
-
-.missionProgress {
-  white-space: nowrap;
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-success);
 }

@@ -34,6 +34,8 @@ import { Carousel } from "@/components/ui/carousel";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CodeInput } from "@/components/ui/code-input";
 import { MfaEnroll } from "@/features/auth/components/mfa-enroll";
+import { GoalsBlock } from "@/features/dashboard/components/goals-block";
+import { EMPTY_TARGETS, type GoalsSummary } from "@/features/goals/summary";
 import { MfaVerify } from "@/features/auth/components/mfa-verify";
 import { industryOptions, memberRoleOptions } from "@/features/onboarding/labels";
 import { Container } from "@/components/ui/container";
@@ -78,6 +80,7 @@ import {
   SelectActionsDemo,
   ToastDemo,
   ToastPreview,
+  WelcomeSplashDemo,
 } from "./demos";
 
 export const metadata = createMetadata({
@@ -110,6 +113,52 @@ function Sample({ label, children }: { label: string; children: ReactNode }) {
     </div>
   );
 }
+
+/* As metas do painel em quatro momentos do mês, com dados de exemplo: sem meta, no começo, quase lá e batida. */
+const goalSamples: { label: string; summary: GoalsSummary }[] = [
+  { label: "sem metas", summary: { month: "2026-12", daysLeft: 22, goals: [], targets: EMPTY_TARGETS, canEdit: true } },
+  {
+    label: "40%",
+    summary: {
+      month: "2026-12",
+      daysLeft: 22,
+      canEdit: true,
+      targets: { revenue: 1500000, newClients: 5, approvedQuotes: 4 },
+      goals: [
+        { metric: "revenue", target: 1500000, current: 820000 },
+        { metric: "newClients", target: 5, current: 2 },
+        { metric: "approvedQuotes", target: 4, current: 1 },
+      ],
+    },
+  },
+  {
+    label: "90%",
+    summary: {
+      month: "2026-12",
+      daysLeft: 6,
+      canEdit: true,
+      targets: { revenue: 1500000, newClients: 5, approvedQuotes: 4 },
+      goals: [
+        { metric: "revenue", target: 1500000, current: 1350000 },
+        { metric: "newClients", target: 5, current: 4 },
+        { metric: "approvedQuotes", target: 4, current: 4 },
+      ],
+    },
+  },
+  {
+    label: "batida",
+    summary: {
+      month: "2026-12",
+      daysLeft: 3,
+      canEdit: false,
+      targets: { revenue: 1500000, newClients: 5, approvedQuotes: 0 },
+      goals: [
+        { metric: "revenue", target: 1500000, current: 1720000 },
+        { metric: "newClients", target: 5, current: 6 },
+      ],
+    },
+  },
+];
 
 const carouselSlides = [1, 2, 3].map((index) => ({
   desktop: `/banners/login-${index}-desktop.png`,
@@ -1279,6 +1328,27 @@ const groups: Group[] = [
         wide: true,
         layout: "stack",
         example: <CheckoutPreview />,
+      },
+      {
+        name: "Metas do mês (prévia)",
+        note: "GoalsBlock, o bloco alto que abre o painel, com dados de exemplo: o selo começa apagado e ganha cor de baixo para cima conforme o mês avança, e batida a meta ele acende inteiro. Ajustar abre a janela das metas.",
+        wide: true,
+        example: (
+          <div className={styles.goalsDemo}>
+            {goalSamples.map(({ label, summary }) => (
+              <Sample key={label} label={label}>
+                <div className={styles.goalsFrame}>
+                  <GoalsBlock summary={summary} />
+                </div>
+              </Sample>
+            ))}
+          </div>
+        ),
+      },
+      {
+        name: "Abertura do login (prévia)",
+        note: "WelcomeSplash, a abertura que cobre a área logada uma vez depois de entrar: persianas e luz no fundo, o contorno do S se desenha, o S enche, o nome entra e tudo se dissolve no painel.",
+        example: <WelcomeSplashDemo />,
       },
       {
         name: "MFA cadastro (prévia)",

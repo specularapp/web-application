@@ -20,6 +20,23 @@
   border-radius: var(--radius-xl);
 }
 
+/* O bloco das metas: o selo e os números meio a meio em cima, a lista embaixo. */
+.block[data-bare] {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.bareTop {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: center;
+  justify-items: center;
+}
+
+.bareTop > .lines {
+  justify-self: stretch;
+}
+
 .blockHead {
   display: flex;
   gap: var(--space-2);

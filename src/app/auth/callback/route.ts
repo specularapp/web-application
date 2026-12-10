@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 import { safePath } from "@/lib/security/safe-path";
+import { WELCOME_COOKIE, welcomeCookie } from "@/features/auth/welcome";
 import { sessionCookieOptions } from "@/lib/supabase/cookies";
 import type { Database } from "@/types/database";
 
@@ -38,7 +39,10 @@ export async function GET(request: NextRequest) {
   });
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (!error) return response;
+  if (!error) {
+    response.cookies.set(WELCOME_COOKIE, "1", welcomeCookie);
+    return response;
+  }
 
   // Sem o verificador do PKCE o código é inútil: o navegador voltou sem o cookie que a tela
   // de login gravou, então o motivo é outro e a mensagem genérica esconderia isso.

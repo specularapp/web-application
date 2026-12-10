@@ -12,6 +12,7 @@ import { verifyTurnstile } from "@/lib/security/turnstile";
 import { TURNSTILE_FIELD_NAME } from "@/lib/security/turnstile-field";
 import { REMEMBER_COOKIE, rememberCookie } from "@/lib/supabase/cookies";
 import { createClient } from "@/lib/supabase/server";
+import { WELCOME_COOKIE, welcomeCookie } from "./welcome";
 import {
   factorIdSchema,
   friendlyNameSchema,
@@ -120,6 +121,7 @@ export async function signInWithPassword(_state: SignInState, formData: FormData
     return { error: "E-mail ou senha incorretos." };
   }
 
+  cookieStore.set(WELCOME_COOKIE, "1", welcomeCookie);
   redirect(nextPathSchema.parse(formData.get("next")) as Route);
 }
 
@@ -350,6 +352,7 @@ export async function verifyTotp(factorId: unknown, code: unknown): Promise<Acti
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: id.data, code: totp.data });
   if (error) return { ok: false, error: "Código inválido ou expirado" };
 
+  (await cookies()).set(WELCOME_COOKIE, "1", welcomeCookie);
   return { ok: true, data: undefined };
 }
 

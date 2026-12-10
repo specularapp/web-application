@@ -12,9 +12,8 @@ export function DashboardScreen({
   clients,
   tasks,
   team,
-  challenge,
   quotes,
-  achievements,
+  goals,
   layout,
   ...header
 }: DashboardScreenProps) {
@@ -26,9 +25,8 @@ export function DashboardScreen({
         clients={clients}
         tasks={tasks}
         team={team}
-        challenge={challenge}
         quotes={quotes}
-        achievements={achievements}
+        goals={goals}
         layout={layout}
       />
     </div>

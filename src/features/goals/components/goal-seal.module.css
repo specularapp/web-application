@@ -1,0 +1,105 @@
+/* O quanto da cor já subiu, registrado para a subida animar na chegada: começa abaixo da base (nada à vista)
+   e vai até o avanço do mês. A borda é macia, 6% para cada lado, então a cor sobe como tinta e não como corte. */
+@property --seal-fill {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -6%;
+}
+
+.seal {
+  --progress: 0;
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.seal > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+
+/* A figurinha que falta: o selo em cinza e quase transparente, marcando o lugar. */
+.ghost {
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+
+/* O selo de verdade, revelado de baixo para cima pela máscara. A saturação e a sombra crescem junto: no
+   começo do mês ele é pálido e colado no fundo, perto da meta já descola com cor cheia. */
+.fill {
+  --seal-fill: calc(var(--progress) * 112% - 6%);
+  -webkit-mask-image: linear-gradient(to top, #000 calc(var(--seal-fill) - 6%), transparent calc(var(--seal-fill) + 6%));
+  mask-image: linear-gradient(to top, #000 calc(var(--seal-fill) - 6%), transparent calc(var(--seal-fill) + 6%));
+  filter: saturate(calc(0.45 + var(--progress) * 0.55)) drop-shadow(0 6px 16px rgb(0 0 0 / calc(0.06 + var(--progress) * 0.14)));
+  animation: sealRise 1.2s var(--ease-settle) 0.25s both;
+}
+
+@keyframes sealRise {
+  from {
+    --seal-fill: -6%;
+  }
+}
+
+/* Meta batida: o selo inteiro dá um pulo curto e acende uma vez, e um halo na cor de destaque fica por trás. */
+.seal[data-complete] {
+  isolation: isolate;
+}
+
+.seal[data-complete]::before {
+  content: "";
+  z-index: -1;
+  grid-area: 1 / 1;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-accent) 32%, transparent), transparent);
+  transform: scale(1.35);
+  animation: sealHalo var(--duration-glide) var(--ease-standard) 1.3s both;
+}
+
+.seal[data-complete] .fill {
+  animation:
+    sealRise 1.2s var(--ease-settle) 0.25s both,
+    sealPop 0.6s var(--ease-spring) 1.3s both;
+}
+
+.shine {
+  pointer-events: none;
+  background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.7), transparent 55%);
+  mix-blend-mode: soft-light;
+  border-radius: var(--radius-full);
+  opacity: 0;
+  animation: sealShine 1.1s var(--ease-standard) 1.4s both;
+}
+
+@keyframes sealPop {
+  from {
+    transform: scale(0.92);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes sealHalo {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes sealShine {
+  0% {
+    opacity: 0;
+    transform: translate(-20%, -20%);
+  }
+
+  40% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(20%, 20%);
+  }
+}
