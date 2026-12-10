@@ -3,6 +3,7 @@
 import styled from "@emotion/styled";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useExitGhost } from "@/hooks/use-exit-ghost";
 import { useAnchoredPosition } from "@/hooks/use-anchored-position";
 import { Input, type InputProps } from "../input";
 import { popIn } from "../styles";
@@ -122,6 +123,7 @@ const Anchor = styled.span`
 export function Autocomplete({ value, onValueChange, options, onPick, onEnter, listLabel, onFocus, onBlur, onKeyDown, ...props }: AutocompleteProps) {
   const listId = useId();
   const anchor = useRef<HTMLSpanElement>(null);
+  const panelGhost = useExitGhost<HTMLElement>();
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
@@ -185,7 +187,7 @@ export function Autocomplete({ value, onValueChange, options, onPick, onEnter, l
       {open &&
         position &&
         createPortal(
-          <Panel id={listId} role="listbox" aria-label={listLabel} data-placement={position.placement} style={{ top: position.top, left: position.left, width }}>
+          <Panel ref={panelGhost} id={listId} role="listbox" aria-label={listLabel} data-placement={position.placement} style={{ top: position.top, left: position.left, width }}>
             {options.map((option, at) => (
               <Option
                 key={option.id}

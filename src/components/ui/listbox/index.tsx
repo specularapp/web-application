@@ -5,6 +5,7 @@ import { CaretDownIcon, CaretUpIcon, CheckIcon, MagnifyingGlassIcon } from "../i
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useAnchoredPosition } from "@/hooks/use-anchored-position";
+import { useExitGhost } from "@/hooks/use-exit-ghost";
 import { isTopLayer, useLayer } from "@/hooks/use-layer";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { useOutsideDismiss } from "@/hooks/use-outside-dismiss";
@@ -531,6 +532,8 @@ export function Listbox<T extends ListboxValue>({
   const [activeIndex, setActiveIndex] = useState(0);
   const [query, setQuery] = useState("");
   const panelRef = useRef<HTMLDivElement>(null);
+  /* A lista fechada some por `useExitGhost`: a posição e a camada dela dependem de `open`. */
+  const panelGhost = useExitGhost(panelRef);
   const listRef = useRef<HTMLUListElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
@@ -834,7 +837,7 @@ export function Listbox<T extends ListboxValue>({
       {floating &&
         createPortal(
           <List
-            ref={panelRef}
+            ref={panelGhost}
             data-placement={side}
             data-surface={surface}
             data-full-width={fullWidth || undefined}

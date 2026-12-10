@@ -250,7 +250,7 @@ export function ContactPanel({ conversation, team, stages, now, onClose, onConta
         </div>
       </header>
 
-      <div key={tab} className={profile.body} role="tabpanel" id={`ficha-painel-${tab}`} aria-labelledby={`ficha-aba-${tab}`}>
+      <div key={tab} className={profile.body} role="tabpanel" data-reveal="" id={`ficha-painel-${tab}`} aria-labelledby={`ficha-aba-${tab}`}>
         {tab === "ficha" && (
           <dl className={profile.fields}>
             <Fact label="Responsável">

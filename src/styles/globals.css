@@ -110,6 +110,58 @@ samp {
   color: var(--color-on-accent);
 }
 
+/* Movimento de base (2026-12-10, a pedido: "transição suave entre página, cliques, aberturas e fechamentos ... sem
+   comprometer a latência"). Todo controle troca de cor, fundo, borda e sombra em 120ms, mesmo o que nunca declarou
+   transição; e todo botão afunda um fio no clique, que é o retorno tátil da casa. O seletor vai inteiro em `:where()`,
+   com especificidade zero: quem já tem o próprio movimento (o `hoverMotion` dos controles, as linhas do menu) segue
+   mandando, e isto só cobre o que ficou sem. O afundar usa `scale`, e não `transform`, para somar com quem já usa
+   `transform` para se posicionar ou para ser arrastado. Só cor, opacidade e escala: nada aqui mexe em layout. */
+:where(a, button, summary, input, textarea, select, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="radio"]) {
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    outline-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard),
+    scale var(--duration-fast) var(--ease-standard);
+}
+
+:where(button, summary, [role="button"]):where(:active):where(:not(:disabled, [aria-disabled="true"])) {
+  scale: 0.985;
+}
+
+/* O que aparece depois, sem ser camada: o painel de uma aba, a parte de um formulário que abre, o aviso de um campo.
+   Quem marca o elemento com `data-reveal` ganha a entrada da casa em miniatura, sobe um fio e aparece, sem gancho nem
+   estado: o `@starting-style` diz de onde o elemento vem no quadro em que nasce. Navegador sem suporte só não anima. */
+[data-reveal] {
+  transition:
+    opacity var(--duration-base) var(--ease-settle),
+    translate var(--duration-slow) var(--ease-settle);
+}
+
+@starting-style {
+  [data-reveal] {
+    opacity: 0;
+    translate: 0 0.25rem;
+  }
+}
+
+/* A saída das caixas que morrem junto com o estado que as abriu (a lista do seletor, o calendário, a dica): o
+   `useExitGhost` devolve a caixa à tela por um instante, já inerte, e ela some por aqui. Com `scale` e `translate`,
+   para não brigar com o `transform` de quem se posiciona por ele. */
+[data-exit-ghost] {
+  pointer-events: none !important;
+  animation: layer-leave var(--duration-fast) var(--ease-leave) both !important;
+}
+
+@keyframes layer-leave {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
 /* Troca de tela (2026-12-09). O documento não entra na transição: o menu, o topo e o resto da moldura seguem vivos
    e clicáveis, e só o conteúdo da tela (o `ViewTransition` do template do app) anima. A que sai some rápido para
    não disputar atenção; a que entra sobe uns pixels e aparece com a curva que assenta, depois de a outra sair. */

@@ -4,6 +4,7 @@ import styled from "@emotion/styled";
 import { CaretDownIcon, CaretUpIcon, TimerIcon } from "../icon";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { useExitGhost } from "@/hooks/use-exit-ghost";
 import { isTopLayer, useLayer } from "@/hooks/use-layer";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { Dialog } from "../dialog";
@@ -194,6 +195,7 @@ export function DurationPicker({
   const shellRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const popoverGhost = useExitGhost(popoverRef);
   const dialogId = useId();
   const sheet = useMediaQuery(MOBILE_QUERY);
   /* A caixa entra na fila de camadas da casa (auditoria de 2026-09-17): aberta de dentro da ficha da tarefa,
@@ -293,7 +295,7 @@ export function DurationPicker({
         !sheet &&
         createPortal(
           <Popover
-            ref={popoverRef}
+            ref={popoverGhost}
             id={dialogId}
             role="dialog"
             aria-label={label}

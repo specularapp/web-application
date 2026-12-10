@@ -2,6 +2,7 @@
 
 import styled from "@emotion/styled";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useExitGhost } from "@/hooks/use-exit-ghost";
 import { createPortal } from "react-dom";
 
 export type ColorSwatch = { value: string; label: string };
@@ -346,6 +347,7 @@ export function ColorInput({ label, value, onChange, allowEmpty = false, palette
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const panel = useRef<HTMLSpanElement>(null);
+  const panelGhost = useExitGhost(panel);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -416,7 +418,7 @@ export function ColorInput({ label, value, onChange, allowEmpty = false, palette
       />
       {open &&
         createPortal(
-          <Panel ref={panel} role="dialog" aria-label={label} style={{ left: place?.left ?? -9999, top: place?.top ?? -9999 }}>
+          <Panel ref={panelGhost} role="dialog" aria-label={label} style={{ left: place?.left ?? -9999, top: place?.top ?? -9999 }}>
             <PanelTitle>{paletteLabel}</PanelTitle>
             <Grid>
               {allowEmpty && (

@@ -73,7 +73,8 @@ export const hoverMotion = css`
     border-color var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard),
     opacity var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
+    transform var(--duration-fast) var(--ease-standard),
+    scale var(--duration-fast) var(--ease-standard);
 
   @media (hover: hover) {
     &:hover {
@@ -81,8 +82,9 @@ export const hoverMotion = css`
     }
   }
 
+  /* Em \`scale\`, a mesma propriedade do afundar de base de \`globals.css\`: as duas regras não se somam. */
   &:active:not(:disabled) {
-    transform: scale(0.985);
+    scale: 0.985;
     transition-duration: 60ms;
   }
 `;

@@ -3,6 +3,7 @@
 import { keyframes } from "@emotion/react";
 import styled from "@emotion/styled";
 import { cloneElement, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
+import { useExitGhost } from "@/hooks/use-exit-ghost";
 import { createPortal } from "react-dom";
 
 type TriggerProps = { "aria-describedby"?: string };
@@ -103,6 +104,7 @@ export function Tooltip({ content, side = "top", align = "center", open, classNa
   const touching = useRef(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
+  const bubbleGhost = useExitGhost(bubbleRef);
   const bubbleId = useId();
   const visible = open ?? hovered;
 
@@ -165,7 +167,7 @@ export function Tooltip({ content, side = "top", align = "center", open, classNa
       {cloneElement(children, { "aria-describedby": visible ? bubbleId : undefined })}
       {visible &&
         createPortal(
-          <Bubble ref={bubbleRef} id={bubbleId} role="tooltip" data-side={side} data-measuring="">
+          <Bubble ref={bubbleGhost} id={bubbleId} role="tooltip" data-side={side} data-measuring="">
             {content}
             <Arrow aria-hidden="true" />
           </Bubble>,

@@ -196,7 +196,7 @@ function Section({
               )}
         </span>
       </div>
-      {open ? children : <div className={styles.summary}>{summary}</div>}
+      {open ? children : <div className={styles.summary} data-reveal="">{summary}</div>}
     </section>
   );
 }

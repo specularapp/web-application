@@ -231,6 +231,8 @@
 .row:active,
 .search:active {
   transform: scale(0.985);
+  /* O afundar de base de `globals.css` fica fora: este já é o daqui. */
+  scale: 1;
   transition-duration: 60ms;
 }
 

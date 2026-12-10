@@ -712,7 +712,7 @@ export function ResponseProfile({ response, client, survey, history, treatment =
         </div>
       </header>
 
-      <div key={tab} className={profile.body} role="tabpanel" id={`resposta-painel-${tab}`} aria-labelledby={`resposta-aba-${tab}`}>
+      <div key={tab} className={profile.body} role="tabpanel" data-reveal="" id={`resposta-painel-${tab}`} aria-labelledby={`resposta-aba-${tab}`}>
         {tab === "main" && (
           <dl className={profile.fields}>
             <Fact label="Responsável">

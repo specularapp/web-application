@@ -16,6 +16,7 @@ import {
 } from "react";
 import { DayPicker, useDayPicker } from "react-day-picker";
 import { createPortal } from "react-dom";
+import { useExitGhost } from "@/hooks/use-exit-ghost";
 import { isTopLayer, useLayer } from "@/hooks/use-layer";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { Dialog } from "../dialog";
@@ -268,6 +269,7 @@ export function DatePicker({
   const shellRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const popoverGhost = useExitGhost(popoverRef);
   const dialogId = useId();
 
   const sheet = useMediaQuery(MOBILE_QUERY);
@@ -393,7 +395,7 @@ export function DatePicker({
         !sheet &&
         createPortal(
           <Popover
-            ref={popoverRef}
+            ref={popoverGhost}
             id={dialogId}
             role="dialog"
             aria-label="Escolher data"

@@ -104,7 +104,7 @@ export function Field({
         <VisuallyHidden id={errorId} role="alert">
           {error}
         </VisuallyHidden>
-      ) : <span id={errorId} role="alert" className={styles.error}>{error}</span>)}
+      ) : <span id={errorId} role="alert" className={styles.error} data-reveal="">{error}</span>)}
     </div>
   );
 }

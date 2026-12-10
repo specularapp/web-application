@@ -94,7 +94,7 @@ function WindowBody({ onClose, eyebrow, title, segments, identity, actions, onSe
         </IconButton>
       </span>
       {identity && <div className={styles.identity}>{identity}</div>}
-      <div key={current?.id} className={styles.body} role="tabpanel" aria-label={current?.label}>
+      <div key={current?.id} className={styles.body} role="tabpanel" data-reveal="" aria-label={current?.label}>
         {current?.content}
       </div>
     </>

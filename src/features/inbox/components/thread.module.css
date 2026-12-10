@@ -530,6 +530,8 @@
 
 .play:active {
   transform: scale(0.94);
+  /* O afundar de base de `globals.css` fica fora: este já é o daqui. */
+  scale: 1;
 }
 
 .wave {
