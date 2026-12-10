@@ -227,6 +227,18 @@
   height: 1.125rem;
 }
 
+/* A logo horizontal no lugar do nome, na altura que o protótipo da folha usa e na proporção dela: a largura sai da
+   própria imagem e só cede, sem cortar, quando a marca é larga demais para o cabeçalho. */
+.horizontalLogo {
+  flex-shrink: 1;
+  width: auto;
+  max-width: min(100%, 16rem);
+  height: 2.25rem;
+  min-width: 0;
+  object-fit: contain;
+  object-position: left center;
+}
+
 /* Os fatos da emissão em fila: rótulo com glifo em cima, valor embaixo. */
 .facts {
   display: flex;

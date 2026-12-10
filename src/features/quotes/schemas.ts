@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { catalogUnits } from "@/features/catalog/schemas";
-import type { QuotePaymentMethod } from "./summary";
+import { quoteLayouts, type QuotePaymentMethod } from "./summary";
 
 export const paymentMethodValues = ["pix", "transfer", "boleto", "card", "cash"] as const satisfies readonly QuotePaymentMethod[];
 
@@ -56,6 +56,8 @@ export const quoteFormSchema = z
     installments: int.min(1, "Ao menos uma parcela").max(24, "No máximo 24 parcelas"),
     paymentMethods: z.array(z.enum(paymentMethodValues)).min(1, "Escolha ao menos uma forma de pagamento"),
     cashDiscount: int.min(0, "O desconto não pode ser negativo").max(100, "O desconto vai até 100%"),
+    /** O desenho do documento; sem ele o orçamento novo nasce no padrão e o que já existe fica como está. */
+    layout: z.enum(quoteLayouts).optional(),
     notes: z.string().trim().max(quoteLimits.notes, "Observações longas demais"),
     /** Salvar como rascunho ou já marcar como enviado. */
     intent: z.enum(["draft", "send"]),

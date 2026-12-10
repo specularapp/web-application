@@ -1,7 +1,7 @@
 import type { Icon } from "@/components/ui/icon";
 import { BankIcon, BarcodeIcon, CheckCircleIcon, ClockIcon, CreditCardIcon, EyeIcon, FileDashedIcon, HourglassIcon, MoneyIcon, PixLogoIcon, XCircleIcon } from "@/components/ui/icon";
 import type { BadgeTone } from "@/components/ui/badge";
-import type { QuotePaymentMethod, QuoteStatus } from "./summary";
+import type { QuoteLayout, QuotePaymentMethod, QuoteStatus } from "./summary";
 
 /* A situação do orçamento em etiqueta: rótulo, tom e ícone, os mesmos no bloco do painel, na ficha do cliente,
    na tabela e no documento. */
@@ -30,6 +30,14 @@ export const paymentMethods: Record<QuotePaymentMethod, { label: string; icon: I
   boleto: { label: "Boleto", icon: BarcodeIcon },
   card: { label: "Cartão de crédito", icon: CreditCardIcon },
   cash: { label: "Dinheiro", icon: MoneyIcon },
+};
+
+/* O modelo do documento como o editor oferece: o nome e, embaixo, para que ele serve. */
+export const quoteLayoutOptions: Record<QuoteLayout, { label: string; caption: string }> = {
+  standard: { label: "Padrão", caption: "O completo, com o banner da equipe" },
+  essential: { label: "Essencial", caption: "Sem banner, com os itens por tipo" },
+  compact: { label: "Compacto", caption: "Um item por linha, para listas longas" },
+  summary: { label: "Resumo no topo", caption: "Total, pagamento e validade primeiro" },
 };
 
 /* Cidade e UF juntas, como se escreve num endereço: "Curitiba, PR". A tela e o PDF do documento leem daqui. */

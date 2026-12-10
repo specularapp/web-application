@@ -19,7 +19,7 @@ import { BANNER_SIZE, LOGO_RING, SIGNATURE_SEAL, type QuotePdfImages } from "./p
 import { signatureStamp } from "./signature";
 import { badgeTone, brandOpacity, CONTENT_WIDTH, glyphInk, glyphOpacity, hairline, ink, leading, oneLine, pt, space, text, tracking, type, weight } from "./pdf-theme";
 import type { Quote } from "./summary";
-import { isCourtesy, lineTotal, quoteTotals } from "./totals";
+import { isCourtesy, lineTotal, quoteTotals, type QuoteTotals } from "./totals";
 
 /**
  * O documento do orçamento em PDF: a mesma folha de `quote-document.tsx`, desenhada onde não há CSS.
@@ -42,7 +42,7 @@ type PdfStyle = ComponentProps<typeof View>["style"];
 const longDate = (iso: string) => format(parseISO(iso), "d 'de' MMMM 'de' yyyy", { locale: ptBR });
 
 /* A unidade encurtada ao lado do valor, como na tela: "R$ 2.500,00 /prj". */
-const unitShort: Record<CatalogUnit, string> = { project: "/prj", hour: "/h", month: "/mês", unit: "/un" };
+const unitShort: Record<CatalogUnit, string> = { project: "/prj", hour: "/h", month: "/mês", unit: "/un", box: "/cx", pack: "/pct", kit: "/kit", roll: "/rolo", meter: "/m", square_meter: "/m²", kilogram: "/kg" };
 
 const countFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
@@ -73,7 +73,7 @@ const GLYPH_RISE = 0.075;
 /** A entrelinha da etiqueta compacta, a mesma do CSS da linha do item. */
 const BADGE_LEADING = 1.4;
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   page: { backgroundColor: ink.sheet, color: ink.label, fontFamily: "Inter", ...text(type.footnote) },
   /* O recuo soma o fio da moldura da tela: na prévia a folha tem borda, e o conteúdo dela começa um fio
      depois do recuo. Somando aqui, o PDF sai sem moldura (como na impressão) e com o conteúdo no mesmo
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
 });
 
 /** Um glifo da tela traçado no tamanho e na cor pedidos: é o que substitui o componente de ícone. */
-function Glyph({ strokes, size, color = glyphInk, opacity = glyphOpacity.tertiary, style }: { strokes: readonly PdfStroke[]; size: number; color?: string; opacity?: number; style?: PdfStyle }) {
+export function Glyph({ strokes, size, color = glyphInk, opacity = glyphOpacity.tertiary, style }: { strokes: readonly PdfStroke[]; size: number; color?: string; opacity?: number; style?: PdfStyle }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" style={style}>
       {strokes.map(({ d, linecap, linejoin }) => (
@@ -204,7 +204,7 @@ function Glyph({ strokes, size, color = glyphInk, opacity = glyphOpacity.tertiar
  * esticar a altura da linha do item (relato de 2026-09-10, sobre a de altura fixa, que era três pixels mais
  * alta que a da prévia).
  */
-function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
+export function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
   const { ink: color, tint } = badgeTone(tone);
   return (
     <View
@@ -230,7 +230,7 @@ function Badge({ tone, children }: { tone: BadgeTone; children: ReactNode }) {
  * fração do tamanho da letra, para o meio do desenho cair no meio das maiúsculas do rótulo. Vai em posição
  * relativa, e não em margem: margem entra na conta de quem centraliza e o empurrão sairia pela metade.
  */
-function WithGlyph({ glyph, size = type.footnote, style, children }: { glyph: readonly PdfStroke[]; size?: number; style?: PdfStyle; children: ReactNode }) {
+export function WithGlyph({ glyph, size = type.footnote, style, children }: { glyph: readonly PdfStroke[]; size?: number; style?: PdfStyle; children: ReactNode }) {
   return (
     <View style={[styles.detail, style]}>
       <Glyph strokes={glyph} size={pt(14)} style={{ position: "relative", top: -size * GLYPH_RISE }} />
@@ -240,109 +240,253 @@ function WithGlyph({ glyph, size = type.footnote, style, children }: { glyph: re
 }
 
 /** A bolinha da linha do item: a arte em cinza sobre o véu cinza, como a folha da tela (2026-10-26). */
-function LineArt({ image }: { image: QuotePdfImages["lines"][string] }) {
+export function LineArt({ image }: { image: QuotePdfImages["lines"][string] }) {
   return <View style={[styles.lineArt, { backgroundColor: withAlpha(sysHues.gray, 0.12) }]}>{image && <Picture src={image} style={styles.lineArtImage} />}</View>;
+}
+
+type PartProps = { quote: Quote; images: QuotePdfImages };
+type MoneyProps = { quote: Quote; totals: QuoteTotals };
+
+/* As peças do padrão que os outros modelos também desenham (2026-12-10): o topo, o título, os cartões das partes,
+   o pagamento, os totais, as observações, a assinatura e o pé. Mexer aqui mexe nos quatro modelos. */
+
+export function PdfMasthead({ quote, images }: PartProps) {
+  return (
+    <>
+      {/* O banner da equipe de ponta a ponta no topo da folha, e a logo redonda subindo sobre ele (2026-12-07). */}
+      {images.banner && <Picture src={images.banner} style={styles.banner} />}
+      <View style={images.banner ? styles.mastheadBanner : styles.masthead}>
+        <View style={images.banner ? styles.brandBanner : styles.brand}>
+          {/* Com a logo horizontal o ícone sai, como na tela; com banner ele fica redondo no recorte. */}
+          {(!images.horizontalLogo || images.banner) && <Picture src={images.issuer} style={images.banner ? styles.logoBanner : styles.logo} />}
+          <View style={images.banner ? [styles.brandCopy, styles.belowBanner] : styles.brandCopy}>
+            {/* O nome da equipe com o selo de verificado ao lado, o mesmo desenho da tela (2026-12-07); a logo
+                horizontal, quando há, fica no lugar do nome escrito. */}
+            <View style={styles.issuerRow}>
+              {images.horizontalLogo ? (
+                <Picture src={images.horizontalLogo.image} style={{ width: pt(images.horizontalLogo.width), height: pt(images.horizontalLogo.height) }} />
+              ) : (
+                <Text style={styles.issuerName}>{quote.issuer.name}</Text>
+              )}
+              <Svg viewBox="0 0 24 24" style={styles.nameSeal}>
+                <Path d={VERIFIED_ROSETTE} fill="#0095f6" />
+                <Path d={VERIFIED_CHECK} stroke="#ffffff" strokeWidth={2.2} fill="none" />
+              </Svg>
+            </View>
+            <View style={styles.contacts}>
+              {quote.issuer.email && <WithGlyph glyph={pdfIcons.envelope}>{quote.issuer.email}</WithGlyph>}
+              {quote.issuer.phone && <WithGlyph glyph={pdfIcons.phone}>{applyPattern("phone", quote.issuer.phone)}</WithGlyph>}
+            </View>
+          </View>
+        </View>
+        <View style={images.banner ? [styles.kicker, styles.belowBanner] : styles.kicker}>
+          <Text style={styles.eyebrow}>Orçamento</Text>
+          <Text style={styles.number}>{quote.number}</Text>
+        </View>
+      </View>
+    </>
+  );
+}
+
+export function PdfIntro({ quote }: { quote: Quote }) {
+  return (
+    <View style={styles.intro}>
+      <Text style={styles.title}>{quote.title}</Text>
+      <View style={styles.facts}>
+        <View style={styles.fact}>
+          <WithGlyph glyph={pdfIcons.calendar} size={type.caption1}>
+            Emitido em
+          </WithGlyph>
+          <Text style={styles.factValue}>{longDate(quote.issuedAt)}</Text>
+        </View>
+        <View style={styles.fact}>
+          <WithGlyph glyph={pdfIcons.calendar} size={type.caption1}>
+            Válido até
+          </WithGlyph>
+          <Text style={styles.factValue}>{quote.validUntil ? longDate(quote.validUntil) : "Sem prazo"}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function PdfParties({ quote, images }: PartProps) {
+  return (
+    <View style={styles.parties}>
+      <View style={styles.party}>
+        <Text style={styles.eyebrow}>Cliente</Text>
+        <View style={styles.person}>
+          <Picture src={images.client} style={styles.personAvatar} />
+          <View style={styles.personCopy}>
+            <Text style={styles.personName}>
+              {quote.client.company ?? quote.client.name}
+            </Text>
+            {quote.client.company && (
+              <Text style={styles.personMeta}>
+                {quote.client.name}
+              </Text>
+            )}
+          </View>
+        </View>
+        <View style={styles.details}>
+          {quote.client.email && <WithGlyph glyph={pdfIcons.envelope}>{quote.client.email}</WithGlyph>}
+          {quote.client.phone && <WithGlyph glyph={pdfIcons.phone}>{applyPattern("phone", quote.client.phone)}</WithGlyph>}
+          {(quote.client.city || quote.client.state) && <WithGlyph glyph={pdfIcons.pin}>{placeOf(quote.client)}</WithGlyph>}
+        </View>
+      </View>
+      <View style={styles.party}>
+        <Text style={styles.eyebrow}>Vendedor</Text>
+        <View style={styles.person}>
+          <Picture src={images.owner} style={styles.personAvatar} />
+          <View style={styles.personCopy}>
+            <Text style={styles.personName}>
+              {quote.owner.name}
+            </Text>
+            <Text style={styles.personMeta}>
+              {quote.owner.role ? `${quote.owner.role}, ${quote.issuer.name}` : quote.issuer.name}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.details}>
+          {(quote.owner.email || quote.issuer.email) && <WithGlyph glyph={pdfIcons.envelope}>{quote.owner.email || quote.issuer.email}</WithGlyph>}
+          {quote.issuer.phone && <WithGlyph glyph={pdfIcons.phone}>{applyPattern("phone", quote.issuer.phone)}</WithGlyph>}
+          {quote.issuer.website && <WithGlyph glyph={pdfIcons.globe}>{siteOf(quote.issuer.website)}</WithGlyph>}
+          {(quote.issuer.city || quote.issuer.state) && <WithGlyph glyph={pdfIcons.pin}>{placeOf(quote.issuer)}</WithGlyph>}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function PdfPayment({ quote, totals }: MoneyProps) {
+  const methods = quote.paymentMethods.length > 0 ? quote.paymentMethods : (["pix"] as const);
+  return (
+    <View style={styles.payment}>
+      <Text style={styles.eyebrow}>Pagamento</Text>
+      <View style={styles.paymentFacts}>
+        <View style={styles.paymentFact}>
+          <Text style={styles.paymentLabel}>{methods.length > 1 ? "Formas" : "Forma"}</Text>
+          <Text style={styles.paymentValue}>{methods.map((value) => paymentMethods[value].label).join(", ")}</Text>
+        </View>
+        <View style={styles.paymentFact}>
+          <Text style={styles.paymentLabel}>Parcelas</Text>
+          <Text style={styles.paymentValue}>{quote.installments > 1 ? `${quote.installments}x de ${formatMoney(totals.installment)}` : "À vista, em uma parcela"}</Text>
+        </View>
+        {quote.cashDiscount > 0 && (
+          <View style={styles.paymentFact}>
+            <Text style={styles.paymentLabel}>À vista</Text>
+            <Text style={styles.paymentValue}>
+              {quote.cashDiscount}% de desconto, {formatMoney(totals.cash)}
+            </Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function PdfTotals({ quote, totals }: MoneyProps) {
+  const cashLine = quote.cashDiscount > 0 ? `À vista com ${quote.cashDiscount}% de desconto, por ${formatMoney(totals.cash)}` : null;
+  return (
+    <View style={styles.totals}>
+      <View style={styles.totalRow}>
+        <Text style={styles.totalLabel}>Subtotal</Text>
+        <Text style={styles.totalValue}>{formatMoney(totals.subtotal)}</Text>
+      </View>
+      {totals.courtesy > 0 && (
+        <View style={styles.totalRow}>
+          <Text style={styles.totalLabel}>Cortesia inclusa</Text>
+          <Text style={[styles.totalValue, styles.negative]}>{formatMoney(totals.courtesy)}</Text>
+        </View>
+      )}
+      {totals.discount > 0 && (
+        <View style={styles.totalRow}>
+          <Text style={styles.totalLabel}>Desconto{quote.discount?.kind === "percent" ? ` de ${quote.discount.value}%` : ""}</Text>
+          <Text style={[styles.totalValue, styles.negative]}>-{formatMoney(totals.discount)}</Text>
+        </View>
+      )}
+      <View style={[styles.totalRow, styles.grand]}>
+        <Text style={styles.grandLabel}>Total</Text>
+        <Text style={styles.grandValue}>
+          {quote.installments > 1 && <Text style={styles.times}>{quote.installments}x&nbsp;</Text>}
+          {formatMoney(quote.installments > 1 ? totals.installment : totals.total)}
+        </Text>
+      </View>
+      {cashLine && <Text style={styles.terms}>{cashLine}</Text>}
+    </View>
+  );
+}
+
+export function PdfNotes({ quote }: { quote: Quote }) {
+  if (!quote.notes) return null;
+  return (
+    <View style={styles.notes}>
+      <Text style={styles.eyebrow}>Observações</Text>
+      <Text style={styles.notesBody}>{quote.notes}</Text>
+    </View>
+  );
+}
+
+export function PdfSignature({ quote, images }: PartProps) {
+  /* O registro da assinatura é a data do envio: num rascunho ainda não houve envio, então ele não aparece. */
+  const signedAt = quote.sentAt ? signatureStamp(quote.sentAt) : null;
+  return (
+    <>
+      {/* A assinatura, a mesma peça da tela: o selo de quem vendeu em círculo, o registro ao lado e a
+          linha de assinar embaixo. */}
+      <View style={styles.signature}>
+        <View style={styles.signatureCredit}>
+          <Picture src={images.signature} style={styles.signatureSeal} />
+          <View style={styles.signatureRegistry}>
+            <Text style={styles.signatureNote}>Documento assinado digitalmente</Text>
+            <Text style={styles.signatureName}>{quote.owner.name.toLocaleUpperCase("pt-BR")}</Text>
+            {signedAt && <Text style={styles.signatureNote}>Data: {signedAt}</Text>}
+            <Text style={[styles.signatureNote, styles.signatureHost]}>Emitido pelo {siteConfig.hosts.app}</Text>
+          </View>
+        </View>
+        {/* A linha de assinar fecha o bloco: num documento se assina sobre a linha. */}
+        <View style={styles.signatureRule} />
+      </View>
+    </>
+  );
+}
+
+export function PdfFooter() {
+  const verifyUrl = `${siteConfig.url.replace(/^https?:\/\//i, "")}/orcamento`;
+  return (
+    <View>
+      <View style={styles.seal}>
+        <Glyph strokes={pdfIcons.seal} size={pt(14)} style={{ position: "relative", top: -type.caption2 * GLYPH_RISE }} />
+        <Text style={styles.sealText}>Documento gerado pela Specular. Confira a autenticidade em {verifyUrl}</Text>
+      </View>
+      <View style={styles.brands}>
+        {paymentBrandLogos.map((brand) => {
+          const mark = pdfBrands[brand];
+          return (
+            <Svg key={brand} width={pt(24)} height={pt(24)} viewBox={mark.viewBox}>
+              {mark.paths.map((d) => (
+                <Path key={d} d={d} fill={glyphInk} fillOpacity={brandOpacity} />
+              ))}
+            </Svg>
+          );
+        })}
+      </View>
+    </View>
+  );
 }
 
 export function QuotePdfDocument({ quote, images }: QuotePdfDocumentProps) {
   const totals = quoteTotals(quote);
-  const methods = quote.paymentMethods.length > 0 ? quote.paymentMethods : (["pix"] as const);
-  const verifyUrl = `${siteConfig.url.replace(/^https?:\/\//i, "")}/orcamento`;
-  const cashLine = quote.cashDiscount > 0 ? `À vista com ${quote.cashDiscount}% de desconto, por ${formatMoney(totals.cash)}` : null;
-  /* O registro da assinatura é a data do envio: num rascunho ainda não houve envio, então ele não aparece. */
-  const signedAt = quote.sentAt ? signatureStamp(quote.sentAt) : null;
 
   return (
     <Document title={`Orçamento ${quote.number}`} author={quote.issuer.name} subject={quote.title} creator="Specular" producer="Specular">
       <Page size="A4" style={styles.page}>
         <View style={styles.sheet}>
-          {/* O banner da equipe de ponta a ponta no topo da folha, e a logo redonda subindo sobre ele (2026-12-07). */}
-          {images.banner && <Picture src={images.banner} style={styles.banner} />}
-          <View style={images.banner ? styles.mastheadBanner : styles.masthead}>
-            <View style={images.banner ? styles.brandBanner : styles.brand}>
-              <Picture src={images.issuer} style={images.banner ? styles.logoBanner : styles.logo} />
-              <View style={images.banner ? [styles.brandCopy, styles.belowBanner] : styles.brandCopy}>
-                {/* O nome da equipe com o selo de verificado ao lado, o mesmo desenho da tela (2026-12-07). */}
-                <View style={styles.issuerRow}>
-                  <Text style={styles.issuerName}>{quote.issuer.name}</Text>
-                  <Svg viewBox="0 0 24 24" style={styles.nameSeal}>
-                    <Path d={VERIFIED_ROSETTE} fill="#0095f6" />
-                    <Path d={VERIFIED_CHECK} stroke="#ffffff" strokeWidth={2.2} fill="none" />
-                  </Svg>
-                </View>
-                <View style={styles.contacts}>
-                  {quote.issuer.email && <WithGlyph glyph={pdfIcons.envelope}>{quote.issuer.email}</WithGlyph>}
-                  {quote.issuer.phone && <WithGlyph glyph={pdfIcons.phone}>{applyPattern("phone", quote.issuer.phone)}</WithGlyph>}
-                </View>
-              </View>
-            </View>
-            <View style={images.banner ? [styles.kicker, styles.belowBanner] : styles.kicker}>
-              <Text style={styles.eyebrow}>Orçamento</Text>
-              <Text style={styles.number}>{quote.number}</Text>
-            </View>
-          </View>
+          <PdfMasthead quote={quote} images={images} />
 
-          <View style={styles.intro}>
-            <Text style={styles.title}>{quote.title}</Text>
-            <View style={styles.facts}>
-              <View style={styles.fact}>
-                <WithGlyph glyph={pdfIcons.calendar} size={type.caption1}>
-                  Emitido em
-                </WithGlyph>
-                <Text style={styles.factValue}>{longDate(quote.issuedAt)}</Text>
-              </View>
-              <View style={styles.fact}>
-                <WithGlyph glyph={pdfIcons.calendar} size={type.caption1}>
-                  Válido até
-                </WithGlyph>
-                <Text style={styles.factValue}>{quote.validUntil ? longDate(quote.validUntil) : "Sem prazo"}</Text>
-              </View>
-            </View>
-          </View>
+          <PdfIntro quote={quote} />
 
-          <View style={styles.parties}>
-            <View style={styles.party}>
-              <Text style={styles.eyebrow}>Cliente</Text>
-              <View style={styles.person}>
-                <Picture src={images.client} style={styles.personAvatar} />
-                <View style={styles.personCopy}>
-                  <Text style={styles.personName}>
-                    {quote.client.company ?? quote.client.name}
-                  </Text>
-                  {quote.client.company && (
-                    <Text style={styles.personMeta}>
-                      {quote.client.name}
-                    </Text>
-                  )}
-                </View>
-              </View>
-              <View style={styles.details}>
-                {quote.client.email && <WithGlyph glyph={pdfIcons.envelope}>{quote.client.email}</WithGlyph>}
-                {quote.client.phone && <WithGlyph glyph={pdfIcons.phone}>{applyPattern("phone", quote.client.phone)}</WithGlyph>}
-                {(quote.client.city || quote.client.state) && <WithGlyph glyph={pdfIcons.pin}>{placeOf(quote.client)}</WithGlyph>}
-              </View>
-            </View>
-            <View style={styles.party}>
-              <Text style={styles.eyebrow}>Vendedor</Text>
-              <View style={styles.person}>
-                <Picture src={images.owner} style={styles.personAvatar} />
-                <View style={styles.personCopy}>
-                  <Text style={styles.personName}>
-                    {quote.owner.name}
-                  </Text>
-                  <Text style={styles.personMeta}>
-                    {quote.owner.role ? `${quote.owner.role}, ${quote.issuer.name}` : quote.issuer.name}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.details}>
-                {(quote.owner.email || quote.issuer.email) && <WithGlyph glyph={pdfIcons.envelope}>{quote.owner.email || quote.issuer.email}</WithGlyph>}
-                {quote.issuer.phone && <WithGlyph glyph={pdfIcons.phone}>{applyPattern("phone", quote.issuer.phone)}</WithGlyph>}
-                {quote.issuer.website && <WithGlyph glyph={pdfIcons.globe}>{siteOf(quote.issuer.website)}</WithGlyph>}
-                {(quote.issuer.city || quote.issuer.state) && <WithGlyph glyph={pdfIcons.pin}>{placeOf(quote.issuer)}</WithGlyph>}
-              </View>
-            </View>
-          </View>
+          <PdfParties quote={quote} images={images} />
 
           <View style={styles.items}>
             <Text style={styles.eyebrow}>Itens do orçamento</Text>
@@ -387,97 +531,15 @@ export function QuotePdfDocument({ quote, images }: QuotePdfDocumentProps) {
           </View>
 
           <View style={styles.summary}>
-            <View style={styles.payment}>
-              <Text style={styles.eyebrow}>Pagamento</Text>
-              <View style={styles.paymentFacts}>
-                <View style={styles.paymentFact}>
-                  <Text style={styles.paymentLabel}>{methods.length > 1 ? "Formas" : "Forma"}</Text>
-                  <Text style={styles.paymentValue}>{methods.map((value) => paymentMethods[value].label).join(", ")}</Text>
-                </View>
-                <View style={styles.paymentFact}>
-                  <Text style={styles.paymentLabel}>Parcelas</Text>
-                  <Text style={styles.paymentValue}>{quote.installments > 1 ? `${quote.installments}x de ${formatMoney(totals.installment)}` : "À vista, em uma parcela"}</Text>
-                </View>
-                {quote.cashDiscount > 0 && (
-                  <View style={styles.paymentFact}>
-                    <Text style={styles.paymentLabel}>À vista</Text>
-                    <Text style={styles.paymentValue}>
-                      {quote.cashDiscount}% de desconto, {formatMoney(totals.cash)}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            </View>
-
-            <View style={styles.totals}>
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Subtotal</Text>
-                <Text style={styles.totalValue}>{formatMoney(totals.subtotal)}</Text>
-              </View>
-              {totals.courtesy > 0 && (
-                <View style={styles.totalRow}>
-                  <Text style={styles.totalLabel}>Cortesia inclusa</Text>
-                  <Text style={[styles.totalValue, styles.negative]}>{formatMoney(totals.courtesy)}</Text>
-                </View>
-              )}
-              {totals.discount > 0 && (
-                <View style={styles.totalRow}>
-                  <Text style={styles.totalLabel}>Desconto{quote.discount?.kind === "percent" ? ` de ${quote.discount.value}%` : ""}</Text>
-                  <Text style={[styles.totalValue, styles.negative]}>-{formatMoney(totals.discount)}</Text>
-                </View>
-              )}
-              <View style={[styles.totalRow, styles.grand]}>
-                <Text style={styles.grandLabel}>Total</Text>
-                <Text style={styles.grandValue}>
-                  {quote.installments > 1 && <Text style={styles.times}>{quote.installments}x&nbsp;</Text>}
-                  {formatMoney(quote.installments > 1 ? totals.installment : totals.total)}
-                </Text>
-              </View>
-              {cashLine && <Text style={styles.terms}>{cashLine}</Text>}
-            </View>
+            <PdfPayment quote={quote} totals={totals} />
+            <PdfTotals quote={quote} totals={totals} />
           </View>
 
-          {quote.notes && (
-            <View style={styles.notes}>
-              <Text style={styles.eyebrow}>Observações</Text>
-              <Text style={styles.notesBody}>{quote.notes}</Text>
-            </View>
-          )}
+          <PdfNotes quote={quote} />
 
-          {/* A assinatura, a mesma peça da tela: o selo de quem vendeu em círculo, o registro ao lado e a
-              linha de assinar embaixo. */}
-          <View style={styles.signature}>
-            <View style={styles.signatureCredit}>
-              <Picture src={images.signature} style={styles.signatureSeal} />
-              <View style={styles.signatureRegistry}>
-                <Text style={styles.signatureNote}>Documento assinado digitalmente</Text>
-                <Text style={styles.signatureName}>{quote.owner.name.toLocaleUpperCase("pt-BR")}</Text>
-                {signedAt && <Text style={styles.signatureNote}>Data: {signedAt}</Text>}
-                <Text style={[styles.signatureNote, styles.signatureHost]}>Emitido pelo {siteConfig.hosts.app}</Text>
-              </View>
-            </View>
-            {/* A linha de assinar fecha o bloco: num documento se assina sobre a linha. */}
-            <View style={styles.signatureRule} />
-          </View>
+          <PdfSignature quote={quote} images={images} />
 
-          <View>
-            <View style={styles.seal}>
-              <Glyph strokes={pdfIcons.seal} size={pt(14)} style={{ position: "relative", top: -type.caption2 * GLYPH_RISE }} />
-              <Text style={styles.sealText}>Documento gerado pela Specular. Confira a autenticidade em {verifyUrl}</Text>
-            </View>
-            <View style={styles.brands}>
-              {paymentBrandLogos.map((brand) => {
-                const mark = pdfBrands[brand];
-                return (
-                  <Svg key={brand} width={pt(24)} height={pt(24)} viewBox={mark.viewBox}>
-                    {mark.paths.map((d) => (
-                      <Path key={d} d={d} fill={glyphInk} fillOpacity={brandOpacity} />
-                    ))}
-                  </Svg>
-                );
-              })}
-            </View>
-          </View>
+          <PdfFooter />
         </View>
       </Page>
     </Document>

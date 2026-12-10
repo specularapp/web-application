@@ -3,6 +3,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { registerInterFonts } from "@/lib/pdf/fonts";
 import { QuotePdfDocument } from "./pdf-document";
 import { quotePdfImages } from "./pdf-images";
+import { QuoteVariantPdfDocument } from "./pdf-variant-document";
 import type { Quote } from "./summary";
 
 /**
@@ -16,5 +17,7 @@ import type { Quote } from "./summary";
 export async function renderQuotePdf(quote: Quote) {
   registerInterFonts();
   const images = await quotePdfImages(quote);
-  return renderToBuffer(<QuotePdfDocument quote={quote} images={images} />);
+  /* O padrão e os modelos que nasceram dele (2026-12-10): as mesmas peças, em arrumações diferentes. */
+  const PdfDocument = quote.layout === "standard" ? QuotePdfDocument : QuoteVariantPdfDocument;
+  return renderToBuffer(<PdfDocument quote={quote} images={images} />);
 }

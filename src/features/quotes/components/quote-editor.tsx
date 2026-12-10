@@ -50,10 +50,10 @@ import { callAction } from "@/lib/action";
 import { onlyDigits } from "@/lib/masks";
 import { formatMoney } from "@/lib/utils/format";
 import { saveQuoteAction } from "../actions";
-import { paymentMethods } from "../labels";
+import { paymentMethods, quoteLayoutOptions } from "../labels";
 import { MAX_LINES, paymentMethodValues, quoteLimits, type QuoteFormInput } from "../schemas";
 import { quoteShareUrl } from "../share";
-import type { Quote, QuoteCourtesy, QuoteIssuer, QuotePaymentMethod, QuoteSeller } from "../summary";
+import { quoteLayouts, type Quote, type QuoteCourtesy, type QuoteIssuer, type QuoteLayout, type QuotePaymentMethod, type QuoteSeller } from "../summary";
 import { isCourtesy, lineTotal, quoteTotals } from "../totals";
 import { QuoteDiscardDialog } from "./quote-discard-dialog";
 import { QuoteDocument } from "./quote-document";
@@ -82,6 +82,9 @@ const courtesyOptions: { value: QuoteCourtesy; label: string }[] = [
 
 /* O item avulso ganha a arte da casa, como os do catálogo, para nenhuma linha ficar sem imagem. */
 const FREE_ITEM_ART = { id: FREE_ITEM, name: "Item avulso", imageUrl: null, hue: catalogHueFor("Item avulso") };
+/* O modelo do documento, com o para que serve embaixo do nome: a escolha é pelo cliente que vai receber. */
+const layoutOptions = quoteLayouts.map((value) => ({ value, ...quoteLayoutOptions[value] }));
+
 const discountOptions = [
   { value: "percent" as const, label: "Em porcentagem" },
   { value: "amount" as const, label: "Em reais" },
@@ -135,6 +138,7 @@ function valuesOf(quote: Quote | undefined, catalog: CatalogItem[], prefill?: Qu
     clientId: quote?.clientId ?? prefill?.clientId ?? "",
     issuedAt: quote ? parseISO(quote.issuedAt) : today,
     validUntil: quote ? (quote.validUntil ? parseISO(quote.validUntil) : undefined) : addDays(today, DEFAULT_VALIDITY_DAYS),
+    layout: quote?.layout ?? ("standard" as QuoteLayout),
     lines: quote
       ? quote.lines.map((line) => ({ ...line, quantity: String(line.quantity), unitPrice: String(line.unitPrice) }))
       : [prefilled ? lineFromCatalog(prefilled) : emptyLine()],
@@ -466,6 +470,7 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
     /* Editando, quem vende é quem já responde pelo orçamento, e não quem abriu o editor. */
     owner: quote?.owner ?? owner,
     issuer,
+    layout: values.layout,
     lines: values.lines.map((line) => ({
       id: line.id,
       catalogItemId: line.catalogItemId,
@@ -535,6 +540,7 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
     issuedAt: draft.issuedAt,
     validUntil: draft.validUntil,
     lines: draft.lines,
+    layout: values.layout,
     discount: draft.discount,
     installments: draft.installments,
     paymentMethods: draft.paymentMethods,
@@ -640,7 +646,7 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
 
   const errorOf = (field: string) => (error?.field === field ? error.message : undefined);
   const lineError = (index: number, field: keyof LineValues) => errorOf(`lines.${index}.${field}`);
-  const knownFields = ["title", "clientId", "issuedAt", "validUntil", "installments", "paymentMethods", "cashDiscount", "notes", "discount.value", "lines"];
+  const knownFields = ["title", "clientId", "issuedAt", "validUntil", "layout", "installments", "paymentMethods", "cashDiscount", "notes", "discount.value", "lines"];
   const known = error?.field !== undefined && (knownFields.includes(error.field) || error.field.startsWith("lines."));
 
   const clientOptions = clients.map((entry) => ({
@@ -902,6 +908,7 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
                     <Read label="Emissão">{shortDate(values.issuedAt)}</Read>
                     <Read label="Válido até">{values.validUntil ? shortDate(values.validUntil) : "Sem prazo"}</Read>
                   </div>
+                  <Read label="Modelo">{quoteLayoutOptions[values.layout].label}</Read>
                 </>
               }
             >
@@ -938,6 +945,9 @@ function QuoteForm({ quote, clients, catalog, issuer, owner, nextNumber, prefill
                   <DatePicker value={values.validUntil} min={values.issuedAt} placeholder="Sem prazo" disabled={saving !== null} onChange={(date) => set("validUntil", date)} />
                 </Field>
               </div>
+              <Field label="Modelo do documento" error={errorOf("layout")}>
+                <Select label="Modelo do documento" options={layoutOptions} value={values.layout} disabled={saving !== null} onChange={(layout) => set("layout", layout)} />
+              </Field>
             </Section>
 
             <span className={styles.divider} aria-hidden="true" />

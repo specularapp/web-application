@@ -1,0 +1,186 @@
+/* Os três modelos que nasceram do padrão usam a folha e as peças dele (`quote-document.module.css`). Aqui mora só
+   o que cada arrumação acrescenta: o topo de uma linha e a faixa do compacto, o cartão de resumo e a tabela por
+   tipo, com o item em uma linha. */
+
+/* O compacto aperta o ritmo da folha para a lista longa caber. */
+.variant[data-layout="compact"] {
+  gap: var(--space-4);
+}
+
+/* O topo do compacto: a marca e o número lado a lado, fechados por um fio. */
+.compactHead {
+  display: flex;
+  gap: var(--space-5);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding-block-end: var(--space-3);
+  border-block-end: var(--doc-line) solid var(--color-border);
+}
+
+.compactBrand {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.compactLogo {
+  flex-shrink: 1;
+  width: auto;
+  max-width: min(100%, 14rem);
+  height: 1.75rem;
+  min-width: 0;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.compactKicker {
+  display: grid;
+  flex-shrink: 0;
+  gap: var(--space-half);
+  justify-items: end;
+  text-align: end;
+}
+
+.compactIntro {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.summaryIntro {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.addressee {
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+/* A faixa e o cartão de resumo no cinza dos cartões do padrão. */
+.strip,
+.overview {
+  display: grid;
+  background-color: color-mix(in oklab, var(--color-label) 4%, var(--color-bg));
+  border-radius: var(--radius-lg);
+}
+
+.strip {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+}
+
+.strip > div {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.overview {
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+}
+
+.overview > div {
+  display: grid;
+  gap: var(--space-half);
+  align-content: start;
+  min-width: 0;
+}
+
+.overview > div > :nth-child(2) {
+  margin-block-start: var(--space-1);
+}
+
+/* O rótulo do grupo, Serviços ou Produtos, na caixa alta do rótulo de seção, com a soma do grupo na ponta. */
+.table .group th,
+.table .group td {
+  padding-block: var(--space-2) var(--space-1);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-secondary);
+}
+
+.table .group th {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.table .group td {
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+}
+
+.variant[data-layout="compact"] .table .group th,
+.variant[data-layout="compact"] .table .group td {
+  padding-block-start: var(--space-1);
+}
+
+/* No compacto a assinatura assenta mais perto do pé, para a lista longa caber. */
+.variant[data-layout="compact"] > footer {
+  margin-block-start: calc(var(--space-2) * -1);
+}
+
+/* O item em uma linha: a quantidade ganha largura para a unidade, e a linha assenta pelo meio da arte. */
+.variant:not([data-layout="essential"]) .table th:nth-child(2),
+.variant:not([data-layout="essential"]) .table td:nth-child(2) {
+  width: 5rem;
+}
+
+.variant:not([data-layout="essential"]) .table tbody td {
+  padding-block: var(--space-1);
+  vertical-align: middle;
+}
+
+.variant[data-layout="compact"] .table tbody td {
+  padding-block: var(--space-half);
+  font-size: var(--text-caption-1);
+}
+
+.inline {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.variant[data-layout="compact"] .inlineArt.inlineArt {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.inlineName {
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inlineDescription {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-caption-2);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--color-label-secondary);
+}
+
+/* No resumo os totais seguem colados à tabela, na coluna da direita. */
+.block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.block > dl {
+  justify-self: end;
+  width: 18rem;
+}

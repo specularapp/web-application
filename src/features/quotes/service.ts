@@ -10,7 +10,7 @@ import { logRecordEvent } from "@/features/records/history";
 import type { Database } from "@/types/database";
 import type { QuotesListPage, QuotesQuery } from "./list-options";
 import type { QuoteFormInput } from "./schemas";
-import type { LatestQuote, Quote, QuoteIssuer, QuoteLine, QuotePerson, QuoteSeller, QuoteStatus, QuotesSummary } from "./summary";
+import type { LatestQuote, Quote, QuoteIssuer, QuoteLayout, QuoteLine, QuotePerson, QuoteSeller, QuoteStatus, QuotesSummary } from "./summary";
 import { quoteTotals } from "./totals";
 
 /** A regra de orçamentos contra o banco, na mesma forma dos outros domínios. */
@@ -22,7 +22,7 @@ const SAVE_FAILED = "Não foi possível salvar o orçamento. Tente de novo em in
 
 const columns = `
   id, reference, title, status, client_id, client_name, client_company, client_email, client_phone,
-  client_city, client_avatar_url, owner_id, discount_kind, discount_value, installments, payment_methods,
+  client_city, client_avatar_url, owner_id, layout, discount_kind, discount_value, installments, payment_methods,
   cash_discount, notes, issued_at, valid_until, sent_at, viewed_at, responded_at, share_token_version,
   created_at, updated_at,
   quote_lines(id, catalog_item_id, name, description, quantity, unit_price, unit, courtesy, position, catalog_items(image_url))
@@ -56,6 +56,7 @@ type Row = {
   client_city: string | null;
   client_avatar_url: string | null;
   owner_id: string | null;
+  layout: QuoteLayout;
   discount_kind: "percent" | "amount" | null;
   discount_value: number | null;
   installments: number;
@@ -105,6 +106,7 @@ function toQuote(row: Row, owner: QuoteSeller, issuer: QuoteIssuer): Quote {
     owner,
     issuer,
     lines: [...row.quote_lines].sort((a, b) => a.position - b.position).map(toLine),
+    layout: row.layout,
     discount: row.discount_kind && row.discount_value !== null ? { kind: row.discount_kind, value: row.discount_value } : null,
     installments: row.installments,
     paymentMethods: row.payment_methods,
@@ -313,6 +315,7 @@ export async function saveQuote(
     client_city: contact.city,
     client_avatar_url: contact.avatar_url,
     owner_id: userId,
+    ...(input.layout && { layout: input.layout }),
     discount_kind: input.discount?.kind ?? null,
     discount_value: input.discount?.value ?? null,
     installments: input.installments,
@@ -487,10 +490,10 @@ export async function getQuoteByToken(
     lines: LineRow[];
   };
   const row = { ...payload.quote, quote_lines: payload.lines } as Row;
-  /* O banner da equipe não vem na função do link: é lido à parte, para o topo do documento levar a identidade dela
-     (2026-12-07, a pedido), sem mexer na função do banco. */
-  const { data: team } = await admin.from("organizations").select("banner_url").eq("id", payload.quote.organization_id).maybeSingle();
-  const issuer: QuoteIssuer = { ...payload.issuer, bannerUrl: team?.banner_url ?? null };
+  /* O banner e a logo horizontal da equipe não vêm na função do link: são lidos à parte, para o topo do documento
+     levar a identidade dela (2026-12-07, a pedido), sem mexer na função do banco. */
+  const { data: team } = await admin.from("organizations").select("banner_url, horizontal_logo_url").eq("id", payload.quote.organization_id).maybeSingle();
+  const issuer: QuoteIssuer = { ...payload.issuer, bannerUrl: team?.banner_url ?? null, horizontalLogoUrl: team?.horizontal_logo_url ?? null };
 
   return {
     quote: { ...toQuote(row, payload.owner ?? NOBODY, issuer), status: readStatus(row) },
@@ -588,7 +591,7 @@ export async function duplicateQuote(
   const { data: source, error: sourceError } = await client
     .from("quotes")
     .select(
-      "title, client_id, client_name, client_company, client_email, client_phone, client_city, client_avatar_url, owner_id, discount_kind, discount_value, installments, payment_methods, cash_discount, notes, valid_until, quote_lines(catalog_item_id, name, description, quantity, unit_price, unit, courtesy, position)",
+      "title, client_id, client_name, client_company, client_email, client_phone, client_city, client_avatar_url, owner_id, layout, discount_kind, discount_value, installments, payment_methods, cash_discount, notes, valid_until, quote_lines(catalog_item_id, name, description, quantity, unit_price, unit, courtesy, position)",
     )
     .eq("organization_id", organizationId)
     .eq("id", id)

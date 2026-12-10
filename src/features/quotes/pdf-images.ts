@@ -128,10 +128,15 @@ async function lineTile(line: QuoteLine): Promise<PdfImage> {
  *  desenha o ícone com folga dentro do próprio quadro. Eram 22 enquanto o Loops pedia recuo. */
 const ARTWORK_SIDE = 32;
 
+/** Uma imagem com a medida que ela ocupa na folha, em pixels da tela: é o caso da logo horizontal, que não é quadrada. */
+export type PdfSizedImage = { image: PdfImage; width: number; height: number };
+
 export type QuotePdfImages = {
   issuer: PdfImage;
   /** O banner da equipe no topo da folha (2026-12-07); nulo quando a equipe não tem banner ou ele não chega. */
   banner: PdfImage | null;
+  /** A logo horizontal no lugar do nome; nula quando a equipe não tem, e aí a folha segue com o ícone e o nome. */
+  horizontalLogo: PdfSizedImage | null;
   client: PdfImage;
   owner: PdfImage;
   /** O rosto de quem assina em círculo e grande, o selo da assinatura digital (2026-09-10). */
@@ -187,21 +192,52 @@ async function bannerImage(url: string | null | undefined): Promise<PdfImage | n
   }
 }
 
+/** A caixa da logo horizontal na folha, a mesma do `.horizontalLogo` da tela: 2,25rem de altura e até 16rem de largura. */
+const HORIZONTAL_LOGO_BOX = { width: 256, height: 36 };
+
+/**
+ * A logo horizontal na proporção dela, cabendo na caixa do cabeçalho sem corte e com a transparência guardada. Fora do
+ * ar, ou num arquivo que o `sharp` não abre, a folha segue com o ícone e o nome.
+ */
+async function horizontalLogoImage(url: string | null | undefined): Promise<PdfSizedImage | null> {
+  const photo = url ? await fetchImage(url) : null;
+  if (!photo) return null;
+  try {
+    const meta = await photo.metadata();
+    if (!meta.width || !meta.height) return null;
+
+    const aspect = meta.width / meta.height;
+    const width = Math.min(HORIZONTAL_LOGO_BOX.width, HORIZONTAL_LOGO_BOX.height * aspect);
+    const height = width / aspect;
+    const data = await photo
+      .resize(Math.max(1, Math.round(width * DENSITY)), Math.max(1, Math.round(height * DENSITY)), { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+      .png()
+      .toBuffer();
+    return { image: { data, format: "png" }, width, height };
+  } catch {
+    return null;
+  }
+}
+
 /** Tudo que o documento desenha, resolvido antes de o PDF começar: o react-pdf monta a página de uma vez. */
 export async function quotePdfImages(quote: Quote): Promise<QuotePdfImages> {
   /* Com banner, a logo fica redonda e sobe sobre ele, como na tela; sem banner, segue no canto de cartão. */
-  const round = Boolean(quote.issuer.bannerUrl);
-  const [issuer, banner, client, owner, signature, lines] = await Promise.all([
+  /* O essencial e o compacto (2026-12-10) saem sem banner, e aí a logo fica no canto de cartão; só o essencial
+     dispensa a arte dos itens. */
+  const bannerUrl = quote.layout === "standard" || quote.layout === "summary" ? quote.issuer.bannerUrl : null;
+  const round = Boolean(bannerUrl);
+  const [issuer, banner, horizontalLogo, client, owner, signature, lines] = await Promise.all([
     avatarTile(quote.issuer.name, quote.issuer.logoUrl, 52, round ? 26 : iconButtonCornerRadius.lg, LOGO_RING),
-    bannerImage(quote.issuer.bannerUrl),
+    bannerImage(bannerUrl),
+    horizontalLogoImage(quote.issuer.horizontalLogoUrl),
     avatarTile(quote.client.name, quote.client.avatarUrl, 36, iconButtonCornerRadius.sm),
     avatarTile(quote.owner.name, quote.owner.avatarUrl, 36, iconButtonCornerRadius.sm),
     /* O selo da assinatura é redondo, e não rounded: o raio é metade do lado, o que faz a superelipse do
        `roundedRectPath` fechar num círculo, como o `Avatar` de forma redonda faz na tela. Sem foto vale o mesmo
        rosto desenhado do avatar, como em todo lugar da casa. */
     avatarTile(quote.owner.name, quote.owner.avatarUrl, SIGNATURE_SEAL, SIGNATURE_SEAL / 2),
-    Promise.all(quote.lines.map(async (line) => [line.id, await lineTile(line)] as const)),
+    Promise.all((quote.layout === "essential" ? [] : quote.lines).map(async (line) => [line.id, await lineTile(line)] as const)),
   ]);
 
-  return { issuer, banner, client, owner, signature, lines: Object.fromEntries(lines) };
+  return { issuer, banner, horizontalLogo, client, owner, signature, lines: Object.fromEntries(lines) };
 }

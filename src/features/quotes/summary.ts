@@ -11,6 +11,14 @@ export type QuoteSeller = QuotePerson & { email?: string; role?: string };
 /** Como o cliente paga, escrito no documento junto das parcelas. */
 export type QuotePaymentMethod = "pix" | "transfer" | "boleto" | "card" | "cash";
 
+/**
+ * O desenho em que o documento sai (2026-12-10, a pedido): o padrão de sempre ou um dos três que nasceram dele, com
+ * as mesmas peças em outra arrumação. Essencial é o padrão sem o banner e sem a arte dos itens; compacto põe um item
+ * por linha, para lista longa; resumo abre com o total, o pagamento e a validade, para quem decide.
+ */
+export const quoteLayouts = ["standard", "essential", "compact", "summary"] as const;
+export type QuoteLayout = (typeof quoteLayouts)[number];
+
 /** Se a linha é cortesia: não, sim, ou só se o cliente fechar hoje (2026-09-09, a pedido). */
 export type QuoteCourtesy = "no" | "yes" | "today";
 
@@ -54,6 +62,8 @@ export type QuoteIssuer = {
   logoUrl: string | null;
   /** O banner da equipe, no topo do documento (2026-12-07); sem ele, o topo fica só com a logo. */
   bannerUrl?: string | null;
+  /** A logo horizontal, o símbolo com o nome; com ela o cabeçalho troca o nome escrito pela marca desenhada. */
+  horizontalLogoUrl?: string | null;
   website?: string;
   email?: string;
   phone?: string;
@@ -75,6 +85,7 @@ export type Quote = {
   owner: QuoteSeller;
   issuer: QuoteIssuer;
   lines: QuoteLine[];
+  layout: QuoteLayout;
   discount: QuoteDiscount;
   /** Em quantas parcelas; 1 é à vista. */
   installments: number;
