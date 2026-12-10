@@ -4,7 +4,7 @@ import { sendThroughChannel } from "@/features/channels/service";
 import { getIssuer, listTeamMembers } from "@/features/organizations/service";
 import { dbMessage } from "@/lib/db/message";
 import { siteConfig } from "@/lib/metadata";
-import { deliverTracked, escapeHtml, shell } from "@/lib/resend/template";
+import { composeHouseEmail, deliverTracked, escapeHtml, strong } from "@/lib/resend/template";
 import { isShareToken, shareCredentials, shareToken, shareTokenHash } from "@/lib/security/share-token";
 import type { Database, Json } from "@/types/database";
 import { fillSurveyText, groupOf, themesOf } from "./labels";
@@ -360,16 +360,32 @@ async function deliverSend(admin: NpsDb, row: SendRow, reminder: boolean): Promi
   if (row.channel === "email") {
     if (!row.contact_email) return { ok: false, error: "O cliente não tem e-mail no cadastro." };
     const subject = reminder ? `Lembrete: ${opening}` : opening;
-    const html = shell({
-      title: subject,
-      preview: `${team} quer saber como foi${row.project_name ? ` o ${row.project_name}` : ""}.`,
-      heading: reminder ? "Ainda dá tempo de responder" : `Oi, ${escapeHtml(values.name)}`,
-      lines: [escapeHtml(opening), "São menos de dois minutos. A sua resposta vai só para a equipe e ajuda a melhorar o próximo projeto."],
-      button: { label: "Responder a pesquisa", url },
-      footnote: `Este link é pessoal e aceita uma resposta.`,
-      reason: `Você recebeu este e-mail porque ${escapeHtml(team)} concluiu um projeto com você.`,
+    const { html, text } = composeHouseEmail({
+      subject,
+      preheader: `${team} quer saber como foi${row.project_name ? ` o ${row.project_name}` : ""}.`,
+      recipient: row.contact_email,
+      tone: "survey",
+      sender: { name: team, email: issuer?.email, phone: issuer?.phone },
+      cards: [
+        {
+          badge: reminder ? "Lembrete da pesquisa" : "Pesquisa de satisfação",
+          blocks: [
+            { type: "title", text: reminder ? "Ainda dá tempo de responder" : `Oi, ${values.name}` },
+            { type: "text", html: escapeHtml(opening) },
+            ...(row.project_name ? [{ type: "text" as const, html: `É sobre o projeto ${strong(row.project_name)}.` }] : []),
+          ],
+        },
+        {
+          blocks: [
+            { type: "subtitle", text: "Leva menos de dois minutos" },
+            { type: "text", html: "A sua resposta vai só para a equipe e ajuda a melhorar o próximo projeto. O link é pessoal e aceita uma resposta." },
+            { type: "button", label: "Responder a pesquisa", url },
+          ],
+        },
+      ],
+      reason: `Você recebeu porque ${escapeHtml(team)} concluiu um projeto com você.`,
     });
-    const sent = await deliverTracked({ to: row.contact_email, subject: subject.slice(0, 200), html, fromName: team });
+    const sent = await deliverTracked({ to: row.contact_email, subject: subject.slice(0, 200), html, text, fromName: team, replyTo: issuer?.email });
     return sent.ok ? { ok: true, deliveryId: sent.id } : sent;
   }
 

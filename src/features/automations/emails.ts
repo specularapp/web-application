@@ -1,11 +1,13 @@
 import "server-only";
 import { hasResend } from "@/lib/env";
-import { deliver, escapeHtml, shell } from "@/lib/resend/template";
+import type { EmailTone } from "@/lib/email/layout";
+import { escapeHtml, sendHouseEmail } from "@/lib/resend/template";
 
 /**
  * O e-mail que uma automação manda: o texto que a pessoa escreveu no nó, já com as variáveis resolvidas, no
- * casco da casa. Cada linha vira um parágrafo; uma linha que é só um endereço vira o botão, com o nome pelo
- * que o endereço abre. Sem Resend configurado nada sai, e a função diz isso para o registro da execução.
+ * layout da casa. Cada linha vira um parágrafo; uma linha que é só um endereço vira o botão, com o nome pelo
+ * que o endereço abre, e o endereço escolhe também a cor da faixa do topo. Sem Resend configurado nada sai, e a
+ * função diz isso para o registro da execução.
  */
 
 export type AutomationEmail = {
@@ -13,6 +15,7 @@ export type AutomationEmail = {
   subject: string;
   body: string;
   teamName: string;
+  teamEmail?: string | null;
   automationName: string;
 };
 
@@ -22,7 +25,16 @@ function buttonLabel(url: string) {
   if (/\/contrato\//.test(url)) return "Abrir o contrato";
   if (/cobranc|pagar|pagamento|checkout/i.test(url)) return "Pagar agora";
   if (/orcamento/i.test(url)) return "Abrir o orçamento";
+  if (/\/pesquisa\//.test(url)) return "Responder a pesquisa";
   return "Abrir";
+}
+
+function toneOf(url: string | undefined): EmailTone {
+  if (!url) return "account";
+  if (/\/contrato\//.test(url)) return "contract";
+  if (/cobranc|pagar|pagamento|checkout|orcamento/i.test(url)) return "billing";
+  if (/\/pesquisa\//.test(url)) return "survey";
+  return "account";
 }
 
 export async function sendAutomationEmail(input: AutomationEmail): Promise<boolean | "unconfigured"> {
@@ -33,19 +45,24 @@ export async function sendAutomationEmail(input: AutomationEmail): Promise<boole
     .map((line) => line.trim())
     .filter(Boolean);
   const url = lines.find(isUrl);
-  const paragraphs = lines.filter((line) => line !== url).map((line) => escapeHtml(line));
+  const paragraphs = lines.filter((line) => line !== url);
 
-  return deliver(
-    input.to,
-    input.subject,
-    shell({
-      title: input.subject,
-      preview: lines.find((line) => !isUrl(line)) ?? input.subject,
-      heading: escapeHtml(input.subject),
-      lines: paragraphs,
-      button: url ? { label: buttonLabel(url), url } : undefined,
-      footnote: `Enviado automaticamente pela ${escapeHtml(input.teamName)}. Responda este e-mail para falar com a equipe.`,
-      reason: `Você recebeu este e-mail porque a ${escapeHtml(input.teamName)} tem você como cliente ou contato, se não faz sentido, ignore esta mensagem`,
-    }),
-  );
+  return sendHouseEmail({
+    to: input.to,
+    fromName: input.teamName,
+    replyTo: input.teamEmail,
+    subject: input.subject,
+    preheader: paragraphs[0] ?? input.subject,
+    recipient: input.to,
+    tone: toneOf(url),
+    sender: { name: input.teamName, email: input.teamEmail },
+    cards: [
+      {
+        badge: input.teamName,
+        blocks: [{ type: "title", text: input.subject }, ...paragraphs.map((line) => ({ type: "text" as const, html: escapeHtml(line) }))],
+      },
+      ...(url ? [{ blocks: [{ type: "subtitle" as const, text: "Próximo passo" }, { type: "button" as const, label: buttonLabel(url), url }] }] : []),
+    ],
+    reason: `Você recebeu porque ${escapeHtml(input.teamName)} tem você como cliente ou contato.`,
+  });
 }

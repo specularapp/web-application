@@ -198,7 +198,7 @@ async function attempt(automation: Automation, node: AutomationNode, input: RunI
       const recipient = mode === "test" ? runner.email : preview.to;
       if (!validEmail(recipient)) return { status: "failed", detail: preview.to ? `"${preview.to}" não é um e-mail válido.` : "O evento não trouxe um e-mail para enviar." };
       const body = [...preview.paragraphs, ...(preview.url ? [preview.url] : [])].join("\n");
-      const sent = await sendAutomationEmail({ to: recipient, subject: preview.subject, body, teamName: context.equipe.nome, automationName: automation.name });
+      const sent = await sendAutomationEmail({ to: recipient, subject: preview.subject, body, teamName: context.equipe.nome, teamEmail: context.equipe.email || null, automationName: automation.name });
       if (sent === "unconfigured") return { status: "skipped", detail: `"${preview.subject}" para ${recipient} não saiu: o envio de e-mail não está configurado neste ambiente.` };
       if (!sent) return { status: "failed", detail: `O envio de "${preview.subject}" para ${recipient} falhou.` };
       return { status: "done", detail: mode === "test" && recipient !== preview.to ? `"${preview.subject}" enviado para você (${recipient}) no lugar de ${preview.to || "o destinatário"}.` : `"${preview.subject}" enviado para ${recipient}.` };

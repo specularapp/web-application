@@ -4,9 +4,10 @@ import { dbMessage, type DbError } from "@/lib/db/message";
 import { addMonths, format, parseISO, startOfMonth, startOfQuarter, startOfYear, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { dispatchAutomationEvent } from "@/features/automations/service";
 import { emitWebhookEvent } from "@/features/integrations/service";
-import { listTeamMembers } from "@/features/organizations/service";
+import { getIssuer, listTeamMembers } from "@/features/organizations/service";
 import { quoteTotals } from "@/features/quotes/totals";
 import { shareCredentials, shareTokenHash } from "@/lib/security/share-token";
 import { logRecordEvent } from "@/features/records/history";
@@ -15,7 +16,8 @@ import type { FinanceAccount } from "./accounts";
 import { listFinanceAccounts } from "./accounts-service";
 import type { FinanceCategory } from "./installments";
 import { listCategories } from "./installments-service";
-import { chargeDirections, installmentLabel, recurrenceMonths } from "./labels";
+import { sendPaymentConfirmedEmail } from "./emails";
+import { chargeDirections, installmentLabel, partyOf, recurrenceMonths } from "./labels";
 import type { CreateChargeInput, CreateTransactionInput, PayInstallmentInput } from "./schemas";
 import { chargeUrl } from "./share";
 import {
@@ -518,6 +520,8 @@ export async function payInstallment(
      o agradecimento ao fornecedor que a equipe acabou de pagar. */
   if (!outgoing) void dispatchAutomationEvent(organizationId, "payment_received", automationContext(updated)).catch(() => undefined);
   if (!outgoing) emitWebhookEvent(organizationId, "pagamento.recebido", { id: updated.id, ...automationContext(updated) });
+  /* O recibo vai para o cliente na hora da baixa (2026-12-09), depois da resposta, para a tela não esperar o e-mail. */
+  if (!outgoing && partyOf(updated).email) after(() => notifyPaymentConfirmed(client, organizationId, updated, installment.id).catch(() => undefined));
 
   /* Quitada a última parcela, a próxima do ciclo nasce. É aqui, e não num relógio: a casa ainda não tem um,
      e amarrar a repetição ao fechamento tem uma vantagem própria: nunca se acumulam doze cobranças abertas
@@ -527,6 +531,13 @@ export async function payInstallment(
 
   const saved = updated.installments.find((entry) => entry.id === installment.id)!;
   return { ok: true, charge: updated, installment: saved, warning };
+}
+
+async function notifyPaymentConfirmed(client: FinanceClient, organizationId: string, charge: Charge, installmentId: string) {
+  const paid = charge.installments.find((entry) => entry.id === installmentId);
+  if (!paid) return;
+  const issuer = await getIssuer(client, organizationId);
+  await sendPaymentConfirmedEmail({ charge, installment: paid, url: chargeUrl(charge.token), issuer });
 }
 
 /**

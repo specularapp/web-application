@@ -74,7 +74,7 @@ export async function sendChargeAction(input: unknown): Promise<SendChargeAction
   const emailed = await sendChargeEmail({
     charge: result.charge,
     url: chargeUrl(result.charge.token),
-    issuerName: issuer.name,
+    issuer,
     reminder: result.reminder,
   });
 

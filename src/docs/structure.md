@@ -1801,3 +1801,25 @@ A pedido ("ligar NPS e e-mail marketing ao banco"), saíram as amostras: `featur
     só retas e curvas, como o formato exige). Sem certificado VMC ou CMC o Gmail e a Apple não mostram o logo; os
     outros provedores que leem BIMI mostram.
 - O remetente do sistema é `Specular <no-reply@specular.com.br>` (`RESEND_FROM_EMAIL`).
+
+## Layout dos e-mails (2026-12-09)
+
+- Todo e-mail da casa sai de `src/lib/email/layout.ts` (`composeEmail`), no padrão do ClickUp pedido pelo usuário:
+  fundo branco único (dois fundos ficavam estranhos dentro do Gmail), a logo grande no topo com a frase da marca,
+  cada assunto num cartão próprio, o primeiro com a faixa de degradê do contexto e a etiqueta em pílula com o S, o
+  botão preto de largura inteira e o rodapé no padrão de mercado (links, para quem foi enviado, a logo e os dados da
+  empresa). O módulo é puro, sem Next, para as prévias e os modelos de login saírem do mesmo código.
+- A faixa muda com o contexto (`EmailTone`): `billing` cobrança, `reminder` lembrete, `success` pagamento e
+  contrato assinado, `contract` contrato para assinar, `invite` convite, `account` login e conta, `security` avisos
+  de segurança, `survey` NPS. As imagens ficam em `public/bg/email-<tom>.png` e as imagens do e-mail saem sempre do
+  aplicativo em produção (`siteConfig.hosts.app`), nunca do localhost.
+- Os dados da empresa no rodapé (`emailCompany`) só aparecem quando preenchidos: razão social, CNPJ, endereço,
+  links de termos e privacidade e redes sociais ainda faltam e não vão de exemplo para produção.
+- `sendHouseEmail` (em `lib/resend/template.ts`) monta e entrega com a versão em texto junto. Os e-mails que a equipe
+  manda ao cliente (cobrança, lembrete, recibo, contrato, automações, NPS) saem com o nome da equipe, respondem para
+  o e-mail dela e fecham com o cartão "Dúvidas? Fale com a equipe".
+- O remetente da casa é `Specular <admin@specular.com.br>` (`RESEND_FROM_EMAIL`), a pedido: é a única caixa que
+  existe no Workspace, então resposta a e-mail do sistema chega em alguém.
+- Novo: o **recibo de pagamento** (`sendPaymentConfirmedEmail`) vai para o cliente quando a equipe dá baixa numa
+  parcela de cobrança, depois da resposta (`after`), em `payInstallment`, então vale para o app e para a API.
+- Os modelos de login do Supabase são gerados do mesmo layout por `node db/supabase/templates/generate.mjs`.
