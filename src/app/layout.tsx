@@ -39,7 +39,12 @@ export const metadata: Metadata = {
   publisher: siteConfig.name,
   category: "business",
   formatDetection: { telephone: false, email: false, address: false },
-  appleWebApp: { capable: true, title: siteConfig.name, statusBarStyle: "default" },
+  /* Salvo na tela inicial do iOS, o app ocupa a tela inteira e a barra de status fica translúcida por cima (2026-12-09,
+     a pedido: "para salvar como app web fica bugado o topo no ios"). Com "default" a barra era uma faixa branca em
+     cima do app escuro; agora quem desce da barra é a área segura, aplicada na casca e na tela do menu. */
+  appleWebApp: { capable: true, title: siteConfig.name, statusBarStyle: "black-translucent" },
+  /* O Next escreve só o `mobile-web-app-capable`; o iOS mais antigo ainda lê o nome da Apple para abrir em tela cheia. */
+  other: { "apple-mobile-web-app-capable": "yes" },
   openGraph: {
     type: "website",
     siteName: siteConfig.name,

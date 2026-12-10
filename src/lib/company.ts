@@ -12,9 +12,10 @@ export const company = {
   /** Atendimento e assuntos de privacidade (encarregado de dados, na LGPD). */
   support: "admin@specular.com.br",
   privacy: "admin@specular.com.br",
-  legalName: "",
-  document: "",
-  address: "",
+  /* Dados públicos da Receita, conferidos na consulta da Serasa em 2026-12-09 (a rua não aparece lá). */
+  legalName: "64.163.848 ALEPH SILVA RAMOS - ME",
+  document: "64.163.848/0001-14",
+  address: "Paty do Alferes, RJ",
   /** Onde os dados ficam guardados, para a política de privacidade e a análise da Meta. */
   processors: [
     ["Vercel", "Hospedagem do sistema e entrega das páginas", "Estados Unidos"],

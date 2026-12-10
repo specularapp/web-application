@@ -161,6 +161,6 @@ export async function proxy(request: NextRequest) {
 // significa rota protegida respondendo 200 sem sessão e sem CSP para quem manda o header na mão.
 export const config = {
   matcher: [
-    "/((?!api|_next/static|_next/image|favicon.ico|icon.svg|logotipo|banners|bg|brands|3d-icons|manifest.webmanifest|robots.txt|sitemap.xml|opengraph-image).*)",
+    "/((?!api|_next/static|_next/image|favicon.ico|icon.svg|icons/|apple-icon|apple-touch-icon|logotipo|banners|bg|brands|3d-icons|manifest.webmanifest|robots.txt|sitemap.xml|opengraph-image).*)",
   ],
 };

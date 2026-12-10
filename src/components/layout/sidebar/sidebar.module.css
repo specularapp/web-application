@@ -916,6 +916,8 @@
   inset: 0;
   z-index: var(--z-menu-screen);
   display: grid;
+  /* No app salvo na tela inicial do iOS, a barra de status fica por cima: o menu começa abaixo dela (2026-12-09). */
+  padding-block-start: env(safe-area-inset-top);
   overflow-y: auto;
   overscroll-behavior: contain;
   background-color: var(--color-bg);

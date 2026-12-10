@@ -9,6 +9,9 @@
   display: grid;
   grid-template-columns: 16rem minmax(0, 1fr) auto;
   height: 100dvh;
+  /* No app salvo na tela inicial do iOS a barra de status fica por cima da página: a área segura desce o conteúdo
+     para baixo dela. No navegador e no computador ela vale zero. */
+  padding-block-start: env(safe-area-inset-top);
   background-color: var(--color-bg);
 }
 
