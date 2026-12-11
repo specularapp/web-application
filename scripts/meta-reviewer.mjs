@@ -76,6 +76,9 @@ async function main() {
   if (memberError) throw memberError;
   await admin.from("profiles").update({ current_organization_id: team.id }).eq("id", user.id);
 
+  /* O assistente de configuração da equipe já concluído: o revisor cai direto no painel, sem passos para atravessar. */
+  await admin.from("organizations").update({ onboarding_completed_at: new Date().toISOString() }).eq("id", team.id).is("onboarding_completed_at", null);
+
   /* O plano Alliance ativo por um ano, sem Stripe: é conta de revisão, não cobrança. */
   const now = new Date();
   const end = new Date(now);
