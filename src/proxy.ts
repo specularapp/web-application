@@ -140,8 +140,12 @@ export async function proxy(request: NextRequest) {
   const bounceToDashboard = isAuthPath && pathname !== CONFIRM_EMAIL_PATH && pathname !== RESET_PASSWORD_PATH;
 
   // Step-up (`mfaPending`) é obrigatório sempre. Cadastrar autenticador (`mfaMissing`) é convite, e
-  // quem já pulou segue direto para o produto até o cookie vencer.
-  const skippedMfa = hasSkippedMfa(request.cookies.get(MFA_SKIP_COOKIE)?.value);
+  // quem já pulou segue direto para o produto até o cookie vencer. A conta de revisão da Meta não vê o
+  // convite (2026-12-11, a pedido: "sem 2FA" para o revisor): a marca `mfa_invite: false` fica no
+  // `app_metadata`, que só o servidor escreve, e só tira o convite, que já era pulável. Quem tem
+  // autenticador cadastrado continua passando pelo step-up.
+  const inviteOff = (claims.app_metadata as { mfa_invite?: unknown } | undefined)?.mfa_invite === false;
+  const skippedMfa = inviteOff || hasSkippedMfa(request.cookies.get(MFA_SKIP_COOKIE)?.value);
 
   if (mfaPending || (mfaMissing && !skippedMfa)) {
     if (pathname === MFA_PATH || isPublic(pathname)) return applyContentSecurityPolicy(response, csp);

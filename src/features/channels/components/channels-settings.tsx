@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowCounterClockwiseIcon, CalendarBlankIcon, CardsIcon, ChatsCircleIcon, CheckIcon, ClockIcon, CopySimpleIcon, InfoIcon, KeyIcon, LinkIcon, TableIcon, WebhooksLogoIcon, XIcon } from "@/components/ui/icon";
+import { ArrowCounterClockwiseIcon, CalendarBlankIcon, CardsIcon, ChatsCircleIcon, CheckIcon, ClockIcon, InfoIcon, KeyIcon, LinkIcon, TableIcon, XIcon } from "@/components/ui/icon";
 import { formatDistanceStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useRouter } from "next/navigation";
@@ -16,7 +16,6 @@ import { DataTable, DataTableDate, DataTableStatus, DataTableTitle, type DataTab
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { SegmentedWindow, WindowFields, WindowIdentity, type WindowAction } from "@/components/ui/segmented-window";
@@ -24,7 +23,6 @@ import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
 import cards from "@/features/integrations/components/integrations.module.css";
 /* A tabela de endereços com o copiar é a mesma do registro de DNS da janela de domínio. */
-import record from "@/features/settings/components/domain-settings.module.css";
 import { SettingsPage } from "@/features/settings/components/settings-page";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { callAction } from "@/lib/action";
@@ -73,11 +71,7 @@ export type OAuthOutcome = { status: "conectado" | "erro"; channel: ChannelKind 
 export type ChannelsSettingsProps = {
   connections: ChannelConnection[];
   canManage: boolean;
-  webhookUrl: string;
-  oauthRedirectUrl: string;
-  metaReady: boolean;
   loginReady: Record<ChannelKind, boolean>;
-  metaUrls: { deauthorize: string; deletion: string; deletionInfo: string; privacy: string; terms: string };
   embeddedSignup: EmbeddedSignupConfig | null;
   outcome: OAuthOutcome | null;
   ai: AiUsage;
@@ -93,7 +87,7 @@ const ago = (iso: string) => formatDistanceStrict(parseISO(iso), new Date(), { a
  * situação, a conta e a data; o clique na linha abre a janela em segmentos do canal, com a conta conectada e os
  * endereços para colar no painel da Meta, e as ações (login da Meta, token, desconectar) na coluna e no "…" da linha.
  */
-export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedirectUrl, metaReady, loginReady, metaUrls, embeddedSignup, outcome, ai }: ChannelsSettingsProps) {
+export function ChannelsSettings({ connections, canManage, loginReady, embeddedSignup, outcome, ai }: ChannelsSettingsProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [openChannel, setOpenChannel] = useState<ChannelKind | null>(null);
@@ -164,15 +158,6 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
     setOpenChannel(row.channel);
   };
 
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast({ title: "Endereço copiado", description: text, tone: "success", feedback: false });
-    } catch {
-      toast({ title: "Não deu para copiar", description: text, tone: "warning" });
-    }
-  };
-
   const disconnect = async () => {
     if (!removing) return;
     setBusy(true);
@@ -200,12 +185,13 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
     ];
   };
 
-  /* No "…" da linha, as mesmas ações, e o token abre a janela já na aba Conectar. */
+  /* No "…" da linha, as mesmas ações. Com o login da Meta pronto, conectar é só por ele; sem ele, o token abre a
+     janela já na aba Conectar. */
   const menuOf = (row: Row) => {
     if (!canManage) return null;
     const [first, ...rest] = actionsOf(row);
-    const token: WindowAction = { label: loginReady[row.channel] ? "Usar token" : row.connection ? "Reconectar" : "Conectar", icon: KeyIcon, disabled: redirecting !== null, onClick: () => open(row, "connect") };
-    const actions = first && first.tone !== "danger" ? [first, token, ...rest] : [token, ...(first ? [first] : []), ...rest];
+    const token: WindowAction | null = loginReady[row.channel] ? null : { label: row.connection ? "Reconectar" : "Conectar", icon: KeyIcon, disabled: redirecting !== null, onClick: () => open(row, "connect") };
+    const actions = token ? (first && first.tone !== "danger" ? [first, token, ...rest] : [token, ...(first ? [first] : []), ...rest]) : [...(first ? [first] : []), ...rest];
     if (actions.length === 0) return null;
     const sections: DropdownSection[] = [
       { id: "actions", items: actions.filter((action) => action.tone !== "danger").map((action) => ({ id: action.label, label: action.label, icon: action.icon, disabled: action.disabled, onSelect: action.onClick })) },
@@ -270,17 +256,14 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
       {opened && (
         <ChannelWindow
           row={opened}
-          webhookUrl={webhookUrl}
-          oauthRedirectUrl={oauthRedirectUrl}
-          metaUrls={metaUrls}
-          metaReady={metaReady}
           loginReady={loginReady[opened.channel]}
           canManage={canManage}
           actions={actionsOf(opened)}
+          connecting={redirecting === opened.channel}
+          onLogin={() => void login(opened)}
           segment={segment}
           onSegmentChange={setSegment}
           onClose={() => setOpenChannel(null)}
-          onCopy={(text) => void copy(text)}
           onSaved={(connection) => {
             toast({ title: `${opened.label} conectado`, description: connection.displayName, tone: "success" });
             setSegment("account");
@@ -306,37 +289,36 @@ export function ChannelsSettings({ connections, canManage, webhookUrl, oauthRedi
 
 /**
  * Um canal na janela em segmentos, como o domínio e a chave de API: a identidade (a logo, o canal, a conta e a situação)
- * e os segmentos **Conta**, com o que está conectado, **Meta**, com os dois endereços para colar no painel do app, e,
- * para quem gerencia, **Conectar**, com o ID e o token (2026-12-07, a pedido: "o conectar não precisa abrir um modal
- * novo, precisa ser apenas uma nova aba"). Conectado, a janela volta para a Conta.
+ * e os segmentos **Conta**, com o que está conectado, e, para quem gerencia, **Conectar** (2026-12-07, a pedido: "o
+ * conectar não precisa abrir um modal novo, precisa ser apenas uma nova aba"). Conectado, a janela volta para a Conta.
+ *
+ * Com o login da Meta pronto no ambiente, conectar é só pelo login (2026-12-11, a pedido: "na Kommo eu só colocava o
+ * número, sem id e sem o token"): a aba explica e abre o cadastro da Meta, e o token é gerado lá. O formulário de ID e
+ * token só aparece onde o login não está configurado. Os endereços para o painel da Meta (webhook, retorno, exclusão)
+ * saíram da tela (2026-12-11, a pedido: "essas rotas não precisam ficar de cara para os clientes"); moram em
+ * `src/docs/setup.md`.
  */
 function ChannelWindow({
   row,
-  webhookUrl,
-  oauthRedirectUrl,
-  metaUrls,
-  metaReady,
   loginReady,
   canManage,
   actions,
+  connecting,
+  onLogin,
   segment,
   onSegmentChange,
   onClose,
-  onCopy,
   onSaved,
 }: {
   row: Row;
-  webhookUrl: string;
-  oauthRedirectUrl: string;
-  metaUrls: ChannelsSettingsProps["metaUrls"];
-  metaReady: boolean;
   loginReady: boolean;
   canManage: boolean;
   actions: WindowAction[];
+  connecting: boolean;
+  onLogin: () => void;
   segment: string;
   onSegmentChange: (id: string) => void;
   onClose: () => void;
-  onCopy: (text: string) => void;
   onSaved: (connection: ChannelConnection) => void;
 }) {
   const { connection } = row;
@@ -360,41 +342,7 @@ function ChannelWindow({
     />
   );
 
-  const meta = (
-    <section className={record.dns} aria-label="Endereços para o painel da Meta">
-      {!metaReady && (
-        <Text variant="footnote" className={record.problem}>
-          Faltam META_APP_SECRET e META_VERIFY_TOKEN neste ambiente.
-        </Text>
-      )}
-      <dl className={record.dnsTable}>
-        {(
-          [
-            ["Webhook", webhookUrl],
-            ["Retorno", oauthRedirectUrl],
-            ["Revogação", metaUrls.deauthorize],
-            ["Exclusão", metaUrls.deletion],
-            ["Instruções", metaUrls.deletionInfo],
-            ["Privacidade", metaUrls.privacy],
-            ["Termos", metaUrls.terms],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>
-              <code>{value}</code>
-              <IconButton label={`Copiar o endereço de ${label.toLocaleLowerCase("pt-BR")}`} variant="ghost" size="sm" onClick={() => onCopy(value)}>
-                <CopySimpleIcon />
-              </IconButton>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <Text variant="caption1" tone="tertiary">
-        {loginReady ? "Login da Meta pronto neste ambiente." : "Login da Meta ainda não configurado neste ambiente."}
-      </Text>
-    </section>
-  );
+  const connect = loginReady ? <MetaConnect info={row} connected={connection} connecting={connecting} onLogin={onLogin} /> : <ConnectForm info={row} connected={connection} onSaved={onSaved} />;
 
   return (
     <SegmentedWindow
@@ -419,15 +367,35 @@ function ChannelWindow({
       }
       segments={[
         { id: "account", label: "Conta", icon: InfoIcon, content: account },
-        { id: "meta", label: "Meta", icon: WebhooksLogoIcon, content: meta },
-        ...(canManage
-          ? [{ id: "connect", label: connection ? "Reconectar" : "Conectar", icon: KeyIcon, content: <ConnectForm info={row} connected={connection} onSaved={onSaved} /> }]
-          : []),
+        ...(canManage ? [{ id: "connect", label: connection ? "Reconectar" : "Conectar", icon: KeyIcon, content: connect }] : []),
       ]}
       segment={segment}
       onSegmentChange={onSegmentChange}
       actions={actions.length > 0 ? actions : undefined}
     />
+  );
+}
+
+/* O que cada canal diz na aba Conectar quando o login da Meta está pronto. */
+const loginCopy: Record<ChannelKind, string> = {
+  whatsapp: "A Meta abre numa janela: você entra com a conta do Facebook da empresa, escolhe a conta do WhatsApp Business e o número. O número continua funcionando no app WhatsApp Business do celular, e as conversas passam a chegar aqui também.",
+  instagram: "A Meta abre numa janela: você entra e escolhe o perfil profissional do Instagram. As mensagens diretas passam a chegar aqui.",
+  messenger: "A Meta abre numa janela: você entra e escolhe a página do Facebook. As mensagens da página passam a chegar aqui.",
+};
+
+/** A aba Conectar com o login da Meta: o que acontece e o botão. Nenhum ID nem token para colar. */
+function MetaConnect({ info, connected, connecting, onLogin }: { info: ChannelInfo; connected: ChannelConnection | null; connecting: boolean; onLogin: () => void }) {
+  return (
+    <div className={styles.connect}>
+      <Text variant="footnote" tone="secondary">
+        {loginCopy[info.channel]}
+      </Text>
+      <div className={styles.connectFoot}>
+        <Button size="sm" radius="md" iconStart={<LinkIcon />} loading={connecting} disabled={connecting} onClick={onLogin}>
+          {connecting ? "Abrindo a Meta" : `${connected ? "Reconectar" : "Conectar"} com a Meta`}
+        </Button>
+      </div>
+    </div>
   );
 }
 

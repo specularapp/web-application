@@ -40,11 +40,11 @@ Esta lista também está na Política de Privacidade (seção dos operadores).
 
 - **Exclusão de dados**: recebe `signed_request`, confere o HMAC-SHA256 com o App Secret, apaga as conexões e as conversas daquela conta e responde `{"url": "...", "confirmation_code": "XXXXXXXXXXXX"}`. Assinatura errada recebe 400.
 - **Desautorização**: confere a assinatura, apaga as conexões daquela conta e responde 200.
-- **Webhook**: a verificação (GET) compara o token em tempo constante e devolve o `hub.challenge`; o POST confere `X-Hub-Signature-256` antes de tudo, responde 200 na hora, processa depois e ignora reentregas (id da mensagem único na conversa) e ecos do Instagram.
+- **Webhook**: a verificação (GET) compara o token em tempo constante e devolve o `hub.challenge`; o POST confere `X-Hub-Signature-256` antes de tudo, responde 200 na hora, processa depois e ignora reentregas (id da mensagem único na conversa) e ecos do Instagram. Campo que o sistema não usa também recebe 200: entra assinado, vira nenhum evento e é descartado (vale para `message_template_quality_update`, `message_template_components_update`, `template_category_update`, `phone_number_quality_update` e `user_preferences`, assinados a mais em 2026-12-11).
 
 ### Usuário de teste para o revisor
 
-Ainda falta criar. A sugestão é uma conta `revisor@specular.com.br` (ou um alias do admin) numa equipe de demonstração, com WhatsApp e Instagram de teste já conectados. A senha vai no campo de instruções da submissão, não aqui.
+`npm run meta:reviewer` (2026-12-11) cria ou refaz a conta `revisao.meta@specular.com.br`: e-mail já confirmado, senha forte nova a cada vez, sem autenticador e sem o convite de cadastrar um (`app_metadata.mfa_invite = false`, que o proxy lê), dona da "Equipe de revisão da Meta" no plano Alliance ativo por um ano, sem Stripe. O login é só e-mail e senha, sem código por e-mail. A senha não aparece na tela: vai para `.env.meta-reviewer` (fora do git) e para a área de transferência, e é colada no campo de instruções de teste da submissão, nunca aqui. O Turnstile do login segue ligado: no modo gerenciado ele passa sozinho para quem usa um navegador comum, como o revisor.
 
 ### Pré-requisitos da Meta
 
@@ -64,7 +64,7 @@ Ainda falta criar. A sugestão é uma conta `revisor@specular.com.br` (ou um ali
 4. WhatsApp, Configuração, Webhook:
    - URL de retorno: `https://app.specular.com.br/api/webhooks/meta`
    - Token de verificação: o mesmo valor de `META_VERIFY_TOKEN` na Vercel
-   - Campos: `messages`, `smb_message_echoes`, `history`, `smb_app_state_sync`, `account_update`, `message_template_status_update`
+   - Campos: `messages`, `smb_message_echoes`, `history`, `smb_app_state_sync`, `account_update`, `message_template_status_update`. Os assinados a mais (`message_template_quality_update`, `message_template_components_update`, `template_category_update`, `phone_number_quality_update`, `user_preferences`) recebem 200 e são ignorados.
 5. Webhooks do objeto **Application**: assinar `business_integration_uninstall` na mesma URL. É por ele que a casa sabe que o cliente tirou a integração.
 
 ### Variáveis na Vercel
@@ -157,9 +157,9 @@ Pode ser o **mesmo app** do WhatsApp (mais simples) ou um app próprio. O sistem
 ## 5. Pendências
 
 - [ ] Razão social, CNPJ e endereço (`src/lib/company.ts`). Aparecem no rodapé das páginas legais e no site.
-- [ ] Criar os apps na Meta e passar `META_APP_ID`, `META_WHATSAPP_CONFIG_ID` e `META_INSTAGRAM_CONFIG_ID` (os ids não são segredo).
-- [ ] Gerar `META_VERIFY_TOKEN` e colar, junto com `META_APP_SECRET`, direto na Vercel.
-- [ ] Usuário de teste do revisor.
+- [x] App do WhatsApp criado; `META_APP_ID`, `META_APP_SECRET`, `META_WHATSAPP_CONFIG_ID` (o cadastro de coexistência) e `META_VERIFY_TOKEN` na Vercel em produção (2026-12-11).
+- [ ] `META_INSTAGRAM_CONFIG_ID`, quando o app do Instagram existir.
+- [x] Usuário de teste do revisor: `npm run meta:reviewer`.
 - [ ] Verificação da empresa e cadastro como Tech Provider.
 - [ ] Gravar os vídeos, um por permissão.
 

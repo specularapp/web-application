@@ -22,7 +22,8 @@
     "db:config-push": "node scripts/db.mjs config-push",
     "billing:probe": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/probe-billing.mjs",
     "db:probe": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/probe-schema.mjs",
-    "test:application": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/probe-application.mjs"
+    "test:application": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/probe-application.mjs",
+    "meta:reviewer": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/meta-reviewer.mjs"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
