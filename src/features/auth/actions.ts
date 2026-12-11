@@ -9,6 +9,7 @@ import { MFA_SKIP_COOKIE, mfaSkipCookie } from "@/lib/mfa";
 import { siteConfig } from "@/lib/metadata";
 import { checkRateLimit, clientIp, peekRateLimit } from "@/lib/security/rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
+import { isReviewAccount } from "./review-accounts";
 import { TURNSTILE_FIELD_NAME } from "@/lib/security/turnstile-field";
 import { REMEMBER_COOKIE, rememberCookie } from "@/lib/supabase/cookies";
 import { createClient } from "@/lib/supabase/server";
@@ -100,13 +101,13 @@ export async function signInWithPassword(_state: SignInState, formData: FormData
   if (!parsed.success || !failureKey) return { error: "Confira o e-mail e a senha informados." };
   if (!emailAllowed) return { error: TOO_MANY };
 
-  if (hasTurnstile()) {
+  const { email, password, remember } = parsed.data;
+
+  if (hasTurnstile() && !isReviewAccount(email)) {
     const headerStore = await headers();
     const human = await verifyTurnstile(formData.get(TURNSTILE_FIELD_NAME), clientIp(headerStore));
     if (!human) return { error: NOT_HUMAN };
   }
-
-  const { email, password, remember } = parsed.data;
 
   const cookieStore = await cookies();
   cookieStore.set(REMEMBER_COOKIE, remember ? "1" : "0", rememberCookie(remember));

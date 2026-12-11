@@ -44,7 +44,7 @@ Esta lista também está na Política de Privacidade (seção dos operadores).
 
 ### Usuário de teste para o revisor
 
-`npm run meta:reviewer` (2026-12-11) cria ou refaz a conta `revisao.meta@specular.com.br`: e-mail já confirmado, senha forte nova a cada vez, sem autenticador e sem o convite de cadastrar um (`app_metadata.mfa_invite = false`, que o proxy lê), dona da "Equipe de revisão da Meta" no plano Alliance ativo por um ano, sem Stripe. O login é só e-mail e senha, sem código por e-mail. A senha não aparece na tela: vai para `.env.meta-reviewer` (fora do git) e para a área de transferência, e é colada no campo de instruções de teste da submissão, nunca aqui. O Turnstile do login segue ligado: no modo gerenciado ele passa sozinho para quem usa um navegador comum, como o revisor.
+`npm run meta:reviewer` (2026-12-11) cria ou refaz a conta `revisao.meta@specular.com.br`: e-mail já confirmado, senha forte nova a cada vez, sem autenticador e sem o convite de cadastrar um (`app_metadata.mfa_invite = false`, que o proxy lê), dona da "Equipe de revisão da Meta" no plano Alliance ativo por um ano, sem Stripe. O login é só e-mail e senha, sem código por e-mail. A senha não aparece na tela: vai para `.env.meta-reviewer` (fora do git) e para a área de transferência, e é colada no campo de instruções de teste da submissão, nunca aqui. O login dessa conta não exige o Turnstile (`src/features/auth/review-accounts.ts`): no teste de 2026-12-11 a Cloudflare falhou a verificação num navegador embutido (erro 600010) e o login girava para sempre. Para todo mundo, o envio agora desiste de esperar o token depois de seis segundos e mostra a mensagem de verificação, em vez de girar. Tire o e-mail da lista quando a análise terminar.
 
 ### Pré-requisitos da Meta
 
