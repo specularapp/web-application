@@ -1,0 +1,1067 @@
+/* "Seus dados, do seu jeito". A paleta e as medidas (`--site-*`, `--tone-*`) vêm do `.page` do site, ancestral
+   desta seção. Os desenhos dos cartões são HTML e CSS, e o movimento deles é só CSS: cada regra de animação mora
+   dentro de `prefers-reduced-motion: no-preference`, e fora dela o desenho fica parado no estado final (o código
+   preenchido, o link revogado, o cadeado fechado, o pedido concluído). */
+.root {
+  width: var(--site-width);
+  padding-block-start: var(--site-gap);
+  margin-inline: auto;
+  scroll-margin-block-start: calc(var(--space-12) * -1);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-5);
+  margin-block-end: var(--space-12);
+}
+
+.title {
+  max-width: 12em;
+  font-size: clamp(var(--text-large-title), 5.2vw, var(--site-display));
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 39rem;
+  font-size: var(--site-lead);
+  line-height: 1.55;
+  color: var(--site-soft);
+}
+
+/* A grade: seis colunas finas, para a primeira fileira dividir em dois terços e um terço e a segunda em três. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+/* O cartão, igual ao da grade de recursos do site: o desenho em cima, o título e a frase assentados embaixo. */
+.card {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: span 2;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-6);
+  overflow: hidden;
+  background-color: var(--site-surface);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--site-card-radius);
+}
+
+.card[data-area="teams"] {
+  grid-column: span 4;
+}
+
+.card > :first-child {
+  align-self: center;
+  min-height: 12rem;
+  margin-block-end: var(--space-5);
+}
+
+.card > h3,
+.deletionCopy > h3 {
+  font-size: var(--text-title-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tighter);
+  line-height: var(--leading-tight);
+}
+
+.card > p,
+.deletionCopy > p {
+  max-width: 34rem;
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+  color: var(--site-muted);
+}
+
+/* O rosto desenhado é traço escuro: no site escuro ele ganha o fundo de papel que tem no sistema claro. */
+.face.face {
+  flex-shrink: 0;
+  background-color: var(--site-paper);
+  border-radius: var(--radius-full);
+}
+
+/* As duas equipes, cada uma na sua janela, e o corredor do meio com o fio. */
+.teams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--space-12) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.team {
+  --team-tone: var(--tone-lilac);
+
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-4);
+  font-size: var(--text-caption-1);
+  background-color: var(--site-raised);
+  border-radius: var(--radius-3xl);
+}
+
+.team[data-tone="green"] {
+  --team-tone: var(--tone-green);
+}
+
+.teamHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding-block-end: var(--space-3);
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teamMark {
+  flex-shrink: 0;
+  width: var(--space-4);
+  height: var(--space-4);
+  background-color: var(--team-tone);
+  border-radius: var(--radius-xs);
+}
+
+.teamRow {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-2);
+  color: var(--site-soft);
+  border-block-start: 0.0625rem solid var(--site-line);
+}
+
+/* A linha do que há dentro de cada área: a cor é da equipe, o tamanho muda de uma para a outra. */
+.bar {
+  flex-shrink: 0;
+  width: 34%;
+  height: var(--space-1);
+  background-color: color-mix(in srgb, var(--team-tone) 60%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.teamRow:nth-child(3) .bar {
+  width: 22%;
+}
+
+.teamRow:nth-child(4) .bar {
+  width: 42%;
+}
+
+.faces {
+  display: flex;
+  padding-block-start: var(--space-3);
+  border-block-start: 0.0625rem solid var(--site-line);
+}
+
+.faces > * + * {
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+
+.faces > * {
+  box-shadow: 0 0 0 0.125rem var(--site-raised);
+}
+
+.wall {
+  position: relative;
+}
+
+.wall::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: 0.0625rem;
+  content: "";
+  background-color: var(--site-line-strong);
+}
+
+.wallLock {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  color: var(--site-soft);
+  background-color: var(--site-surface);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: var(--radius-full);
+  translate: -50% -50%;
+}
+
+.wallLock svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* O ponto de cada equipe: sai da janela dela, vai até o fio e volta. */
+.probe {
+  position: absolute;
+  inset-block-start: 30%;
+  inset-inline-start: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin: calc(var(--space-1) * -1) var(--space-half);
+  background-color: var(--tone-lilac);
+  border-radius: var(--radius-full);
+}
+
+.probe[data-from="end"] {
+  inset-block-start: 70%;
+  inset-inline: auto 0;
+  background-color: var(--tone-green);
+}
+
+/* As três pessoas, cada uma numa linha, com o papel na ponta. */
+.roles {
+  display: grid;
+  gap: var(--space-2);
+  align-content: center;
+}
+
+.role {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-2);
+  background-color: var(--site-raised);
+  border-radius: var(--radius-full);
+}
+
+.roleName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roleBadge {
+  --role-tone: var(--tone-lilac);
+
+  flex-shrink: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--site-muted);
+  background-color: var(--site-line);
+  border-radius: var(--radius-full);
+}
+
+.role:nth-child(2) .roleBadge {
+  --role-tone: var(--tone-blue);
+}
+
+.role:nth-child(3) .roleBadge {
+  --role-tone: var(--tone-green);
+}
+
+/* Parado, o destaque fica no dono. */
+.role:first-child .roleBadge {
+  color: var(--site-ink);
+  background-color: var(--role-tone);
+}
+
+/* O código: seis casas que encolhem juntas quando o cartão aperta, para caber em 320px. */
+.code {
+  display: grid;
+  gap: var(--space-4);
+  align-content: center;
+  justify-items: center;
+}
+
+.codeLabel,
+.codeDone {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--site-muted);
+}
+
+.codeLabel svg,
+.codeDone svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.codeDone {
+  font-weight: var(--weight-semibold);
+  color: var(--tone-green);
+}
+
+.digits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 2.5rem));
+  gap: var(--space-2);
+  justify-content: center;
+  width: 100%;
+}
+
+.digit {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 6;
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--site-raised);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--radius-lg);
+}
+
+/* O link: o endereço numa pílula, o risco que passa por cima dele e a situação embaixo. */
+.link {
+  display: grid;
+  gap: var(--space-3);
+  align-content: center;
+  justify-items: start;
+}
+
+.address {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  max-width: 100%;
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  color: var(--site-soft);
+  background-color: var(--site-raised);
+  border-radius: var(--radius-full);
+}
+
+.address svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--site-muted);
+}
+
+.addressText {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.5;
+}
+
+.strike {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline: 0;
+  height: 0.0625rem;
+  background-color: currentColor;
+  transform-origin: 0 50%;
+}
+
+.linkState {
+  display: grid;
+  padding-inline-start: var(--space-2);
+}
+
+.stateOn,
+.stateOff {
+  grid-area: 1 / 1;
+  justify-self: start;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--site-ink);
+  border-radius: var(--radius-full);
+}
+
+.stateOn {
+  background-color: var(--tone-green);
+  opacity: 0;
+}
+
+.stateOff {
+  background-color: var(--tone-coral);
+}
+
+/* O cadeado é desenhado: o corpo, e a alça que desce e encaixa. Ao lado, os dois tokens, que são só pontos. */
+.secrets {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  justify-content: center;
+}
+
+.lock {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  justify-items: center;
+  padding-block-start: 1.25rem;
+  color: var(--tone-amber);
+}
+
+.shackle {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  width: 1.625rem;
+  height: 1.75rem;
+  border: 0.25rem solid currentColor;
+  border-block-end: 0;
+  border-start-start-radius: var(--radius-full);
+  border-start-end-radius: var(--radius-full);
+  transform-origin: 100% 100%;
+  translate: -50% 0;
+}
+
+.lockBody {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.125rem;
+  background-color: currentColor;
+  border-radius: var(--radius-lg);
+}
+
+.lockBody::after {
+  width: var(--space-2);
+  height: var(--space-2);
+  content: "";
+  background-color: var(--site-ink);
+  border-radius: var(--radius-full);
+}
+
+.secretRows {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.secret {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--site-raised);
+  border-radius: var(--radius-full);
+}
+
+.secret svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--site-soft);
+}
+
+.dots {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.dots i {
+  width: 0.3125rem;
+  height: 0.3125rem;
+  background-color: var(--tone-amber);
+  border-radius: var(--radius-full);
+}
+
+.secretNote {
+  padding-inline-start: var(--space-3);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  color: var(--site-muted);
+  text-transform: uppercase;
+}
+
+/* O cartão largo do fim: os três passos do pedido de um lado, o texto e os documentos do outro. */
+.card[data-area="deletion"] {
+  grid-template-rows: auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-column: 1 / -1;
+  gap: var(--space-12);
+  align-items: center;
+  padding: var(--space-8);
+}
+
+.card[data-area="deletion"] > :first-child {
+  min-height: 0;
+  margin-block-end: 0;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.step {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  justify-items: start;
+  padding-inline-end: var(--space-3);
+  font-size: var(--text-caption-1);
+  line-height: var(--leading-tight);
+}
+
+/* O fio que liga um passo ao seguinte, na altura do meio da bolinha. */
+.step::before {
+  position: absolute;
+  inset-block-start: calc(var(--space-8) / 2);
+  inset-inline: var(--space-8) 0;
+  height: 0.0625rem;
+  content: "";
+  background-color: var(--site-line-strong);
+}
+
+.step:last-child::before {
+  content: none;
+}
+
+.stepDot {
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  margin-block-end: var(--space-3);
+  color: var(--site-ink);
+  background-color: var(--tone-mint);
+  border-radius: var(--radius-full);
+}
+
+.stepDot svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.step strong {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+}
+
+.step > span:last-child {
+  color: var(--site-muted);
+}
+
+.deletionCopy {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Os três documentos. Cada link tem a altura de um alvo de toque. */
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-6);
+  margin-block-start: var(--space-3);
+}
+
+.legal a {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--site-text);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.legal svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--site-muted);
+  transition: translate var(--duration-base) var(--ease-settle);
+}
+
+@media (hover: hover) {
+  .legal a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .legal a:hover svg {
+    translate: 0.125rem -0.125rem;
+  }
+}
+
+/* O pé da seção: três fatos curtos, sem cartão, sob um fio de ponta a ponta. */
+.extras {
+  display: grid;
+  gap: var(--space-5);
+  padding-block-start: var(--space-8);
+  margin-block-start: var(--space-12);
+  border-block-start: 0.0625rem solid var(--site-line);
+}
+
+.extras h3 {
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  color: var(--site-muted);
+  text-transform: uppercase;
+}
+
+.extras ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-8);
+}
+
+.extras li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+  color: var(--site-soft);
+}
+
+.extras svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin-block-start: calc((1lh - 1rem) / 2);
+  color: var(--tone-green);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .probe {
+    animation: trust-probe-start 3.2s var(--ease-standard) infinite;
+  }
+
+  .probe[data-from="end"] {
+    animation-name: trust-probe-end;
+    animation-delay: 1.6s;
+  }
+
+  /* O cadeado do fio dá o tranco a cada batida: as duas equipes batem em tempos alternados, na metade do ciclo. */
+  .wallLock {
+    animation: trust-wall 1.6s var(--ease-standard) infinite;
+  }
+
+  .roleBadge {
+    animation: trust-role 6s var(--ease-standard) infinite;
+  }
+
+  .role:nth-child(2) .roleBadge {
+    animation-delay: 2s;
+  }
+
+  .role:nth-child(3) .roleBadge {
+    animation-delay: 4s;
+  }
+
+  .digit b {
+    animation: trust-digit 5s var(--ease-settle) infinite backwards;
+  }
+
+  .digit:nth-child(2) b {
+    animation-delay: 0.3s;
+  }
+
+  .digit:nth-child(3) b {
+    animation-delay: 0.6s;
+  }
+
+  .digit:nth-child(4) b {
+    animation-delay: 0.9s;
+  }
+
+  .digit:nth-child(5) b {
+    animation-delay: 1.2s;
+  }
+
+  .digit:nth-child(6) b {
+    animation-delay: 1.5s;
+  }
+
+  .codeDone {
+    animation: trust-verified 5s var(--ease-settle) infinite;
+  }
+
+  .addressText {
+    animation: trust-address 6s var(--ease-standard) infinite;
+  }
+
+  .shackle {
+    animation: trust-shackle 4.8s var(--ease-settle) infinite;
+  }
+
+  .lockBody {
+    animation: trust-click 4.8s var(--ease-settle) infinite;
+  }
+
+  .dots i,
+  .secretNote {
+    animation: trust-seal 4.8s var(--ease-standard) infinite;
+  }
+
+  .stepDot {
+    animation: trust-step 7s var(--ease-standard) infinite backwards;
+    animation-delay: 0.4s;
+  }
+
+  .step:nth-child(2) .stepDot {
+    animation-delay: 1.4s;
+  }
+
+  .step:nth-child(3) .stepDot {
+    animation-delay: 2.4s;
+  }
+}
+
+@keyframes trust-probe-start {
+  0%,
+  78%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  46% {
+    opacity: 1;
+    transform: translateX(0.8125rem);
+  }
+
+  62% {
+    opacity: 1;
+    transform: translateX(0.3125rem);
+  }
+}
+
+@keyframes trust-probe-end {
+  0%,
+  78%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  46% {
+    opacity: 1;
+    transform: translateX(-0.8125rem);
+  }
+
+  62% {
+    opacity: 1;
+    transform: translateX(-0.3125rem);
+  }
+}
+
+@keyframes trust-wall {
+  0%,
+  80%,
+  100% {
+    scale: 1;
+  }
+
+  92% {
+    scale: 1.14;
+  }
+}
+
+/* O papel em destaque: um terço do ciclo para cada um. */
+@keyframes trust-role {
+  0%,
+  30% {
+    color: var(--site-ink);
+    background-color: var(--role-tone);
+  }
+
+  36%,
+  100% {
+    color: var(--site-muted);
+    background-color: var(--site-line);
+  }
+}
+
+/* Cada dígito cai na casa dele, fica, e todos somem antes de o ciclo recomeçar. */
+@keyframes trust-digit {
+  0% {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+
+  5%,
+  62% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  68%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+@keyframes trust-verified {
+  0%,
+  38% {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+
+  44%,
+  66% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  72%,
+  100% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+}
+
+@keyframes trust-address {
+  0%,
+  44% {
+    opacity: 1;
+  }
+
+  54%,
+  92% {
+    opacity: 0.5;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+/* O risco cresce da esquerda, fica, some e só então volta ao zero: o recomeço não aparece. */
+@keyframes trust-strike {
+  0%,
+  44% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+
+  54%,
+  92% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  96% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+@keyframes trust-state-on {
+  0%,
+  46% {
+    opacity: 1;
+  }
+
+  52%,
+  94% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes trust-state-off {
+  0%,
+  46% {
+    opacity: 0;
+  }
+
+  52%,
+  94% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* A alça começa levantada e solta de um lado, desce, passa um fio do ponto e assenta. */
+@keyframes trust-shackle {
+  0%,
+  30% {
+    transform: translateY(-0.4375rem) rotate(-14deg);
+  }
+
+  40% {
+    transform: translateY(0.0625rem) rotate(0deg);
+  }
+
+  46%,
+  88% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  100% {
+    transform: translateY(-0.4375rem) rotate(-14deg);
+  }
+}
+
+@keyframes trust-click {
+  0%,
+  36%,
+  48%,
+  100% {
+    transform: translateY(0);
+  }
+
+  41% {
+    transform: translateY(0.0625rem);
+  }
+}
+
+/* Os pontos e a palavra só acendem com o cadeado fechado. */
+@keyframes trust-seal {
+  0%,
+  36% {
+    opacity: 0.3;
+  }
+
+  46%,
+  88% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes trust-step {
+  0% {
+    color: transparent;
+    background-color: var(--site-raised);
+  }
+
+  7%,
+  55% {
+    color: var(--site-ink);
+    background-color: var(--tone-mint);
+  }
+
+  62%,
+  100% {
+    color: transparent;
+    background-color: var(--site-raised);
+  }
+}
+
+@media (max-width: 60rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card {
+    grid-column: span 1;
+  }
+
+  .card[data-area="teams"],
+  .card[data-area="deletion"] {
+    grid-column: 1 / -1;
+  }
+
+  .card[data-area="deletion"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+    padding: var(--space-6);
+  }
+
+  .extras ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .head {
+    margin-block-end: var(--space-10);
+  }
+
+  .card,
+  .card[data-area="teams"] {
+    grid-column: 1 / -1;
+  }
+
+  .card > :first-child {
+    min-height: 10rem;
+  }
+
+  /* Lado a lado as duas janelas não cabem: uma em cima da outra, com o fio deitado no meio e sem os pontos. */
+  .teams {
+    grid-template-rows: auto var(--space-10) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wall::before {
+    inset-block: 50% auto;
+    inset-inline: 0;
+    width: auto;
+    height: 0.0625rem;
+  }
+
+  .probe {
+    display: none;
+  }
+
+  .secrets {
+    gap: var(--space-4);
+  }
+
+  /* Os passos descem em lista, com a bolinha à esquerda e o texto ao lado. */
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .step {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 var(--space-3);
+    align-items: center;
+    padding-inline-end: 0;
+  }
+
+  .step::before {
+    content: none;
+  }
+
+  .stepDot {
+    grid-row: span 2;
+    margin-block-end: 0;
+  }
+}

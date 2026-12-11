@@ -1,0 +1,480 @@
+/* "No lugar de dez ferramentas". A paleta e as medidas (`--site-*`, `--tone-*`) vêm do `.page` do site, que é
+   ancestral desta seção; aqui só mora o desenho dela. O estado que sai do servidor é o completo: as dez ferramentas
+   à esquerda e os dez módulos acesos à direita. O `CompareMotion` só mexe em `transform` e `opacity` por cima. */
+.root {
+  width: var(--site-width);
+  padding-block-start: var(--site-gap);
+  margin-inline: auto;
+  scroll-margin-block-start: calc(var(--space-12) * -1);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-5);
+  margin-block-end: var(--space-12);
+}
+
+.title {
+  max-width: 12em;
+  font-size: clamp(var(--text-large-title), 5.2vw, var(--site-display));
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 39rem;
+  font-size: var(--site-lead);
+  line-height: 1.55;
+  color: var(--site-soft);
+}
+
+/* O palco: o antes e o depois lado a lado, alinhados pelo meio, com um vão largo para o voo aparecer. */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-16);
+  align-items: center;
+}
+
+/* O antes fica por cima do depois: o cartão que voa pertence a este lado e pousa em cima do outro. */
+.before {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.after {
+  min-width: 0;
+}
+
+.sideTitle {
+  font-size: var(--text-title-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tighter);
+  line-height: var(--leading-tight);
+}
+
+.sideNote {
+  margin-block: var(--space-2) var(--space-8);
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+  color: var(--site-muted);
+}
+
+/* As ferramentas soltas: cada uma do seu tamanho, quebrando a linha onde der, fora de prumo e fora de linha. */
+.loose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5) var(--space-4);
+  align-items: flex-start;
+}
+
+/* O contorno tracejado é do item e fica; o cartão de dentro é o que voa. */
+.tool {
+  min-width: 0;
+  border: 0.0625rem dashed var(--site-line-strong);
+  border-radius: var(--radius-xl);
+}
+
+.tool[data-tilt="-3"] {
+  rotate: -3deg;
+}
+
+.tool[data-tilt="-2"] {
+  rotate: -2deg;
+}
+
+.tool[data-tilt="2"] {
+  rotate: 2deg;
+}
+
+.tool[data-tilt="3"] {
+  rotate: 3deg;
+}
+
+.tool:nth-child(4n + 1) {
+  margin-inline-start: var(--space-5);
+}
+
+.tool:nth-child(4n + 2) {
+  margin-block-start: var(--space-4);
+}
+
+.tool:nth-child(4n + 3) {
+  margin-inline-start: var(--space-10);
+}
+
+.tool:nth-child(4n) {
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-2);
+}
+
+.chip {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  color: var(--site-soft);
+  background-color: var(--site-surface);
+  border-radius: calc(var(--radius-xl) - 0.0625rem);
+  opacity: 0.66;
+}
+
+.chip svg {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--site-muted);
+}
+
+/* O cartão do Specular: uma superfície só, com os dez módulos dentro e o mesmo cliente no pé. */
+.product {
+  position: relative;
+  /* Isola a pilha: o brilho fica atrás do conteúdo do cartão, e não atrás do fundo da página. */
+  isolation: isolate;
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  background-color: var(--site-surface);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: var(--site-card-radius);
+}
+
+/* O brilho de quando tudo encaixou: um halo lilás atrás do cartão, que o movimento acende no fim da rolagem. */
+.glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: 0 var(--space-8) calc(var(--space-16) * 1.5) calc(var(--space-6) * -1) color-mix(in srgb, var(--tone-lilac) 26%, transparent);
+}
+
+.productHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.count {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  color: var(--site-ink);
+  white-space: nowrap;
+  background-color: var(--tone-lilac);
+  border-radius: var(--radius-full);
+}
+
+/* A barra que enche conforme as ferramentas chegam. Parada, fica cheia. */
+.meter {
+  display: block;
+  height: var(--space-half);
+  overflow: hidden;
+  background-color: var(--site-line);
+  border-radius: var(--radius-full);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background-color: var(--tone-lilac);
+  border-radius: inherit;
+  transform-origin: 0 50%;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.slot {
+  --slot-tone: var(--tone-lilac);
+
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-2);
+  padding-inline-end: var(--space-3);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  background-color: var(--site-raised);
+  border-radius: var(--radius-xl);
+}
+
+.slot[data-tone="green"] {
+  --slot-tone: var(--tone-green);
+}
+
+.slot[data-tone="amber"] {
+  --slot-tone: var(--tone-amber);
+}
+
+.slot[data-tone="blue"] {
+  --slot-tone: var(--tone-blue);
+}
+
+.slot[data-tone="coral"] {
+  --slot-tone: var(--tone-coral);
+}
+
+.slot[data-tone="mint"] {
+  --slot-tone: var(--tone-mint);
+}
+
+.slotIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  color: var(--site-ink);
+  background-color: var(--slot-tone);
+  border-radius: var(--radius-md);
+}
+
+.slotIcon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.record {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding-block-start: var(--space-5);
+  border-block-start: 0.0625rem solid var(--site-line);
+}
+
+.record > :first-child {
+  display: inline-flex;
+}
+
+/* O rosto desenhado é traço escuro: no site escuro ele ganha o fundo de papel que tem no sistema claro. */
+.face.face {
+  flex-shrink: 0;
+  background-color: var(--site-paper);
+  border-radius: var(--radius-full);
+}
+
+.recordCopy {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+  font-size: var(--text-footnote);
+  line-height: var(--leading-tight);
+}
+
+.recordCopy span {
+  font-size: var(--text-caption-1);
+  color: var(--site-muted);
+}
+
+/* A tabela: a tarefa, como é hoje e como fica. Fios de ponta a ponta, sem caixa em volta; só a coluna do Specular
+   ganha a superfície, para o olho descer por ela. */
+.versus {
+  margin-block-start: calc(var(--space-16) + var(--space-8));
+}
+
+.versusTitle {
+  margin-block-end: var(--space-8);
+  font-size: var(--text-title-1);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tighter);
+  line-height: var(--leading-tight);
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  border-collapse: separate;
+  text-align: start;
+}
+
+.table th,
+.table td {
+  padding: var(--space-5) var(--space-6);
+  font-weight: var(--weight-regular);
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 0.0625rem solid var(--site-line);
+}
+
+.table th:first-child {
+  width: 24%;
+  padding-inline-start: 0;
+}
+
+.table thead th {
+  padding-block: var(--space-4);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-wide);
+  color: var(--site-muted);
+  text-transform: uppercase;
+}
+
+.table tbody th {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.table td {
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+}
+
+.table td[data-side="loose"] {
+  color: var(--site-muted);
+}
+
+/* A coluna do Specular é uma faixa contínua de superfície, arredondada só no começo e no fim. */
+.table thead th:last-child,
+.table td[data-side="specular"] {
+  background-color: var(--site-surface);
+}
+
+.table thead th:last-child {
+  color: var(--site-text);
+  border-start-start-radius: var(--radius-3xl);
+  border-start-end-radius: var(--radius-3xl);
+}
+
+.table tbody tr:last-child th,
+.table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.table tbody tr:last-child td[data-side="specular"] {
+  border-end-start-radius: var(--radius-3xl);
+  border-end-end-radius: var(--radius-3xl);
+}
+
+.cell {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+/* O sinal fica na altura da primeira linha do texto, qualquer que seja o tamanho dela. */
+.cell svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin-block-start: calc((1lh - 1rem) / 2);
+  color: var(--site-muted);
+}
+
+.table td[data-side="specular"] .cell svg {
+  color: var(--tone-green);
+}
+
+@media (max-width: 60rem) {
+  /* Sem o voo, as duas listas ficam uma embaixo da outra, e as ferramentas entram em linha, sem inclinação. */
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-12);
+  }
+
+  .loose {
+    gap: var(--space-2);
+  }
+
+  .tool[data-tilt],
+  .tool:nth-child(n) {
+    margin: 0;
+    rotate: none;
+  }
+
+  .versus {
+    margin-block-start: var(--space-16);
+  }
+
+  .table th,
+  .table td {
+    padding-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 40rem) {
+  .head {
+    margin-block-end: var(--space-10);
+  }
+
+  .product {
+    padding: var(--space-5);
+  }
+
+  /* Três colunas não cabem em 320px: cada linha vira uma ficha, com a tarefa em cima e os dois jeitos embaixo,
+     cada um com o nome da coluna dele. O cabeçalho sai da vista, mas segue na marcação para o leitor de tela. */
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 0.0625rem;
+    height: 0.0625rem;
+    overflow: hidden;
+    white-space: nowrap;
+    clip-path: inset(50%);
+  }
+
+  .table tbody tr {
+    padding-block: var(--space-6);
+    border-block-end: 0.0625rem solid var(--site-line);
+  }
+
+  .table tbody tr:first-child {
+    border-block-start: 0.0625rem solid var(--site-line);
+  }
+
+  .table tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .table tbody th,
+  .table td,
+  .table th:first-child {
+    width: auto;
+    padding: 0;
+    border-block-end: 0;
+  }
+
+  .table td {
+    margin-block-start: var(--space-4);
+  }
+
+  .table td::before {
+    display: block;
+    margin-block-end: var(--space-2);
+    font-size: var(--text-caption-2);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-wide);
+    color: var(--site-muted);
+    text-transform: uppercase;
+    content: attr(data-label);
+  }
+
+  .table td[data-side="specular"],
+  .table tbody tr:last-child td[data-side="specular"] {
+    padding: var(--space-4);
+    border-radius: var(--radius-3xl);
+  }
+}

@@ -1,0 +1,1008 @@
+/* "Do primeiro contato ao pagamento". A paleta e as medidas (`--site-*`, `--tone-*`) vêm do `.page` do site, que é
+   ancestral desta seção; aqui só mora o desenho dela. O que sai do servidor é o estado completo: todos os passos
+   acesos e a linha cheia. Os estados da rolagem só valem com `data-live`, que o `JourneyMotion` põe na seção
+   quando assume, e é por isso que sem script ou com movimento reduzido nada fica apagado. */
+.journey {
+  --node: var(--space-10);
+
+  width: var(--site-width);
+  padding-block-start: var(--site-gap);
+  margin-inline: auto;
+  scroll-margin-block-start: calc(var(--space-12) * -1);
+}
+
+.journey h2,
+.journey h3,
+.journey p {
+  margin: 0;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-5);
+  margin-block-end: var(--space-16);
+}
+
+.title {
+  max-width: 12em;
+  font-size: clamp(var(--text-large-title), 5.2vw, var(--site-display));
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 39rem;
+  font-size: var(--site-lead);
+  line-height: 1.55;
+  color: var(--site-soft);
+}
+
+.steps {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* Um passo: o número na coluna da linha, o texto no meio e a tela à direita. O respiro entre os passos é recuo, e
+   não vão da grade, para um passo encostar no outro: assim o trecho da linha chega inteiro até o número seguinte e
+   sempre há um passo sob a altura em que a rolagem acende. */
+.step {
+  --tone: var(--tone-lilac);
+  --tone-next: var(--tone);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--node) minmax(0, 0.74fr) minmax(0, 1fr);
+  column-gap: var(--space-8);
+  align-items: start;
+  padding-block-end: var(--space-16);
+}
+
+.step:last-child {
+  padding-block-end: 0;
+}
+
+.step[data-tone="blue"] {
+  --tone: var(--tone-blue);
+}
+
+.step[data-tone="amber"] {
+  --tone: var(--tone-amber);
+}
+
+.step[data-tone="lilac"] {
+  --tone: var(--tone-lilac);
+}
+
+.step[data-tone="coral"] {
+  --tone: var(--tone-coral);
+}
+
+.step[data-tone="green"] {
+  --tone: var(--tone-green);
+}
+
+.step[data-tone="mint"] {
+  --tone: var(--tone-mint);
+}
+
+.step[data-next="amber"] {
+  --tone-next: var(--tone-amber);
+}
+
+.step[data-next="lilac"] {
+  --tone-next: var(--tone-lilac);
+}
+
+.step[data-next="coral"] {
+  --tone-next: var(--tone-coral);
+}
+
+.step[data-next="green"] {
+  --tone-next: var(--tone-green);
+}
+
+.step[data-next="mint"] {
+  --tone-next: var(--tone-mint);
+}
+
+/* O trecho da linha, do meio deste número ao meio do seguinte. Por baixo fica o fio apagado; por cima, o
+   preenchimento na cor do passo virando a do próximo, recortado até onde a rolagem chegou (`--journey-progress`,
+   de 0 a 1, escrito pelo movimento). Sem a variável o trecho está cheio. */
+.segment {
+  position: absolute;
+  inset-block: calc(var(--node) / 2) calc(var(--node) / -2);
+  inset-inline-start: calc(var(--node) / 2 - 0.0625rem);
+  width: 0.125rem;
+  background-color: var(--site-line-strong);
+  border-radius: var(--radius-full);
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 calc((1 - var(--journey-progress, 1)) * 100%) 0);
+  background-image: linear-gradient(to bottom, var(--tone), var(--tone-next));
+  border-radius: inherit;
+}
+
+/* A ponta acesa da linha, só no trecho do passo da vez e só com o movimento ligado. */
+.tip {
+  position: absolute;
+  inset-block-start: calc(var(--journey-progress, 1) * 100%);
+  inset-inline-start: 50%;
+  width: var(--space-2);
+  height: var(--space-2);
+  background-color: var(--site-text);
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 var(--space-1) color-mix(in srgb, var(--site-text) 14%, transparent),
+    0 0 var(--space-4) color-mix(in srgb, var(--site-text) 55%, transparent);
+  opacity: 0;
+  translate: -50% -50%;
+  transition: opacity var(--duration-slow) var(--ease-standard);
+}
+
+.journey[data-live] .step[data-state="active"] .tip {
+  opacity: 1;
+}
+
+/* O número, sobre a linha. O anel na cor do fundo corta o fio em volta dele. No computador ele desce preso junto
+   com o texto enquanto a tela do passo passa. */
+.node {
+  position: sticky;
+  inset-block-start: calc(var(--space-16) + var(--space-8));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--node);
+  height: var(--node);
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  color: var(--site-ink);
+  background-color: var(--tone);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 var(--space-1) var(--site-canvas);
+  transition:
+    color var(--duration-slow) var(--ease-standard),
+    background-color var(--duration-slow) var(--ease-standard),
+    box-shadow var(--duration-glide) var(--ease-standard);
+}
+
+.journey[data-live] .step[data-state="todo"] .node {
+  color: var(--site-muted);
+  background-color: var(--site-surface);
+  box-shadow:
+    0 0 0 var(--space-1) var(--site-canvas),
+    inset 0 0 0 0.0625rem var(--site-line-strong);
+}
+
+.journey[data-live] .step[data-state="done"] .node {
+  color: var(--tone);
+  background-color: color-mix(in srgb, var(--tone) 18%, var(--site-canvas));
+}
+
+.journey[data-live] .step[data-state="active"] .node {
+  box-shadow:
+    0 0 0 var(--space-1) var(--site-canvas),
+    0 0 0 calc(var(--space-1) + 0.0625rem) color-mix(in srgb, var(--tone) 55%, transparent),
+    0 0 var(--space-8) color-mix(in srgb, var(--tone) 50%, transparent);
+}
+
+/* O texto do passo: o módulo numa etiqueta, o título e a frase. O recuo de cima alinha a etiqueta ao meio do
+   número. */
+.copy {
+  position: sticky;
+  inset-block-start: calc(var(--space-16) + var(--space-8));
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding-block-start: var(--space-2);
+  padding-inline-end: var(--space-8);
+}
+
+.tag {
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-code);
+  font-size: var(--text-caption-2);
+  line-height: var(--leading-tight);
+  letter-spacing: 0.08em;
+  color: var(--tone);
+  text-transform: uppercase;
+  border: 0.0625rem solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--duration-slow) var(--ease-standard),
+    background-color var(--duration-slow) var(--ease-standard),
+    border-color var(--duration-slow) var(--ease-standard);
+}
+
+.copy h3 {
+  font-size: clamp(var(--text-title-1), 3vw, var(--text-large-title));
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1.08;
+  text-wrap: balance;
+  transition: color var(--duration-slow) var(--ease-standard);
+}
+
+.text {
+  max-width: 26rem;
+  font-size: var(--text-callout);
+  line-height: var(--leading-normal);
+  color: var(--site-soft);
+  transition: color var(--duration-slow) var(--ease-standard);
+}
+
+/* Fora da vez o passo recua para o cinza de apoio, que ainda passa no contraste; o da vez fica no branco e ganha a
+   etiqueta cheia. */
+.journey[data-live] .step:not([data-state="active"]) .copy h3,
+.journey[data-live] .step:not([data-state="active"]) .text {
+  color: var(--site-muted);
+}
+
+.journey[data-live] .step[data-state="todo"] .tag {
+  color: var(--site-muted);
+  border-color: var(--site-line-strong);
+}
+
+.journey[data-live] .step[data-state="active"] .tag {
+  color: var(--site-ink);
+  background-color: var(--tone);
+  border-color: transparent;
+}
+
+/* O cartão da tela, no padrão dos cartões do site, com um clarão da cor do passo no canto e um quadriculado que
+   se dissolve. O clarão cresce quando o passo é o da vez. */
+.screen {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: 24rem;
+  padding: var(--space-8);
+  overflow: hidden;
+  background-color: var(--site-surface);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--site-card-radius);
+  transition: border-color var(--duration-glide) var(--ease-standard);
+}
+
+.screen::before,
+.screen::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+}
+
+.screen::before {
+  background-image: radial-gradient(90% 75% at 88% 0%, color-mix(in srgb, var(--tone) 22%, transparent), transparent 70%);
+  opacity: 0.6;
+  transition: opacity var(--duration-glide) var(--ease-standard);
+}
+
+.screen::after {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--site-text) 4%, transparent) 0.0625rem, transparent 0.0625rem),
+    linear-gradient(90deg, color-mix(in srgb, var(--site-text) 4%, transparent) 0.0625rem, transparent 0.0625rem);
+  background-size: var(--space-6) var(--space-6);
+  -webkit-mask-image: radial-gradient(ellipse 70% 70% at 80% 10%, var(--site-ink) 20%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 70% at 80% 10%, var(--site-ink) 20%, transparent 100%);
+}
+
+.journey[data-live] .screen::before {
+  opacity: 0.3;
+}
+
+.journey[data-live] .step[data-state="active"] .screen {
+  border-color: color-mix(in srgb, var(--tone) 32%, var(--site-line));
+}
+
+.journey[data-live] .step[data-state="active"] .screen::before {
+  opacity: 1;
+}
+
+/* As telas desenhadas. Todas cabem numa coluna estreita: o que não cabe quebra de linha ou encurta por
+   reticências, e nada tem largura fixa. */
+.mock {
+  display: grid;
+  width: min(100%, 25rem);
+  margin-inline: auto;
+  font-size: var(--text-footnote);
+  line-height: var(--leading-normal);
+  color: var(--site-soft);
+}
+
+/* O ícone segue na linha do texto que acompanha, mesmo onde a casa o trata como bloco. */
+.mock svg {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.15em;
+}
+
+/* O rosto desenhado é traço escuro: no site escuro ele ganha o fundo de papel que tem no sistema claro. */
+.mock .face.face {
+  flex-shrink: 0;
+  background-color: var(--site-paper);
+}
+
+.panel,
+.browser,
+.entry {
+  background-color: var(--site-canvas);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--radius-3xl);
+  box-shadow: 0 var(--space-6) var(--space-12) calc(var(--space-6) * -1) color-mix(in srgb, var(--color-bg) 70%, transparent);
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.browser {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.stack {
+  display: grid;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.grow {
+  display: grid;
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+.grow > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grow strong {
+  font-weight: var(--weight-semibold);
+  color: var(--site-text);
+}
+
+.grow small {
+  font-size: var(--text-caption-1);
+  color: var(--site-muted);
+}
+
+.pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-half) var(--space-2);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--tone);
+  white-space: nowrap;
+  background-color: color-mix(in srgb, var(--tone) 16%, transparent);
+  border-radius: var(--radius-full);
+}
+
+/* Passo 1: a conversa. O balão do contato à esquerda, o da equipe à direita na cor do passo. */
+.chat {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.bubble {
+  justify-self: start;
+  max-width: 88%;
+  padding: var(--space-2) var(--space-3);
+  color: var(--site-text);
+  background-color: var(--site-raised);
+  border-radius: var(--radius-3xl);
+  border-end-start-radius: var(--radius-xs);
+}
+
+.bubble[data-out] {
+  justify-self: end;
+  color: var(--site-ink);
+  background-color: var(--tone);
+  border-end-start-radius: var(--radius-3xl);
+  border-end-end-radius: var(--radius-xs);
+}
+
+.queue {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 0.0625rem solid var(--site-line);
+}
+
+.channel {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  font-size: var(--text-subheadline);
+  color: var(--tone-coral);
+  background-color: color-mix(in srgb, var(--tone-coral) 18%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.count {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-width: var(--space-5);
+  height: var(--space-5);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-bold);
+  color: var(--site-ink);
+  background-color: var(--tone);
+  border-radius: var(--radius-full);
+}
+
+/* Passo 2: o quadro do funil. A primeira coluna é a mais larga, porque é nela que o cartão novo está. */
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.column {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-2);
+  background-color: var(--site-canvas);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--radius-2xl);
+}
+
+.columnHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--site-muted);
+}
+
+.columnHead i {
+  flex-shrink: 0;
+  width: var(--space-2);
+  height: var(--space-2);
+  background-color: var(--site-line-strong);
+  border-radius: var(--radius-full);
+}
+
+.columnHead span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.columnHead b {
+  font-family: var(--font-code);
+  font-weight: var(--weight-medium);
+}
+
+.column[data-current] .columnHead {
+  color: var(--site-text);
+}
+
+.column[data-current] .columnHead i {
+  background-color: var(--tone);
+}
+
+.deal {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+  padding: var(--space-3);
+  background-color: var(--site-raised);
+  border: 0.0625rem solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 var(--space-3) var(--space-6) calc(var(--space-3) * -1) color-mix(in srgb, var(--tone) 45%, transparent);
+}
+
+.deal strong {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  color: var(--site-text);
+}
+
+.deal small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-caption-2);
+  color: var(--site-muted);
+  white-space: nowrap;
+}
+
+.dealFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: var(--space-2);
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  color: var(--tone);
+}
+
+.ghost {
+  display: block;
+  height: var(--space-10);
+  background-color: var(--site-surface);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--radius-xl);
+}
+
+/* Passos 3 e 6: a barra de endereço da página que o cliente abre pelo link. */
+.address {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-code);
+  font-size: var(--text-caption-2);
+  color: var(--site-muted);
+  background-color: var(--site-surface);
+  border-radius: var(--radius-full);
+}
+
+.address span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Passos 3 e 4: a folha. O documento é papel claro em qualquer tema, como no sistema, então o texto dele é tinta. */
+.paper {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  color: var(--site-ink);
+  background-color: var(--site-paper);
+  border-radius: var(--radius-xl);
+}
+
+.paper .grow strong {
+  color: var(--site-ink);
+}
+
+.paper .grow small {
+  color: color-mix(in srgb, var(--site-ink) 62%, transparent);
+}
+
+.paper .pill {
+  color: var(--site-ink);
+  background-color: color-mix(in srgb, var(--tone) 60%, var(--site-paper));
+}
+
+.lines {
+  display: grid;
+  font-size: var(--text-caption-1);
+}
+
+.lines p {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding-block: var(--space-1);
+  border-block-end: 0.0625rem solid color-mix(in srgb, var(--site-ink) 10%, transparent);
+}
+
+.lines p > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lines p > :last-child {
+  flex-shrink: 0;
+  font-family: var(--font-code);
+  white-space: nowrap;
+}
+
+.lines p:last-child {
+  padding-block: var(--space-2) 0;
+  font-size: var(--text-footnote);
+  border-block-end: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.button {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  color: var(--site-paper);
+  white-space: nowrap;
+  background-color: var(--site-ink);
+  border-radius: var(--radius-full);
+}
+
+.button[data-quiet] {
+  color: var(--site-ink);
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.0625rem color-mix(in srgb, var(--site-ink) 24%, transparent);
+}
+
+/* Passo 4: as cláusulas em traços, a assinatura de cada parte sobre a sua linha e o selo embaixo da folha. */
+.clauses {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.clauses i {
+  height: var(--space-1);
+  background-color: color-mix(in srgb, var(--site-ink) 12%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.clauses i:nth-child(2) {
+  width: 92%;
+}
+
+.clauses i:nth-child(3) {
+  width: 78%;
+}
+
+.clauses i:nth-child(4) {
+  width: 54%;
+}
+
+.signatures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.signature {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  font-size: var(--text-title-1);
+  line-height: 1;
+}
+
+.signature .grow {
+  justify-self: stretch;
+  padding-block-start: var(--space-1);
+  font-size: var(--text-caption-1);
+  line-height: var(--leading-normal);
+  border-block-start: 0.0625rem solid color-mix(in srgb, var(--site-ink) 34%, transparent);
+}
+
+.signature .grow small {
+  font-size: var(--text-caption-2);
+}
+
+.sealed {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  padding-block: var(--space-1);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  color: var(--tone);
+  text-align: center;
+}
+
+/* Passo 5: a cobrança com as formas de pagar, a parcela baixada e, ligada por um fio, a entrada no financeiro. */
+.amount {
+  font-family: var(--font-code);
+  font-size: var(--text-callout);
+  font-weight: var(--weight-medium);
+  color: var(--site-text);
+  white-space: nowrap;
+}
+
+.methods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.methods span {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  color: var(--site-muted);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: var(--radius-lg);
+}
+
+.methods span[data-current] {
+  color: var(--site-ink);
+  background-color: var(--tone);
+  border-color: transparent;
+}
+
+.settled,
+.entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.settled {
+  padding: var(--space-3);
+  background-color: color-mix(in srgb, var(--tone) 12%, transparent);
+  border-radius: var(--radius-xl);
+}
+
+.entry {
+  padding: var(--space-3) var(--space-4);
+}
+
+.check {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  font-size: var(--text-caption-1);
+  color: var(--site-ink);
+  background-color: var(--tone);
+  border-radius: var(--radius-full);
+}
+
+.check[data-quiet] {
+  color: var(--tone);
+  background-color: color-mix(in srgb, var(--tone) 16%, transparent);
+}
+
+.link {
+  justify-self: center;
+  width: 0.125rem;
+  height: var(--space-5);
+  background-color: color-mix(in srgb, var(--tone) 50%, transparent);
+}
+
+.plus {
+  font-family: var(--font-code);
+  font-weight: var(--weight-medium);
+  color: var(--tone);
+  white-space: nowrap;
+}
+
+/* Passo 6: a página de acompanhamento, com a barra do andamento, as etapas e a previsão da entrega. */
+.tracking {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background-color: var(--site-surface);
+  border-radius: var(--radius-xl);
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  font-size: var(--text-caption-1);
+  color: var(--site-muted);
+}
+
+.progress b {
+  font-family: var(--font-code);
+  font-weight: var(--weight-medium);
+  color: var(--site-text);
+}
+
+.meter {
+  grid-column: 1 / -1;
+  height: var(--space-2);
+  overflow: hidden;
+  background-color: var(--site-line-strong);
+  border-radius: var(--radius-full);
+}
+
+.meter i {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background-color: var(--tone);
+  border-radius: inherit;
+  transform-origin: 0 50%;
+  transition: scale calc(var(--duration-glide) * 3) var(--ease-settle);
+}
+
+/* A barra do andamento enche quando o passo acende. */
+.journey[data-live] .step[data-state="todo"] .meter i {
+  scale: 0 1;
+}
+
+.stages {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.stages p {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-caption-1);
+}
+
+.stageMark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  font-size: var(--text-caption-2);
+  color: var(--site-ink);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: var(--radius-full);
+}
+
+.stages p[data-kind="done"] .stageMark {
+  background-color: var(--tone);
+  border-color: transparent;
+}
+
+/* A etapa em curso: o anel na cor do passo com o miolo cheio. */
+.stages p[data-kind="current"] .stageMark {
+  border-color: var(--tone);
+  box-shadow: inset 0 0 0 var(--space-1) var(--site-surface), inset 0 0 0 var(--space-5) var(--tone);
+}
+
+.stages strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  color: var(--site-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stages small {
+  flex-shrink: 0;
+  font-size: var(--text-caption-2);
+  color: var(--site-muted);
+  white-space: nowrap;
+}
+
+.stages p[data-kind="current"] small {
+  color: var(--tone);
+}
+
+.due {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: var(--space-3);
+  font-size: var(--text-caption-1);
+  color: var(--site-muted);
+  border-block-start: 0.0625rem solid var(--site-line);
+}
+
+.due strong {
+  font-weight: var(--weight-semibold);
+  color: var(--site-text);
+}
+
+/* Tela média: o passo vira uma coluna só ao lado da linha, com a tela embaixo do texto, e nada mais fica preso. */
+@media (max-width: 60rem) {
+  .head {
+    margin-block-end: var(--space-12);
+  }
+
+  .step {
+    grid-template-columns: var(--node) minmax(0, 1fr);
+    gap: var(--space-6) var(--space-5);
+    padding-block-end: var(--space-12);
+  }
+
+  .node,
+  .copy {
+    position: relative;
+    inset-block-start: auto;
+  }
+
+  .copy {
+    padding-inline-end: 0;
+  }
+
+  .screen {
+    grid-column: 2;
+    min-height: 0;
+  }
+}
+
+/* Celular: o número e os recuos encolhem para a tela desenhada ter onde caber em 320px, o funil mostra duas
+   colunas e as assinaturas vão uma embaixo da outra. */
+@media (max-width: 40rem) {
+  .journey {
+    --node: var(--space-8);
+  }
+
+  .step {
+    column-gap: var(--space-3);
+    padding-block-end: var(--space-10);
+  }
+
+  .copy {
+    padding-block-start: var(--space-1);
+  }
+
+  .screen {
+    padding: var(--space-3);
+  }
+
+  .panel,
+  .paper,
+  .tracking {
+    gap: var(--space-3);
+    padding: var(--space-3);
+  }
+
+  .browser {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .entry {
+    padding: var(--space-3);
+  }
+
+  .board {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+
+  .column:nth-child(3) {
+    display: none;
+  }
+
+  .signatures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

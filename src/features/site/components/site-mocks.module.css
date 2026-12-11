@@ -1,0 +1,1510 @@
+/* As telas vivas do site. As cores vêm da paleta que a página declara em `site-page.module.css` (`--site-*` e
+   `--tone-*`), toda derivada dos tokens da casa dentro da ilha escura. Os estados que mudam com o tempo (o nó que
+   roda, o balão que aparece) são atributos `data-*` que o `SiteMotion` liga e desliga. */
+
+.mark {
+  display: block;
+  width: 60%;
+  aspect-ratio: 1;
+  background-color: currentColor;
+  -webkit-mask: url("/logotipo/specular-icon-black.svg") center / contain no-repeat;
+  mask: url("/logotipo/specular-icon-black.svg") center / contain no-repeat;
+}
+
+/* O rosto desenhado é traço escuro: no site escuro ele ganha o fundo de papel que tem no sistema claro. */
+.face.face {
+  flex-shrink: 0;
+  background-color: var(--site-paper);
+  border-radius: var(--radius-full);
+}
+
+.muted {
+  color: var(--site-muted);
+}
+
+.grow {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.grow > * {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label {
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  color: var(--site-muted);
+  text-transform: uppercase;
+}
+
+/* Os três pontos de quem digita: sobem e acendem um depois do outro. */
+.typing {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  align-self: flex-start;
+  justify-self: start;
+  padding: var(--space-2) var(--space-3);
+  background-color: var(--site-raised);
+  border-radius: var(--radius-full);
+}
+
+.typing i {
+  width: 0.3125rem;
+  height: 0.3125rem;
+  background-color: var(--site-soft);
+  border-radius: var(--radius-full);
+  opacity: 0.35;
+  animation: site-typing 1.2s ease-in-out infinite;
+}
+
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes site-typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-0.1875rem);
+  }
+}
+
+.message {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.message p {
+  margin: 0;
+}
+
+.messageHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--text-footnote);
+}
+
+.messageHead span {
+  font-size: var(--text-caption-2);
+  color: var(--site-muted);
+}
+
+.messageText {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-normal);
+  color: var(--site-soft);
+}
+
+.event {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  margin: 0;
+  font-size: var(--text-caption-2);
+  color: var(--site-muted);
+  white-space: nowrap;
+}
+
+.event::before,
+.event::after {
+  flex: 1;
+  height: 0.0625rem;
+  content: "";
+  background-color: var(--site-line);
+}
+
+/* A prévia do herói é a tela de conversas do Specular, literalmente: o menu lateral, a lista, a conversa e o campo
+   de escrever vestem as classes dos módulos de verdade (`sidebar`, `inbox`, `thread`, `composer`) e os componentes
+   da casa, então aqui só mora o que é só da prévia: a janela, a barra do topo e os cartões da venda. Valem os
+   tokens do aplicativo, e a ilha de tema escuro da página dá a eles os valores do escuro. */
+.window {
+  --app-line: 0.0375rem solid var(--color-border);
+
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 43rem;
+  overflow: hidden;
+  color: var(--color-label);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--radius-xl);
+  /* A sombra só cai para baixo: acima da borda de cima quem manda é o clarão do raio. */
+  box-shadow:
+    inset 0 0.0625rem 0 var(--site-line-strong),
+    0 var(--space-10) var(--space-16) calc(var(--space-8) * -1) color-mix(in srgb, var(--color-bg) 70%, transparent);
+}
+
+.windowBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  padding-inline: var(--space-4);
+  background-color: var(--color-bg-secondary);
+  border-block-end: var(--app-line);
+}
+
+.lights {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.lights i {
+  width: 0.6875rem;
+  height: 0.6875rem;
+  background-color: var(--sys-red);
+  border-radius: var(--radius-full);
+}
+
+.lights i:nth-child(2) {
+  background-color: var(--sys-yellow);
+}
+
+.lights i:nth-child(3) {
+  background-color: var(--sys-green);
+}
+
+/* O endereço no meio da barra, como num navegador. */
+.address {
+  position: absolute;
+  inset-inline-start: 50%;
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-md);
+  translate: -50% 0;
+}
+
+.address svg {
+  width: 0.6875rem;
+  height: 0.6875rem;
+}
+
+/* A casca: o menu lateral na largura dele e a coluna com o topo e a tela, como em `app-shell`. A tela inteira é
+   desenhada um pouco menor que no aplicativo (`zoom`), para caber com folga na janela sem mexer em nenhuma medida
+   de dentro: tudo encolhe junto, na mesma proporção. */
+.app {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  min-height: 0;
+  zoom: 0.88;
+}
+
+.appSide {
+  min-height: 0;
+  border-inline-end: var(--app-line);
+}
+
+/* O menu de verdade entra com uma animação ao montar; na prévia ele já está lá. */
+.appPanel.appPanel {
+  animation: none;
+}
+
+/* O menu de verdade rola; na prévia o que não cabe some embaixo, num esmaecido. */
+.appNav.appNav {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(var(--color-label) calc(100% - var(--space-10)), transparent);
+  mask-image: linear-gradient(var(--color-label) calc(100% - var(--space-10)), transparent);
+}
+
+/* A marca da equipe: o S no círculo, do tamanho do avatar pequeno que o menu usa. */
+.appTeamMark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-bg);
+  background-color: var(--color-label);
+  border-radius: var(--radius-full);
+}
+
+.appTeamMark .mark {
+  width: 56%;
+}
+
+.appMain {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A barra do topo, com as medidas tiradas da de verdade (`app-header`): 48 de altura, as setas de 28, o
+   caminho em 13, a busca e a ação da tela com 32. */
+.appTop {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  height: 3rem;
+  padding-inline: 0.625rem var(--space-4);
+  font-size: var(--text-footnote);
+  border-block-end: var(--app-line);
+}
+
+.appTop p {
+  margin: 0;
+}
+
+.appArrows {
+  display: inline-flex;
+}
+
+.appArrows i {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.appArrows i:last-child {
+  color: var(--color-label-secondary);
+  opacity: 0.45;
+}
+
+.appArrows svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+
+/* O caminho e a ação mudam de uma cena para a outra: os três conjuntos ocupam o mesmo lugar, e só o da cena da
+   vez aparece, trocando em fundido. */
+.appSets {
+  display: grid;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+
+.appSets > * {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 0.25rem;
+  transition:
+    opacity var(--duration-slow) var(--ease-settle),
+    translate var(--duration-slow) var(--ease-settle),
+    visibility 0s linear var(--duration-slow);
+}
+
+.window[data-scene="chat"] .appSets > [data-scene="chat"],
+.window[data-scene="tasks"] .appSets > [data-scene="tasks"],
+.window[data-scene="flows"] .appSets > [data-scene="flows"] {
+  visibility: visible;
+  opacity: 1;
+  translate: 0 0;
+  transition-delay: 0s;
+}
+
+.appActions {
+  flex: 0 0 auto;
+  justify-items: end;
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+
+.appCrumbs {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+}
+
+.appCrumbs span + span::before {
+  margin-inline-end: var(--space-2);
+  color: var(--color-label-tertiary);
+  content: "/";
+}
+
+.appCrumbs span[data-current] {
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+.appSearch {
+  display: inline-flex;
+  gap: 0.4375rem;
+  align-items: center;
+  box-sizing: border-box;
+  height: 2rem;
+  line-height: 1;
+  padding-inline: 0.5625rem 0.375rem;
+  color: var(--color-label-secondary);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.appSearch svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+.appSearch kbd {
+  padding: 0 0.3125rem;
+  margin-inline-start: var(--space-2);
+  font-family: inherit;
+  font-size: var(--text-caption-2);
+  line-height: 1.25rem;
+  background-color: var(--color-fill-quaternary);
+  border-radius: 0.3125rem;
+}
+
+/* A ação da tela tem a caixa da busca ao lado: a mesma altura, o mesmo respiro e o mesmo tamanho de letra. */
+.appAction {
+  display: inline-flex;
+  gap: 0.4375rem;
+  align-items: center;
+  height: 2rem;
+  padding-inline: 0.5625rem;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  color: var(--color-bg);
+  background-color: var(--color-label);
+  border-radius: var(--radius-md);
+}
+
+.appAction svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+/* As três cenas da prévia (conversas, tarefas, fluxos) ocupam o mesmo lugar. Sem script fica só a das conversas;
+   com script, o `SiteMotion` troca de uma para a outra e é ele quem acende e apaga cada uma. */
+.appScenes {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.appScene {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.appScene[data-scene="chat"] {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* ---------- A cena das tarefas ---------- */
+
+.taskScene {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  padding-block-start: var(--space-4);
+}
+
+/* A barra de busca do quadro, medida na de verdade: o campo de 36 com a lupa e, no fim, os filtros. */
+.taskBar {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  height: 2.25rem;
+  padding-inline: var(--space-3) var(--space-1);
+  margin: 0 var(--space-6);
+  font-size: var(--text-footnote);
+  color: var(--color-placeholder);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.taskBar > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-label-secondary);
+}
+
+.taskBar > span {
+  flex: 1;
+}
+
+.taskBar b {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  height: 1.75rem;
+  padding-inline: var(--space-3);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  border-inline-start: 0.0625rem solid var(--color-border);
+}
+
+.taskBar b svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+/* O quadro não rola aqui: a quarta coluna aparece cortada na beirada, como na tela de verdade. */
+.taskRail.taskRail {
+  overflow: hidden;
+}
+
+/* A cor de cada etapa, que no quadro de verdade vem de uma variável posta pelo componente. */
+.taskColumn.taskColumn {
+  position: relative;
+}
+
+.taskColumn[data-hue="gray"],
+.taskColumn[data-hue="gray"] .taskStage {
+  --stage-hue: var(--sys-gray);
+}
+
+.taskColumn[data-hue="green"],
+.taskColumn[data-hue="green"] .taskStage {
+  --stage-hue: var(--sys-green);
+}
+
+.taskColumn[data-hue="orange"],
+.taskColumn[data-hue="orange"] .taskStage {
+  --stage-hue: var(--sys-orange);
+}
+
+.taskColumn[data-hue="purple"],
+.taskColumn[data-hue="purple"] .taskStage {
+  --stage-hue: var(--sys-purple);
+}
+
+/* A coluna de onde o cartão sai passa na frente das outras enquanto ele voa. */
+.taskColumn[data-lift] {
+  z-index: 2;
+}
+
+/* Nada dentro da coluna corta o cartão que voa para a vizinha. */
+.taskBody.taskBody,
+.taskList.taskList {
+  overflow: visible;
+}
+
+.taskCard.taskCard {
+  list-style: none;
+}
+
+/* ---------- A cena dos fluxos ---------- */
+
+.flowScene {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.flowName {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.flowTab.flowTab {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* A chave de ligado, no canto da barra: a trilha verde com a bolinha à direita. */
+.flowSwitch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 2.75rem;
+  height: 1.25rem;
+  padding: 0.125rem;
+  background-color: var(--color-success);
+  border-radius: var(--radius-full);
+}
+
+.flowSwitch i {
+  width: 1.5rem;
+  height: 1rem;
+  background-color: var(--color-bg);
+  border-radius: var(--radius-full);
+}
+
+/* O quadro: o fundo agrupado com os pontos, como o do editor de verdade. */
+.flowCanvas {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--color-bg-grouped);
+  background-image: radial-gradient(color-mix(in oklab, var(--color-label) 16%, transparent) 0.0625rem, transparent 0.0625rem);
+  background-size: 1.25rem 1.25rem;
+}
+
+/* O palco de 1040 por 460: os nós e as ligações dividem as mesmas coordenadas. */
+.flowStage {
+  position: relative;
+  flex-shrink: 0;
+  width: 65rem;
+  height: 28.75rem;
+}
+
+.flowEdges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* O pulso da execução: um traço na cor de destaque que corre por cima da ligação. */
+.flowPulse {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  stroke-linecap: round;
+  stroke-width: 2.5;
+}
+
+.flowSlot {
+  position: absolute;
+  inset-block-start: 6.375rem;
+}
+
+.flowSlot[data-node="0"] {
+  inset-inline-start: 2.5rem;
+}
+
+.flowSlot[data-node="1"] {
+  inset-inline-start: 15.5rem;
+}
+
+.flowSlot[data-node="2"] {
+  inset-inline-start: 28.5rem;
+}
+
+.flowSlot[data-node="3"] {
+  inset-inline-start: 41.5rem;
+}
+
+.flowSlot[data-node="4"] {
+  inset-inline-start: 54.5rem;
+}
+
+.flowSlot[data-node="5"] {
+  inset-block-start: 18.25rem;
+  inset-inline-start: 41.5rem;
+}
+
+/* O anel de rodando e o visto de feito só aparecem no estado deles. */
+.flowRing,
+.flowStatus.flowStatus {
+  display: none;
+}
+
+.flowNode[data-run="running"] .flowRing {
+  display: block;
+}
+
+.flowNode[data-run="done"] .flowStatus {
+  display: inline-grid;
+}
+
+/* A entrada (a barrinha à esquerda) e a saída (a bolinha à direita), com as medidas das do editor. */
+.flowIn {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: -0.3125rem;
+  width: 0.5rem;
+  height: 1rem;
+  background-color: color-mix(in oklab, var(--color-label) 38%, transparent);
+  border-radius: 0.125rem;
+  translate: -50% -50%;
+}
+
+.flowOut {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: -0.5rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  background-color: var(--color-bg-tertiary);
+  border: 0.125rem solid color-mix(in oklab, var(--color-label) 38%, transparent);
+  border-radius: var(--radius-full);
+  translate: 0 -50%;
+}
+
+.flowGlyph[data-tone="green"] {
+  color: var(--sys-green);
+}
+
+.flowGlyph[data-tone="lilac"] {
+  color: var(--sys-purple);
+}
+
+.flowGlyph[data-tone="amber"] {
+  color: var(--sys-orange);
+}
+
+.flowGlyph[data-tone="blue"] {
+  color: var(--sys-blue);
+}
+
+.flowGlyph[data-tone="coral"] {
+  color: var(--sys-pink);
+}
+
+/* A caixa de entrada é a de verdade (`inbox.screen`); aqui só a altura, que lá vem da página. */
+.appInbox {
+  min-height: 0;
+}
+
+/* As mensagens ficam assentadas embaixo, como numa conversa rolada até o fim, e nada rola: o que não cabe some
+   por cima. O selo do dia deixa de grudar no topo, porque não há rolagem. */
+.appMessages.appMessages {
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.appDay.appDay {
+  position: static;
+}
+
+/* O campo de escrever é um parágrafo vestido de campo, com o texto de espera. */
+.appField.appField {
+  min-height: var(--space-8);
+  margin: 0;
+  color: var(--color-placeholder);
+}
+
+/* Quem digita: o balão do contato com os três pontos. */
+.typingBubble.typingBubble {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-3) var(--space-3);
+}
+
+.typingBubble i {
+  width: 0.375rem;
+  height: 0.375rem;
+  background-color: var(--color-label-secondary);
+  border-radius: var(--radius-full);
+  opacity: 0.35;
+  animation: site-typing 1.2s ease-in-out infinite;
+}
+
+.typingBubble i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typingBubble i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* O cartão dentro do balão da equipe: o orçamento e o contrato que saem pela conversa. O cabeçalho é a peça de
+   documento da conversa de verdade (o bloco mais escuro com o ícone e o nome); embaixo vêm os itens em linhas
+   finas, o total e o atalho, que divide a última linha com a hora e os tiques. */
+.cardBubble.cardBubble {
+  gap: 0;
+  width: min(21rem, 78%);
+  padding: var(--space-1);
+}
+
+.cardBubble p {
+  margin: 0;
+}
+
+.cardHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+  background-color: color-mix(in oklab, var(--color-label) 6%, transparent);
+  border-radius: var(--radius-lg);
+}
+
+.cardHead strong {
+  overflow: hidden;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardHead small {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--sys-blue);
+  background-color: color-mix(in oklab, var(--sys-blue) 18%, transparent);
+  border-radius: var(--radius-md);
+}
+
+.cardIcon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.cardSigned.cardSigned {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: color-mix(in oklab, var(--sys-green) 75%, var(--color-label));
+}
+
+.cardSigned svg {
+  flex-shrink: 0;
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+/* Quem assinou: as duas fotos, uma por cima da outra. */
+.cardFaces {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.cardFaces > * + * {
+  margin-inline-start: calc(var(--space-2) * -1);
+  box-shadow: 0 0 0 0.125rem var(--tone-agent);
+}
+
+.cardRows {
+  display: grid;
+  padding: var(--space-1) var(--space-2) 0;
+  font-size: var(--text-footnote);
+}
+
+.cardRows p {
+  display: flex;
+  gap: var(--space-4);
+  align-items: baseline;
+  justify-content: space-between;
+  padding-block: 0.4375rem;
+  border-block-end: 0.0375rem solid color-mix(in oklab, var(--color-label) 12%, transparent);
+}
+
+.cardRows p span:last-child {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-label-secondary);
+}
+
+.cardRows p:last-child {
+  padding-block: var(--space-2);
+  font-size: var(--text-subheadline);
+  border-block-end: 0;
+}
+
+.cardRows p:last-child strong {
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.cardAction {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--sys-blue);
+  border-block-start: 0.0375rem solid color-mix(in oklab, var(--color-label) 12%, transparent);
+}
+
+.cardHead + .cardAction {
+  margin-block-start: var(--space-1);
+  border-block-start: 0;
+}
+
+.cardAction svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+/* O pagamento que caiu: um aviso do sistema no meio da conversa, em vidro, com o selo verde, o valor em destaque
+   e, embaixo, o fio de quanto do total já entrou. */
+.receipt {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  align-self: center;
+  width: min(23rem, 86%);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + 0.1875rem) var(--space-3);
+  margin-block: var(--space-2);
+  overflow: hidden;
+  background-color: color-mix(in oklab, var(--sys-green) 10%, var(--color-bg-tertiary));
+  border: 0.0375rem solid color-mix(in oklab, var(--sys-green) 34%, transparent);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.receipt strong {
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+}
+
+.receipt small {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.receiptMark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--color-bg);
+  background-color: color-mix(in oklab, var(--sys-green) 80%, var(--color-label));
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 0.25rem color-mix(in oklab, var(--sys-green) 18%, transparent);
+}
+
+.receiptMark svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.receipt .receiptValue {
+  flex-shrink: 0;
+  font-size: var(--text-callout);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Metade do fio aceso: entrou a primeira de duas parcelas. */
+.receiptBar {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  height: 0.1875rem;
+  background: linear-gradient(to right, color-mix(in oklab, var(--sys-green) 80%, var(--color-label)) 50%, color-mix(in oklab, var(--sys-green) 18%, transparent) 50%);
+}
+
+/* O diagrama das áreas. Os nós ficam nas mesmas coordenadas dos fios do desenho, em porcentagem do quadro. */
+.network {
+  position: relative;
+  width: min(100%, 62.5rem);
+  height: 27.5rem;
+  margin-inline: auto;
+  font-size: var(--text-caption-1);
+}
+
+.wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wire,
+.spark {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.wire {
+  stroke: var(--site-line-strong);
+  stroke-width: 3;
+  stroke-dasharray: 0.1 11;
+}
+
+/* O ponto que corre pelo fio: o mesmo traçado, com um traço só a cada trecho longo, deslizando. */
+.spark {
+  stroke: var(--tone-lilac);
+  stroke-width: 4;
+  stroke-dasharray: 0.1 76;
+  animation: site-wire 2.6s linear infinite;
+}
+
+@keyframes site-wire {
+  from {
+    stroke-dashoffset: 76.1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.hub,
+.node {
+  position: absolute;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  translate: -50% -50%;
+}
+
+.hub em,
+.node em {
+  font-style: normal;
+  color: var(--site-soft);
+}
+
+.hub {
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+}
+
+.hubTile,
+.nodeTile {
+  display: grid;
+  place-items: center;
+  color: var(--site-ink);
+}
+
+.hubTile {
+  width: 4.75rem;
+  height: 4.75rem;
+  background-color: var(--tone-lilac);
+  border-radius: calc(var(--radius-3xl) * 1.25);
+  box-shadow: 0 0 0 0.5rem var(--site-canvas);
+}
+
+.node[data-node="sales"] {
+  inset-block-start: 27.3%;
+  inset-inline-start: 18%;
+}
+
+.node[data-node="finance"] {
+  inset-block-start: 21.8%;
+  inset-inline-start: 82%;
+}
+
+.node[data-node="projects"] {
+  inset-block-start: 79.5%;
+  inset-inline-start: 80%;
+}
+
+.node[data-node="inbox"] {
+  inset-block-start: 77.3%;
+  inset-inline-start: 21%;
+}
+
+.nodeTile {
+  width: 3.25rem;
+  height: 3.25rem;
+  background-color: var(--tone);
+  border-radius: var(--radius-3xl);
+  box-shadow: 0 0 0 0.375rem var(--site-canvas);
+}
+
+/* Cada área com a sua forma, como personagens diferentes da mesma equipe. */
+.node[data-node="finance"] .nodeTile {
+  border-radius: var(--radius-full);
+}
+
+.node[data-node="sales"] .nodeTile {
+  rotate: 45deg;
+}
+
+.node[data-node="sales"] .nodeTile svg {
+  rotate: -45deg;
+}
+
+.node[data-node="projects"] .nodeTile {
+  border-radius: 45% 45% 30% 30%;
+}
+
+.nodeTile svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.bubble {
+  position: absolute;
+  inset-block-end: calc(100% + var(--space-3));
+  inset-inline-start: 0;
+  width: max-content;
+  max-width: 15rem;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-caption-1);
+  line-height: var(--leading-normal);
+  color: var(--site-text);
+  text-align: start;
+  background-color: var(--site-raised);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: var(--radius-xl);
+  border-end-start-radius: var(--radius-xs);
+}
+
+.node[data-node="finance"] .bubble,
+.node[data-node="projects"] .bubble {
+  inset-inline: auto 0;
+  border-end-start-radius: var(--radius-xl);
+  border-end-end-radius: var(--radius-xs);
+}
+
+/* O painel de dentro dos cartões de recurso: a conversa, o projeto, o orçamento. */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--space-5);
+  background-color: var(--site-canvas);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--radius-3xl);
+}
+
+.panel p {
+  margin: 0;
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding-block-end: var(--space-3);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  border-block-end: 0.0625rem solid var(--site-line);
+}
+
+.panelHead > span {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.panelHead svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--site-muted);
+}
+
+.faces > :not(b) + :not(b) {
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+
+.invite,
+.select {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  margin-inline-start: var(--space-2);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-medium);
+  color: var(--site-soft);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: var(--radius-md);
+}
+
+.note {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-normal);
+  color: var(--site-soft);
+}
+
+.note strong {
+  color: var(--site-text);
+}
+
+.note span {
+  font-size: var(--text-caption-2);
+  color: var(--site-muted);
+}
+
+.ask {
+  justify-self: end;
+  max-width: 80%;
+  padding: var(--space-2) var(--space-3);
+  color: var(--site-text);
+  background-color: var(--site-raised);
+  border-radius: var(--radius-xl);
+}
+
+/* As duas fileiras de módulos, correndo em sentidos opostos, com as pontas sumindo. */
+.marquee {
+  display: grid;
+  gap: var(--space-2);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--site-ink) 12%, var(--site-ink) 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, var(--site-ink) 12%, var(--site-ink) 88%, transparent);
+}
+
+.marqueeTrack {
+  display: flex;
+  gap: var(--space-2);
+  width: max-content;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  animation: site-marquee 36s linear infinite;
+}
+
+.marqueeTrack[data-reverse] {
+  animation-direction: reverse;
+}
+
+.marqueeTrack li {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--site-soft);
+  white-space: nowrap;
+  background-color: var(--site-raised);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--radius-full);
+}
+
+@keyframes site-marquee {
+  to {
+    transform: translateX(calc(-50% - var(--space-1)));
+  }
+}
+
+/* A lista do que é só da equipe, em papel claro sobre o cartão colorido. */
+.vault {
+  display: grid;
+  gap: var(--space-1);
+  width: 13.5rem;
+  padding: var(--space-3);
+  font-size: var(--text-footnote);
+  color: var(--site-ink);
+  background-color: var(--site-paper);
+  border-radius: var(--radius-3xl);
+  box-shadow: var(--shadow-lg);
+}
+
+.vault p {
+  margin: 0;
+}
+
+.vaultHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+}
+
+.vaultRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  font-weight: var(--weight-medium);
+  border-block-start: 0.0625rem solid color-mix(in oklab, var(--site-ink) 10%, transparent);
+}
+
+.vault svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.lock {
+  display: inline-grid;
+}
+
+.lock[data-locked] {
+  animation: site-lock 0.5s var(--ease-settle);
+}
+
+@keyframes site-lock {
+  40% {
+    transform: translateY(-0.1875rem);
+  }
+
+  75% {
+    transform: translateY(0.0625rem);
+  }
+}
+
+/* O fluxo de automação: fileiras de nós ligadas por um fio que se desenha. */
+.workflow {
+  display: grid;
+  gap: var(--space-6);
+  width: min(100%, 21rem);
+  margin-inline: auto;
+  font-size: var(--text-caption-1);
+}
+
+.flowRow {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  justify-content: center;
+}
+
+.flowRow[data-count="1"] {
+  grid-template-columns: minmax(0, 12rem);
+}
+
+.flowRow[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.flowWire {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  width: 0.0625rem;
+  height: var(--space-6);
+  background-color: var(--site-line-strong);
+  transform-origin: center top;
+}
+
+.flowNode {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background-color: var(--site-raised);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--radius-xl);
+  transition: border-color var(--duration-slow) var(--ease-standard);
+}
+
+.flowNode p {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}
+
+.flowNode p svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.flowNode > span {
+  color: var(--site-muted);
+}
+
+.flowNode[data-state="running"],
+.flowNode[data-state="done"] {
+  border-color: var(--site-line-strong);
+}
+
+/* A bolinha de situação: vazia enquanto espera, girando enquanto roda, cheia quando termina. */
+.port {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline-start: auto;
+  border: 0.09375rem solid var(--site-line-strong);
+  border-radius: var(--radius-full);
+  transition:
+    background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard);
+}
+
+.flowNode[data-state="running"] .port {
+  border-top-color: var(--site-text);
+  animation: site-spin 0.7s linear infinite;
+}
+
+.flowNode[data-state="done"] .port {
+  background-color: var(--tone-green);
+  border-color: var(--tone-green);
+}
+
+@keyframes site-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.approve {
+  display: inline-grid;
+  justify-self: start;
+  margin-block-start: var(--space-2);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+}
+
+.approve span {
+  grid-area: 1 / 1;
+  padding: var(--space-1) var(--space-3);
+  color: var(--site-ink);
+  background-color: var(--site-text);
+  border-radius: var(--radius-full);
+  transition:
+    opacity var(--duration-base) var(--ease-standard),
+    scale var(--duration-base) var(--ease-spring);
+}
+
+.approve [data-flow-done] {
+  background-color: var(--tone-green);
+  opacity: 0;
+  scale: 0.5;
+}
+
+.approve[data-approved] [data-flow-ask] {
+  opacity: 0;
+}
+
+.approve[data-approved] [data-flow-done] {
+  opacity: 1;
+  scale: 1;
+}
+
+/* O mosaico da chamada final: azulejos coloridos com o S piscando, cada um no seu compasso. */
+.mosaic {
+  position: absolute;
+  inset: calc(var(--space-6) * -1);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  grid-auto-rows: 5.5rem;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+
+.mosaicTile {
+  display: grid;
+  place-items: center;
+  color: var(--site-ink);
+  background-color: var(--tone);
+  border-radius: calc(var(--radius-3xl) * 1.5);
+}
+
+.mosaicTile .mark {
+  width: 46%;
+  animation: site-blink 5.6s var(--ease-standard) infinite;
+}
+
+.mosaicTile[data-beat="1"] .mark {
+  animation-delay: -0.8s;
+}
+
+.mosaicTile[data-beat="2"] .mark {
+  animation-delay: -1.7s;
+}
+
+.mosaicTile[data-beat="3"] .mark {
+  animation-delay: -2.5s;
+}
+
+.mosaicTile[data-beat="4"] .mark {
+  animation-delay: -3.4s;
+}
+
+.mosaicTile[data-beat="5"] .mark {
+  animation-delay: -4.1s;
+}
+
+.mosaicTile[data-beat="6"] .mark {
+  animation-delay: -4.9s;
+}
+
+@keyframes site-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+
+.node[data-tone="lilac"],
+.mosaicTile[data-tone="lilac"] {
+  --tone: var(--tone-lilac);
+}
+
+.node[data-tone="green"],
+.mosaicTile[data-tone="green"] {
+  --tone: var(--tone-green);
+}
+
+.node[data-tone="amber"],
+.mosaicTile[data-tone="amber"] {
+  --tone: var(--tone-amber);
+}
+
+.node[data-tone="blue"],
+.mosaicTile[data-tone="blue"] {
+  --tone: var(--tone-blue);
+}
+
+.node[data-tone="coral"],
+.mosaicTile[data-tone="coral"] {
+  --tone: var(--tone-coral);
+}
+
+.node[data-tone="mint"],
+.mosaicTile[data-tone="mint"] {
+  --tone: var(--tone-mint);
+}
+
+/* Em tela estreita só a conversa fica: o menu lateral, a barra do topo e a coluna de conversas saem, e a altura
+   da janela passa a ser a da conversa, para nada ficar cortado. */
+@media (max-width: 60rem) {
+  .window {
+    height: auto;
+  }
+
+  .app,
+  .appInbox.appInbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appSide.appSide,
+  .appTop,
+  .appList.appList,
+  .appOptional,
+  .address,
+  .taskScene,
+  .flowScene {
+    display: none;
+  }
+
+  .network {
+    height: 24rem;
+  }
+
+  .bubble {
+    max-width: 10.5rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .hubTile {
+    width: 3.75rem;
+    height: 3.75rem;
+  }
+
+  .bubble {
+    display: none;
+  }
+}

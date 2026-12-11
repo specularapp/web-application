@@ -1,0 +1,846 @@
+/* "O que o seu cliente vê". A seção usa a paleta que a página declara em `site-page.module.css` (`--site-*` e
+   `--tone-*`), e a tela de cada telefone é uma ilha de tema claro: ali dentro valem só os tokens do aplicativo
+   (`--color-*`, `--sys-*`), nos valores do claro. A paleta do site é conta sobre o rótulo e o fundo, e dentro da
+   ilha clara essa conta dá outras cores, então ela não entra na tela do telefone.
+
+   A página zera margem e recuo de `p`, `h3`, `ul` e `ol` com um seletor mais forte que uma classe só, então aqui
+   o espaço entre as peças é sempre `gap`, nunca margem nesses elementos. */
+.section {
+  /* A largura de um telefone. Cinco deles e os quatro vãos cabem na largura cheia do site; abaixo dela o trilho
+     rola de lado. */
+  --phone-width: 13rem;
+  --phone-bezel: var(--space-2);
+  --phone-radius: calc(var(--radius-3xl) * 2.25);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-10);
+  width: var(--site-width);
+  padding-block-start: var(--site-gap);
+  margin-inline: auto;
+  scroll-margin-block-start: calc(var(--space-12) * -1);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.display {
+  font-size: clamp(var(--text-large-title), 5.2vw, var(--site-display));
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 39rem;
+  font-size: var(--site-lead);
+  line-height: 1.55;
+  color: var(--site-soft);
+}
+
+/* O trilho dos telefones vai de ponta a ponta da página (a margem negativa desfaz a da largura do site) e rola
+   de lado dentro dele mesmo quando os cinco não cabem, nunca a página. A altura fica cortada de propósito: a
+   entrada sobe os telefones de baixo, e sem isso o trilho ganharia uma barra de rolagem vertical por um instante. */
+.rail {
+  padding: var(--space-2) var(--space-6) var(--space-4);
+  margin-inline: calc(var(--space-6) * -1);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--space-6);
+  scroll-snap-type: x proximity;
+  scrollbar-color: var(--site-line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.rail:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: calc(var(--space-1) * -1);
+  border-radius: var(--radius-xl);
+}
+
+.row {
+  display: grid;
+  grid-auto-columns: minmax(var(--phone-width), 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-4);
+  align-items: start;
+  min-width: calc(var(--phone-width) * 5 + var(--space-4) * 4);
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  scroll-snap-align: start;
+}
+
+/* O leque: um telefone sim, um não, desce um degrau. */
+.item:nth-child(even) {
+  padding-block-start: var(--space-10);
+}
+
+.item > h3 {
+  padding-block-start: var(--space-3);
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.item > p {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-normal);
+  color: var(--site-muted);
+}
+
+/* A moldura do telefone: preta, com um fio claro na borda e a sombra caindo para baixo. */
+.phone {
+  padding: var(--phone-bezel);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: var(--phone-radius);
+  box-shadow:
+    inset 0 0 0 0.0625rem var(--site-line),
+    0 var(--space-6) var(--space-8) calc(var(--space-5) * -1) color-mix(in srgb, var(--color-bg) 80%, transparent);
+}
+
+/* A tela é a ilha de tema claro. A altura vem da proporção de um telefone, e o que não couber é cortado, para os
+   cinco terem sempre o mesmo tamanho. Os dois tamanhos de letra de dentro são conta sobre o menor token de texto. */
+.screen {
+  --ui: var(--text-caption-2);
+  --tiny: calc(var(--text-caption-2) * 0.9);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  aspect-ratio: 9 / 19;
+  padding: var(--space-8) var(--space-2) var(--space-2);
+  overflow: hidden;
+  font-size: var(--ui);
+  line-height: var(--leading-tight);
+  color: var(--color-label);
+  pointer-events: none;
+  user-select: none;
+  background-color: var(--color-bg-secondary);
+  border-radius: calc(var(--phone-radius) - var(--phone-bezel));
+}
+
+.screen[data-page="survey"] {
+  background-color: var(--color-bg);
+}
+
+.screen svg {
+  flex-shrink: 0;
+}
+
+.screen b,
+.screen strong {
+  font-weight: var(--weight-semibold);
+}
+
+.screen i,
+.screen em {
+  font-style: normal;
+}
+
+.island {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: 50%;
+  z-index: 1;
+  width: 3.25rem;
+  height: 0.875rem;
+  background-color: var(--color-label);
+  border-radius: var(--radius-full);
+  translate: -50% 0;
+}
+
+/* A marca da equipe: a inicial num quadrado e o nome, como o sistema mostra quando a equipe não subiu a logo. */
+.brand {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding-inline: var(--space-1);
+}
+
+.brand strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.brandMark {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: var(--tiny);
+  font-weight: var(--weight-bold);
+  color: var(--color-bg);
+  background-color: var(--color-label);
+  border-radius: var(--radius-xs);
+}
+
+.brandMark[data-round] {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: var(--text-footnote);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 0.125rem var(--color-bg);
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-half);
+  padding-inline: var(--space-1);
+}
+
+.reference,
+.subtitle,
+.label {
+  font-size: var(--tiny);
+  color: var(--color-label-secondary);
+}
+
+.title {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* A folha do documento e a ficha das outras páginas: papel branco sobre o fundo agrupado. */
+.paper,
+.sheet {
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-3) var(--space-2);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.paper {
+  box-shadow: var(--shadow-sm);
+}
+
+/* A folha ocupa a tela até a barra do pé. A do contrato separa o texto, em cima, do campo de assinatura, embaixo. */
+.paper[data-fill] {
+  flex: 1;
+}
+
+.paper[data-spread] {
+  align-content: space-between;
+}
+
+.code {
+  white-space: nowrap;
+}
+
+.lines {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+}
+
+.lines li,
+.total,
+.progress {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.lines span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lines b {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.total {
+  padding-block-start: var(--space-2);
+  border-block-start: 0.0625rem solid var(--color-border);
+}
+
+.total strong {
+  font-size: var(--text-footnote);
+}
+
+/* A validade e a forma de pagamento, em duas colunas no pé da folha. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+}
+
+.facts li {
+  display: grid;
+  gap: var(--space-half);
+}
+
+.facts span {
+  font-size: var(--tiny);
+  color: var(--color-label-secondary);
+}
+
+/* Duas peças no mesmo lugar, a de antes da ação e a de depois. O estado do telefone (`data-step`, que o movimento
+   escreve) decide qual aparece; sem movimento fica a de antes, que é a página esperando o cliente agir. */
+.swap {
+  display: inline-grid;
+}
+
+.before,
+.after {
+  grid-area: 1 / 1;
+  transition: opacity var(--duration-slow) var(--ease-standard);
+}
+
+.after,
+.phone[data-step="done"] .before {
+  opacity: 0;
+}
+
+.phone[data-step="done"] .after {
+  opacity: 1;
+}
+
+/* A barra flutuante do pé, a das páginas do orçamento e do contrato. */
+.toolbar {
+  align-self: center;
+  max-width: 100%;
+  padding: var(--space-1);
+  margin-block-start: auto;
+  background-color: var(--color-bg);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.toolbar .before,
+.toolbar .after {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.tool {
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.5rem;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.divider {
+  width: 0.0625rem;
+  height: var(--space-4);
+  background-color: var(--color-separator);
+}
+
+.button,
+.outline,
+.ghost,
+.reported,
+.answer {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  height: 1.5rem;
+  padding-inline: var(--space-2);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+}
+
+.button {
+  color: var(--color-bg);
+  background-color: var(--color-label);
+}
+
+.button[data-wide] {
+  display: flex;
+  height: 1.75rem;
+}
+
+.outline {
+  display: flex;
+  border: 0.0625rem solid var(--color-separator);
+}
+
+.ghost {
+  padding-inline: var(--space-1);
+  font-weight: var(--weight-medium);
+}
+
+.answer {
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+}
+
+.answer svg,
+.thanks svg {
+  color: var(--sys-green);
+}
+
+.reported {
+  display: flex;
+  font-weight: var(--weight-medium);
+  color: color-mix(in srgb, var(--sys-blue) 70%, var(--color-label));
+  background-color: color-mix(in srgb, var(--sys-blue) 10%, transparent);
+}
+
+.badge {
+  flex-shrink: 0;
+  padding: var(--space-half) var(--space-1);
+  font-size: var(--tiny);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+.badge[data-tone="success"] {
+  color: color-mix(in srgb, var(--sys-green) 62%, var(--color-label));
+  background-color: color-mix(in srgb, var(--sys-green) 14%, transparent);
+}
+
+.badge[data-tone="warning"] {
+  color: color-mix(in srgb, var(--sys-orange) 62%, var(--color-label));
+  background-color: color-mix(in srgb, var(--sys-orange) 14%, transparent);
+}
+
+/* O contrato: as linhas do texto em barras e o campo de assinatura da parte, com o traço em cima do fio. */
+.text {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.text i {
+  height: var(--space-1);
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.text i:nth-child(3n) {
+  width: 74%;
+}
+
+.text i:last-child {
+  width: 42%;
+}
+
+.signField {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background-color: color-mix(in srgb, var(--sys-blue) 6%, transparent);
+  border: 0.0625rem dashed color-mix(in srgb, var(--sys-blue) 50%, transparent);
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--duration-slow) var(--ease-standard),
+    border-color var(--duration-slow) var(--ease-standard);
+}
+
+.phone[data-step="done"] .signField {
+  background-color: transparent;
+  border-color: var(--color-border);
+}
+
+.signature {
+  width: 100%;
+  height: auto;
+  stroke: var(--color-label);
+  border-block-end: 0.0625rem solid var(--color-separator);
+}
+
+.signField small {
+  font-size: var(--tiny);
+  color: var(--color-label-secondary);
+}
+
+/* A cobrança: o valor, as parcelas e como pagar. */
+.amount {
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+
+.installments {
+  display: grid;
+  padding-block-start: var(--space-1);
+}
+
+/* As parcelas vão em linhas separadas por um fio, sem caixa própria: na largura de um telefone a caixa tirava o
+   lugar do nome e do valor na mesma linha. */
+.installments li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: baseline;
+  padding-block: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border-block-start: 0.0625rem solid var(--color-border);
+}
+
+.installments .badge {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.report {
+  display: grid;
+  grid-column: 1 / -1;
+  padding-block-start: var(--space-1);
+}
+
+.payment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  align-items: center;
+  padding-block-start: var(--space-2);
+  border-block-start: 0.0625rem solid var(--color-border);
+}
+
+.payment small {
+  grid-column: 1 / -1;
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  font-size: var(--tiny);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-sm);
+}
+
+/* O acompanhamento: a previsão, as etapas ligadas por um fio e a barra de andamento. */
+.forecast {
+  display: grid;
+  gap: var(--space-half);
+  padding-block: var(--space-1);
+}
+
+.timeline {
+  display: grid;
+  padding-block-start: var(--space-1);
+}
+
+.timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-2);
+  padding-block-end: var(--space-2);
+}
+
+.timeline li:not(:last-child)::before {
+  position: absolute;
+  inset-block: 0.875rem 0;
+  inset-inline-start: 0.40625rem;
+  width: 0.0625rem;
+  content: "";
+  background-color: var(--color-separator);
+}
+
+.step {
+  grid-row: 1 / span 2;
+  align-self: start;
+}
+
+.stage {
+  font-size: var(--tiny);
+  color: var(--color-label-secondary);
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 0.875rem;
+  height: 0.875rem;
+  font-size: calc(var(--text-caption-2) * 0.7);
+  color: var(--color-bg);
+  background-color: var(--color-bg);
+  border: 0.09375rem solid var(--color-label-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.dot[data-stage="done"] {
+  background-color: var(--sys-green);
+  border-color: var(--sys-green);
+}
+
+.dot[data-stage="current"] {
+  background-color: var(--sys-blue);
+  border-color: var(--sys-blue);
+  box-shadow: inset 0 0 0 0.125rem var(--color-bg);
+}
+
+.track {
+  display: block;
+  height: 0.375rem;
+  overflow: hidden;
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.track i {
+  display: block;
+  width: 50%;
+  height: 100%;
+  background-color: var(--sys-green);
+  border-radius: inherit;
+  transition: width var(--duration-glide) var(--ease-settle);
+}
+
+.phone[data-step="done"] .track i {
+  width: 75%;
+}
+
+/* A pesquisa: a capa de ponta a ponta com a logo redonda por cima, a nota de 0 a 10 e o agradecimento. */
+.cover {
+  flex-shrink: 0;
+  height: 4.5rem;
+  margin: calc(var(--space-8) * -1) calc(var(--space-2) * -1) 0;
+  background-image: linear-gradient(135deg, color-mix(in srgb, var(--sys-purple) 42%, var(--color-bg)), color-mix(in srgb, var(--sys-blue) 42%, var(--color-bg)));
+}
+
+.profile {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  margin-block-start: calc(var(--space-6) * -1);
+}
+
+.survey {
+  display: grid;
+  flex: 1;
+  padding-inline: var(--space-1);
+}
+
+.survey .before {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.question {
+  padding-block: var(--space-2) var(--space-1);
+  font-size: var(--text-caption-1);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.question[data-more] {
+  padding-block: 0;
+  text-align: start;
+}
+
+.field {
+  height: var(--space-10);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid var(--color-separator);
+  border-radius: var(--radius-sm);
+}
+
+.scale {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.scale i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--duration-base) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard);
+}
+
+.phone[data-step] .scale i[data-pick] {
+  color: var(--color-bg);
+  background-color: var(--color-label);
+}
+
+.legend {
+  display: flex;
+  justify-content: space-between;
+  padding-block-end: var(--space-2);
+  font-size: var(--tiny);
+  color: var(--color-label-secondary);
+}
+
+.thanks {
+  display: grid;
+  gap: var(--space-1);
+  align-content: center;
+  justify-items: center;
+  height: 100%;
+  padding-block-end: var(--space-8);
+  text-align: center;
+}
+
+.thanks svg {
+  font-size: var(--text-title-1);
+}
+
+.thanks b {
+  font-size: var(--text-footnote);
+}
+
+.thanks span {
+  color: var(--color-label-secondary);
+}
+
+/* Os pontos: quatro cartões curtos, cada um com o seu sinal numa cor da paleta. */
+.points {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.point {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding: var(--space-6);
+  background-color: var(--site-surface);
+  border: 0.0625rem solid var(--site-line);
+  border-radius: var(--site-card-radius);
+}
+
+.point h3 {
+  padding-block-start: var(--space-4);
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.point p {
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+  color: var(--site-muted);
+}
+
+.glyph {
+  display: grid;
+  place-items: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  font-size: var(--text-title-3);
+  color: var(--site-ink);
+  border-radius: var(--radius-xl);
+}
+
+.glyph[data-tone="lilac"] {
+  background-color: var(--tone-lilac);
+}
+
+.glyph[data-tone="amber"] {
+  background-color: var(--tone-amber);
+}
+
+.glyph[data-tone="blue"] {
+  background-color: var(--tone-blue);
+}
+
+.glyph[data-tone="green"] {
+  background-color: var(--tone-green);
+}
+
+/* As outras páginas que também saem por link, numa linha de etiquetas. */
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+}
+
+.also h3 {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--site-muted);
+}
+
+.also ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.also li {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-footnote);
+  color: var(--site-soft);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: var(--radius-full);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .before,
+  .after,
+  .signField,
+  .track i,
+  .scale i {
+    transition: none;
+  }
+}
+
+/* Até a largura de tablet o trilho já é um carrossel, e o degrau do leque sairia cortado: os telefones alinham. */
+@media (max-width: 60rem) {
+  .section {
+    row-gap: var(--space-8);
+  }
+
+  .item:nth-child(even) {
+    padding-block-start: 0;
+  }
+
+  .points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 40rem) {
+  .rail {
+    scroll-snap-type: x mandatory;
+  }
+
+  .points {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .point {
+    padding: var(--space-5);
+  }
+}
