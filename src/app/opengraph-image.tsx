@@ -73,8 +73,8 @@ function honeycomb() {
 /**
  * A imagem de compartilhamento (2026-12-11, refeita a pedido: "uma imagem ... bem legal da Specular, focando na
  * logo"): a colmeia colorida do site em volta e, no recorte do meio, o logotipo grande, a chamada e o endereço. É a
- * que o WhatsApp, a Meta, o LinkedIn e os outros mostram quando o link é colado. O X não tem imagem própria e usa
- * esta mesma (sem `twitter:image`, ele cai na do Open Graph).
+ * que o WhatsApp, a Meta, o LinkedIn, o X e os outros mostram quando o link é colado. Quem a cita em cada página
+ * é `createMetadata`, em `lib/metadata.ts` (`og:image` e `twitter:image`).
  */
 export default async function OpenGraphImage() {
   const [logo, regular, medium] = await Promise.all([

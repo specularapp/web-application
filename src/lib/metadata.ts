@@ -33,6 +33,13 @@ export const siteConfig = {
   themeColor: { light: "#ffffff", dark: "#000000", brand: "#007aff" },
 } as const;
 
+/* A imagem de compartilhamento (`app/opengraph-image.tsx`), dita em cada página. O Next só põe a imagem do arquivo
+   sozinho quando a página não declara `openGraph`; como toda página daqui declara, o `openGraph` dela trocava o da
+   raiz inteiro e o `og:image` sumia (achado em 2026-12-11, ao conferir a imagem nova em produção: nenhuma rede a
+   mostrava). O `v` muda quando o desenho muda, para as redes buscarem a imagem de novo. */
+const SHARE_IMAGE_PATH = "/opengraph-image?v=20261211";
+const shareImage = (url: string) => ({ url, width: 1200, height: 630, alt: siteConfig.name, type: "image/png" });
+
 type PageMetadataInput = {
   title: string;
   description: string;
@@ -60,9 +67,10 @@ export function createMetadata({
       siteName: siteConfig.name,
       locale: siteConfig.locale,
       type: "website",
+      images: [shareImage(SHARE_IMAGE_PATH)],
       ...(url && { url }),
     },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", title, description, images: [SHARE_IMAGE_PATH] },
     ...(noIndex && { robots: { index: false, follow: false } }),
   };
 }
@@ -71,5 +79,7 @@ export function createMetadata({
 export function createSiteMetadata({ title, description, path, absoluteTitle = false }: { title: string; description: string; path: string; absoluteTitle?: boolean }): Metadata {
   const base = createMetadata({ title, description, absoluteTitle });
   const url = `https://${siteConfig.hosts.site}${path === "/" ? "" : path}`;
-  return { ...base, alternates: { canonical: url }, openGraph: { ...base.openGraph, url } };
+  /* No site a imagem é pedida ao próprio site (www), e não ao aplicativo, que é a base dos endereços relativos. */
+  const image = `https://${siteConfig.hosts.site}${SHARE_IMAGE_PATH}`;
+  return { ...base, alternates: { canonical: url }, openGraph: { ...base.openGraph, url, images: [shareImage(image)] }, twitter: { ...base.twitter, images: [image] } };
 }
