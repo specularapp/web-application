@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
-import { Avatar } from "@/components/ui/avatar";
-import { ArrowDownLeftIcon, BarcodeIcon, CalendarBlankIcon, CheckIcon, CreditCardIcon, EyeIcon, InstagramLogoIcon, LockSimpleIcon, PixLogoIcon, SealCheckIcon, SignatureIcon, WhatsappLogoIcon } from "@/components/ui/icon";
+import { Avatar } from "../components/site-avatar";
+import { Badge } from "@/components/ui/badge";
+import { BrandIcon } from "@/components/ui/brand-icon";
+import { ArrowDownLeftIcon, BarcodeIcon, CalendarBlankIcon, CheckIcon, ChecksIcon, ThermometerIcon, CreditCardIcon, EyeIcon, LockSimpleIcon, PixLogoIcon, SealCheckIcon } from "@/components/ui/icon";
+import opportunity from "@/features/crm/components/opportunity-card.module.css";
+import inbox from "@/features/inbox/components/inbox.module.css";
+import thread from "@/features/inbox/components/thread.module.css";
 import { company } from "@/lib/company";
+import { cx } from "@/lib/utils/cx";
 import type { Tone } from "../base";
 import type { SiteLocale } from "../locales";
 import { journeyCopy, journeySteps, type JourneyStep } from "./journey.copy";
@@ -23,8 +29,6 @@ const QUOTE = "ORC-2026-0005";
 /* Onde os links públicos moram, para a barra de endereço das telas que o cliente abre. */
 const HOST = new URL(company.app).host;
 
-const Face = ({ name }: { name: string }) => <Avatar name={name} size="xs" className={styles.face} />;
-
 /** A barra de endereço de uma página pública: o cadeado e a rota por token, com o token no lugar das reticências. */
 const Address = ({ path }: { path: string }) => (
   <p className={styles.address}>
@@ -35,115 +39,236 @@ const Address = ({ path }: { path: string }) => (
   </p>
 );
 
-/* A conversa do WhatsApp aberta, com a etapa do contato no alto, e uma do Instagram esperando logo abaixo: os
-   dois canais caem na mesma caixa. */
+/* O cursor das telas, para quem aceita movimento: some sem script, e o `JourneyMotion` o leva até o que ele clica
+   ou arrasta. A bolinha embaixo da ponta é o toque do clique. */
+const Pointer = () => (
+  <span className={styles.pointer} data-j="pointer">
+    <i data-j="ripple" />
+    <svg viewBox="0 0 20 20">
+      <path d="M4 2.5v14l3.8-3.5 2.6 5.6 2.4-1.1-2.5-5.5h5.2z" />
+    </svg>
+  </span>
+);
+
+/* Os três pontinhos de quem está digitando, de um lado ou do outro da conversa. */
+const Typing = ({ side }: { side: "in" | "out" }) => (
+  <span className={styles.typing} data-side={side} data-j={`typing-${side}`}>
+    <i />
+    <i />
+    <i />
+  </span>
+);
+
+/* Uma mensagem com as classes da conversa de verdade (`thread.module.css`), como na prévia do topo: o balão do
+   contato à esquerda, o da equipe à direita, em azul, com a hora e os tiques de lido. */
+function Message({ time, out, children }: { time: string; out?: boolean; children: ReactNode }) {
+  return (
+    <div className={thread.row} data-out={out || undefined} data-first="" data-j={out ? "out" : "in"}>
+      <div className={thread.bubble} data-tone={out ? "agent" : undefined} data-first="">
+        <p className={thread.text}>
+          {children}
+          <span className={thread.spacer} data-out={out || undefined} />
+        </p>
+        <span className={thread.meta}>
+          <time>{time}</time>
+          {out && <ChecksIcon data-read="" />}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* A conversa do WhatsApp num pedaço da caixa de entrada, solto, com o topo da conversa e a etapa do contato; por
+   cima, a conversa do Instagram que chega na lista, como uma linha da lista de verdade: os dois canais caem na
+   mesma caixa. */
 function ContactMock({ copy }: { copy: Mocks["contact"] }) {
   return (
-    <div className={styles.panel}>
-      <p className={styles.row}>
-        <Face name={CLIENT} />
-        <span className={styles.grow}>
-          <strong>{CLIENT}</strong>
-          <small>
-            <WhatsappLogoIcon weight="fill" /> WhatsApp
-          </small>
-        </span>
-        <span className={styles.pill}>{copy.stage}</span>
-      </p>
-      <div className={styles.chat}>
-        <p className={styles.bubble} data-journey-piece="">
-          {copy.messages[0]}
-        </p>
-        <p className={styles.bubble} data-out="" data-journey-piece="">
-          {copy.messages[1]}
-        </p>
+    <>
+      <div className={cx(inbox.palette, styles.window)}>
+        <div className={cx(thread.head, styles.windowHead)}>
+          <Avatar name={CLIENT} size="sm" />
+          <span className={thread.name}>
+            <span className={thread.title}>
+              <strong>{CLIENT}</strong>
+            </span>
+            <span className={cx(thread.subline, styles.network)}>
+              <BrandIcon name="networks/whatsapp" color /> WhatsApp
+            </span>
+          </span>
+          <span className={styles.pill} data-j="stage">
+            {copy.stage}
+          </span>
+        </div>
+        <div className={styles.messages}>
+          <Message time="10:28">{copy.messages[0]}</Message>
+          <Message time="10:30" out>
+            {copy.messages[1]}
+          </Message>
+          <Typing side="in" />
+          <Typing side="out" />
+        </div>
       </div>
-      <p className={styles.queue} data-journey-piece="">
-        <span className={styles.channel}>
-          <InstagramLogoIcon weight="fill" />
+      <div className={cx(inbox.palette, styles.arrival)} data-j="queue">
+        <span className={cx(inbox.item, styles.arrivalItem)} data-unread="">
+          <span className={cx(inbox.itemAvatar, styles.arrivalAvatar)}>
+            <Avatar name="Padaria Aurora" size="sm" />
+            <i className={styles.channel}>
+              <BrandIcon name="networks/instagram" color />
+            </i>
+          </span>
+          <span className={inbox.itemText}>
+            <span className={inbox.itemRow}>
+              <strong className={inbox.itemName}>
+                <span>Padaria Aurora</span>
+              </strong>
+              <time>10:31</time>
+            </span>
+            <span className={inbox.itemRow}>
+              <span className={inbox.preview}>
+                <span>{copy.other}</span>
+              </span>
+              <span className={inbox.itemFlags} data-j="badge">
+                <Badge size="sm" tone="success" variant="solid" shape="pill">
+                  1
+                </Badge>
+              </span>
+            </span>
+          </span>
         </span>
-        <span className={styles.grow}>
-          <strong>Padaria Aurora</strong>
-          <small>{copy.other}</small>
-        </span>
-        <b className={styles.count}>1</b>
-      </p>
+      </div>
+    </>
+  );
+}
+
+type Heat = "cold" | "warm" | "hot";
+
+/* A cor de cada temperatura, a mesma do cartão de oportunidade do CRM (`temperatureHues`). */
+const heatHues: Record<Heat, string> = { cold: "gray", warm: "warning", hot: "danger" };
+
+/* As vendas do funil que ficam atrás da do exemplo, empilhadas como um baralho, com o nome vindo do texto
+   (`others`, na mesma ordem). */
+const behind: { client: string; value: string; heat: Heat; owner: string }[] = [
+  { client: "Padaria Aurora", value: "R$ 3.200", heat: "warm", owner: AGENT },
+  { client: "Estúdio Lume", value: "R$ 4.600", heat: "cold", owner: "Sam Costa" },
+];
+
+const stagesOf = ["lead", "contact", "proposal"] as const;
+
+/* Um cartão de oportunidade com as classes do cartão do CRM: o rosto do cliente, o nome da venda com a empresa
+   embaixo e, no pé, o valor, o termômetro na cor da temperatura e quem responde. */
+function Card({ title, client, value, heat, owner, depth }: { title: string; client: string; value: string; heat: Heat; owner: string; depth?: number }) {
+  const main = depth === undefined;
+  return (
+    <div className={cx(opportunity.card, styles.card)} data-depth={depth} data-j={main ? "deal" : "behind"}>
+      <div className={cx(opportunity.inner, styles.cardInner)}>
+        <div className={opportunity.head}>
+          <Avatar name={client} size="md" shape="rounded" />
+          <span className={opportunity.who}>
+            <strong className={cx(opportunity.title, styles.cardTitle)}>{title}</strong>
+            <small className={styles.cardClient}>{client}</small>
+          </span>
+        </div>
+        <div className={opportunity.foot}>
+          <strong className={cx(opportunity.value, styles.cardValue)}>{value}</strong>
+          <span className={opportunity.meta}>
+            <span className={cx(opportunity.signal, styles.signal)} data-heat={heatHues[heat]} data-j={main ? "heat" : undefined}>
+              <ThermometerIcon weight="bold" />
+            </span>
+            <span className={opportunity.signal}>
+              <Avatar name={owner} size="sm" />
+            </span>
+          </span>
+        </div>
+      </div>
     </div>
   );
 }
 
-/* O quadro do funil: a oportunidade acabou de nascer na primeira coluna, com o valor e o rosto de quem responde. */
+/* O funil de uma venda só: a trilha das etapas, com a da vez marcada pela pílula que desliza, e o cartão da
+   oportunidade na frente do baralho das outras vendas. O cursor avança a venda de etapa e o termômetro esquenta.
+   Sem movimento a venda está na última etapa. */
 function FunnelMock({ copy }: { copy: Mocks["funnel"] }) {
-  const ghosts = [1, 2, 1];
   return (
-    <div className={styles.board}>
-      {copy.columns.map((name, index) => (
-        <div key={name} className={styles.column} data-current={index === 0 ? "" : undefined}>
-          <p className={styles.columnHead}>
+    <>
+      <div className={styles.track} data-j="track">
+        <span className={styles.thumb} data-j="thumb" />
+        {copy.columns.map((name, index) => (
+          <span key={name} className={styles.stop} data-column={stagesOf[index]} data-current={index === copy.columns.length - 1 ? "" : undefined} data-j="stop">
             <i />
             <span>{name}</span>
-            <b>{ghosts[index] + (index === 0 ? 1 : 0)}</b>
-          </p>
-          {index === 0 && (
-            <div className={styles.deal} data-journey-piece="">
-              <strong>{copy.deal}</strong>
-              <small>{CLIENT_COMPANY}</small>
-              <p className={styles.dealFoot}>
-                <span>{copy.value}</span>
-                <Face name={AGENT} />
-              </p>
-            </div>
-          )}
-          {Array.from({ length: ghosts[index] }, (_, position) => (
-            <span key={position} className={styles.ghost} />
-          ))}
-        </div>
-      ))}
-    </div>
+          </span>
+        ))}
+      </div>
+      <div className={styles.deck}>
+        {behind.map((deal, index) => (
+          <Card key={deal.client} title={copy.others[index] ?? deal.client} {...deal} depth={index + 1} />
+        ))}
+        <Card title={copy.deal} client={CLIENT_COMPANY} value={copy.value} heat="hot" owner={AGENT} />
+      </div>
+      <Pointer />
+    </>
   );
 }
 
-/* A página pública do orçamento: a folha com os itens e o total, a marca de visualizado e os dois atalhos do pé. */
+/* A página pública do orçamento: a folha com os itens e o total, a marca de visualizado e os dois atalhos do pé. O
+   cursor aprova, e o aviso de aprovado sobe por cima da folha. */
 function QuoteMock({ copy }: { copy: Mocks["quote"] }) {
   return (
-    <div className={styles.browser}>
-      <Address path="orcamento" />
-      <div className={styles.paper}>
-        <p className={styles.row}>
-          <span className={styles.grow}>
-            <small>
-              {copy.label} {QUOTE}
-            </small>
-            <strong>{copy.name}</strong>
-          </span>
-          <span className={styles.pill} data-journey-piece="">
-            <EyeIcon /> {copy.viewed}
-          </span>
-        </p>
-        <div className={styles.lines}>
-          {copy.items.map(([name, value]) => (
-            <p key={name}>
-              <span>{name}</span>
-              <span>{value}</span>
+    <>
+      <div className={styles.browser}>
+        <Address path="orcamento" />
+        <div className={styles.paper}>
+          <p className={styles.row}>
+            <span className={styles.grow}>
+              <small>
+                {copy.label} {QUOTE}
+              </small>
+              <strong>{copy.name}</strong>
+            </span>
+            <span className={styles.pill} data-j="viewed">
+              <EyeIcon /> {copy.viewed}
+            </span>
+          </p>
+          <div className={styles.lines}>
+            {copy.items.map(([name, value]) => (
+              <p key={name} data-j="item">
+                <span>{name}</span>
+                <span>{value}</span>
+              </p>
+            ))}
+            <p data-j="total">
+              <strong>{copy.total}</strong>
+              <strong>{copy.value}</strong>
             </p>
-          ))}
-          <p>
-            <strong>{copy.total}</strong>
-            <strong>{copy.value}</strong>
+          </div>
+          <p className={styles.actions}>
+            <span className={styles.button} data-quiet="">
+              {copy.pdf}
+            </span>
+            <span className={styles.button} data-j="approve">
+              <CheckIcon weight="bold" /> {copy.approve}
+            </span>
           </p>
         </div>
-        <p className={styles.actions}>
-          <span className={styles.button} data-quiet="">
-            {copy.pdf}
-          </span>
-          <span className={styles.button} data-journey-piece="">
-            <CheckIcon weight="bold" /> {copy.approve}
-          </span>
-        </p>
       </div>
-    </div>
+      <p className={styles.toast} data-j="toast">
+        <span className={styles.check}>
+          <CheckIcon weight="bold" />
+        </span>
+        <span className={styles.grow}>
+          <strong>{copy.approved}</strong>
+          <small>
+            {QUOTE}, {CLIENT}
+          </small>
+        </span>
+      </p>
+      <Pointer />
+    </>
   );
 }
+
+/* Os traços das duas assinaturas, feitos à mão, que o movimento desenha da esquerda para a direita. */
+const inks = ["M4 26c6-16 12-20 14-8s-2 14 4 4 10-16 12-4-4 12 4 6 8-12 14-6 6 10 14 2 14-6 20-2 12 6 22 2", "M4 22c8 2 10-14 16-14s-4 18 2 18 10-18 16-14-2 12 6 10 10-12 16-8 4 10 12 6 16-8 26-4"];
 
 /* O contrato que nasceu do orçamento: a folha, a assinatura de cada parte sobre a sua linha e o selo de assinado. */
 function ContractMock({ copy }: { copy: Mocks["contract"] }) {
@@ -152,86 +277,100 @@ function ContractMock({ copy }: { copy: Mocks["contract"] }) {
     [AGENT, copy.issuer],
   ];
   return (
-    <div className={styles.browser}>
-      <div className={styles.paper}>
-        <p className={styles.row}>
-          <span className={styles.grow}>
-            <small>
-              CTR-2026-0003, {copy.origin.toLowerCase()} {QUOTE}
-            </small>
-            <strong>{copy.name}</strong>
-          </span>
-        </p>
-        <p className={styles.clauses}>
-          <i />
-          <i />
-          <i />
-          <i />
-        </p>
-        <div className={styles.signatures}>
-          {parties.map(([name, role]) => (
-            <p key={name} className={styles.signature} data-journey-piece="">
-              <SignatureIcon />
-              <span className={styles.grow}>
-                <strong>{name}</strong>
-                <small>{role}</small>
-              </span>
-            </p>
-          ))}
+    <>
+      <div className={styles.browser}>
+        <div className={styles.paper}>
+          <p className={styles.row}>
+            <span className={styles.grow}>
+              <small>
+                CTR-2026-0003, {copy.origin.toLowerCase()} {QUOTE}
+              </small>
+              <strong>{copy.name}</strong>
+            </span>
+          </p>
+          <p className={styles.clauses}>
+            <i data-j="clause" />
+            <i data-j="clause" />
+            <i data-j="clause" />
+            <i data-j="clause" />
+          </p>
+          <div className={styles.signatures}>
+            {parties.map(([name, role], index) => (
+              <div key={name} className={styles.signature} data-j="signature">
+                <span className={styles.pen} data-j="pen">
+                  <svg className={styles.ink} viewBox="0 0 120 34">
+                    <path d={inks[index]} pathLength={1} data-j="ink" />
+                  </svg>
+                </span>
+                <p className={styles.grow} data-j="signer">
+                  <strong>{name}</strong>
+                  <small>{role}</small>
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
+        <p className={styles.sealed} data-j="seal">
+          <SealCheckIcon weight="fill" /> {copy.signed}
+        </p>
       </div>
-      <p className={styles.sealed} data-journey-piece="">
-        <SealCheckIcon weight="fill" /> {copy.signed}
-      </p>
-    </div>
+      <Pointer />
+    </>
   );
 }
 
 /* A cobrança com as três formas de pagar e a parcela baixada; embaixo, a entrada que a baixa cria no financeiro. */
 function ChargeMock({ copy }: { copy: Mocks["charge"] }) {
   return (
-    <div className={styles.stack}>
-      <div className={styles.panel}>
-        <p className={styles.row}>
+    <>
+      <div className={styles.stack}>
+        <div className={styles.panel}>
+          <p className={styles.row}>
+            <span className={styles.grow}>
+              <small>{copy.label} COB-2026-0008</small>
+              <strong>{copy.step}</strong>
+            </span>
+            <strong className={styles.amount}>{copy.value}</strong>
+          </p>
+          <p className={styles.methods}>
+            <span data-current="" data-j="method">
+              <PixLogoIcon /> Pix
+            </span>
+            <span data-j="method">
+              <BarcodeIcon /> {copy.boleto}
+            </span>
+            <span data-j="method">
+              <CreditCardIcon /> {copy.card}
+            </span>
+          </p>
+          <p className={styles.settled} data-j="settled">
+            <span className={styles.check} data-j="tick">
+              <CheckIcon weight="bold" />
+            </span>
+            <span className={styles.grow}>
+              <strong>{copy.paid}</strong>
+              <small>{copy.detail}</small>
+            </span>
+          </p>
+        </div>
+        <span className={styles.link} data-j="link">
+          <i data-j="pulse" />
+        </span>
+        <p className={styles.entry} data-j="entry">
+          <span className={styles.check} data-quiet="">
+            <ArrowDownLeftIcon weight="bold" />
+          </span>
           <span className={styles.grow}>
-            <small>{copy.label} COB-2026-0008</small>
-            <strong>{copy.step}</strong>
+            <strong>{copy.finance}</strong>
+            <small>{copy.entry}</small>
           </span>
-          <strong className={styles.amount}>{copy.value}</strong>
-        </p>
-        <p className={styles.methods}>
-          <span data-current="">
-            <PixLogoIcon /> Pix
-          </span>
-          <span>
-            <BarcodeIcon /> {copy.boleto}
-          </span>
-          <span>
-            <CreditCardIcon /> {copy.card}
-          </span>
-        </p>
-        <p className={styles.settled} data-journey-piece="">
-          <span className={styles.check}>
-            <CheckIcon weight="bold" />
-          </span>
-          <span className={styles.grow}>
-            <strong>{copy.paid}</strong>
-            <small>{copy.detail}</small>
-          </span>
+          <strong className={styles.plus} data-j="plus">
+            + {copy.value}
+          </strong>
         </p>
       </div>
-      <i className={styles.link} />
-      <p className={styles.entry} data-journey-piece="">
-        <span className={styles.check} data-quiet="">
-          <ArrowDownLeftIcon weight="bold" />
-        </span>
-        <span className={styles.grow}>
-          <strong>{copy.finance}</strong>
-          <small>{copy.entry}</small>
-        </span>
-        <strong className={styles.plus}>+ {copy.value}</strong>
-      </p>
-    </div>
+      <Pointer />
+    </>
   );
 }
 
@@ -251,21 +390,21 @@ function ProjectMock({ copy }: { copy: Mocks["project"] }) {
         </p>
         <p className={styles.progress}>
           <span>{copy.progress}</span>
-          <b>40%</b>
+          <b data-j="percent">40%</b>
           <span className={styles.meter}>
-            <i />
+            <i data-j="bar" />
           </span>
         </p>
         <div className={styles.stages}>
           {copy.stages.map(([name, state], index) => (
-            <p key={name} data-kind={kinds[index]} data-journey-piece="">
+            <p key={name} data-kind={kinds[index]} data-j="stage">
               <span className={styles.stageMark}>{index === 0 && <CheckIcon weight="bold" />}</span>
               <strong>{name}</strong>
               <small>{state}</small>
             </p>
           ))}
         </div>
-        <p className={styles.due}>
+        <p className={styles.due} data-j="due">
           <span>
             <CalendarBlankIcon /> {copy.due}
           </span>
@@ -330,7 +469,17 @@ export function JourneySection({ locale }: { locale: SiteLocale }) {
                 <p className={styles.text}>{step.text}</p>
               </div>
               <div className={styles.screen} aria-hidden="true" data-journey-screen="">
-                <div className={styles.mock}>{screenOf(id, copy.mocks)}</div>
+                <span className={styles.texture}>
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <div className={styles.mock} data-journey-mock={id}>
+                  {screenOf(id, copy.mocks)}
+                </div>
               </div>
             </li>
           );

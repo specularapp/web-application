@@ -1,7 +1,17 @@
-/* "No lugar de dez ferramentas". A paleta e as medidas (`--site-*`, `--tone-*`) vêm do `.page` do site, que é
-   ancestral desta seção; aqui só mora o desenho dela. O estado que sai do servidor é o completo: as dez ferramentas
-   à esquerda e os dez módulos acesos à direita. O `CompareMotion` só mexe em `transform` e `opacity` por cima. */
+/* "No lugar de dez ferramentas": o título ao centro e uma cena só, minimalista. A seção usa a paleta que a página
+   declara (`--site-*`); a página zera margem e recuo de `p` e `h2`, então o espaço aqui é sempre `gap`. */
 .root {
+  /* A altura da cena, que é também o que fica preso no meio da tela enquanto os logos são puxados. */
+  --scene-h: min(34rem, 74svh);
+  --tool: 3.75rem;
+  --core: 5.5rem;
+  /* A altura do logotipo do fim; a largura sai da proporção dele (657,49 por 150). */
+  --lock-h: 3.75rem;
+  --lock-w: calc(var(--lock-h) * 4.3833);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-10);
   width: var(--site-width);
   padding-block-start: var(--site-gap);
   margin-inline: auto;
@@ -11,11 +21,11 @@
 .head {
   display: grid;
   gap: var(--space-5);
-  margin-block-end: var(--space-12);
+  justify-items: center;
+  text-align: center;
 }
 
 .title {
-  max-width: 12em;
   font-size: clamp(var(--text-large-title), 5.2vw, var(--site-display));
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-tighter);
@@ -27,454 +37,289 @@
   max-width: 39rem;
   font-size: var(--site-lead);
   line-height: 1.55;
-  color: var(--site-soft);
+  color: var(--site-lead-ink);
+  text-wrap: balance;
 }
 
-/* O palco: o antes e o depois lado a lado, alinhados pelo meio, com um vão largo para o voo aparecer. */
-.stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-16);
-  align-items: center;
+/* O trilho: com o movimento ligado ele é mais alto que a cena, e a cena gruda no meio da tela enquanto a página
+   rola por ele. Sem movimento ele tem a altura da cena e nada gruda. */
+.root[data-live] .track {
+  height: calc(var(--scene-h) + 160svh);
 }
 
-/* O antes fica por cima do depois: o cartão que voa pertence a este lado e pousa em cima do outro. */
-.before {
+.scene {
   position: relative;
-  z-index: 1;
-  min-width: 0;
+  height: var(--scene-h);
 }
 
-.after {
-  min-width: 0;
+.root[data-live] .scene {
+  position: sticky;
+  inset-block-start: calc(50svh - var(--scene-h) / 2);
 }
 
-.sideTitle {
-  font-size: var(--text-title-2);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tighter);
-  line-height: var(--leading-tight);
-}
-
-.sideNote {
-  margin-block: var(--space-2) var(--space-8);
-  font-size: var(--text-subheadline);
-  line-height: var(--leading-normal);
-  color: var(--site-muted);
-}
-
-/* As ferramentas soltas: cada uma do seu tamanho, quebrando a linha onde der, fora de prumo e fora de linha. */
-.loose {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-5) var(--space-4);
-  align-items: flex-start;
-}
-
-/* O contorno tracejado é do item e fica; o cartão de dentro é o que voa. */
-.tool {
-  min-width: 0;
-  border: 0.0625rem dashed var(--site-line-strong);
-  border-radius: var(--radius-xl);
-}
-
-.tool[data-tilt="-3"] {
-  rotate: -3deg;
-}
-
-.tool[data-tilt="-2"] {
-  rotate: -2deg;
-}
-
-.tool[data-tilt="2"] {
-  rotate: 2deg;
-}
-
-.tool[data-tilt="3"] {
-  rotate: 3deg;
-}
-
-.tool:nth-child(4n + 1) {
-  margin-inline-start: var(--space-5);
-}
-
-.tool:nth-child(4n + 2) {
-  margin-block-start: var(--space-4);
-}
-
-.tool:nth-child(4n + 3) {
-  margin-inline-start: var(--space-10);
-}
-
-.tool:nth-child(4n) {
-  margin-block-start: var(--space-2);
-  margin-inline-start: var(--space-2);
-}
-
-.chip {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-tight);
-  color: var(--site-soft);
-  background-color: var(--site-surface);
-  border-radius: calc(var(--radius-xl) - 0.0625rem);
-  opacity: 0.66;
-}
-
-.chip svg {
-  flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
-  color: var(--site-muted);
-}
-
-/* O cartão do Specular: uma superfície só, com os dez módulos dentro e o mesmo cliente no pé. */
-.product {
-  position: relative;
-  /* Isola a pilha: o brilho fica atrás do conteúdo do cartão, e não atrás do fundo da página. */
-  isolation: isolate;
-  display: grid;
-  gap: var(--space-5);
-  padding: var(--space-6);
-  background-color: var(--site-surface);
-  border: 0.0625rem solid var(--site-line-strong);
-  border-radius: var(--site-card-radius);
-}
-
-/* O brilho de quando tudo encaixou: um halo lilás atrás do cartão, que o movimento acende no fim da rolagem. */
-.glow {
+/* O chão da cena: uma grade de pontos que só se vê perto do centro. */
+.grid {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: inherit;
-  box-shadow: 0 var(--space-8) calc(var(--space-16) * 1.5) calc(var(--space-6) * -1) color-mix(in srgb, var(--tone-lilac) 26%, transparent);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--site-text) 16%, transparent) 0.0625rem, transparent 0.09375rem);
+  background-position: center;
+  background-size: 1.5rem 1.5rem;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 0%, transparent 100%);
 }
 
-.productHead {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
+/* O clarão atrás da marca, que cresce a cada ferramenta que entra. Nasce apagado. */
+.glow {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: 26rem;
+  height: 26rem;
+  margin: -13rem 0 0 -13rem;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--site-text) 22%, transparent) 0%, color-mix(in srgb, var(--site-text) 7%, transparent) 38%, transparent 68%);
+  border-radius: 50%;
+  opacity: 0;
 }
 
-.count {
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--text-caption-1);
-  font-weight: var(--weight-semibold);
-  color: var(--site-ink);
-  white-space: nowrap;
-  background-color: var(--tone-lilac);
-  border-radius: var(--radius-full);
+/* Dois anéis tracejados em volta da marca, que giram devagar com a rolagem. Centrados por margem, porque o giro é
+   do movimento. */
+.ring {
+  --ring: min(21rem, 62%);
+
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: var(--ring);
+  aspect-ratio: 1;
+  border: 0.0625rem dashed color-mix(in srgb, var(--site-text) 12%, transparent);
+  border-radius: 50%;
+  translate: -50% -50%;
 }
 
-/* A barra que enche conforme as ferramentas chegam. Parada, fica cheia. */
-.meter {
-  display: block;
-  height: var(--space-half);
-  overflow: hidden;
-  background-color: var(--site-line);
-  border-radius: var(--radius-full);
+.ring[data-outer] {
+  --ring: min(33rem, 96%);
+
+  border-color: color-mix(in srgb, var(--site-text) 7%, transparent);
 }
 
-.meter i {
-  display: block;
-  height: 100%;
-  background-color: var(--tone-lilac);
-  border-radius: inherit;
-  transform-origin: 0 50%;
-}
-
-.slots {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.slot {
-  --slot-tone: var(--tone-lilac);
-
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  min-width: 0;
-  padding: var(--space-2);
-  padding-inline-end: var(--space-3);
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-tight);
-  background-color: var(--site-raised);
-  border-radius: var(--radius-xl);
-}
-
-.slot[data-tone="green"] {
-  --slot-tone: var(--tone-green);
-}
-
-.slot[data-tone="amber"] {
-  --slot-tone: var(--tone-amber);
-}
-
-.slot[data-tone="blue"] {
-  --slot-tone: var(--tone-blue);
-}
-
-.slot[data-tone="coral"] {
-  --slot-tone: var(--tone-coral);
-}
-
-.slot[data-tone="mint"] {
-  --slot-tone: var(--tone-mint);
-}
-
-.slotIcon {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: var(--space-8);
-  height: var(--space-8);
-  color: var(--site-ink);
-  background-color: var(--slot-tone);
-  border-radius: var(--radius-md);
-}
-
-.slotIcon svg {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.record {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  padding-block-start: var(--space-5);
-  border-block-start: 0.0625rem solid var(--site-line);
-}
-
-.record > :first-child {
-  display: inline-flex;
-}
-
-/* O rosto desenhado é traço escuro: no site escuro ele ganha o fundo de papel que tem no sistema claro. */
-.face.face {
-  flex-shrink: 0;
-  background-color: var(--site-paper);
-  border-radius: var(--radius-full);
-}
-
-.recordCopy {
-  display: grid;
-  gap: var(--space-half);
-  min-width: 0;
-  font-size: var(--text-footnote);
-  line-height: var(--leading-tight);
-}
-
-.recordCopy span {
-  font-size: var(--text-caption-1);
-  color: var(--site-muted);
-}
-
-/* A tabela: a tarefa, como é hoje e como fica. Fios de ponta a ponta, sem caixa em volta; só a coluna do Specular
-   ganha a superfície, para o olho descer por ela. */
-.versus {
-  margin-block-start: calc(var(--space-16) + var(--space-8));
-}
-
-.versusTitle {
-  margin-block-end: var(--space-8);
-  font-size: var(--text-title-1);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-tighter);
-  line-height: var(--leading-tight);
-}
-
-.table {
+/* Os fios dos logos até a marca. */
+.links {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  table-layout: fixed;
-  border-spacing: 0;
-  border-collapse: separate;
-  text-align: start;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: color-mix(in srgb, var(--site-text) 12%, transparent);
+  stroke-width: 1;
 }
 
-.table th,
-.table td {
-  padding: var(--space-5) var(--space-6);
-  font-weight: var(--weight-regular);
-  text-align: start;
-  vertical-align: top;
-  border-block-end: 0.0625rem solid var(--site-line);
+/* Cada logo tem o seu lugar em volta do centro, em fração da cena: quatro em cima, um de cada lado e quatro
+   embaixo. O lugar é `left` e `top` com margem negativa, e não `translate`, que é do movimento. */
+.tool {
+  --x: 0%;
+  --y: 0%;
+
+  position: absolute;
+  inset-block-start: calc(50% + var(--y));
+  inset-inline-start: calc(50% + var(--x));
+  width: var(--tool);
+  height: var(--tool);
+  margin: calc(var(--tool) / -2) 0 0 calc(var(--tool) / -2);
 }
 
-.table th:first-child {
-  width: 24%;
-  padding-inline-start: 0;
+.tool[data-tool="0"] {
+  --x: -34%;
+  --y: -31%;
 }
 
-.table thead th {
-  padding-block: var(--space-4);
-  font-size: var(--text-caption-1);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-wide);
-  color: var(--site-muted);
-  text-transform: uppercase;
+.tool[data-tool="1"] {
+  --x: -13%;
+  --y: -41%;
 }
 
-.table tbody th {
-  font-size: var(--text-headline);
+.tool[data-tool="2"] {
+  --x: 13%;
+  --y: -41%;
+}
+
+.tool[data-tool="3"] {
+  --x: 34%;
+  --y: -31%;
+}
+
+.tool[data-tool="4"] {
+  --x: -46%;
+  --y: 0%;
+}
+
+.tool[data-tool="5"] {
+  --x: 46%;
+  --y: 0%;
+}
+
+.tool[data-tool="6"] {
+  --x: -34%;
+  --y: 31%;
+}
+
+.tool[data-tool="7"] {
+  --x: -13%;
+  --y: 41%;
+}
+
+.tool[data-tool="8"] {
+  --x: 13%;
+  --y: 41%;
+}
+
+.tool[data-tool="9"] {
+  --x: 34%;
+  --y: 31%;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: calc(var(--tool) * 0.46);
+  background-color: #fff;
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 0.0625rem color-mix(in srgb, var(--site-text) 10%, transparent),
+    0 var(--space-3) var(--space-8) calc(var(--space-2) * -1) rgb(0 0 0 / 55%);
+}
+
+/* O centro: a marca da Specular num azulejo branco, bem no meio da cena, que é para onde os logos voam. */
+.core {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--core);
+  height: var(--core);
+  margin: calc(var(--core) / -2) 0 0 calc(var(--core) / -2);
+}
+
+.mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background-color: var(--site-text);
+  border-radius: 28%;
+  box-shadow: 0 var(--space-4) var(--space-10) calc(var(--space-2) * -1) rgb(0 0 0 / 60%);
+}
+
+/* A marca é uma máscara pintada pelo fundo; a classe vai em dobro para vencer a cor que o `Logo` traz. */
+.glyph.glyph {
+  background-color: var(--site-canvas);
+}
+
+.pulse {
+  position: absolute;
+  inset: 0;
+  border: 0.0625rem solid var(--site-text);
+  border-radius: 28%;
+  opacity: 0;
+}
+
+/* A contagem, logo abaixo da marca. */
+.tally {
+  position: absolute;
+  inset-block-start: calc(50% + var(--core) / 2 + var(--space-5));
+  inset-inline: 0;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  font-size: var(--text-title-2);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-tight);
   line-height: var(--leading-tight);
 }
 
-.table td {
-  font-size: var(--text-subheadline);
-  line-height: var(--leading-normal);
+.phrase,
+.resting {
+  grid-area: 1 / 1;
 }
 
-.table td[data-side="loose"] {
-  color: var(--site-muted);
-}
-
-/* A coluna do Specular é uma faixa contínua de superfície, arredondada só no começo e no fim. */
-.table thead th:last-child,
-.table td[data-side="specular"] {
-  background-color: var(--site-surface);
-}
-
-.table thead th:last-child {
-  color: var(--site-text);
-  border-start-start-radius: var(--radius-3xl);
-  border-start-end-radius: var(--radius-3xl);
-}
-
-.table tbody tr:last-child th,
-.table tbody tr:last-child td {
-  border-block-end: 0;
-}
-
-.table tbody tr:last-child td[data-side="specular"] {
-  border-end-start-radius: var(--radius-3xl);
-  border-end-end-radius: var(--radius-3xl);
-}
-
-.cell {
+/* Cada frase tem a largura do que diz e fica no meio, então o número e a palavra ficam centrados na marca. */
+.phrase {
   display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
+  gap: var(--space-2);
+  align-items: baseline;
+  visibility: hidden;
+  transition: opacity var(--duration-slow) var(--ease-standard);
 }
 
-/* O sinal fica na altura da primeira linha do texto, qualquer que seja o tamanho dela. */
-.cell svg {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  margin-block-start: calc((1lh - 1rem) / 2);
+.phrase b {
+  font-weight: var(--weight-semibold);
+}
+
+.phrase span {
   color: var(--site-muted);
 }
 
-.table td[data-side="specular"] .cell svg {
-  color: var(--tone-green);
+.root[data-live] .phrase {
+  visibility: visible;
 }
 
-@media (max-width: 60rem) {
-  /* Sem o voo, as duas listas ficam uma embaixo da outra, e as ferramentas entram em linha, sem inclinação. */
-  .stage {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-12);
-  }
-
-  .loose {
-    gap: var(--space-2);
-  }
-
-  .tool[data-tilt],
-  .tool:nth-child(n) {
-    margin: 0;
-    rotate: none;
-  }
-
-  .versus {
-    margin-block-start: var(--space-16);
-  }
-
-  .table th,
-  .table td {
-    padding-inline: var(--space-4);
-  }
+.root[data-live] .resting {
+  visibility: hidden;
 }
 
-@media (max-width: 40rem) {
-  .head {
-    margin-block-end: var(--space-10);
+.phrase[data-phrase="one"],
+.root[data-done] .phrase[data-phrase="many"] {
+  opacity: 0;
+}
+
+.root[data-done] .phrase[data-phrase="one"] {
+  opacity: 1;
+}
+
+/* O logotipo do fim, branco. A marca ocupa os primeiros 17% da largura dele, com o meio a 8,6%: a margem põe esse
+   meio no centro da cena, e o recorte esconde o nome até o movimento abrir. Sem movimento ele não aparece. */
+.lockup.lockup {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  z-index: 2;
+  height: var(--lock-h);
+  margin: calc(var(--lock-h) / -2) 0 0 calc(var(--lock-w) * -0.086);
+  background-color: var(--site-text);
+  opacity: 0;
+  clip-path: inset(-20% 80% -20% -5%);
+}
+
+@media (max-width: 47.9375rem) {
+  .root {
+    --scene-h: min(30rem, 72svh);
+    --tool: 3rem;
+    --core: 4.5rem;
+    --lock-h: 2.5rem;
+
+    row-gap: var(--space-6);
   }
 
-  .product {
-    padding: var(--space-5);
+  .ring {
+    --ring: 64%;
   }
 
-  /* Três colunas não cabem em 320px: cada linha vira uma ficha, com a tarefa em cima e os dois jeitos embaixo,
-     cada um com o nome da coluna dele. O cabeçalho sai da vista, mas segue na marcação para o leitor de tela. */
-  .table,
-  .table tbody,
-  .table tr,
-  .table th,
-  .table td {
-    display: block;
+  .ring[data-outer] {
+    --ring: 100%;
   }
 
-  .table thead {
-    position: absolute;
-    width: 0.0625rem;
-    height: 0.0625rem;
-    overflow: hidden;
-    white-space: nowrap;
-    clip-path: inset(50%);
+  .glow {
+    width: 20rem;
+    height: 20rem;
+    margin: -10rem 0 0 -10rem;
   }
 
-  .table tbody tr {
-    padding-block: var(--space-6);
-    border-block-end: 0.0625rem solid var(--site-line);
-  }
-
-  .table tbody tr:first-child {
-    border-block-start: 0.0625rem solid var(--site-line);
-  }
-
-  .table tbody tr:last-child {
-    border-block-end: 0;
-  }
-
-  .table tbody th,
-  .table td,
-  .table th:first-child {
-    width: auto;
-    padding: 0;
-    border-block-end: 0;
-  }
-
-  .table td {
-    margin-block-start: var(--space-4);
-  }
-
-  .table td::before {
-    display: block;
-    margin-block-end: var(--space-2);
-    font-size: var(--text-caption-2);
-    font-weight: var(--weight-semibold);
-    letter-spacing: var(--tracking-wide);
-    color: var(--site-muted);
-    text-transform: uppercase;
-    content: attr(data-label);
-  }
-
-  .table td[data-side="specular"],
-  .table tbody tr:last-child td[data-side="specular"] {
-    padding: var(--space-4);
-    border-radius: var(--radius-3xl);
+  .tally {
+    font-size: var(--text-title-3);
   }
 }

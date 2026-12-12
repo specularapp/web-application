@@ -1,0 +1,226 @@
+/* O trecho claro (a `LightZone`): o "Sobre a Specular" e o "O que o Specular faz". É uma ilha de tema claro: as
+   variáveis do site (`--site-*`) são recalculadas aqui dentro com as cores claras, então o mesmo `--site-text` que
+   é claro no resto da página é a tinta escura aqui. O preto do resto da página chega por `--site-night`, que o
+   `.page` guarda já resolvido. */
+.zone {
+  /* A cor única do brilho das duas cúpulas (a pedido: "ao invés de verde, use tipo um vermelho"). Trocar o tom da
+     passagem é trocar esta variável. */
+  --zone-glow: var(--sys-red);
+
+  position: relative;
+  /* Acima dos números do caminho da venda, que ficam presos na tela com `z-index: 1`: a cúpula sobe por cima
+     deles. */
+  z-index: 2;
+  isolation: isolate;
+  color: var(--site-text);
+}
+
+/* O corpo branco. É uma raiz de fluxo para a margem negativa do Sobre não vazar para ele: só o conteúdo sobe para
+   dentro do portal, e o fundo branco fica onde está. O respiro do pé afasta os últimos cartões da cúpula de saída,
+   para nada deles ser cortado por ela. */
+.body {
+  position: relative;
+  display: flow-root;
+  padding-block-end: calc(var(--site-gap) * 0.6);
+  background-color: var(--color-bg);
+}
+
+/* O portal, como na referência: um vão de 60% da tela, sobre o preto da página, com a cúpula branca encostada no
+   corpo branco. O de entrada fica antes do corpo, com a cúpula para cima; o de saída fica depois, com a cúpula para
+   baixo (a pedido: "a animação de saída precisa ser invertida para baixo"). */
+.gate {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 60svh;
+  pointer-events: none;
+}
+
+.gate[data-gate="out"] {
+  align-items: flex-start;
+}
+
+/* A cúpula: meia elipse do branco do corpo, presa a ele pela base, que o `AboutMotion` estica na vertical com a
+   rolagem entre um quinto e cinco vezes a altura, os números da referência. O miolo branco ocupa mais da metade
+   do raio e a borda é o brilho de uma cor só, que vai do branco ao tom cheio e dele ao escuro em passos largos e
+   macios. Ela é mais de duas vezes mais larga que a tela: o que se vê é só o alto do arco, então o brilho passa
+   pela tela de ponta a ponta e não sobra nenhuma lasca dele nos lados depois (a pedido: "não pode ficar essa
+   raspinha da cor do lado"). Não leva desfoque (ele esticaria junto e abriria uma faixa na emenda com o corpo).
+   Sem movimento ela fica achatada, como um clarão baixo na borda do branco. */
+.dome {
+  --near: color-mix(in srgb, var(--zone-glow) 14%, var(--color-bg));
+  --mid: color-mix(in srgb, var(--zone-glow) 62%, var(--color-bg));
+  --far: color-mix(in srgb, var(--zone-glow) 34%, var(--site-night));
+
+  flex-shrink: 0;
+  width: 220%;
+  height: max(45vw, 62svh);
+  margin-block-end: -0.0625rem;
+  margin-inline: -60%;
+  background-image: radial-gradient(ellipse 50% 100% at 50% 100%, var(--color-bg) 0 54%, var(--near) 64%, var(--mid) 76%, var(--zone-glow) 83%, var(--far) 92%, transparent 100%);
+  transform: scaleY(0.2);
+  transform-origin: 50% 100%;
+}
+
+.gate[data-gate="out"] .dome {
+  margin-block: -0.0625rem 0;
+  background-image: radial-gradient(ellipse 50% 100% at 50% 0%, var(--color-bg) 0 54%, var(--near) 64%, var(--mid) 76%, var(--zone-glow) 83%, var(--far) 92%, transparent 100%);
+  transform-origin: 50% 0;
+}
+
+/* "Sobre a Specular". Com o movimento ligado (`data-live` na zona) a seção sobe para dentro do fim do portal de
+   entrada, por cima do miolo da cúpula: o conteúdo aparece mais cedo e sobra menos tela branca antes dele (a
+   pedido). Sem movimento ela fica no lugar, sobre o corpo branco. */
+.about {
+  position: relative;
+  z-index: 2;
+}
+
+.zone[data-live] .about {
+  margin-block-start: -26svh;
+}
+
+.about h2,
+.about p,
+.about ol {
+  margin: 0;
+}
+
+.inner {
+  display: grid;
+  gap: var(--space-10);
+  width: var(--site-width);
+  padding-block: var(--space-16) 0;
+  margin-inline: auto;
+}
+
+.label {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  letter-spacing: 0.08em;
+  color: var(--site-muted);
+  text-transform: uppercase;
+}
+
+.label i {
+  width: var(--space-2);
+  height: var(--space-2);
+  background-color: var(--site-text);
+  border-radius: var(--radius-full);
+}
+
+/* A logo de ponta a ponta. Por trás das letras moram faixas de cor chapada, de ponta a ponta da logo, e ao passar o
+   mouse uma bola de 200px de borda seca vai revelando elas onde o ponteiro está (2026-12-11, a pedido: "a coloração
+   fica na logo por trás já, o efeito do mouse só vai mostrando", e depois "o efeito precisa ser sólido": sem
+   degradê entre as cores e sem esfumado na borda da bola). A bola segue `--glow-x` e `--glow-y`, escritas pelo
+   `AboutMotion`, e a máscara da logo deixa a cor só dentro das letras. */
+.mark.mark {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mark::after {
+  --glow-ball: radial-gradient(circle 6.25rem at var(--glow-x, 50%) var(--glow-y, 50%), var(--site-ink) 99%, transparent 100%);
+
+  position: absolute;
+  inset: 0;
+  content: "";
+  background-image: linear-gradient(
+    100deg,
+    var(--sys-pink) 0 14%,
+    var(--sys-orange) 14% 28%,
+    var(--sys-yellow) 28% 43%,
+    var(--sys-green) 43% 57%,
+    var(--sys-teal) 57% 71%,
+    var(--sys-blue) 71% 86%,
+    var(--sys-purple) 86% 100%
+  );
+  opacity: 0;
+  -webkit-mask-image: var(--glow-ball);
+  mask-image: var(--glow-ball);
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .mark:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Só a descrição, sem título por cima: um degrau maior que o texto corrido, na tinta mais apagada do site. */
+.text {
+  max-width: 44rem;
+  font-size: clamp(var(--text-headline), 1.7vw, var(--text-title-3));
+  line-height: 1.5;
+  color: var(--site-lead-ink);
+  text-wrap: pretty;
+}
+
+/* Os quatro verbos do que a Specular faz, em colunas separadas por fios. */
+.pillars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.pillars li {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  padding-inline: var(--space-6);
+  border-inline-start: 0.0625rem solid var(--site-line-strong);
+}
+
+.pillars li:first-child {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+
+.pillars span {
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  color: var(--site-muted);
+}
+
+.pillars strong {
+  font-size: var(--text-title-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.pillars p {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-normal);
+  color: var(--site-lead-ink);
+}
+
+@media (max-width: 60rem) {
+  .pillars {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8) 0;
+  }
+
+  .pillars li:nth-child(3) {
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}
+
+@media (max-width: 40rem) {
+  .inner {
+    gap: var(--space-8);
+    padding-block: var(--space-16);
+  }
+
+  .pillars li {
+    padding-inline: var(--space-4);
+  }
+}

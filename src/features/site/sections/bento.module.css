@@ -1,0 +1,1183 @@
+/* As cenas do bento de "O que o Specular faz" (2026-12-11, a pedido: "melhore os cards ... pesquise referências e
+   crie para ficar melhor, evite usar roxo, use preto ... use as logos reais"). As referências foram os bentos
+   claros mais vistos do Dribbble: superfícies brancas flutuando em camadas sobre o cartão, fios finos ligando as
+   peças, logos de verdade em volta de um centro preto e cada cartão contando uma ação. Moram no trecho claro da
+   página, então `--site-text` é a tinta escura e `--color-bg` é o branco. O movimento é do `BentoMotion`; sem ele,
+   cada cena fica no estado final. */
+
+/* A superfície que flutua: branca, com o fio quase invisível e a sombra longa e macia dos cartões. */
+.source,
+.planet,
+.board,
+.vault {
+  background-color: var(--color-bg);
+  border: 0.0625rem solid color-mix(in srgb, var(--site-text) 9%, transparent);
+  box-shadow:
+    0 0.0625rem 0.125rem color-mix(in srgb, var(--site-text) 5%, transparent),
+    0 var(--space-4) var(--space-8) calc(var(--space-4) * -1) color-mix(in srgb, var(--site-text) 16%, transparent);
+}
+
+.orbit p,
+.team p,
+.link,
+.vault p {
+  margin: 0;
+}
+
+.team svg,
+.vault svg {
+  flex-shrink: 0;
+}
+
+/* ---------- Atendimento: os dois canais, a marca e a pilha de conversas ---------- */
+
+/* A cena fica no meio do cartão, que é o mais alto da grade: em cima o palco com os logos, os feixes e a marca;
+   embaixo a pilha de notificações. */
+.unified {
+  display: grid;
+  gap: var(--space-2);
+  align-content: center;
+  justify-items: center;
+  height: 100%;
+  min-height: 22rem;
+}
+
+/* O palco tem a proporção do desenho dos feixes (600 por 200), então os logos e a marca, postos em porcentagem,
+   caem sempre nas pontas deles. */
+.stage {
+  position: relative;
+  width: min(100%, 34rem);
+  aspect-ratio: 600 / 200;
+}
+
+.beams {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.beam {
+  fill: none;
+  stroke: color-mix(in srgb, var(--site-text) 14%, transparent);
+  stroke-width: 1.5;
+}
+
+/* O traço de luz que corre pelo feixe, na cor do canal. */
+.beamRun {
+  fill: none;
+  stroke: var(--sys-green);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0;
+}
+
+.beamRun[data-beam="instagram"] {
+  stroke: var(--sys-pink);
+}
+
+.source {
+  --pulse: var(--sys-green);
+
+  position: absolute;
+  inset-block-start: 28%;
+  inset-inline-start: 16%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: -1.75rem 0 0 -1.75rem;
+  font-size: 1.5rem;
+  border-radius: var(--radius-full);
+}
+
+.source[data-source="instagram"] {
+  --pulse: var(--sys-pink);
+
+  inset-inline-start: 84%;
+}
+
+/* A onda que abre em volta do logo quando a mensagem sai dele. */
+.source i {
+  position: absolute;
+  inset: 0;
+  border: 0.125rem solid var(--pulse);
+  border-radius: inherit;
+  opacity: 0;
+}
+
+/* A marca da Specular no meio, num círculo preto, com a contagem das conversas no canto. */
+.hubCore {
+  position: absolute;
+  inset-block-start: 75%;
+  inset-inline-start: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  margin: -2rem 0 0 -2rem;
+  background-color: var(--site-text);
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 var(--space-2) color-mix(in srgb, var(--site-text) 6%, transparent),
+    0 var(--space-4) var(--space-8) calc(var(--space-2) * -1) color-mix(in srgb, var(--site-text) 45%, transparent);
+}
+
+.unread {
+  position: absolute;
+  inset-block-start: calc(var(--space-1) * -1);
+  inset-inline-end: calc(var(--space-1) * -1);
+  display: grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding-inline: var(--space-1);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--color-bg);
+  background-color: var(--sys-red);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 0.125rem var(--color-bg);
+}
+
+/* A pilha: as conversas ocupam todas o mesmo lugar. A mais nova fica na frente, as duas anteriores recuam atrás
+   dela (mais baixas, menores e mais apagadas) e as outras somem. Sem movimento valem estas três posições; com ele,
+   quem leva cada conversa de uma posição para a outra é o `BentoMotion`. */
+.stack {
+  display: grid;
+  width: min(100%, 24rem);
+  padding: 0 0 var(--space-8);
+  margin: 0;
+  list-style: none;
+}
+
+.note {
+  position: relative;
+  display: flex;
+  grid-area: 1 / 1;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid color-mix(in srgb, var(--site-text) 9%, transparent);
+  border-radius: var(--radius-2xl);
+  box-shadow:
+    0 0.0625rem 0.125rem color-mix(in srgb, var(--site-text) 5%, transparent),
+    0 var(--space-4) var(--space-8) calc(var(--space-4) * -1) color-mix(in srgb, var(--site-text) 18%, transparent);
+  opacity: 0;
+  transform-origin: 50% 0;
+}
+
+.note:nth-last-child(1) {
+  opacity: 1;
+}
+
+.note:nth-last-child(2) {
+  opacity: 0.7;
+  translate: 0 0.875rem;
+  scale: 0.95;
+}
+
+.note:nth-last-child(3) {
+  opacity: 0.4;
+  translate: 0 1.75rem;
+  scale: 0.9;
+}
+
+.noteFace {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+/* O canal no canto do rosto, com o logo de verdade. */
+.noteFace i {
+  position: absolute;
+  inset-block-end: calc(var(--space-1) * -1);
+  inset-inline-end: calc(var(--space-1) * -1);
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.625rem;
+  background-color: var(--color-bg);
+  border-radius: var(--radius-full);
+}
+
+.noteText {
+  display: grid;
+  flex: 1;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.noteText > span {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--text-footnote);
+}
+
+.noteText time {
+  font-size: var(--text-caption-2);
+  color: var(--site-muted);
+}
+
+.noteText small {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: var(--site-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A etiqueta de passada, em preto, com o rosto de quem assumiu, pendurada no canto de baixo da conversa da frente. */
+.passed {
+  position: absolute;
+  inset-block-end: calc(var(--space-3) * -1);
+  inset-inline-end: var(--space-4);
+  z-index: 1;
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-half) var(--space-2) var(--space-half) var(--space-half);
+  font-size: var(--text-caption-2);
+  font-style: normal;
+  font-weight: var(--weight-semibold);
+  color: var(--color-bg);
+  white-space: nowrap;
+  background-color: var(--site-text);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 0.125rem var(--color-bg);
+}
+
+/* ---------- Módulos: a órbita em volta da marca ---------- */
+
+.orbit {
+  --rx: 38cqw;
+  --ry: 3.75rem;
+
+  position: relative;
+  height: 10.5rem;
+  container-type: inline-size;
+}
+
+.ring {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  width: calc(var(--rx) * 2);
+  height: calc(var(--ry) * 2);
+  pointer-events: none;
+  border: 0.0625rem dashed color-mix(in srgb, var(--site-text) 14%, transparent);
+  border-radius: var(--radius-full);
+  translate: -50% -50%;
+}
+
+.ring[data-outer] {
+  width: calc(var(--rx) * 1.2);
+  height: calc(var(--ry) * 1.2);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--site-text) 7%, transparent);
+}
+
+/* Cada módulo no seu lugar da elipse, pelo ângulo. Com o movimento, quem posiciona é o `BentoMotion`. */
+.planet {
+  --angle: 0deg;
+
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: -1.25rem 0 0 -1.25rem;
+  font-size: 1.125rem;
+  color: var(--site-text);
+  border-radius: var(--radius-full);
+  translate: calc(cos(var(--angle)) * var(--rx)) calc(sin(var(--angle)) * var(--ry));
+}
+
+.planet[data-planet="1"] {
+  --angle: 36deg;
+}
+
+.planet[data-planet="2"] {
+  --angle: 72deg;
+}
+
+.planet[data-planet="3"] {
+  --angle: 108deg;
+}
+
+.planet[data-planet="4"] {
+  --angle: 144deg;
+}
+
+.planet[data-planet="5"] {
+  --angle: 180deg;
+}
+
+.planet[data-planet="6"] {
+  --angle: 216deg;
+}
+
+.planet[data-planet="7"] {
+  --angle: 252deg;
+}
+
+.planet[data-planet="8"] {
+  --angle: 288deg;
+}
+
+.planet[data-planet="9"] {
+  --angle: 324deg;
+}
+
+.orbit[data-live] .planet {
+  translate: none;
+}
+
+.core {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin: -1.875rem 0 0 -1.875rem;
+  background-color: var(--site-text);
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 var(--space-2) color-mix(in srgb, var(--site-text) 6%, transparent),
+    0 var(--space-4) var(--space-8) calc(var(--space-2) * -1) color-mix(in srgb, var(--site-text) 45%, transparent);
+}
+
+.coreMark.coreMark {
+  background-color: var(--color-bg);
+}
+
+/* ---------- Cada equipe vê só o que é seu: o endereço e a lista ---------- */
+
+.link {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  max-width: 100%;
+  padding: var(--space-2) var(--space-3);
+  margin-block-start: var(--space-4);
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: var(--site-muted);
+  background-color: color-mix(in srgb, var(--site-text) 7%, transparent);
+  border: 0.0625rem solid color-mix(in srgb, var(--site-text) 12%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.linkLock {
+  display: inline-grid;
+  flex-shrink: 0;
+  color: var(--site-text);
+}
+
+.linkLock svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.linkLock[data-locked] {
+  animation: shut calc(var(--duration-glide) * 1.3) var(--ease-settle);
+}
+
+.linkText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkText b {
+  font-weight: var(--weight-medium);
+  color: var(--site-text);
+}
+
+@keyframes shut {
+  40% {
+    translate: 0 -0.1875rem;
+    scale: 1.15;
+  }
+
+  75% {
+    translate: 0 0.0625rem;
+  }
+}
+
+/* A lista do que é só da equipe: papel claro saindo pela ponta do cartão preto, com a tinta escura. */
+.vault {
+  display: grid;
+  gap: var(--space-1);
+  width: 13.5rem;
+  padding: var(--space-3);
+  font-size: var(--text-footnote);
+  background-color: var(--site-paper);
+  border-color: transparent;
+  border-radius: var(--radius-3xl);
+}
+
+.vault.vault p {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--site-ink);
+}
+
+.vaultHead.vaultHead {
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+}
+
+.vaultRow.vaultRow {
+  padding: var(--space-2);
+  font-weight: var(--weight-medium);
+  border-block-start: 0.0625rem solid color-mix(in oklab, var(--site-ink) 10%, transparent);
+}
+
+.vault svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ---------- A equipe: o projeto e os cursores ---------- */
+
+.team {
+  position: relative;
+  padding: var(--space-2) var(--space-2) var(--space-6);
+}
+
+.board {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-2xl);
+}
+
+.boardHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding-block-end: var(--space-2);
+  font-size: var(--text-footnote);
+}
+
+.boardHead strong {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.boardHead svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.faces {
+  display: inline-flex;
+  align-items: center;
+}
+
+.faces > * + * {
+  margin-inline-start: calc(var(--space-1) * -1.5);
+}
+
+.faces > :not(b) {
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 0.125rem var(--color-bg);
+}
+
+.joiner {
+  display: inline-flex;
+}
+
+.invite {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-inline-start: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--color-bg);
+  white-space: nowrap;
+  background-color: var(--site-text);
+  border-radius: var(--radius-full);
+}
+
+.faces > .invite {
+  margin-inline-start: var(--space-2);
+}
+
+.invite svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.task {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--text-footnote);
+  border-block-start: 0.0625rem solid color-mix(in srgb, var(--site-text) 7%, transparent);
+}
+
+.check {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: transparent;
+  border: 0.09375rem solid color-mix(in srgb, var(--site-text) 24%, transparent);
+  border-radius: var(--radius-sm);
+  transition:
+    color var(--duration-base) var(--ease-standard),
+    background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard);
+}
+
+.check svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.taskName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--duration-slow) var(--ease-standard);
+}
+
+.task[data-done] .check {
+  color: var(--color-bg);
+  background-color: var(--site-text);
+  border-color: var(--site-text);
+}
+
+.task[data-done] .taskName {
+  color: var(--site-muted);
+  text-decoration: line-through;
+}
+
+.assignee {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0.0625rem dashed color-mix(in srgb, var(--site-text) 22%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.assignee:has([data-assigned]) {
+  border-color: transparent;
+}
+
+.assignee [data-assigned] {
+  display: inline-flex;
+}
+
+/* O cursor de cada pessoa: a seta escura e o nome numa etiqueta preta. Sem movimento, cada um fica parado num
+   canto do projeto; com ele, quem leva é o `BentoMotion`. */
+.cursor {
+  --who: var(--site-text);
+
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+  filter: drop-shadow(0 var(--space-1) var(--space-2) color-mix(in srgb, var(--site-text) 25%, transparent));
+}
+
+.cursor svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: var(--who);
+  stroke: var(--color-bg);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.cursor b {
+  padding: var(--space-half) var(--space-2);
+  margin-block-start: var(--space-4);
+  margin-inline-start: calc(var(--space-1) * -1);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  color: var(--color-bg);
+  white-space: nowrap;
+  background-color: var(--who);
+  border-radius: var(--radius-full);
+}
+
+/* Cada pessoa tem a sua cor (a pedido: "coloque uma cor para cada pessoa"): a do cursor e da etiqueta, a do anel do
+   rosto no alto do projeto e a do que ela faz (a tarefa que a Maya conclui fica com o visto azul, o rosto da
+   Camila na tarefa leva o anel laranja). */
+.cursor[data-cursor="maya"] {
+  --who: var(--sys-blue);
+
+  inset-block-start: 46%;
+  inset-inline-start: 6%;
+}
+
+.cursor[data-cursor="camila"] {
+  --who: var(--sys-orange);
+
+  inset-block-start: 66%;
+  inset-inline-start: 78%;
+}
+
+.cursor[data-cursor="sam"] {
+  --who: var(--sys-green);
+
+  inset-block-start: 4%;
+  inset-inline-start: 62%;
+}
+
+.faces > :nth-child(1) {
+  box-shadow: 0 0 0 0.125rem var(--sys-blue);
+}
+
+.faces > :nth-child(2),
+.assignee [data-assigned] {
+  box-shadow: 0 0 0 0.125rem var(--sys-orange);
+}
+
+.faces > :nth-child(3) {
+  box-shadow: 0 0 0 0.125rem var(--sys-green);
+}
+
+.assignee [data-assigned] {
+  border-radius: var(--radius-full);
+}
+
+.task[data-task="0"][data-done] .check {
+  background-color: var(--sys-blue);
+  border-color: var(--sys-blue);
+}
+
+.team[data-live] .cursor {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+
+/* ---------- Do orçamento ao contrato: dois documentos sobre o preto ---------- */
+
+/* O cartão é preto (uma ilha escura), então `--site-paper` é o papel claro e `--site-ink` a tinta escura dele. Os
+   dois documentos são retos e sóbrios, com conteúdo de verdade; o contrato fica um degrau abaixo do orçamento, e o
+   elo entre os dois marca que um nasce do outro. */
+.deal {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+  padding-block: var(--space-1) var(--space-2);
+}
+
+.deal p {
+  margin: 0;
+}
+
+.paper {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-4);
+  font-size: var(--text-caption-1);
+  line-height: var(--leading-normal);
+  color: var(--site-ink);
+  background-color: var(--site-paper);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 var(--space-6) var(--space-12) calc(var(--space-4) * -1) color-mix(in srgb, var(--color-bg) 85%, transparent);
+}
+
+.paper[data-paper="contract"] {
+  margin-block-start: var(--space-6);
+}
+
+.paperHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.paperHead > span {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.paperHead small {
+  overflow: hidden;
+  font-size: var(--text-caption-2);
+  color: color-mix(in srgb, var(--site-ink) 56%, transparent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.paperHead strong {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+/* A situação do documento: aprovado em verde sóbrio, assinado em tinta cheia. */
+.state {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
+  padding: var(--space-half) var(--space-2);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  border-radius: var(--radius-full);
+}
+
+.state svg {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.state[data-state="approved"] {
+  color: color-mix(in srgb, var(--sys-green) 62%, var(--site-ink));
+  background-color: color-mix(in srgb, var(--sys-green) 16%, transparent);
+}
+
+.state[data-state="signed"] {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--site-paper);
+  text-overflow: ellipsis;
+  background-color: var(--site-ink);
+}
+
+.state[data-state="signed"] svg {
+  color: var(--sys-green);
+}
+
+/* As linhas do documento: o que é, à esquerda, e o valor, à direita, com um fio embaixo. */
+.rows {
+  display: grid;
+}
+
+.rows p {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  padding-block: var(--space-1);
+  border-block-end: 0.0625rem solid color-mix(in srgb, var(--site-ink) 10%, transparent);
+}
+
+.rows p > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--site-ink) 72%, transparent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rows p > :last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.rows strong {
+  font-weight: var(--weight-semibold);
+  border-radius: var(--radius-xs);
+  transition:
+    background-color var(--duration-glide) var(--ease-standard),
+    box-shadow var(--duration-glide) var(--ease-standard);
+}
+
+/* O valor que veio do orçamento acende um instante quando o contrato nasce. */
+.rows strong[data-lit] {
+  background-color: color-mix(in srgb, var(--sys-green) 22%, transparent);
+  box-shadow: 0 0 0 var(--space-1) color-mix(in srgb, var(--sys-green) 22%, transparent);
+}
+
+.sum {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--text-footnote);
+}
+
+.sum strong {
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* As duas partes do contrato, cada uma com o visto verde de quem assinou. */
+.parties {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.parties p {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.party {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.parties strong {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.parties small {
+  font-size: var(--text-caption-2);
+  color: color-mix(in srgb, var(--site-ink) 56%, transparent);
+}
+
+.parties i {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  font-size: 0.625rem;
+  color: var(--site-paper);
+  background-color: var(--sys-green);
+  border-radius: var(--radius-full);
+}
+
+/* O elo entre os dois documentos, no meio, com um anel da cor do cartão em volta. */
+.joint {
+  position: absolute;
+  inset-block-start: 38%;
+  inset-inline-start: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -1rem 0 0 -1rem;
+  font-size: var(--text-footnote);
+  color: var(--color-bg);
+  background-color: var(--site-text);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 var(--space-1) var(--color-bg);
+}
+
+/* ---------- Cobrança: a página que o cliente abre ---------- */
+
+.pay {
+  display: grid;
+  justify-items: center;
+  width: min(100%, 20rem);
+  margin-inline: auto;
+}
+
+.pay p {
+  margin: 0;
+}
+
+.payCard {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-5);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid color-mix(in srgb, var(--site-text) 9%, transparent);
+  border-radius: var(--radius-3xl);
+  box-shadow:
+    0 0.0625rem 0.125rem color-mix(in srgb, var(--site-text) 5%, transparent),
+    0 var(--space-6) var(--space-12) calc(var(--space-6) * -1) color-mix(in srgb, var(--site-text) 20%, transparent);
+}
+
+.payHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.payHead > span:first-child {
+  display: grid;
+  min-width: 0;
+}
+
+.payHead small {
+  font-size: var(--text-caption-2);
+  color: var(--site-muted);
+}
+
+.payHead strong {
+  font-size: var(--text-footnote);
+}
+
+/* As duas parcelas: a primeira acende quando o pagamento entra. */
+.parcels {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.parcels i {
+  width: var(--space-5);
+  height: var(--space-1);
+  background-color: color-mix(in srgb, var(--site-text) 12%, transparent);
+  border-radius: var(--radius-full);
+  transition: background-color var(--duration-glide) var(--ease-standard);
+}
+
+.parcels i[data-on] {
+  background-color: var(--sys-green);
+}
+
+.payAmount {
+  font-size: var(--text-title-1);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1;
+}
+
+.methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.method {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 2.5rem;
+  padding-inline: var(--space-2);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  border: 0.0625rem solid color-mix(in srgb, var(--site-text) 12%, transparent);
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--duration-slow) var(--ease-standard),
+    box-shadow var(--duration-slow) var(--ease-standard);
+}
+
+.method[data-current] {
+  border-color: var(--site-text);
+  box-shadow: 0 0 0 0.125rem color-mix(in srgb, var(--site-text) 10%, transparent);
+}
+
+.method[data-method="card"] {
+  gap: var(--space-2);
+  font-size: var(--text-title-3);
+}
+
+/* O logo do Pix na cor dele. */
+.pixLogo {
+  color: var(--sys-mint);
+}
+
+/* O QR do Pix, com a linha de leitura que desce e o visto verde que entra por cima quando o pagamento cai. */
+.qr {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 8.5rem;
+  height: 8.5rem;
+  overflow: hidden;
+  border: 0.0625rem solid color-mix(in srgb, var(--site-text) 9%, transparent);
+  border-radius: var(--radius-xl);
+}
+
+.qrCode.qrCode {
+  width: 100%;
+  height: 100%;
+  opacity: 0.22;
+}
+
+.scan {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 0.125rem;
+  background-color: var(--sys-mint);
+  box-shadow: 0 0 var(--space-4) var(--space-1) color-mix(in srgb, var(--sys-mint) 60%, transparent);
+  opacity: 0;
+}
+
+.paidMark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  font-size: var(--text-title-2);
+  color: var(--color-bg);
+  background-color: var(--sys-green);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 var(--space-2) color-mix(in srgb, var(--sys-green) 18%, transparent);
+}
+
+.paid {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  background-color: color-mix(in srgb, var(--sys-green) 9%, transparent);
+  border-radius: var(--radius-xl);
+}
+
+.paid > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.paid strong {
+  font-size: var(--text-footnote);
+}
+
+.paid small {
+  font-size: var(--text-caption-1);
+  color: var(--site-muted);
+}
+
+.paidIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--text-caption-1);
+  color: var(--color-bg);
+  background-color: var(--sys-green);
+  border-radius: var(--radius-full);
+}
+
+/* O fio da cobrança até o financeiro e a entrada, numa pílula preta. */
+.payLink {
+  width: 0.09375rem;
+  height: var(--space-6);
+  background-color: color-mix(in srgb, var(--site-text) 30%, transparent);
+  transform-origin: 50% 0;
+}
+
+.entry {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-bg);
+  background-color: var(--site-text);
+  border-radius: var(--radius-2xl);
+  box-shadow: 0 var(--space-4) var(--space-8) calc(var(--space-3) * -1) color-mix(in srgb, var(--site-text) 45%, transparent);
+}
+
+.entry > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.entry strong {
+  font-size: var(--text-footnote);
+}
+
+.entry small {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: color-mix(in srgb, var(--color-bg) 62%, transparent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry b {
+  display: inline-block;
+  flex-shrink: 0;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--sys-green);
+  white-space: nowrap;
+}
+
+.entryIcon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: var(--text-footnote);
+  color: var(--site-text);
+  background-color: var(--color-bg);
+  border-radius: var(--radius-full);
+}
+
+/* ---------- Celular ---------- */
+
+@media (max-width: 40rem) {
+  .source {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -1.375rem 0 0 -1.375rem;
+    font-size: 1.25rem;
+  }
+
+  .hubCore {
+    width: 3.25rem;
+    height: 3.25rem;
+    margin: -1.625rem 0 0 -1.625rem;
+  }
+
+  .deal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .paper[data-paper="contract"] {
+    margin-block-start: 0;
+  }
+
+  .joint {
+    display: none;
+  }
+
+  .vault {
+    width: 11.5rem;
+  }
+}

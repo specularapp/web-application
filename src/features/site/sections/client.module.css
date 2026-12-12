@@ -1,16 +1,15 @@
 /* "O que o seu cliente vê". A seção usa a paleta que a página declara em `site-page.module.css` (`--site-*` e
-   `--tone-*`), e a tela de cada telefone é uma ilha de tema claro: ali dentro valem só os tokens do aplicativo
-   (`--color-*`, `--sys-*`), nos valores do claro. A paleta do site é conta sobre o rótulo e o fundo, e dentro da
-   ilha clara essa conta dá outras cores, então ela não entra na tela do telefone.
+   `--tone-*`), e cada moldura é uma ilha de tema claro: ali dentro valem só os tokens do aplicativo
+   (`--color-*`, `--sys-*`), nos valores do claro, porque quem desenha é a página real do sistema.
 
-   A página zera margem e recuo de `p`, `h3`, `ul` e `ol` com um seletor mais forte que uma classe só, então aqui
-   o espaço entre as peças é sempre `gap`, nunca margem nesses elementos. */
+   A página zera margem e recuo de `p`, `h3`, `ul` e `ol` fora de `data-document`, então nas peças daqui o espaço
+   é sempre `gap`; dentro de `data-document` a página real manda nas margens dela. */
 .section {
-  /* A largura de um telefone. Cinco deles e os quatro vãos cabem na largura cheia do site; abaixo dela o trilho
-     rola de lado. */
-  --phone-width: 13rem;
-  --phone-bezel: var(--space-2);
-  --phone-radius: calc(var(--radius-3xl) * 2.25);
+  /* A moldura, em rem sem a unidade, para a conta da redução sair em número puro. Cada página é montada na
+     largura em que foi desenhada (`--virtual`) e reduzida por `scale` até a largura da moldura, como o link do
+     orçamento faz com a folha no celular: reduzir por `scale` não remonta o documento, só o desenha menor. */
+  --frame-w: 44;
+  --frame-h: 27.5;
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -21,9 +20,12 @@
   scroll-margin-block-start: calc(var(--space-12) * -1);
 }
 
+/* A seção é centrada (2026-12-11, a pedido): o título, o texto, as abas, a janela da vez e as legendas. */
 .head {
   display: grid;
   gap: var(--space-5);
+  justify-items: center;
+  text-align: center;
 }
 
 .display {
@@ -34,708 +36,494 @@
   text-wrap: balance;
 }
 
+/* O texto cabe em duas linhas no computador (2026-12-11, a pedido). */
 .lead {
-  max-width: 39rem;
+  max-width: 43rem;
   font-size: var(--site-lead);
   line-height: 1.55;
-  color: var(--site-soft);
+  color: var(--site-lead-ink);
+  text-wrap: balance;
 }
 
-/* O trilho dos telefones vai de ponta a ponta da página (a margem negativa desfaz a da largura do site) e rola
-   de lado dentro dele mesmo quando os cinco não cabem, nunca a página. A altura fica cortada de propósito: a
-   entrada sobe os telefones de baixo, e sem isso o trilho ganharia uma barra de rolagem vertical por um instante. */
+.showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-6);
+}
+
+/* As abas, no vidro do cabeçalho do site: a trilha com o véu e a pílula clara na página da vez, sem brilho. Só
+   aparecem com o movimento ligado, que é quem as faz funcionar. */
+.tabs {
+  display: none;
+  gap: var(--space-half);
+  justify-self: center;
+  max-width: 100%;
+  padding: var(--space-1);
+  overflow: auto hidden;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  letter-spacing: -0.01em;
+  background-color: color-mix(in srgb, var(--site-text) 2.4%, transparent);
+  border-radius: var(--radius-full);
+  box-shadow:
+    0 0 0 0.0625rem color-mix(in srgb, var(--site-text) 7%, transparent),
+    inset 0 0.0625rem 0 color-mix(in srgb, var(--site-text) 3%, transparent);
+  scrollbar-width: none;
+  -webkit-backdrop-filter: blur(1.25rem) saturate(1.6);
+  backdrop-filter: blur(1.25rem) saturate(1.6);
+}
+
+.section[data-live] .tabs {
+  display: flex;
+}
+
+.tab {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  height: 2.25rem;
+  padding-inline: var(--space-4);
+  font: inherit;
+  color: var(--site-muted);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-full);
+  transition:
+    color var(--duration-slow) var(--ease-standard),
+    background-color var(--duration-slow) var(--ease-standard);
+}
+
+.tab svg {
+  font-size: var(--text-callout);
+}
+
+.tab:hover {
+  color: var(--site-text);
+}
+
+.tab[aria-pressed="true"] {
+  color: var(--site-text);
+  background-color: color-mix(in srgb, var(--site-text) 8%, transparent);
+  box-shadow: inset 0 0.0625rem 0 color-mix(in srgb, var(--site-text) 7%, transparent);
+}
+
+.tab:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: calc(var(--space-half) * -1);
+}
+
+/* O trilho das molduras vai de ponta a ponta da janela e rola de lado dentro dele mesmo, nunca a página. O recuo
+   de cada lado é o que deixa a primeira e a última moldura pararem no centro; as pontas somem no fundo. */
 .rail {
-  padding: var(--space-2) var(--space-6) var(--space-4);
-  margin-inline: calc(var(--space-6) * -1);
+  width: 100vw;
+  margin-inline-start: calc(50% - 50vw);
   overflow: auto hidden;
   overscroll-behavior-x: contain;
-  scroll-padding-inline: var(--space-6);
-  scroll-snap-type: x proximity;
-  scrollbar-color: var(--site-line-strong) transparent;
-  scrollbar-width: thin;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
 }
 
 .rail:focus-visible {
   outline: 0.125rem solid var(--color-focus);
   outline-offset: calc(var(--space-1) * -1);
-  border-radius: var(--radius-xl);
 }
 
 .row {
-  display: grid;
-  grid-auto-columns: minmax(var(--phone-width), 1fr);
-  grid-auto-flow: column;
-  gap: var(--space-4);
-  align-items: start;
-  min-width: calc(var(--phone-width) * 5 + var(--space-4) * 4);
+  --row-gap: var(--space-8);
+
+  display: flex;
+  gap: var(--row-gap);
+  align-items: flex-start;
+  width: max-content;
+  padding-block: var(--space-2);
+}
+
+/* O recuo das pontas é uma peça de cada lado, e não `padding`: com a largura no conteúdo, o recuo de dentro não
+   entrava na conta da rolagem e a primeira moldura não chegava ao centro. */
+.row::before,
+.row::after {
+  flex: none;
+  width: calc(50vw - var(--frame-w) * 0.5rem - var(--row-gap));
+  content: "";
 }
 
 .item {
   display: grid;
+  flex: none;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
-  scroll-snap-align: start;
+  width: calc(var(--frame-w) * 1rem);
+  scroll-snap-align: center;
+  transition: opacity var(--duration-glide) var(--ease-standard);
 }
 
-/* O leque: um telefone sim, um não, desce um degrau. */
-.item:nth-child(even) {
-  padding-block-start: var(--space-10);
+/* Com o movimento ligado só a página da vez fica acesa; as vizinhas recuam e esperam a vez delas. */
+.section[data-live] .item:not([data-active]) {
+  cursor: pointer;
+  opacity: 0.36;
 }
 
 .item > h3 {
-  padding-block-start: var(--space-3);
+  padding-block-start: var(--space-4);
   font-size: var(--text-headline);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-tight);
   line-height: var(--leading-tight);
+  text-align: center;
 }
 
 .item > p {
-  font-size: var(--text-footnote);
+  font-size: var(--text-subheadline);
   line-height: var(--leading-normal);
   color: var(--site-muted);
+  text-align: center;
 }
 
-/* A moldura do telefone: preta, com um fio claro na borda e a sombra caindo para baixo. */
-.phone {
-  padding: var(--phone-bezel);
+/* A janela de Mac (2026-12-11, a pedido: "como se fosse um print de macbook com as três bolinhas"): clara, de
+   canto arredondado, com a barra de título em cima e a página embaixo. Sem sombra, solta sobre a página escura. */
+.window {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: calc(var(--frame-w) * 1rem);
+  overflow: hidden;
+  color: var(--color-label);
   background-color: var(--color-bg);
-  border: 0.0625rem solid var(--site-line-strong);
-  border-radius: var(--phone-radius);
-  box-shadow:
-    inset 0 0 0 0.0625rem var(--site-line),
-    0 var(--space-6) var(--space-8) calc(var(--space-5) * -1) color-mix(in srgb, var(--color-bg) 80%, transparent);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 0 0 0.0625rem color-mix(in srgb, var(--site-night) 22%, transparent);
+  transition: scale var(--duration-glide) var(--ease-standard);
 }
 
-/* A tela é a ilha de tema claro. A altura vem da proporção de um telefone, e o que não couber é cortado, para os
-   cinco terem sempre o mesmo tamanho. Os dois tamanhos de letra de dentro são conta sobre o menor token de texto. */
-.screen {
-  --ui: var(--text-caption-2);
-  --tiny: calc(var(--text-caption-2) * 0.9);
+.section[data-live] .item:not([data-active]) .window {
+  scale: 0.95;
+}
 
+/* A barra de título: as três bolinhas à esquerda e o endereço no centro, que é quem diz que página é. */
+.chrome {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  aspect-ratio: 9 / 19;
-  padding: var(--space-8) var(--space-2) var(--space-2);
-  overflow: hidden;
-  font-size: var(--ui);
-  line-height: var(--leading-tight);
-  color: var(--color-label);
-  pointer-events: none;
-  user-select: none;
-  background-color: var(--color-bg-secondary);
-  border-radius: calc(var(--phone-radius) - var(--phone-bezel));
+  align-items: center;
+  height: 2.375rem;
+  padding-inline: var(--space-4);
+  background-color: var(--color-bg-grouped);
+  border-block-end: 0.0625rem solid var(--color-border);
 }
 
-.screen[data-page="survey"] {
-  background-color: var(--color-bg);
-}
-
-.screen svg {
-  flex-shrink: 0;
-}
-
-.screen b,
-.screen strong {
-  font-weight: var(--weight-semibold);
-}
-
-.screen i,
-.screen em {
-  font-style: normal;
-}
-
-.island {
-  position: absolute;
-  inset-block-start: var(--space-2);
-  inset-inline-start: 50%;
-  z-index: 1;
-  width: 3.25rem;
-  height: 0.875rem;
-  background-color: var(--color-label);
-  border-radius: var(--radius-full);
-  translate: -50% 0;
-}
-
-/* A marca da equipe: a inicial num quadrado e o nome, como o sistema mostra quando a equipe não subiu a logo. */
-.brand {
+.lights {
   display: flex;
   gap: var(--space-2);
-  align-items: center;
-  padding-inline: var(--space-1);
 }
 
-.brand strong {
-  flex: 1;
+.lights i {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-full);
+}
+
+.lights i:nth-child(1) {
+  background-color: #ff5f57;
+}
+
+.lights i:nth-child(2) {
+  background-color: #febc2e;
+}
+
+.lights i:nth-child(3) {
+  background-color: #28c840;
+}
+
+.address {
+  position: absolute;
+  inset-block: 0.375rem;
+  inset-inline: 22%;
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
   min-width: 0;
+  padding-inline: var(--space-3);
   overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.brandMark {
-  display: inline-grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  font-size: var(--tiny);
-  font-weight: var(--weight-bold);
-  color: var(--color-bg);
-  background-color: var(--color-label);
-  border-radius: var(--radius-xs);
-}
-
-.brandMark[data-round] {
-  width: 2.25rem;
-  height: 2.25rem;
-  font-size: var(--text-footnote);
-  border-radius: var(--radius-full);
-  box-shadow: 0 0 0 0.125rem var(--color-bg);
-}
-
-.heading {
-  display: grid;
-  gap: var(--space-half);
-  padding-inline: var(--space-1);
-}
-
-.reference,
-.subtitle,
-.label {
-  font-size: var(--tiny);
-  color: var(--color-label-secondary);
-}
-
-.title {
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
-}
-
-/* A folha do documento e a ficha das outras páginas: papel branco sobre o fundo agrupado. */
-.paper,
-.sheet {
-  display: grid;
-  gap: var(--space-1);
-  align-content: start;
-  padding: var(--space-3) var(--space-2);
   background-color: var(--color-bg);
-  border: 0.0625rem solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
+}
+
+.address svg {
+  flex: none;
+  font-size: var(--text-caption-2);
+}
+
+/* A página dentro da janela. */
+.frame {
+  --virtual: 60;
+
+  position: relative;
+  height: calc(var(--frame-h) * 1rem);
+  overflow: hidden;
+  background-color: var(--color-bg);
+}
+
+/* A largura em que cada página é montada: a de uma janela de computador, em que o estilo dela é o de tela larga.
+   Quanto menor a largura, maior a página aparece na janela. */
+.frame[data-page="charge"] {
+  --virtual: 46;
+}
+
+.frame[data-page="tracking"] {
+  --virtual: 58;
+}
+
+.frame[data-page="survey"] {
+  --virtual: 44;
+}
+
+.viewport {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: calc(var(--virtual) * 1rem);
+  height: calc(var(--frame-h) * var(--virtual) / var(--frame-w) * 1rem);
+  transform: scale(calc(var(--frame-w) / var(--virtual)));
+  transform-origin: 0 0;
+}
+
+/* A página rola dentro da moldura: o movimento a desloca até a ação. A altura mínima é a da janela, para a
+   pesquisa centrar o agradecimento como centra na tela do cliente. */
+.scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+  will-change: transform;
+}
+
+/* O fundo da página pública do orçamento, com a folha no centro e o respiro de baixo que ela reserva para a barra
+   flutuante. A folha tem o tamanho de A4, como o `QuotePaper` a entrega: 832 por 1177. */
+.desk {
+  padding: var(--space-6) 0 7rem;
+  background-color: var(--color-bg-grouped-secondary);
 }
 
 .paper {
-  box-shadow: var(--shadow-sm);
+  width: 52rem;
+  height: 73.5625rem;
+  margin-inline: auto;
 }
 
-/* A folha ocupa a tela até a barra do pé. A do contrato separa o texto, em cima, do campo de assinatura, embaixo. */
-.paper[data-fill] {
-  flex: 1;
+.paper > article {
+  width: 100%;
+  height: 100%;
 }
 
-.paper[data-spread] {
-  align-content: space-between;
-}
-
-.code {
-  white-space: nowrap;
-}
-
-.lines {
-  display: grid;
-  gap: var(--space-1);
-  padding-block: var(--space-2);
-}
-
-.lines li,
-.total,
-.progress {
-  display: flex;
-  gap: var(--space-2);
-  align-items: baseline;
-  justify-content: space-between;
-  font-variant-numeric: tabular-nums;
-}
-
-.lines span {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-label-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lines b {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.total {
-  padding-block-start: var(--space-2);
-  border-block-start: 0.0625rem solid var(--color-border);
-}
-
-.total strong {
-  font-size: var(--text-footnote);
-}
-
-/* A validade e a forma de pagamento, em duas colunas no pé da folha. */
-.facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  padding-block-start: var(--space-3);
-}
-
-.facts li {
-  display: grid;
-  gap: var(--space-half);
-}
-
-.facts span {
-  font-size: var(--tiny);
-  color: var(--color-label-secondary);
-}
-
-/* Duas peças no mesmo lugar, a de antes da ação e a de depois. O estado do telefone (`data-step`, que o movimento
-   escreve) decide qual aparece; sem movimento fica a de antes, que é a página esperando o cliente agir. */
+/* O antes e o depois na mesma caixa. O depois aparece por cima e só então o antes some, para a página não
+   apagar no meio da troca. */
 .swap {
-  display: inline-grid;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .before,
 .after {
   grid-area: 1 / 1;
-  transition: opacity var(--duration-slow) var(--ease-standard);
+  min-width: 0;
 }
 
-.after,
-.phone[data-step="done"] .before {
+.after {
+  visibility: hidden;
   opacity: 0;
+  transition:
+    opacity var(--duration-slow) var(--ease-standard),
+    visibility 0s linear var(--duration-slow);
 }
 
-.phone[data-step="done"] .after {
+.before {
+  transition: visibility 0s linear 0s;
+}
+
+.frame[data-step="done"] .after {
+  visibility: visible;
   opacity: 1;
+  transition-delay: 0s;
 }
 
-/* A barra flutuante do pé, a das páginas do orçamento e do contrato. */
-.toolbar {
-  align-self: center;
-  max-width: 100%;
-  padding: var(--space-1);
-  margin-block-start: auto;
+.frame[data-step="done"] .before {
+  visibility: hidden;
+  transition-delay: var(--duration-slow);
+}
+
+/* A cobrança e o acompanhamento têm fundo próprio só em parte: o depois ganha o fundo da página para cobrir o antes. */
+.frame[data-page="charge"] .after {
   background-color: var(--color-bg);
-  border: 0.0625rem solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
 }
 
-.toolbar .before,
-.toolbar .after {
+/* A barra flutuante das ações, presa no pé da janela e do tamanho do que mostra: branca e opaca, com o fio e a
+   sombra das camadas do sistema. */
+.bar {
+  position: absolute;
+  inset-block-end: var(--space-4);
+  inset-inline-start: 50%;
+  z-index: 2;
   display: flex;
   gap: var(--space-1);
   align-items: center;
-  justify-content: center;
+  width: max-content;
+  padding: var(--space-1);
   white-space: nowrap;
+  color: var(--color-label);
+  background-color: var(--color-bg);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  transform-origin: 50% 100%;
+  translate: -50% 0;
 }
 
-.tool {
-  display: inline-grid;
-  place-items: center;
-  width: 1.375rem;
-  height: 1.5rem;
-  font-size: var(--text-caption-1);
-  color: var(--color-label-secondary);
+.barBefore,
+.barAfter {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.barAfter {
+  display: none;
+  gap: var(--space-2);
+  height: var(--control-height-sm);
+  padding-inline: var(--space-2) var(--space-3);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.barAfter svg {
+  font-size: var(--text-headline);
+  color: var(--color-success);
+}
+
+.frame[data-step="done"] .barBefore {
+  display: none;
+}
+
+.frame[data-step="done"] .barAfter {
+  display: flex;
 }
 
 .divider {
-  width: 0.0625rem;
-  height: var(--space-4);
-  background-color: var(--color-separator);
+  align-self: center;
+  width: 0.0375rem;
+  height: calc(var(--control-height-sm) - var(--space-3));
+  margin-inline: var(--space-1);
+  background-color: var(--color-border);
 }
 
-.button,
-.outline,
-.ghost,
-.reported,
-.answer {
-  display: inline-flex;
-  gap: var(--space-1);
+/* O aviso de depois da ação: uma pílula escura e opaca no alto da janela, com o selo verde, o título e uma linha.
+   Desce quando a janela ganha `data-notice`. */
+.notice {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-start: 50%;
+  z-index: 3;
+  display: flex;
+  gap: var(--space-3);
   align-items: center;
-  justify-content: center;
-  height: 1.5rem;
-  padding-inline: var(--space-2);
-  font-weight: var(--weight-semibold);
-  white-space: nowrap;
-  border-radius: var(--radius-sm);
-}
-
-.button {
+  width: max-content;
+  max-width: calc(100% - var(--space-8));
+  padding: var(--space-3) var(--space-5) var(--space-3) var(--space-4);
+  visibility: hidden;
   color: var(--color-bg);
   background-color: var(--color-label);
-}
-
-.button[data-wide] {
-  display: flex;
-  height: 1.75rem;
-}
-
-.outline {
-  display: flex;
-  border: 0.0625rem solid var(--color-separator);
-}
-
-.ghost {
-  padding-inline: var(--space-1);
-  font-weight: var(--weight-medium);
-}
-
-.answer {
-  font-weight: var(--weight-medium);
-  color: var(--color-label-secondary);
-}
-
-.answer svg,
-.thanks svg {
-  color: var(--sys-green);
-}
-
-.reported {
-  display: flex;
-  font-weight: var(--weight-medium);
-  color: color-mix(in srgb, var(--sys-blue) 70%, var(--color-label));
-  background-color: color-mix(in srgb, var(--sys-blue) 10%, transparent);
-}
-
-.badge {
-  flex-shrink: 0;
-  padding: var(--space-half) var(--space-1);
-  font-size: var(--tiny);
-  font-weight: var(--weight-medium);
-  color: var(--color-label-secondary);
-  white-space: nowrap;
-  background-color: var(--color-fill-quaternary);
-  border-radius: var(--radius-full);
-}
-
-.badge[data-tone="success"] {
-  color: color-mix(in srgb, var(--sys-green) 62%, var(--color-label));
-  background-color: color-mix(in srgb, var(--sys-green) 14%, transparent);
-}
-
-.badge[data-tone="warning"] {
-  color: color-mix(in srgb, var(--sys-orange) 62%, var(--color-label));
-  background-color: color-mix(in srgb, var(--sys-orange) 14%, transparent);
-}
-
-/* O contrato: as linhas do texto em barras e o campo de assinatura da parte, com o traço em cima do fio. */
-.text {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.text i {
-  height: var(--space-1);
-  background-color: var(--color-fill-tertiary);
-  border-radius: var(--radius-full);
-}
-
-.text i:nth-child(3n) {
-  width: 74%;
-}
-
-.text i:last-child {
-  width: 42%;
-}
-
-.signField {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  background-color: color-mix(in srgb, var(--sys-blue) 6%, transparent);
-  border: 0.0625rem dashed color-mix(in srgb, var(--sys-blue) 50%, transparent);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  translate: -50% calc(var(--space-4) * -1);
   transition:
-    background-color var(--duration-slow) var(--ease-standard),
-    border-color var(--duration-slow) var(--ease-standard);
+    opacity var(--duration-slow) var(--ease-standard),
+    translate var(--duration-slow) var(--ease-standard),
+    visibility 0s linear var(--duration-slow);
 }
 
-.phone[data-step="done"] .signField {
-  background-color: transparent;
-  border-color: var(--color-border);
+.frame[data-notice] .notice {
+  visibility: visible;
+  opacity: 1;
+  translate: -50% 0;
+  transition-delay: 0s;
 }
 
-.signature {
-  width: 100%;
-  height: auto;
-  stroke: var(--color-label);
-  border-block-end: 0.0625rem solid var(--color-separator);
+.notice svg {
+  flex: none;
+  font-size: var(--text-title-2);
+  color: var(--color-success);
 }
 
-.signField small {
-  font-size: var(--tiny);
-  color: var(--color-label-secondary);
-}
-
-/* A cobrança: o valor, as parcelas e como pagar. */
-.amount {
-  font-size: var(--text-title-3);
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--tracking-tight);
-}
-
-.installments {
-  display: grid;
-  padding-block-start: var(--space-1);
-}
-
-/* As parcelas vão em linhas separadas por um fio, sem caixa própria: na largura de um telefone a caixa tirava o
-   lugar do nome e do valor na mesma linha. */
-.installments li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-2);
-  align-items: baseline;
-  padding-block: var(--space-2);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  border-block-start: 0.0625rem solid var(--color-border);
-}
-
-.installments .badge {
-  grid-column: 1 / -1;
-  justify-self: start;
-}
-
-.report {
-  display: grid;
-  grid-column: 1 / -1;
-  padding-block-start: var(--space-1);
-}
-
-.payment {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--space-1);
-  align-items: center;
-  padding-block-start: var(--space-2);
-  border-block-start: 0.0625rem solid var(--color-border);
-}
-
-.payment small {
-  grid-column: 1 / -1;
-  padding: var(--space-1) var(--space-2);
-  overflow: hidden;
-  font-size: var(--tiny);
-  color: var(--color-label-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  background-color: var(--color-fill-quaternary);
-  border-radius: var(--radius-sm);
-}
-
-/* O acompanhamento: a previsão, as etapas ligadas por um fio e a barra de andamento. */
-.forecast {
+.noticeCopy {
   display: grid;
   gap: var(--space-half);
-  padding-block: var(--space-1);
-}
-
-.timeline {
-  display: grid;
-  padding-block-start: var(--space-1);
-}
-
-.timeline li {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-2);
-  padding-block-end: var(--space-2);
-}
-
-.timeline li:not(:last-child)::before {
-  position: absolute;
-  inset-block: 0.875rem 0;
-  inset-inline-start: 0.40625rem;
-  width: 0.0625rem;
-  content: "";
-  background-color: var(--color-separator);
-}
-
-.step {
-  grid-row: 1 / span 2;
-  align-self: start;
-}
-
-.stage {
-  font-size: var(--tiny);
-  color: var(--color-label-secondary);
-}
-
-.dot {
-  display: grid;
-  place-items: center;
-  width: 0.875rem;
-  height: 0.875rem;
-  font-size: calc(var(--text-caption-2) * 0.7);
-  color: var(--color-bg);
-  background-color: var(--color-bg);
-  border: 0.09375rem solid var(--color-label-tertiary);
-  border-radius: var(--radius-full);
-}
-
-.dot[data-stage="done"] {
-  background-color: var(--sys-green);
-  border-color: var(--sys-green);
-}
-
-.dot[data-stage="current"] {
-  background-color: var(--sys-blue);
-  border-color: var(--sys-blue);
-  box-shadow: inset 0 0 0 0.125rem var(--color-bg);
-}
-
-.track {
-  display: block;
-  height: 0.375rem;
-  overflow: hidden;
-  background-color: var(--color-fill-tertiary);
-  border-radius: var(--radius-full);
-}
-
-.track i {
-  display: block;
-  width: 50%;
-  height: 100%;
-  background-color: var(--sys-green);
-  border-radius: inherit;
-  transition: width var(--duration-glide) var(--ease-settle);
-}
-
-.phone[data-step="done"] .track i {
-  width: 75%;
-}
-
-/* A pesquisa: a capa de ponta a ponta com a logo redonda por cima, a nota de 0 a 10 e o agradecimento. */
-.cover {
-  flex-shrink: 0;
-  height: 4.5rem;
-  margin: calc(var(--space-8) * -1) calc(var(--space-2) * -1) 0;
-  background-image: linear-gradient(135deg, color-mix(in srgb, var(--sys-purple) 42%, var(--color-bg)), color-mix(in srgb, var(--sys-blue) 42%, var(--color-bg)));
-}
-
-.profile {
-  display: grid;
-  gap: var(--space-1);
-  justify-items: center;
-  margin-block-start: calc(var(--space-6) * -1);
-}
-
-.survey {
-  display: grid;
-  flex: 1;
-  padding-inline: var(--space-1);
-}
-
-.survey .before {
-  display: grid;
-  gap: var(--space-2);
-  align-content: start;
-}
-
-.question {
-  padding-block: var(--space-2) var(--space-1);
-  font-size: var(--text-caption-1);
-  text-align: center;
-  text-wrap: balance;
-}
-
-.question[data-more] {
-  padding-block: 0;
-  text-align: start;
-}
-
-.field {
-  height: var(--space-10);
-  background-color: var(--color-bg);
-  border: 0.0625rem solid var(--color-separator);
-  border-radius: var(--radius-sm);
-}
-
-.scale {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--space-1);
-}
-
-.scale i {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
-  background-color: var(--color-fill-quaternary);
-  border-radius: var(--radius-sm);
-  transition:
-    color var(--duration-base) var(--ease-standard),
-    background-color var(--duration-base) var(--ease-standard);
-}
-
-.phone[data-step] .scale i[data-pick] {
-  color: var(--color-bg);
-  background-color: var(--color-label);
-}
-
-.legend {
-  display: flex;
-  justify-content: space-between;
-  padding-block-end: var(--space-2);
-  font-size: var(--tiny);
-  color: var(--color-label-secondary);
-}
-
-.thanks {
-  display: grid;
-  gap: var(--space-1);
-  align-content: center;
-  justify-items: center;
-  height: 100%;
-  padding-block-end: var(--space-8);
-  text-align: center;
-}
-
-.thanks svg {
-  font-size: var(--text-title-1);
-}
-
-.thanks b {
+  min-width: 0;
   font-size: var(--text-footnote);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  color: color-mix(in srgb, var(--color-bg) 64%, transparent);
 }
 
-.thanks span {
-  color: var(--color-label-secondary);
+.noticeCopy b {
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-bg);
 }
 
-/* Os pontos: quatro cartões curtos, cada um com o seu sinal numa cor da paleta. */
+/* O ponteiro de quem está com a página aberta. Nasce escondido; o movimento o leva até o botão. */
+.cursor {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 4;
+  width: 1.5rem;
+  height: 1.5rem;
+  pointer-events: none;
+  fill: var(--color-label);
+  stroke: var(--color-bg);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  opacity: 0;
+  filter: drop-shadow(0 0.125rem 0.25rem rgb(0 0 0 / 28%));
+}
+
+/* A assinatura que o movimento desenha na folha do contrato, do tamanho do traço que a página põe ali. */
+.ink {
+  display: block;
+  flex: none;
+  width: auto;
+  height: 100%;
+  fill: none;
+  stroke: var(--color-label);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.4;
+}
+
+/* Os quatro pontos da seção, sem caixa: uma linha fina em cima, e em cada coluna o ícone em traço num círculo de vidro, o
+   título e a frase, tudo ao centro. */
 .points {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
+  border-block-start: 0.0625rem solid var(--site-line);
 }
 
 .point {
   display: grid;
   gap: var(--space-2);
   align-content: start;
-  padding: var(--space-6);
-  background-color: var(--site-surface);
-  border: 0.0625rem solid var(--site-line);
-  border-radius: var(--site-card-radius);
+  justify-items: center;
+  padding: var(--space-8) var(--space-5) 0;
+  text-align: center;
+}
+
+.point + .point {
+  border-inline-start: 0.0625rem solid var(--site-line);
 }
 
 .point h3 {
@@ -747,100 +535,125 @@
 }
 
 .point p {
+  max-width: 17rem;
   font-size: var(--text-subheadline);
   line-height: var(--leading-normal);
   color: var(--site-muted);
+  text-wrap: balance;
 }
 
 .glyph {
   display: grid;
   place-items: center;
-  width: var(--space-10);
-  height: var(--space-10);
-  font-size: var(--text-title-3);
-  color: var(--site-ink);
-  border-radius: var(--radius-xl);
-}
-
-.glyph[data-tone="lilac"] {
-  background-color: var(--tone-lilac);
-}
-
-.glyph[data-tone="amber"] {
-  background-color: var(--tone-amber);
-}
-
-.glyph[data-tone="blue"] {
-  background-color: var(--tone-blue);
-}
-
-.glyph[data-tone="green"] {
-  background-color: var(--tone-green);
-}
-
-/* As outras páginas que também saem por link, numa linha de etiquetas. */
-.also {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-4);
-  align-items: center;
-}
-
-.also h3 {
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-medium);
-  color: var(--site-muted);
-}
-
-.also ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.also li {
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--text-footnote);
-  color: var(--site-soft);
-  border: 0.0625rem solid var(--site-line-strong);
+  width: var(--space-12);
+  height: var(--space-12);
+  font-size: var(--text-title-2);
+  color: var(--site-text);
+  background-color: color-mix(in srgb, var(--site-text) 6%, transparent);
   border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 0.0625rem color-mix(in srgb, var(--site-text) 12%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .item,
+  .window,
   .before,
   .after,
-  .signField,
-  .track i,
-  .scale i {
+  .notice,
+  .tab {
     transition: none;
   }
 }
 
-/* Até a largura de tablet o trilho já é um carrossel, e o degrau do leque sairia cortado: os telefones alinham. */
 @media (max-width: 60rem) {
   .section {
     row-gap: var(--space-8);
   }
 
-  .item:nth-child(even) {
+  .points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-8);
+  }
+
+  .point:nth-child(odd) {
+    border-inline-start: 0;
+  }
+}
+
+/* No celular a janela estreita, e as páginas que se ajeitam passam a ser montadas na largura de um telefone, que
+   é quando o estilo delas troca para o desenho de celular. A folha do orçamento continua A4, só menor. */
+@media (max-width: 47.9375rem) {
+  .section {
+    --frame-w: 20;
+    --frame-h: 26.5;
+  }
+
+  .row {
+    --row-gap: var(--space-4);
+  }
+
+  .frame {
+    --virtual: 52;
+  }
+
+  .frame:not([data-page="quote"]) {
+    --virtual: 24;
+  }
+
+  .desk {
     padding-block-start: 0;
   }
 
-  .points {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .chrome {
+    height: 2rem;
+    padding-inline: var(--space-3);
+  }
+
+  .lights {
+    gap: var(--space-1);
+  }
+
+  .lights i {
+    width: 0.5625rem;
+    height: 0.5625rem;
+  }
+
+  .address {
+    inset-inline: 24% var(--space-3);
+  }
+
+  .tab {
+    padding-inline: var(--space-3);
+  }
+
+  .tab svg {
+    display: none;
+  }
+
+  .bar {
+    inset-block-end: var(--space-3);
+    scale: 0.8;
+  }
+
+  .notice {
+    inset-block-start: var(--space-3);
+    max-width: calc(100% - var(--space-5));
+    padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
   }
 }
 
 @media (max-width: 40rem) {
-  .rail {
-    scroll-snap-type: x mandatory;
-  }
-
   .points {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
   }
 
   .point {
-    padding: var(--space-5);
+    padding-block: var(--space-6);
+  }
+
+  .point + .point {
+    border-block-start: 0.0625rem solid var(--site-line);
+    border-inline-start: 0;
   }
 }

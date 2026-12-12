@@ -1,349 +1,214 @@
+import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale/pt-BR";
 import type { ReactNode } from "react";
-import { CheckCircleIcon, CheckIcon, CopyIcon, DeviceMobileIcon, DownloadSimpleIcon, EyeIcon, HandCoinsIcon, InfoIcon, LinkSimpleIcon, PaletteIcon, PixLogoIcon, SignatureIcon, XIcon, type Icon } from "@/components/ui/icon";
+import { Button } from "@/components/ui/button";
+import {
+  ChatCircleTextIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  DeviceMobileIcon,
+  DownloadSimpleIcon,
+  EyeIcon,
+  HandCoinsIcon,
+  InfoIcon,
+  LinkSimpleIcon,
+  LockSimpleIcon,
+  PaletteIcon,
+  ReceiptIcon,
+  SealCheckIcon,
+  SignatureIcon,
+  TrendUpIcon,
+  XIcon,
+  type Icon,
+} from "@/components/ui/icon";
+import { IconButton } from "@/components/ui/icon-button";
+import { Text } from "@/components/ui/text";
+import contractPage from "@/features/contracts/components/contract-public-view.module.css";
+import { ContractDocument } from "@/features/contracts/document";
+import { ChargePublicView } from "@/features/finance/components/charge-public-view";
+import { ProjectTrackingPublic } from "@/features/projects/components/project-tracking-public";
+import { QuoteDocument } from "@/features/quotes/components/quote-document";
+import { siteConfig } from "@/lib/metadata";
 import { cx } from "@/lib/utils/cx";
 import type { SiteLocale } from "../locales";
 import { clientCopy } from "./client.copy";
 import { ClientMotion } from "./client-motion";
+import { clientSample, type ClientSample } from "./client.sample";
+import { ClientSurvey } from "./client-survey";
 import styles from "./client.module.css";
 
 type Copy = (typeof clientCopy)[SiteLocale];
-type Mock = Copy["mock"];
 type PageId = keyof Copy["pages"];
 type PointId = keyof Copy["points"];
 
-/* A equipe e os documentos de exemplo, os mesmos em todo idioma e os mesmos das outras telas do site: a venda do
-   site institucional para a Duarte Arquitetura, de R$ 12.800,00 em duas parcelas. */
-const TEAM = "Estúdio Lume";
-const PROJECT = "Site institucional";
-const TOTAL = "R$ 12.800,00";
-const INSTALLMENT = "R$ 6.400,00";
-const PIX_KEY = "3f1c9a7e-52b4-4d0e-9a61";
-
-/* O traço da assinatura, num quadro de 120 por 40. Desenhado com `pathLength` 1, para o movimento puxar o traço
-   de ponta a ponta sem medir o caminho. O tracejado é "1 2": com o vão igual ao traço, a ponta redonda do traço
-   seguinte deixava um ponto no fim do campo enquanto a assinatura ainda estava escondida. */
-const SIGNATURE = "M6 27c5-14 11-20 14-13 3 8-6 17-2 15 6-3 8-17 13-15 4 2-1 13 3 12 5-1 5-11 10-10 3 1 0 9 4 8 6-2 7-12 12-9 3 2-2 9 3 8 9-2 20-9 47-6";
-
-const order: PageId[] = ["quote", "contract", "charge", "tracking", "survey"];
-
-const points: { id: PointId; icon: Icon; tone: string }[] = [
-  { id: "account", icon: DeviceMobileIcon, tone: "lilac" },
-  { id: "brand", icon: PaletteIcon, tone: "amber" },
-  { id: "viewed", icon: EyeIcon, tone: "blue" },
-  { id: "link", icon: LinkSimpleIcon, tone: "green" },
+const order: { id: PageId; icon: Icon }[] = [
+  { id: "quote", icon: ReceiptIcon },
+  { id: "contract", icon: SignatureIcon },
+  { id: "charge", icon: HandCoinsIcon },
+  { id: "tracking", icon: TrendUpIcon },
+  { id: "survey", icon: ChatCircleTextIcon },
 ];
 
-/** A marca da equipe no topo da página do cliente: a inicial num quadrado, como o sistema faz quando não há logo. */
-const Brand = ({ children }: { children?: ReactNode }) => (
-  <p className={styles.brand}>
-    <span className={styles.brandMark}>{TEAM.slice(0, 1)}</span>
-    <strong>{TEAM}</strong>
-    {children}
-  </p>
-);
+/* A rota de cada página no aplicativo, para o endereço da janela. */
+const paths: Record<PageId, string> = { quote: "orcamento", contract: "contrato", charge: "cobranca", tracking: "acompanhar", survey: "pesquisa" };
 
-/** Duas peças no mesmo lugar: a de antes da ação e a de depois. O CSS troca uma pela outra pelo estado do telefone. */
-const Swap = ({ before, after, className }: { before: ReactNode; after: ReactNode; className?: string }) => (
-  <span className={cx(styles.swap, className)}>
-    <span className={styles.before}>{before}</span>
-    <span className={styles.after}>{after}</span>
-  </span>
-);
+const points: { id: PointId; icon: Icon }[] = [
+  { id: "account", icon: DeviceMobileIcon },
+  { id: "brand", icon: PaletteIcon },
+  { id: "viewed", icon: EyeIcon },
+  { id: "link", icon: LinkSimpleIcon },
+];
 
-/** A bolinha de uma etapa do projeto: cheia e marcada quando concluída, acesa quando em andamento, vazia depois. */
-const Dot = ({ stage }: { stage: "done" | "current" | "next" }) => (
-  <i className={styles.dot} data-stage={stage}>
-    {stage === "done" && <CheckIcon weight="bold" />}
-  </i>
-);
-
-/* O orçamento: a folha com os itens e o total, e a barra flutuante do pé com baixar, detalhes, aprovar e recusar.
-   A ação é o aprovar apertado, que troca a barra por "Você aprovou". */
-function QuoteScreen({ copy }: { copy: Mock["quote"] }) {
+/* A peça que muda quando a ação acontece: o antes e o depois ocupam a mesma caixa, e a moldura troca um pelo outro
+   quando ganha `data-step="done"`. Sem movimento fica o antes, que é a página como o cliente a recebe. */
+function Swap({ before, after, className }: { before: ReactNode; after: ReactNode; className?: string }) {
   return (
-    <>
-      <Brand />
-      <div className={styles.paper} data-fill="">
-        <p className={styles.reference}>ORC-2026-0005</p>
-        <p className={styles.title}>{PROJECT}</p>
-        <p className={styles.subtitle}>{copy.client}</p>
-        <ul className={styles.lines}>
-          {copy.items.map(([name, value]) => (
-            <li key={name}>
-              <span>{name}</span>
-              <b>{value}</b>
-            </li>
-          ))}
-        </ul>
-        <p className={styles.total}>
-          <span>{copy.total}</span>
-          <strong>{TOTAL}</strong>
-        </p>
-        <ul className={styles.facts}>
-          {copy.facts.map(([name, value]) => (
-            <li key={name}>
-              <span>{name}</span>
-              <b>{value}</b>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <Swap
-        className={styles.toolbar}
-        before={
-          <>
-            <i className={styles.tool}>
-              <DownloadSimpleIcon />
-            </i>
-            <i className={styles.tool}>
-              <InfoIcon />
-            </i>
-            <i className={styles.divider} />
-            <b className={styles.button} data-client-press="">
-              <CheckIcon weight="bold" />
-              {copy.approve}
-            </b>
-            <i className={styles.tool}>
-              <XIcon weight="bold" />
-            </i>
-          </>
-        }
-        after={
-          <span className={styles.answer}>
-            <CheckCircleIcon weight="fill" />
-            {copy.approved}
-          </span>
-        }
-      />
-    </>
+    <div className={cx(styles.swap, className)}>
+      <div className={styles.before}>{before}</div>
+      <div className={styles.after}>{after}</div>
+    </div>
   );
 }
 
-/* O contrato: o cabeçalho da parte, a folha com o texto e o campo de assinatura, e a barra com baixar e assinar.
-   A ação é o assinar apertado, o traço que se desenha no campo e o registro da assinatura. */
-function ContractScreen({ copy }: { copy: Mock["contract"] }) {
+/* O aviso que a página mostra depois da ação, com os mesmos textos do sistema, numa pílula escura e opaca: sobre
+   a página clara ele se lê sem o documento aparecer por trás. */
+function Notice({ title, text }: { title: string; text: string }) {
   return (
-    <>
-      <div className={styles.heading}>
-        <p className={styles.reference}>CTR-2026-0003</p>
-        <p className={styles.title}>{copy.title}</p>
-        <p className={styles.subtitle}>{copy.party}</p>
-      </div>
-      <div className={styles.paper} data-fill="" data-spread="">
-        <span className={styles.text}>
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className={styles.signField}>
-          <svg className={styles.signature} viewBox="0 0 120 40" fill="none" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
-            <path d={SIGNATURE} pathLength={1} strokeDasharray="1 2" data-client-signature="" />
-          </svg>
-          <small>{copy.field}</small>
-        </span>
-      </div>
-      <Swap
-        className={styles.toolbar}
-        before={
-          <>
-            <span className={styles.ghost}>
-              <DownloadSimpleIcon />
-              {copy.download}
-            </span>
-            <b className={styles.button} data-client-press="">
-              <SignatureIcon />
-              {copy.sign}
-            </b>
-          </>
-        }
-        after={
-          <span className={styles.answer}>
-            <CheckCircleIcon weight="fill" />
-            {copy.signed}
-          </span>
-        }
-      />
-    </>
+    <div className={styles.notice}>
+      <SealCheckIcon weight="fill" />
+      <span className={styles.noticeCopy}>
+        <b>{title}</b>
+        <span>{text}</span>
+      </span>
+    </div>
   );
 }
 
-/* A cobrança: o valor, as duas parcelas e como pagar por Pix. A ação é o "Já paguei" da primeira parcela, que
-   vira "Aviso enviado": quem confirma o recebimento é a equipe, e a tela não finge o contrário. */
-function ChargeScreen({ copy }: { copy: Mock["charge"] }) {
+/* O orçamento: a folha Padrão inteira, a mesma do link e do PDF, no tamanho de A4, sobre o fundo da página pública. */
+function QuoteScreen({ sample }: { sample: ClientSample }) {
   return (
-    <>
-      <div className={styles.heading}>
-        <p className={styles.reference}>
-          {TEAM}, {copy.head} <span className={styles.code}>COB-2026-0012</span>
-        </p>
-        <p className={styles.title}>{PROJECT}</p>
+    <div className={styles.desk}>
+      <div className={styles.paper}>
+        <QuoteDocument quote={sample.quote} />
       </div>
-      <div className={styles.sheet}>
-        <p className={styles.label}>{copy.total}</p>
-        <p className={styles.amount}>{TOTAL}</p>
-        <ul className={styles.installments}>
-          <li>
-            <b>{copy.first}</b>
-            <b>{INSTALLMENT}</b>
-            <em className={styles.badge} data-tone="warning">
-              {copy.due}
-            </em>
-            <Swap
-              className={styles.report}
-              before={
-                <b className={styles.outline} data-client-press="">
-                  <HandCoinsIcon />
-                  {copy.paid}
-                </b>
-              }
-              after={
-                <span className={styles.reported}>
-                  <CheckCircleIcon weight="fill" />
-                  {copy.reported}
-                </span>
-              }
-            />
-          </li>
-          <li>
-            <b>{copy.second}</b>
-            <b>{INSTALLMENT}</b>
-            <em className={styles.badge}>{copy.later}</em>
-          </li>
-        </ul>
-        <p className={styles.payment}>
-          <PixLogoIcon />
-          <b>{copy.how}</b>
-          <CopyIcon />
-          <small>{PIX_KEY}</small>
-        </p>
-      </div>
-    </>
+    </div>
   );
 }
 
-/* O acompanhamento do projeto: a marca da equipe com a situação, a previsão de entrega, as etapas e a barra de
-   andamento. A ação é a etapa em andamento ser concluída: a seguinte assume e a barra avança. */
-function TrackingScreen({ copy }: { copy: Mock["tracking"] }) {
-  const states = [
-    { before: "done", after: "done" },
-    { before: "current", after: "done" },
-    { before: "next", after: "current" },
-    { before: "next", after: "next" },
-  ] as const;
-
+/* A barra flutuante do orçamento: baixar, detalhes, aprovar e recusar. Depois de aprovado os dois botões saem e a
+   resposta entra no lugar; a troca é por `display`, para a barra ter sempre a largura do que mostra. */
+function QuoteBar() {
   return (
-    <>
-      <Brand>
-        <em className={styles.badge} data-tone="success">
-          {copy.status}
-        </em>
-      </Brand>
-      <div className={styles.sheet}>
-        <p className={styles.reference}>{copy.project} PRJ-2026-0011</p>
-        <p className={styles.title}>{PROJECT}</p>
-        <p className={styles.subtitle}>{copy.client}</p>
-        <p className={styles.forecast}>
-          <span className={styles.label}>{copy.forecast}</span>
-          <b>{copy.date}</b>
-        </p>
-        <ol className={styles.timeline}>
-          {copy.stages.map((stage, index) => {
-            const { before, after } = states[index];
-            return (
-              <li key={stage}>
-                <Swap className={styles.step} before={<Dot stage={before} />} after={<Dot stage={after} />} />
-                <b>{stage}</b>
-                {before === after ? <span className={styles.stage}>{copy[before]}</span> : <Swap className={styles.stage} before={copy[before]} after={copy[after]} />}
-              </li>
-            );
-          })}
-        </ol>
-        <p className={styles.progress}>
-          <span className={styles.label}>{copy.progress}</span>
-          <Swap before="50%" after="75%" />
-        </p>
-        <span className={styles.track}>
-          <i />
-        </span>
-      </div>
-    </>
+    <div className={styles.bar}>
+      <IconButton label="Baixar o orçamento em PDF" variant="ghost" size="sm">
+        <DownloadSimpleIcon />
+      </IconButton>
+      <IconButton label="Detalhes do orçamento" variant="ghost" size="sm">
+        <InfoIcon />
+      </IconButton>
+      <span className={styles.divider} />
+      <span className={styles.barBefore}>
+        <Button size="sm" radius="md" iconStart={<CheckIcon weight="bold" />} data-client-press="">
+          Aprovar
+        </Button>
+        <Button variant="ghost" size="sm" radius="md" iconStart={<XIcon weight="bold" />}>
+          Recusar
+        </Button>
+      </span>
+      <span className={styles.barAfter}>
+        <CheckCircleIcon weight="fill" />
+        Você aprovou
+      </span>
+    </div>
   );
 }
 
-/* A pesquisa de satisfação: a capa e a logo da equipe, a pergunta da nota de 0 a 10 e o enviar. A ação é a nota 9
-   ser escolhida, o enviar apertado e o agradecimento no lugar do formulário. */
-function SurveyScreen({ copy }: { copy: Mock["survey"] }) {
+/* O contrato: o cabeçalho da parte que abriu o link e a folha escrita pelo modelo da casa, com as assinaturas no pé.
+   A contratada já assinou; a assinatura da contratante é o movimento que desenha, no lugar em que a página a põe. */
+function ContractScreen({ sample }: { sample: ClientSample }) {
+  const { contract } = sample;
+  const party = contract.parties[1];
+
   return (
-    <>
-      <span className={styles.cover} />
-      <div className={styles.profile}>
-        <span className={styles.brandMark} data-round="">
-          {TEAM.slice(0, 1)}
-        </span>
-        <strong>{TEAM}</strong>
+    <div className={contractPage.page}>
+      <header className={contractPage.top}>
+        <div className={contractPage.heading}>
+          <Text as="p" variant="caption1" tone="secondary">
+            {contract.reference}
+          </Text>
+          <Text as="p" variant="title3" weight="semibold">
+            {contract.title}
+          </Text>
+          <Text as="p" variant="footnote" tone="secondary">
+            Para {party.name}, como contratante
+            {contract.expiresAt ? `, até ${format(parseISO(contract.expiresAt), "d 'de' MMMM", { locale: ptBR })}` : ""}
+          </Text>
+        </div>
+      </header>
+      <div className={contractPage.paper}>
+        <ContractDocument contract={contract} />
       </div>
-      <Swap
-        className={styles.survey}
-        before={
-          <>
-            <b className={styles.question}>{copy.question}</b>
-            <span className={styles.scale}>
-              {Array.from({ length: 11 }, (_, score) => (
-                <i key={score} data-pick={score === 9 ? "" : undefined}>
-                  {score}
-                </i>
-              ))}
-            </span>
-            <span className={styles.legend}>
-              <span>{copy.low}</span>
-              <span>{copy.high}</span>
-            </span>
-            <b className={styles.question} data-more="">
-              {copy.more}
-            </b>
-            <i className={styles.field} />
-            <b className={styles.button} data-wide="" data-client-press="">
-              {copy.send}
-            </b>
-          </>
-        }
-        after={
-          <span className={styles.thanks}>
-            <CheckCircleIcon weight="fill" />
-            <b>{copy.thanks}</b>
-            <span>{copy.thanksText}</span>
-          </span>
-        }
-      />
-    </>
+    </div>
   );
 }
 
-function Screen({ page, mock }: { page: PageId; mock: Mock }) {
-  if (page === "quote") return <QuoteScreen copy={mock.quote} />;
-  if (page === "contract") return <ContractScreen copy={mock.contract} />;
-  if (page === "charge") return <ChargeScreen copy={mock.charge} />;
-  if (page === "tracking") return <TrackingScreen copy={mock.tracking} />;
-  return <SurveyScreen copy={mock.survey} />;
+function ContractBar() {
+  return (
+    <div className={styles.bar}>
+      <Button variant="ghost" size="sm" radius="md" iconStart={<DownloadSimpleIcon />}>
+        Baixar PDF
+      </Button>
+      <span className={styles.barBefore}>
+        <Button size="sm" radius="md" iconStart={<SignatureIcon />} data-client-press="">
+          Assinar
+        </Button>
+      </span>
+      <span className={styles.barAfter}>
+        <CheckCircleIcon weight="fill" />
+        Assinado por todas as partes
+      </span>
+    </div>
+  );
 }
+
+function Screen({ page, sample }: { page: PageId; sample: ClientSample }) {
+  if (page === "quote") return <QuoteScreen sample={sample} />;
+  if (page === "contract") return <ContractScreen sample={sample} />;
+  /* A cobrança e o acompanhamento são a página real duas vezes, antes e depois da ação, uma sobre a outra. */
+  if (page === "charge") {
+    return <Swap before={<ChargePublicView charge={sample.charge.open} issuerName={sample.organization.name} />} after={<ChargePublicView charge={sample.charge.reported} issuerName={sample.organization.name} />} />;
+  }
+  if (page === "tracking") return <Swap before={<ProjectTrackingPublic tracking={sample.tracking.before} />} after={<ProjectTrackingPublic tracking={sample.tracking.after} />} />;
+  return <ClientSurvey survey={sample.survey} organization={sample.organization} contact={sample.contact} />;
+}
+
+/* O aviso de depois da ação, nos textos que cada página do sistema mostra. A pesquisa agradece na própria página. */
+const notices: Partial<Record<PageId, { title: string; text: string }>> = {
+  quote: { title: "Orçamento aprovado", text: "Estúdio Lume já foi avisada e entra em contato para começar." },
+  contract: { title: "Contrato assinado por todas as partes", text: "A cópia assinada foi enviada por e-mail para as duas partes." },
+  charge: { title: "Aviso enviado", text: "Estúdio Lume vai conferir e confirmar o recebimento." },
+};
 
 /**
- * "O que o seu cliente vê": as páginas que o cliente final abre pelo link, sem conta e sem instalar nada, cada uma
- * num telefone desenhado em HTML e CSS. As páginas do cliente são claras no sistema, então a tela de cada telefone
- * é uma ilha de tema claro (`data-scheme="light"`) e veste os tokens do aplicativo, dentro da página escura do
- * site. As telas são enfeite e ficam fora da árvore de acessibilidade: quem lê por leitor de tela tem a legenda de
- * cada uma, os pontos de baixo e a linha das outras páginas que também saem por link.
+ * "O que o seu cliente vê": as páginas que o cliente final abre pelo link, sem conta e sem instalar nada. Cada
+ * moldura mostra a **página real do sistema**, e não um desenho dela: a folha Padrão do orçamento
+ * (`QuoteDocument`), a folha do contrato escrita pelo modelo da casa (`ContractDocument`), a página de cobrança
+ * (`ChargePublicView`), a de acompanhamento (`ProjectTrackingPublic`) e a pesquisa (`SurveyPage`), todas com a
+ * venda de exemplo de `client.sample.ts`. A página é montada na largura em que foi desenhada e reduzida por
+ * `scale` até caber na moldura, como o link do orçamento já faz com a folha no celular. Por ser a página real, o
+ * que está escrito dentro dela é o português do sistema em qualquer idioma do site.
  *
- * A marcação é do servidor e já sai legível, com cada tela no estado de antes da ação. O movimento entra por cima
- * em `ClientMotion`, que lê os atributos `data-client-*` daqui: os telefones chegam em cascata e uma ação acontece
- * em cada um, em laço, só enquanto a seção está à vista.
+ * As páginas do cliente são claras, então cada moldura é uma ilha de tema claro (`data-scheme="light"`) dentro da
+ * página escura do site, vestida de janela de Mac: a barra de título com as três bolinhas e o endereço da página
+ * no aplicativo. As janelas são enfeite: ficam `inert` e fora da árvore de acessibilidade, e quem lê por leitor de
+ * tela tem a legenda de cada uma e os pontos de baixo.
+ *
+ * A marcação é do servidor e já sai legível, com cada página no estado de antes da ação e o trilho rolando de
+ * lado. O movimento entra por cima em `ClientMotion`, que lê os atributos `data-client-*` daqui.
  */
 export function ClientSection({ locale }: { locale: SiteLocale }) {
   const copy = clientCopy[locale];
+  const sample = clientSample();
 
   return (
     <section id="cliente" className={styles.section} aria-labelledby="site-cliente" data-client="">
@@ -357,44 +222,68 @@ export function ClientSection({ locale }: { locale: SiteLocale }) {
         </p>
       </div>
 
-      {/* O trilho rola de lado dentro dele mesmo quando os cinco telefones não cabem; por isso recebe foco e nome. */}
-      <div className={styles.rail} role="region" aria-label={copy.rail} tabIndex={0} data-client-rail="">
-        <ul className={styles.row}>
-          {order.map((page) => (
-            <li key={page} className={styles.item} data-client-item="">
-              <div className={styles.phone} aria-hidden="true" data-client-phone={page}>
-                <div className={styles.screen} data-scheme="light" data-page={page}>
-                  <span className={styles.island} />
-                  <Screen page={page} mock={copy.mock} />
-                </div>
-              </div>
-              <h3>{copy.pages[page].name}</h3>
-              <p>{copy.pages[page].text}</p>
-            </li>
+      <div className={styles.showcase}>
+        {/* As abas só aparecem com o movimento ligado: sem ele o trilho rola de lado e as legendas dizem o resto. */}
+        <div className={styles.tabs} role="group" aria-label={copy.rail} data-client-tabs="">
+          {order.map(({ id, icon: TabIcon }, index) => (
+            <button key={id} type="button" className={styles.tab} aria-pressed={index === 0} data-client-tab={id}>
+              <TabIcon weight="regular" aria-hidden="true" />
+              {copy.pages[id].tab}
+            </button>
           ))}
-        </ul>
+        </div>
+
+        <div className={styles.rail} role="region" aria-label={copy.rail} tabIndex={0} data-client-rail="">
+          <ul className={styles.row}>
+            {order.map(({ id }, index) => (
+              <li key={id} className={styles.item} data-client-item={id} data-active={index === 0 ? "" : undefined}>
+                {/* A janela: a barra de título com as três bolinhas e o endereço da página, e a página embaixo. */}
+                <div className={styles.window} aria-hidden="true" inert data-scheme="light">
+                  <div className={styles.chrome}>
+                    <span className={styles.lights}>
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className={styles.address}>
+                      <LockSimpleIcon weight="fill" />
+                      {siteConfig.hosts.app}/{paths[id]}
+                    </span>
+                  </div>
+                  <div className={styles.frame} data-page={id} data-client-frame="">
+                    <div className={styles.viewport} data-client-viewport="">
+                      <div className={styles.scroll} data-document="" data-client-scroll="">
+                        <Screen page={id} sample={sample} />
+                      </div>
+                    </div>
+                    {id === "quote" && <QuoteBar />}
+                    {id === "contract" && <ContractBar />}
+                    {notices[id] && <Notice {...notices[id]} />}
+                    <svg className={styles.cursor} viewBox="0 0 24 24" data-client-cursor="">
+                      <path d="M5 3.2v16.4l4.6-4.3 2.9 6.5 2.9-1.3-2.9-6.4h6.3Z" />
+                    </svg>
+                  </div>
+                </div>
+                <h3>{copy.pages[id].name}</h3>
+                <p>{copy.pages[id].text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       <ul className={styles.points}>
         {points.map((point) => (
           <li key={point.id} className={styles.point} data-reveal="">
-            <span className={styles.glyph} data-tone={point.tone} aria-hidden="true">
-              <point.icon weight="fill" />
+            {/* O ícone vai em traço: o preenchido da casa é montado por máscara e, nestes desenhos, saía borrado. */}
+            <span className={styles.glyph} aria-hidden="true">
+              <point.icon weight="regular" />
             </span>
             <h3>{copy.points[point.id].title}</h3>
             <p>{copy.points[point.id].text}</p>
           </li>
         ))}
       </ul>
-
-      <div className={styles.also} data-reveal="">
-        <h3>{copy.also.label}</h3>
-        <ul>
-          {copy.also.items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </div>
     </section>
   );
 }

@@ -11,17 +11,6 @@
   mask: url("/logotipo/specular-icon-black.svg") center / contain no-repeat;
 }
 
-/* O rosto desenhado é traço escuro: no site escuro ele ganha o fundo de papel que tem no sistema claro. */
-.face.face {
-  flex-shrink: 0;
-  background-color: var(--site-paper);
-  border-radius: var(--radius-full);
-}
-
-.muted {
-  color: var(--site-muted);
-}
-
 .grow {
   display: grid;
   flex: 1;
@@ -35,43 +24,7 @@
   white-space: nowrap;
 }
 
-.label {
-  font-size: var(--text-caption-2);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.06em;
-  color: var(--site-muted);
-  text-transform: uppercase;
-}
-
-/* Os três pontos de quem digita: sobem e acendem um depois do outro. */
-.typing {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  align-self: flex-start;
-  justify-self: start;
-  padding: var(--space-2) var(--space-3);
-  background-color: var(--site-raised);
-  border-radius: var(--radius-full);
-}
-
-.typing i {
-  width: 0.3125rem;
-  height: 0.3125rem;
-  background-color: var(--site-soft);
-  border-radius: var(--radius-full);
-  opacity: 0.35;
-  animation: site-typing 1.2s ease-in-out infinite;
-}
-
-.typing i:nth-child(2) {
-  animation-delay: 0.15s;
-}
-
-.typing i:nth-child(3) {
-  animation-delay: 0.3s;
-}
-
+/* Os três pontos de quem digita, na prévia do topo: sobem e acendem um depois do outro. */
 @keyframes site-typing {
   0%,
   60%,
@@ -84,53 +37,6 @@
     opacity: 1;
     transform: translateY(-0.1875rem);
   }
-}
-
-.message {
-  display: flex;
-  gap: var(--space-3);
-  align-items: flex-start;
-  min-width: 0;
-}
-
-.message p {
-  margin: 0;
-}
-
-.messageHead {
-  display: flex;
-  gap: var(--space-2);
-  align-items: baseline;
-  font-size: var(--text-footnote);
-}
-
-.messageHead span {
-  font-size: var(--text-caption-2);
-  color: var(--site-muted);
-}
-
-.messageText {
-  font-size: var(--text-footnote);
-  line-height: var(--leading-normal);
-  color: var(--site-soft);
-}
-
-.event {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  margin: 0;
-  font-size: var(--text-caption-2);
-  color: var(--site-muted);
-  white-space: nowrap;
-}
-
-.event::before,
-.event::after {
-  flex: 1;
-  height: 0.0625rem;
-  content: "";
-  background-color: var(--site-line);
 }
 
 /* A prévia do herói é a tela de conversas do Specular, literalmente: o menu lateral, a lista, a conversa e o campo
@@ -814,7 +720,6 @@
 }
 
 .cardRows p span:last-child {
-  font-variant-numeric: tabular-nums;
   color: var(--color-label-secondary);
 }
 
@@ -826,7 +731,6 @@
 
 .cardRows p:last-child strong {
   font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
 }
 
 .cardAction {
@@ -898,7 +802,6 @@
 .receipt .receiptValue {
   flex-shrink: 0;
   font-size: var(--text-callout);
-  font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-tight);
 }
 
@@ -911,16 +814,53 @@
   background: linear-gradient(to right, color-mix(in oklab, var(--sys-green) 80%, var(--color-label)) 50%, color-mix(in oklab, var(--sys-green) 18%, transparent) 50%);
 }
 
-/* O diagrama das áreas. Os nós ficam nas mesmas coordenadas dos fios do desenho, em porcentagem do quadro. */
-.network {
-  position: relative;
-  width: min(100%, 62.5rem);
-  height: 27.5rem;
+/* O fluxo que se monta, como na abertura do n8n. O quadro tem a proporção do desenho (1160 por 440) e mede por
+   contêiner: o tamanho do nó, das letras e das bolinhas é fração da largura dele, então o desenho inteiro encolhe
+   junto e os nós nunca saem de cima das pontas das ligações. Em tela estreita o quadro tem largura mínima e rola
+   dentro da própria faixa, com o movimento levando a câmera até o passo da vez. */
+.autoScroller {
+  width: 100%;
   margin-inline: auto;
-  font-size: var(--text-caption-1);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, var(--site-ink) 2%, var(--site-ink) 98%, transparent);
+  mask-image: linear-gradient(to right, transparent, var(--site-ink) 2%, var(--site-ink) 98%, transparent);
 }
 
-.wires {
+.autoStage {
+  --unit: calc(100cqw / 1160);
+
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 72.5rem);
+  aspect-ratio: 1160 / 440;
+  margin-inline: auto;
+}
+
+/* Os três fluxos ficam um sobre o outro, no mesmo quadro. Sem movimento, só o primeiro aparece. */
+.autoBoard {
+  position: absolute;
+  inset: 0;
+}
+
+.autoBoard[data-flow-board="1"],
+.autoBoard[data-flow-board="2"] {
+  visibility: hidden;
+}
+
+/* Os pontos do fundo, como no quadro do editor, num pseudo-elemento: a máscara que os apaga nas bordas fica só
+   nele, e os nós e as ligações por cima não se apagam junto. */
+.autoStage::before {
+  position: absolute;
+  inset: calc(var(--unit) * -40) 0;
+  content: "";
+  background-image: radial-gradient(color-mix(in srgb, var(--site-text) 14%, transparent) 0.0625rem, transparent 0.0625rem);
+  background-position: center;
+  background-size: 1.25rem 1.25rem;
+  -webkit-mask-image: radial-gradient(ellipse 58% 62% at 50% 50%, var(--site-ink) 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 58% 62% at 50% 50%, var(--site-ink) 45%, transparent 100%);
+}
+
+.autoLines {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -928,362 +868,275 @@
   overflow: visible;
 }
 
-.wire,
-.spark {
+/* A ligação: o traço cinza em curva, que se desenha da saída até a entrada quando o nó seguinte nasce. */
+.autoLine {
   fill: none;
+  stroke: color-mix(in srgb, var(--site-text) 26%, transparent);
   stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
+  stroke-width: 2;
 }
 
-.wire {
-  stroke: var(--site-line-strong);
-  stroke-width: 3;
-  stroke-dasharray: 0.1 11;
+/* A execução passando: um traço claro da cor de destaque que corre por cima da ligação. O tracejado e o ponto de
+   partida dos dois traços são atributos que o movimento escreve: sem ele, as ligações ficam inteiras e paradas. */
+.autoRun {
+  fill: none;
+  stroke: color-mix(in srgb, var(--tone-blue) 85%, var(--site-text));
+  stroke-linecap: round;
+  stroke-width: 2.5;
+  opacity: 0;
+  filter: drop-shadow(0 0 0.25rem color-mix(in srgb, var(--tone-blue) 70%, transparent));
 }
 
-/* O ponto que corre pelo fio: o mesmo traçado, com um traço só a cada trecho longo, deslizando. */
-.spark {
-  stroke: var(--tone-lilac);
-  stroke-width: 4;
-  stroke-dasharray: 0.1 76;
-  animation: site-wire 2.6s linear infinite;
-}
-
-@keyframes site-wire {
-  from {
-    stroke-dashoffset: 76.1;
-  }
-
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.hub,
-.node {
+/* O passo: o quadrado com o ícone, as bolinhas de entrada e de saída, e o nome embaixo, centrado no ponto dele. */
+.autoStep {
   position: absolute;
   display: grid;
-  gap: var(--space-2);
   justify-items: center;
-  translate: -50% -50%;
+  width: 0;
+  height: 0;
 }
 
-.hub em,
-.node em {
-  font-style: normal;
-  color: var(--site-soft);
+.autoStep[data-col="0"] {
+  inset-inline-start: calc(120 / 1160 * 100%);
 }
 
-.hub {
-  inset-block-start: 50%;
-  inset-inline-start: 50%;
+.autoStep[data-col="1"] {
+  inset-inline-start: calc(330 / 1160 * 100%);
 }
 
-.hubTile,
-.nodeTile {
+.autoStep[data-col="2"] {
+  inset-inline-start: calc(540 / 1160 * 100%);
+}
+
+.autoStep[data-col="3"] {
+  inset-inline-start: calc(750 / 1160 * 100%);
+}
+
+.autoStep[data-col="4"] {
+  inset-inline-start: calc(940 / 1160 * 100%);
+}
+
+.autoStep[data-row="0"] {
+  inset-block-start: calc(120 / 440 * 100%);
+}
+
+.autoStep[data-row="1"] {
+  inset-block-start: calc(220 / 440 * 100%);
+}
+
+.autoStep[data-row="2"] {
+  inset-block-start: calc(320 / 440 * 100%);
+}
+
+.autoBox {
+  position: absolute;
+  inset-block-start: calc(var(--unit) * -44);
+  inset-inline-start: calc(var(--unit) * -44);
   display: grid;
   place-items: center;
-  color: var(--site-ink);
+  width: calc(var(--unit) * 88);
+  height: calc(var(--unit) * 88);
+  background-color: var(--site-surface);
+  border: 0.0625rem solid var(--site-line-strong);
+  border-radius: calc(var(--unit) * 14);
+  box-shadow:
+    inset 0 0.0625rem 0 var(--site-line),
+    0 calc(var(--unit) * 10) calc(var(--unit) * 24) calc(var(--unit) * -10) color-mix(in srgb, var(--color-bg) 70%, transparent);
+  transition:
+    border-color var(--duration-slow) var(--ease-settle),
+    box-shadow var(--duration-slow) var(--ease-settle);
 }
 
-.hubTile {
-  width: 4.75rem;
-  height: 4.75rem;
-  background-color: var(--tone-lilac);
-  border-radius: calc(var(--radius-3xl) * 1.25);
-  box-shadow: 0 0 0 0.5rem var(--site-canvas);
+/* O gatilho, como no editor: o lado esquerdo arredondado e o raio na frente. */
+.autoStep[data-trigger] .autoBox {
+  border-radius: calc(var(--unit) * 44) calc(var(--unit) * 14) calc(var(--unit) * 14) calc(var(--unit) * 44);
 }
 
-.node[data-node="sales"] {
-  inset-block-start: 27.3%;
-  inset-inline-start: 18%;
-}
-
-.node[data-node="finance"] {
-  inset-block-start: 21.8%;
-  inset-inline-start: 82%;
-}
-
-.node[data-node="projects"] {
-  inset-block-start: 79.5%;
-  inset-inline-start: 80%;
-}
-
-.node[data-node="inbox"] {
-  inset-block-start: 77.3%;
-  inset-inline-start: 21%;
-}
-
-.nodeTile {
-  width: 3.25rem;
-  height: 3.25rem;
-  background-color: var(--tone);
-  border-radius: var(--radius-3xl);
-  box-shadow: 0 0 0 0.375rem var(--site-canvas);
-}
-
-/* Cada área com a sua forma, como personagens diferentes da mesma equipe. */
-.node[data-node="finance"] .nodeTile {
-  border-radius: var(--radius-full);
-}
-
-.node[data-node="sales"] .nodeTile {
-  rotate: 45deg;
-}
-
-.node[data-node="sales"] .nodeTile svg {
-  rotate: -45deg;
-}
-
-.node[data-node="projects"] .nodeTile {
-  border-radius: 45% 45% 30% 30%;
-}
-
-.nodeTile svg {
-  width: 1.375rem;
-  height: 1.375rem;
-}
-
-.bubble {
+.autoBolt {
   position: absolute;
-  inset-block-end: calc(100% + var(--space-3));
+  inset-inline-start: calc(var(--unit) * -28);
+  width: calc(var(--unit) * 18);
+  height: calc(var(--unit) * 18);
+  color: var(--sys-orange);
+}
+
+.autoGlyph {
+  width: calc(var(--unit) * 40);
+  height: calc(var(--unit) * 40);
+  color: var(--tone);
+}
+
+.autoPortIn,
+.autoPortOut {
+  position: absolute;
+  inset-block-start: 50%;
+  width: calc(var(--unit) * 11);
+  height: calc(var(--unit) * 11);
+  background-color: color-mix(in srgb, var(--site-text) 45%, var(--site-canvas));
+  border-radius: var(--radius-full);
+  translate: 0 -50%;
+}
+
+.autoPortIn {
+  inset-inline-start: calc(var(--unit) * -6);
+}
+
+.autoPortOut {
+  inset-inline-end: calc(var(--unit) * -6);
+}
+
+/* Rodando: um anel claro em volta do quadrado. Feito: a borda verde e o visto no canto. */
+.autoStep[data-run="running"] .autoBox {
+  border-color: color-mix(in srgb, var(--tone-blue) 80%, transparent);
+  box-shadow:
+    0 0 0 calc(var(--unit) * 5) color-mix(in srgb, var(--tone-blue) 22%, transparent),
+    0 0 calc(var(--unit) * 30) color-mix(in srgb, var(--tone-blue) 30%, transparent);
+}
+
+.autoStep[data-run="done"] .autoBox {
+  border-color: color-mix(in srgb, var(--sys-green) 80%, transparent);
+}
+
+.autoDone {
+  position: absolute;
+  inset-block-end: calc(var(--unit) * 6);
+  inset-inline-end: calc(var(--unit) * 6);
+  display: grid;
+  place-items: center;
+  color: var(--sys-green);
+  opacity: 0;
+  scale: 0.5;
+  transition:
+    opacity var(--duration-base) var(--ease-settle),
+    scale var(--duration-slow) var(--ease-settle);
+}
+
+.autoDone svg {
+  width: calc(var(--unit) * 16);
+  height: calc(var(--unit) * 16);
+}
+
+.autoStep[data-run="done"] .autoDone {
+  opacity: 1;
+  scale: 1;
+}
+
+/* O nome embaixo do quadrado, centrado no mesmo eixo dele: o título numa linha e o resumo apagado embaixo. A
+   largura cabe entre duas colunas da grade, então dois nomes vizinhos nunca se encostam. */
+.autoLabel {
+  position: absolute;
+  inset-block-start: calc(var(--unit) * 56);
   inset-inline-start: 0;
-  width: max-content;
-  max-width: 15rem;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-caption-1);
-  line-height: var(--leading-normal);
-  color: var(--site-text);
-  text-align: start;
-  background-color: var(--site-raised);
-  border: 0.0625rem solid var(--site-line-strong);
-  border-radius: var(--radius-xl);
-  border-end-start-radius: var(--radius-xs);
-}
-
-.node[data-node="finance"] .bubble,
-.node[data-node="projects"] .bubble {
-  inset-inline: auto 0;
-  border-end-start-radius: var(--radius-xl);
-  border-end-end-radius: var(--radius-xs);
-}
-
-/* O painel de dentro dos cartões de recurso: a conversa, o projeto, o orçamento. */
-.panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
-  align-content: start;
-  min-width: 0;
+  justify-items: center;
+  gap: calc(var(--unit) * 4);
+  width: calc(var(--unit) * 200);
+  text-align: center;
+  translate: -50% 0;
+}
+
+.autoLabel strong {
+  max-width: 100%;
   overflow: hidden;
-  padding: var(--space-5);
-  background-color: var(--site-canvas);
-  border: 0.0625rem solid var(--site-line);
-  border-radius: var(--radius-3xl);
-}
-
-.panel p {
-  margin: 0;
-}
-
-.panelHead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  padding-block-end: var(--space-3);
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-semibold);
-  border-block-end: 0.0625rem solid var(--site-line);
-}
-
-.panelHead > span {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.panelHead svg {
-  width: 1rem;
-  height: 1rem;
-  color: var(--site-muted);
-}
-
-.faces > :not(b) + :not(b) {
-  margin-inline-start: calc(var(--space-2) * -1);
-}
-
-.invite,
-.select {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  margin-inline-start: var(--space-2);
-  font-size: var(--text-caption-2);
+  font-size: max(0.75rem, calc(var(--unit) * 15.5));
   font-weight: var(--weight-medium);
-  color: var(--site-soft);
-  border: 0.0625rem solid var(--site-line-strong);
-  border-radius: var(--radius-md);
-}
-
-.note {
-  font-size: var(--text-footnote);
-  line-height: var(--leading-normal);
-  color: var(--site-soft);
-}
-
-.note strong {
+  letter-spacing: -0.01em;
+  line-height: 1.2;
   color: var(--site-text);
-}
-
-.note span {
-  font-size: var(--text-caption-2);
-  color: var(--site-muted);
-}
-
-.ask {
-  justify-self: end;
-  max-width: 80%;
-  padding: var(--space-2) var(--space-3);
-  color: var(--site-text);
-  background-color: var(--site-raised);
-  border-radius: var(--radius-xl);
-}
-
-/* As duas fileiras de módulos, correndo em sentidos opostos, com as pontas sumindo. */
-.marquee {
-  display: grid;
-  gap: var(--space-2);
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to right, transparent, var(--site-ink) 12%, var(--site-ink) 88%, transparent);
-  mask-image: linear-gradient(to right, transparent, var(--site-ink) 12%, var(--site-ink) 88%, transparent);
-}
-
-.marqueeTrack {
-  display: flex;
-  gap: var(--space-2);
-  width: max-content;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-  animation: site-marquee 36s linear infinite;
-}
-
-.marqueeTrack[data-reverse] {
-  animation-direction: reverse;
-}
-
-.marqueeTrack li {
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-medium);
-  color: var(--site-soft);
+  text-overflow: ellipsis;
   white-space: nowrap;
-  background-color: var(--site-raised);
-  border: 0.0625rem solid var(--site-line);
-  border-radius: var(--radius-full);
 }
 
-@keyframes site-marquee {
-  to {
-    transform: translateX(calc(-50% - var(--space-1)));
-  }
+.autoLabel span {
+  font-size: max(0.6875rem, calc(var(--unit) * 13));
+  line-height: 1.3;
+  color: var(--site-muted);
+  text-wrap: balance;
 }
 
-/* A lista do que é só da equipe, em papel claro sobre o cartão colorido. */
-.vault {
-  display: grid;
-  gap: var(--space-1);
-  width: 13.5rem;
-  padding: var(--space-3);
-  font-size: var(--text-footnote);
-  color: var(--site-ink);
-  background-color: var(--site-paper);
-  border-radius: var(--radius-3xl);
-  box-shadow: var(--shadow-lg);
+/* O rótulo do ramo, no meio da ligação que sai da condição. */
+.autoTag {
+  font-size: 13px;
+  fill: var(--site-muted);
 }
 
-.vault p {
-  margin: 0;
-}
-
-.vaultHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-1) var(--space-2) var(--space-2);
-  font-size: var(--text-caption-1);
-  font-weight: var(--weight-semibold);
-}
-
-.vaultRow {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  padding: var(--space-2);
-  font-weight: var(--weight-medium);
-  border-block-start: 0.0625rem solid color-mix(in oklab, var(--site-ink) 10%, transparent);
-}
-
-.vault svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.lock {
-  display: inline-grid;
-}
-
-.lock[data-locked] {
-  animation: site-lock 0.5s var(--ease-settle);
-}
-
-@keyframes site-lock {
-  40% {
-    transform: translateY(-0.1875rem);
-  }
-
-  75% {
-    transform: translateY(0.0625rem);
-  }
-}
-
-/* O fluxo de automação: fileiras de nós ligadas por um fio que se desenha. */
-.workflow {
-  display: grid;
-  gap: var(--space-6);
-  width: min(100%, 21rem);
-  margin-inline: auto;
-  font-size: var(--text-caption-1);
-}
-
-.flowRow {
-  position: relative;
-  display: grid;
-  gap: var(--space-3);
-  justify-content: center;
-}
-
-.flowRow[data-count="1"] {
-  grid-template-columns: minmax(0, 12rem);
-}
-
-.flowRow[data-count="2"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.flowWire {
+/* O fim do fluxo: o "+" para continuar, com a etiqueta que chama, como no n8n. É um link para criar a conta. */
+.autoPlus {
   position: absolute;
-  inset-block-end: 100%;
-  inset-inline-start: 50%;
-  width: 0.0625rem;
-  height: var(--space-6);
-  background-color: var(--site-line-strong);
-  transform-origin: center top;
+  inset-block-start: calc(220 / 440 * 100%);
+  inset-inline-start: calc(1080 / 1160 * 100%);
+  display: grid;
+  justify-items: center;
+  width: 0;
+  height: 0;
+  text-decoration: none;
 }
 
+.autoPlusBox {
+  position: absolute;
+  inset-block-start: calc(var(--unit) * -22);
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: calc(var(--unit) * 44);
+  height: calc(var(--unit) * 44);
+  color: var(--site-ink);
+  background-color: var(--site-text);
+  border-radius: calc(var(--unit) * 10);
+  translate: -50% 0;
+  transition: scale var(--duration-base) var(--ease-settle);
+}
+
+.autoPlusBox svg {
+  width: calc(var(--unit) * 20);
+  height: calc(var(--unit) * 20);
+}
+
+.autoCta {
+  position: absolute;
+  inset-block-start: calc(var(--unit) * -78);
+  inset-inline-start: 0;
+  padding: calc(var(--unit) * 6) calc(var(--unit) * 12);
+  font-family: var(--font-code);
+  font-size: max(0.625rem, calc(var(--unit) * 14));
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--sys-pink) 70%, var(--site-text));
+  text-transform: uppercase;
+  white-space: nowrap;
+  background-color: color-mix(in srgb, var(--sys-pink) 18%, var(--site-canvas));
+  border: 0.0625rem solid color-mix(in srgb, var(--sys-pink) 35%, transparent);
+  border-radius: calc(var(--unit) * 6);
+  translate: -50% 0;
+}
+
+@media (hover: hover) {
+  .autoPlus:hover .autoPlusBox {
+    scale: 1.08;
+  }
+}
+
+.autoPlus:focus-visible .autoPlusBox {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.1875rem;
+}
+
+.autoStep[data-tone="green"] {
+  --tone: var(--sys-green);
+}
+
+.autoStep[data-tone="blue"] {
+  --tone: color-mix(in srgb, var(--sys-blue) 80%, var(--site-text));
+}
+
+.autoStep[data-tone="amber"] {
+  --tone: var(--sys-orange);
+}
+
+.autoStep[data-tone="lilac"] {
+  --tone: color-mix(in srgb, var(--sys-purple) 85%, var(--site-text));
+}
+
+/* A base do nó dos fluxos da prévia do topo, que soma às classes do editor de verdade. */
 .flowNode {
   display: grid;
   gap: var(--space-1);
@@ -1310,162 +1163,125 @@
   color: var(--site-muted);
 }
 
-.flowNode[data-state="running"],
-.flowNode[data-state="done"] {
-  border-color: var(--site-line-strong);
-}
+/* A colmeia da chamada final. Cada casa é um hexágono de ponta para cima, com o canto arredondado por uma máscara
+   (um hexágono com o traço largo e de junta redonda). As fileiras encaixam: a de baixo sobe um quarto da altura da
+   casa e as pares andam meia casa para o lado. A colmeia é mais larga que a tela e fica centrada, cortada só para
+   os lados: em cima e embaixo ela aparece inteira, e a borda é o próprio zigue-zague das casas, sem degradê. Ela
+   fica parada: só se mexem as casas que o pisca acende e a que está sob o ponteiro. As medidas (`--hex-w` e
+   `--hex-gap`) vêm da seção, que precisa delas para pôr o título no recorte. */
+.honeycomb {
+  --hex-h: calc(var(--hex-w) * 1.1547);
 
-/* A bolinha de situação: vazia enquanto espera, girando enquanto roda, cheia quando termina. */
-.port {
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-inline-start: auto;
-  border: 0.09375rem solid var(--site-line-strong);
-  border-radius: var(--radius-full);
-  transition:
-    background-color var(--duration-base) var(--ease-standard),
-    border-color var(--duration-base) var(--ease-standard);
-}
-
-.flowNode[data-state="running"] .port {
-  border-top-color: var(--site-text);
-  animation: site-spin 0.7s linear infinite;
-}
-
-.flowNode[data-state="done"] .port {
-  background-color: var(--tone-green);
-  border-color: var(--tone-green);
-}
-
-@keyframes site-spin {
-  to {
-    rotate: 360deg;
-  }
-}
-
-.approve {
-  display: inline-grid;
-  justify-self: start;
-  margin-block-start: var(--space-2);
-  font-size: var(--text-caption-2);
-  font-weight: var(--weight-semibold);
-}
-
-.approve span {
-  grid-area: 1 / 1;
-  padding: var(--space-1) var(--space-3);
-  color: var(--site-ink);
-  background-color: var(--site-text);
-  border-radius: var(--radius-full);
-  transition:
-    opacity var(--duration-base) var(--ease-standard),
-    scale var(--duration-base) var(--ease-spring);
-}
-
-.approve [data-flow-done] {
-  background-color: var(--tone-green);
-  opacity: 0;
-  scale: 0.5;
-}
-
-.approve[data-approved] [data-flow-ask] {
-  opacity: 0;
-}
-
-.approve[data-approved] [data-flow-done] {
-  opacity: 1;
-  scale: 1;
-}
-
-/* O mosaico da chamada final: azulejos coloridos com o S piscando, cada um no seu compasso. */
-.mosaic {
-  position: absolute;
-  inset: calc(var(--space-6) * -1);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
-  grid-auto-rows: 5.5rem;
-  gap: var(--space-2);
-  overflow: hidden;
+  justify-content: center;
+  justify-items: center;
+  overflow: clip visible;
+  /* A casa acesa sobe de camada só aqui dentro. */
+  isolation: isolate;
 }
 
-.mosaicTile {
+.honeyRow {
+  display: flex;
+  gap: var(--hex-gap);
+  margin-block-start: calc(var(--hex-h) * -0.25 + var(--hex-gap));
+}
+
+.honeyRow:first-child {
+  margin-block-start: 0;
+}
+
+.honeyRow:nth-child(even) {
+  translate: calc((var(--hex-w) + var(--hex-gap)) / 2) 0;
+}
+
+/* A casa: a cor sólida, sem degradê nem clarão (2026-12-11, a pedido), e a marca na tinta escura da casa. */
+.hex {
+  --c: #4d8dff;
+
+  position: relative;
   display: grid;
+  flex: none;
   place-items: center;
-  color: var(--site-ink);
-  background-color: var(--tone);
-  border-radius: calc(var(--radius-3xl) * 1.5);
+  width: var(--hex-w);
+  height: var(--hex-h);
+  color: #131316;
+  background-color: var(--c);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpolygon points='50,7 93,32 93,83.5 50,108.5 7,83.5 7,32' stroke='%23000' stroke-width='13' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115.47' preserveAspectRatio='none'%3E%3Cpolygon points='50,7 93,32 93,83.5 50,108.5 7,83.5 7,32' stroke='%23000' stroke-width='13' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  transition:
+    scale var(--duration-glide) var(--ease-spring),
+    filter var(--duration-glide) var(--ease-standard);
 }
 
-.mosaicTile .mark {
-  width: 46%;
-  animation: site-blink 5.6s var(--ease-standard) infinite;
+.hex .mark {
+  width: 38%;
+  transition: rotate var(--duration-glide) var(--ease-spring);
 }
 
-.mosaicTile[data-beat="1"] .mark {
-  animation-delay: -0.8s;
+/* Com o ponteiro em cima, ou quando o pisca a acende (`data-lit`), a casa cresce, clareia e a marca gira um pouco. */
+.hex[data-lit] {
+  z-index: 1;
+  scale: 1.12;
+  filter: brightness(1.1) saturate(1.08);
 }
 
-.mosaicTile[data-beat="2"] .mark {
-  animation-delay: -1.7s;
+.hex[data-lit] .mark {
+  rotate: -16deg;
 }
 
-.mosaicTile[data-beat="3"] .mark {
-  animation-delay: -2.5s;
-}
-
-.mosaicTile[data-beat="4"] .mark {
-  animation-delay: -3.4s;
-}
-
-.mosaicTile[data-beat="5"] .mark {
-  animation-delay: -4.1s;
-}
-
-.mosaicTile[data-beat="6"] .mark {
-  animation-delay: -4.9s;
-}
-
-@keyframes site-blink {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
+@media (hover: hover) {
+  .hex:hover {
+    z-index: 1;
+    scale: 1.12;
+    filter: brightness(1.1) saturate(1.08);
   }
 
-  96% {
-    transform: scaleY(0.08);
+  .hex:hover .mark {
+    rotate: -16deg;
   }
 }
 
-.node[data-tone="lilac"],
-.mosaicTile[data-tone="lilac"] {
-  --tone: var(--tone-lilac);
+/* As casas do recorte não são desenhadas: guardam o lugar e deixam o fundo da página aparecer. */
+.hex[data-hole] {
+  visibility: hidden;
 }
 
-.node[data-tone="green"],
-.mosaicTile[data-tone="green"] {
-  --tone: var(--tone-green);
+/* A paleta: sete cores claras e limpas, da mesma família, sem roxo. */
+.hex[data-tone="rose"] {
+  --c: #ff7aa2;
 }
 
-.node[data-tone="amber"],
-.mosaicTile[data-tone="amber"] {
-  --tone: var(--tone-amber);
+.hex[data-tone="tangerine"] {
+  --c: #ff9f5a;
 }
 
-.node[data-tone="blue"],
-.mosaicTile[data-tone="blue"] {
-  --tone: var(--tone-blue);
+.hex[data-tone="sun"] {
+  --c: #ffd166;
 }
 
-.node[data-tone="coral"],
-.mosaicTile[data-tone="coral"] {
-  --tone: var(--tone-coral);
+.hex[data-tone="leaf"] {
+  --c: #6fdd9c;
 }
 
-.node[data-tone="mint"],
-.mosaicTile[data-tone="mint"] {
-  --tone: var(--tone-mint);
+.hex[data-tone="aqua"] {
+  --c: #5fd6e0;
 }
+
+.hex[data-tone="sky"] {
+  --c: #74a8ff;
+}
+
+.hex[data-tone="coral"] {
+  --c: #ff8577;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hex,
+  .hex .mark {
+    transition: none;
+  }
+}
+
 
 /* Em tela estreita só a conversa fica: o menu lateral, a barra do topo e a coluna de conversas saem, e a altura
    da janela passa a ser a da conversa, para nada ficar cortado. */
@@ -1488,23 +1304,15 @@
   .flowScene {
     display: none;
   }
-
-  .network {
-    height: 24rem;
-  }
-
-  .bubble {
-    max-width: 10.5rem;
-  }
 }
 
 @media (max-width: 40rem) {
-  .hubTile {
-    width: 3.75rem;
-    height: 3.75rem;
+  .autoScroller {
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .bubble {
-    display: none;
+  .autoStage {
+    width: 46rem;
   }
 }

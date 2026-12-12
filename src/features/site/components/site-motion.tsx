@@ -187,78 +187,118 @@ function preview(box: HTMLElement) {
   playInView(box, master);
 }
 
-/* A conversa que acontece: as peças (`data-seq`) entram uma a uma, com os três pontos de quem digita acesos no
-   intervalo, e depois de um respiro tudo some e recomeça. As peças escondidas seguem ocupando o lugar delas, então
-   nada empurra nada. */
-function conversation(box: HTMLElement, pace: number) {
-  const items = gsap.utils.toArray<HTMLElement>("[data-seq]", box);
-  const typing = box.querySelector<HTMLElement>("[data-typing]");
-  if (items.length === 0) return;
-
-  gsap.set(items, { opacity: 0, y: 8, scale: 0.97 });
-  if (typing) gsap.set(typing, { opacity: 0 });
-
-  const timeline = gsap.timeline({ paused: true, repeat: -1 });
-  items.forEach((item) => {
-    if (typing) timeline.to(typing, { opacity: 1, duration: 0.18 });
-    timeline.to({}, { duration: pace });
-    if (typing) timeline.to(typing, { opacity: 0, duration: 0.12 });
-    timeline.to(item, { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: POP }, "<");
-  });
-  timeline.to({}, { duration: 2.8 }).to(items, { opacity: 0, duration: 0.35, ease: "power1.in" }).set(items, { y: 8, scale: 0.97 });
-  playInView(box, timeline);
-}
-
-/* O fluxo de automação: o fio desce, os nós da fileira rodam e terminam, e a aprovação fecha com o botão sendo
-   apertado. Os estados são atributos que o CSS desenha (a bolinha que gira e depois enche). */
-function workflow(box: HTMLElement) {
-  const rows = gsap.utils.toArray<HTMLElement>("[data-flow-row]", box);
-  const wires = gsap.utils.toArray<HTMLElement>("[data-flow-wire]", box);
-  const nodes = gsap.utils.toArray<HTMLElement>("[data-flow-node]", box);
-  const approve = box.querySelector<HTMLElement>("[data-flow-approve]");
-  const mark = (list: HTMLElement[], state: string | null) => list.forEach((node) => (state ? node.setAttribute("data-state", state) : node.removeAttribute("data-state")));
-
-  const reset = () => {
-    mark(nodes, null);
-    approve?.removeAttribute("data-approved");
-    gsap.set(wires, { scaleY: 0 });
-  };
-  reset();
-
-  const timeline = gsap.timeline({ paused: true, repeat: -1 });
-  timeline.call(reset);
-  rows.forEach((row, index) => {
-    const own = gsap.utils.toArray<HTMLElement>("[data-flow-node]", row);
-    const wire = row.querySelector<HTMLElement>("[data-flow-wire]");
-    if (wire) timeline.to(wire, { scaleY: 1, duration: 0.36, ease: "power2.out" });
-    timeline.call(() => mark(own, "running"));
-    if (index === rows.length - 1 && approve) {
-      timeline
-        .to(approve, { scale: 0.9, duration: 0.12, ease: "power1.in" }, "+=0.9")
-        .to(approve, { scale: 1, duration: 0.24, ease: POP })
-        .call(() => approve.setAttribute("data-approved", ""))
-        .call(() => mark(own, "done"), [], "+=0.25");
-    } else {
-      timeline.call(() => mark(own, "done"), [], "+=0.85");
-    }
-    timeline.to({}, { duration: 0.18 });
-  });
-  timeline.to({}, { duration: 2.6 });
-  playInView(box, timeline);
-}
-
-/* O diagrama: o balão de cada área aparece na vez dela, fica um instante e some, em roda. */
+/* Os fluxos das áreas, como a abertura do n8n (2026-12-11, a pedido: "uma animação tipo automação igual tem no
+   n8n", e depois "faz 3 fluxos ... mais fluido e mais elegante"). Os três se revezam no mesmo quadro. Cada um se
+   monta nó a nó: a ligação se desenha e o passo nasce na ponta dela, crescendo de leve, com o nome entrando um
+   instante depois. Então a execução corre de ponta a ponta: o passo acende, fica verde, e um pulso desliza pela
+   ligação até o seguinte. No fim o fluxo sai num fundido e o próximo começa a se montar. O "+" com a etiqueta
+   que chama fica, de um fluxo para o outro. */
 function network(box: HTMLElement) {
-  const bubbles = gsap.utils.toArray<HTMLElement>("[data-bubble]", box);
-  gsap.set(bubbles, { opacity: 0, scale: 0.6, y: 6 });
-  const timeline = gsap.timeline({ paused: true, repeat: -1 });
-  bubbles.forEach((bubble) => {
-    timeline
-      .to(bubble, { opacity: 1, scale: 1, y: 0, duration: 0.4, ease: POP })
-      .to(bubble, { opacity: 0, y: -4, duration: 0.28, ease: "power1.in" }, "+=2.1")
-      .set(bubble, { scale: 0.6, y: 6 });
+  const boards = gsap.utils.toArray<HTMLElement>("[data-flow-board]", box);
+  const plus = box.querySelector<HTMLElement>("[data-flow-plus]");
+  const cta = box.querySelector<HTMLElement>("[data-flow-cta]");
+  const scroller = box.closest<HTMLElement>("[data-flow-scroller]");
+  if (boards.length === 0) return;
+
+  /* No celular o quadro é mais largo que a tela: a câmera desliza até o passo da vez. */
+  const follow = (target: Element | null) => () => {
+    if (!scroller || !target || scroller.scrollWidth <= scroller.clientWidth + 1) return;
+    const frame = scroller.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    const goal = scroller.scrollLeft + rect.left + rect.width / 2 - frame.left - frame.width / 2;
+    gsap.to(scroller, { scrollLeft: Math.max(0, goal), duration: 0.9, ease: "power2.inOut", overwrite: true });
+  };
+
+  const parts = (board: HTMLElement) => ({
+    steps: gsap.utils.toArray<HTMLElement>("[data-flow-step]", board),
+    boxes: gsap.utils.toArray<HTMLElement>("[data-flow-box]", board),
+    labels: gsap.utils.toArray<HTMLElement>("[data-flow-label]", board),
+    lines: gsap.utils.toArray<SVGPathElement>("[data-flow-line]", board),
+    runs: gsap.utils.toArray<SVGPathElement>("[data-flow-run]", board),
+    tags: gsap.utils.toArray<SVGTextElement>("[data-flow-tag]", board),
   });
-  playInView(box, timeline);
+
+  const reset = (board: HTMLElement) => {
+    const { steps, boxes, labels, lines, runs, tags } = parts(board);
+    steps.forEach((step) => step.removeAttribute("data-run"));
+    gsap.set(board, { autoAlpha: 0, y: 0, filter: "blur(0px)" });
+    gsap.set(boxes, { opacity: 0, scale: 0.9, y: 8 });
+    gsap.set(labels, { opacity: 0, y: 6 });
+    gsap.set(lines, { attr: { "stroke-dasharray": "1 1", "stroke-dashoffset": 1 } });
+    gsap.set(runs, { opacity: 0, attr: { "stroke-dasharray": "0.2 1.3", "stroke-dashoffset": 0.2 } });
+    gsap.set(tags, { opacity: 0 });
+  };
+  boards.forEach(reset);
+  if (plus) gsap.set(plus, { opacity: 0, scale: 0.7 });
+  if (cta) gsap.set(cta, { opacity: 0, y: 6 });
+
+  const master = gsap.timeline({ paused: true, repeat: -1, onRepeat: () => boards.forEach(reset) });
+
+  boards.forEach((board, index) => {
+    const { steps, boxes, labels } = parts(board);
+    const stepAt = (i: number) => steps[i] ?? null;
+    const link = (key: string) => board.querySelector<SVGPathElement>(`[data-flow-link="${key}"] [data-flow-line]`);
+    const run = (key: string) => board.querySelector<SVGPathElement>(`[data-flow-link="${key}"] [data-flow-run]`);
+    const tag = (key: string) => board.querySelector<SVGTextElement>(`[data-flow-link="${key}"] [data-flow-tag]`);
+    const keys = gsap.utils.toArray<SVGGElement>("[data-flow-link]", board).map((group) => group.getAttribute("data-flow-link") ?? "");
+    const into = (target: number) => keys.filter((key) => key.endsWith(`-${target}`) && key !== "end");
+    const set = (i: number, state: string | null) => () => {
+      const step = stepAt(i);
+      if (!step) return;
+      if (state) step.setAttribute("data-run", state);
+      else step.removeAttribute("data-run");
+    };
+
+    /* A ordem em que os passos nascem e rodam: por coluna, da esquerda para a direita. */
+    const columns = new Map<number, number[]>();
+    steps.forEach((step, i) => {
+      const column = Number(step.getAttribute("data-col") ?? 0);
+      columns.set(column, [...(columns.get(column) ?? []), i]);
+    });
+    const waves = [...columns.entries()].sort(([a], [b]) => a - b).map(([, members]) => members);
+
+    const timeline = gsap.timeline();
+    timeline.set(board, { autoAlpha: 1, y: 0, filter: "blur(0px)" });
+
+    /* A montagem. */
+    waves.forEach((wave, waveIndex) => {
+      const incoming = wave.flatMap(into);
+      if (waveIndex > 0 && incoming.length > 0) {
+        timeline.to(incoming.map(link), { attr: { "stroke-dashoffset": 0 }, duration: 0.6, ease: "power2.inOut" });
+        const tags = incoming.map(tag).filter(Boolean);
+        if (tags.length > 0) timeline.to(tags, { opacity: 1, duration: 0.3, ease: "power1.out" }, "<0.35");
+      }
+      timeline
+        .to(wave.map((i) => boxes[i]).filter(Boolean), { opacity: 1, scale: 1, y: 0, duration: 0.55, ease: "back.out(1.4)", stagger: 0.08 }, waveIndex > 0 ? "-=0.12" : ">")
+        .to(wave.map((i) => labels[i]).filter(Boolean), { opacity: 1, y: 0, duration: 0.45, ease: "power3.out", stagger: 0.08 }, "<0.12")
+        .call(follow(stepAt(wave[0] ?? 0)), [], "<");
+    });
+    timeline.to(link("end"), { attr: { "stroke-dashoffset": 0 }, duration: 0.5, ease: "power2.inOut" }, "-=0.2");
+    if (index === 0 && plus) timeline.to(plus, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, "-=0.15");
+    if (index === 0 && cta) timeline.to(cta, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, "<0.15");
+
+    /* A execução. */
+    timeline.to({}, { duration: 0.45 }).call(follow(stepAt(0)));
+    waves.forEach((wave, waveIndex) => {
+      if (waveIndex > 0) {
+        const incoming = wave.flatMap(into);
+        if (incoming.length > 0) {
+          timeline.set(incoming.map(run), { opacity: 1, attr: { "stroke-dashoffset": 0.2 } }).to(incoming.map(run), { attr: { "stroke-dashoffset": -1.1 }, duration: 0.7, ease: "sine.inOut" }).set(incoming.map(run), { opacity: 0 });
+        }
+      }
+      wave.forEach((i) => timeline.call(set(i, "running"), [], waveIndex > 0 ? "-=0.12" : ">"));
+      timeline.call(follow(stepAt(wave[0] ?? 0))).to({}, { duration: 0.5 });
+      wave.forEach((i) => timeline.call(set(i, "done")));
+    });
+    if (plus) timeline.to(plus, { scale: 1.1, duration: 0.2, ease: "power2.out" }).to(plus, { scale: 1, duration: 0.45, ease: "back.out(2)" });
+    if (cta) timeline.to(cta, { y: -4, duration: 0.4, ease: "sine.inOut", yoyo: true, repeat: 1 }, "<");
+
+    /* O respiro e a saída num fundido, para o próximo fluxo se montar no lugar. */
+    timeline.to({}, { duration: 1.2 }).to(board, { autoAlpha: 0, y: -8, filter: "blur(6px)", duration: 0.55, ease: "power2.in" });
+    master.add(timeline);
+  });
+
+  playInView(box, master);
 }
 
 /* O menu do cabeçalho: a pílula que desliza atrás do link sob o ponteiro e a superfície única que abre embaixo e
@@ -341,13 +381,10 @@ function menus(nav: HTMLElement) {
  * - `data-hero`: a abertura, cada peça subindo um fio e saindo do desfoque, em cascata;
  * - `data-reveal`: o que entra ao cruzar a tela, do mesmo jeito, em lote;
  * - `data-words`: o título que acende palavra por palavra conforme a página rola;
- * - `data-sequence`: as telas vivas (a venda na janela, as conversas, o fluxo, os balões do diagrama), que tocam em
- *   laço só enquanto estão à vista;
- * - `data-price` e `data-lens`: o preço que sai do desfoque e a lente que desliza sobre ele;
- * - `data-teams-card`: os cartões que empilham, marcando na lista qual está em cima;
- * - `data-lock`: o cadeado que fecha de tempo em tempo.
+ * - `data-sequence`: as telas vivas (a venda na janela e os fluxos que se montam na seção das áreas), que tocam em
+ *   laço só enquanto estão à vista (as cenas do bento têm o movimento delas, no `BentoMotion`).
  *
- * As marquises, o brilho do preço, os pontos de quem digita, os fios do diagrama e o mosaico são CSS puro. Com
+ * As marquises, os pontos de quem digita, os fios do diagrama e o mosaico são CSS puro. Com
  * movimento reduzido nada disto roda, e o conteúdo fica como o servidor mandou.
  */
 export function SiteMotion({ lead }: { lead: number }) {
@@ -392,33 +429,11 @@ export function SiteMotion({ lead }: { lead: number }) {
 
       gsap.utils.toArray<HTMLElement>("[data-sequence]").forEach((box) => {
         const kind = box.getAttribute("data-sequence");
-        if (kind === "workflow") workflow(box);
-        else if (kind === "network") network(box);
+        if (kind === "network") network(box);
         else if (kind === "preview") preview(box);
-        else conversation(box, 0.6);
       });
 
-      gsap.utils.toArray<HTMLElement>("[data-price]").forEach((price) => {
-        gsap.from(price, { opacity: 0, filter: "blur(16px)", scale: 0.96, duration: 1.2, ease: SETTLE, clearProps: "filter", scrollTrigger: { trigger: price, start: "top 85%", once: true } });
-        const lens = price.querySelector<HTMLElement>("[data-lens]");
-        if (lens) gsap.fromTo(lens, { xPercent: 26 }, { xPercent: -64, ease: "none", scrollTrigger: { trigger: price, start: "top bottom", end: "bottom top", scrub: 0.6 } });
-      });
 
-      /* A lista numerada ao lado dos cartões: marca o último cartão que já chegou ao meio da tela. */
-      const cards = gsap.utils.toArray<HTMLElement>("[data-teams-card]");
-      const marks = gsap.utils.toArray<HTMLElement>("[data-teams-nav] li");
-      const activate = (index: number) => marks.forEach((mark, position) => mark.toggleAttribute("data-active", position === index));
-      cards.forEach((card, index) => {
-        ScrollTrigger.create({ trigger: card, start: "top 58%", onEnter: () => activate(index), onLeaveBack: () => activate(Math.max(0, index - 1)) });
-      });
-
-      gsap.utils.toArray<HTMLElement>("[data-lock]").forEach((lock) => {
-        const timeline = gsap.timeline({ paused: true, repeat: -1, repeatDelay: 3.2 });
-        timeline.call(() => lock.setAttribute("data-locked", "")).call(() => lock.removeAttribute("data-locked"), [], "+=0.6");
-        playInView(lock, timeline);
-      });
-
-      return () => activate(0);
     });
 
     const nav = root.querySelector<HTMLElement>("[data-nav]");
@@ -440,7 +455,23 @@ export function SiteMotion({ lead }: { lead: number }) {
     window.addEventListener("load", refresh);
     document.fonts?.ready.then(refresh).catch(() => undefined);
 
+    /* A página também muda de altura depois disso (uma seção liga o próprio movimento e ganha ou perde altura, uma
+       peça do sistema termina de montar), e quem está abaixo ficava com o gatilho no lugar antigo: a cena presa de
+       "No lugar de dez ferramentas" começava adiantada. A altura do corpo é vigiada e os gatilhos são medidos de
+       novo um instante depois de ela assentar; o `scale` e o `translate` dos movimentos não mudam essa altura. */
+    let height = document.body.offsetHeight;
+    let settle = 0;
+    const watch = new ResizeObserver(() => {
+      if (document.body.offsetHeight === height) return;
+      height = document.body.offsetHeight;
+      window.clearTimeout(settle);
+      settle = window.setTimeout(refresh, 200);
+    });
+    watch.observe(document.body);
+
     return () => {
+      watch.disconnect();
+      window.clearTimeout(settle);
       window.removeEventListener("load", refresh);
       document.removeEventListener("click", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);

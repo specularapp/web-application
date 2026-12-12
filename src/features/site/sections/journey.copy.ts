@@ -14,8 +14,8 @@ type JourneyText = {
   /* O que as telas desenhadas trazem escrito. Nome de pessoa, de empresa e os códigos são os mesmos em todo idioma. */
   mocks: {
     contact: { stage: string; messages: [string, string]; other: string };
-    funnel: { columns: [string, string, string]; deal: string; value: string };
-    quote: { label: string; name: string; items: [string, string][]; total: string; value: string; viewed: string; pdf: string; approve: string };
+    funnel: { columns: [string, string, string]; deal: string; value: string; others: [string, string, string, string] };
+    quote: { label: string; name: string; items: [string, string][]; total: string; value: string; viewed: string; pdf: string; approve: string; approved: string };
     contract: { name: string; origin: string; client: string; issuer: string; signed: string };
     charge: { label: string; step: string; value: string; boleto: string; card: string; paid: string; detail: string; finance: string; entry: string };
     project: { name: string; status: string; progress: string; due: string; date: string; stages: [string, string][] };
@@ -45,8 +45,8 @@ export const journeyCopy: Record<SiteLocale, JourneyText> = {
     },
     mocks: {
       contact: { stage: "Novo contato", messages: ["Oi! Preciso de um site novo para o escritório.", "Oi, Marina! Me conta o que você precisa."], other: "Vocês fazem cardápio digital?" },
-      funnel: { columns: ["Novo lead", "Em contato", "Proposta enviada"], deal: "Site institucional", value: "R$ 12.800" },
-      quote: { label: "Orçamento", name: "Site institucional", items: [["Identidade digital", "R$ 2.800"], ["Site com portfólio", "R$ 7.800"], ["Blog e SEO", "R$ 2.200"]], total: "Total", value: "R$ 12.800,00", viewed: "Visualizado", pdf: "Baixar PDF", approve: "Aprovar" },
+      funnel: { columns: ["Novo lead", "Em contato", "Proposta enviada"], deal: "Site institucional", value: "R$ 12.800", others: ["Identidade visual", "Cardápio digital", "Loja virtual", "Site com agenda"] },
+      quote: { label: "Orçamento", name: "Site institucional", items: [["Identidade digital", "R$ 2.800"], ["Site com portfólio", "R$ 7.800"], ["Blog e SEO", "R$ 2.200"]], total: "Total", value: "R$ 12.800,00", viewed: "Visualizado", pdf: "Baixar PDF", approve: "Aprovar", approved: "Orçamento aprovado" },
       contract: { name: "Contrato de prestação de serviços", origin: "Do orçamento", client: "Contratante", issuer: "Contratada", signed: "Assinado pelas duas partes" },
       charge: { label: "Cobrança", step: "Parcela 1 de 2", value: "R$ 6.400,00", boleto: "Boleto", card: "Cartão", paid: "Pagamento recebido", detail: "Pix, hoje às 10:42", finance: "Financeiro", entry: "Entrada da parcela 1" },
       project: { name: "Site institucional", status: "Ativo", progress: "Andamento", due: "Previsão da entrega", date: "20 dez.", stages: [["Briefing", "Concluída"], ["Layout", "Em andamento"], ["Desenvolvimento", "Próxima etapa"]] },
@@ -65,8 +65,8 @@ export const journeyCopy: Record<SiteLocale, JourneyText> = {
     },
     mocks: {
       contact: { stage: "New contact", messages: ["Hi! I need a new website for the office.", "Hi, Marina! Tell me what you need."], other: "Do you make digital menus?" },
-      funnel: { columns: ["New lead", "In contact", "Proposal sent"], deal: "Company website", value: "R$ 12.800" },
-      quote: { label: "Quote", name: "Company website", items: [["Digital identity", "R$ 2.800"], ["Website with portfolio", "R$ 7.800"], ["Blog and SEO", "R$ 2.200"]], total: "Total", value: "R$ 12.800,00", viewed: "Viewed", pdf: "Download PDF", approve: "Approve" },
+      funnel: { columns: ["New lead", "In contact", "Proposal sent"], deal: "Company website", value: "R$ 12.800", others: ["Brand identity", "Digital menu", "Online store", "Booking website"] },
+      quote: { label: "Quote", name: "Company website", items: [["Digital identity", "R$ 2.800"], ["Website with portfolio", "R$ 7.800"], ["Blog and SEO", "R$ 2.200"]], total: "Total", value: "R$ 12.800,00", viewed: "Viewed", pdf: "Download PDF", approve: "Approve", approved: "Quote approved" },
       contract: { name: "Service agreement", origin: "From quote", client: "Client", issuer: "Provider", signed: "Signed by both parties" },
       charge: { label: "Invoice", step: "Installment 1 of 2", value: "R$ 6.400,00", boleto: "Boleto", card: "Card", paid: "Payment received", detail: "Pix, today at 10:42", finance: "Finance", entry: "Income from installment 1" },
       project: { name: "Company website", status: "Active", progress: "Progress", due: "Expected delivery", date: "Dec 20", stages: [["Briefing", "Done"], ["Layout", "In progress"], ["Development", "Next stage"]] },
@@ -85,8 +85,8 @@ export const journeyCopy: Record<SiteLocale, JourneyText> = {
     },
     mocks: {
       contact: { stage: "Contacto nuevo", messages: ["¡Hola! Necesito un sitio nuevo para el estudio.", "¡Hola, Marina! Cuéntame qué necesitas."], other: "¿Hacen menús digitales?" },
-      funnel: { columns: ["Lead nuevo", "En contacto", "Propuesta enviada"], deal: "Sitio institucional", value: "R$ 12.800" },
-      quote: { label: "Presupuesto", name: "Sitio institucional", items: [["Identidad digital", "R$ 2.800"], ["Sitio con portafolio", "R$ 7.800"], ["Blog y SEO", "R$ 2.200"]], total: "Total", value: "R$ 12.800,00", viewed: "Visualizado", pdf: "Descargar PDF", approve: "Aprobar" },
+      funnel: { columns: ["Lead nuevo", "En contacto", "Propuesta enviada"], deal: "Sitio institucional", value: "R$ 12.800", others: ["Identidad visual", "Menú digital", "Tienda en línea", "Sitio con agenda"] },
+      quote: { label: "Presupuesto", name: "Sitio institucional", items: [["Identidad digital", "R$ 2.800"], ["Sitio con portafolio", "R$ 7.800"], ["Blog y SEO", "R$ 2.200"]], total: "Total", value: "R$ 12.800,00", viewed: "Visualizado", pdf: "Descargar PDF", approve: "Aprobar", approved: "Presupuesto aprobado" },
       contract: { name: "Contrato de prestación de servicios", origin: "Del presupuesto", client: "Contratante", issuer: "Contratada", signed: "Firmado por las dos partes" },
       charge: { label: "Cobro", step: "Cuota 1 de 2", value: "R$ 6.400,00", boleto: "Boleto", card: "Tarjeta", paid: "Pago recibido", detail: "Pix, hoy a las 10:42", finance: "Finanzas", entry: "Ingreso de la cuota 1" },
       project: { name: "Sitio institucional", status: "Activo", progress: "Avance", due: "Entrega prevista", date: "20 dic.", stages: [["Briefing", "Concluida"], ["Diseño", "En curso"], ["Desarrollo", "Próxima etapa"]] },

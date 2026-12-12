@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode } from "react";
 import sidebar from "@/components/layout/sidebar/sidebar.module.css";
-import { Avatar } from "@/components/ui/avatar";
+import { Avatar } from "./site-avatar";
 import { Badge } from "@/components/ui/badge";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
@@ -15,33 +16,25 @@ import {
   ArrowUpRightIcon,
   BellIcon,
   BriefcaseIcon,
-  BrowserIcon,
   CaretDownIcon,
   CaretLeftIcon,
   CaretRightIcon,
   CaretUpDownIcon,
-  ChartLineUpIcon,
   ChatTextIcon,
   ChatsCircleIcon,
-  CheckCircleIcon,
   CheckIcon,
   ChecksIcon,
-  CodeIcon,
   CurrencyCircleDollarIcon,
   DatabaseIcon,
-  DeviceMobileIcon,
   DotsThreeIcon,
   EnvelopeSimpleIcon,
   FileTextIcon,
   FolderSimpleIcon,
   FunnelIcon,
-  HashIcon,
   HeartIcon,
   InstagramLogoIcon,
-  KanbanIcon,
   LightningIcon,
   ListChecksIcon,
-  LockIcon,
   LockSimpleIcon,
   LockSimpleOpenIcon,
   MagnifyingGlassIcon,
@@ -51,8 +44,6 @@ import {
   PaperPlaneRightIcon,
   PaperclipIcon,
   UserSwitchIcon,
-  ReceiptIcon,
-  RobotIcon,
   SealCheckIcon,
   ShieldCheckIcon,
   ShoppingCartIcon,
@@ -62,9 +53,7 @@ import {
   SmileyIcon,
   SquaresFourIcon,
   StarIcon,
-  UserPlusIcon,
   UsersThreeIcon,
-  WebhooksLogoIcon,
   WhatsappLogoIcon,
   ArrowLeftIcon,
   CircleDashedIcon,
@@ -73,12 +62,26 @@ import {
   FlowArrowIcon,
   PlusIcon,
   SparkleIcon,
+  TreeStructureIcon,
+  HeadsetIcon,
   type Icon,
+  ModuleAiIcon,
+  ModuleChargeIcon,
+  ModuleContractIcon,
+  ModuleFinanceIcon,
+  ModuleFlowsIcon,
+  ModuleFunnelIcon,
+  ModuleInboxIcon,
+  ModulePortfolioIcon,
+  ModuleProjectsIcon,
+  ModuleQuoteIcon,
+  ModuleStockIcon,
+  ModuleTasksIcon,
 } from "@/components/ui/icon";
 import { company } from "@/lib/company";
 import { cx } from "@/lib/utils/cx";
-import type { AreaId } from "../base";
-import type { ChannelIcon, ModuleIcon, SiteCopy, TeamIcon, Tone } from "../content";
+import { siteLinks } from "../base";
+import type { ModuleIcon, SiteCopy, TeamIcon, Tone } from "../content";
 import styles from "./site-mocks.module.css";
 
 /**
@@ -91,39 +94,6 @@ import styles from "./site-mocks.module.css";
 /** O que as telas trazem escrito, no idioma da página. */
 type Mocks = SiteCopy["mocks"];
 
-const Face = ({ name }: { name: string }) => <Avatar name={name} size="xs" className={styles.face} />;
-
-/** Os três pontos de quem está digitando. */
-function Typing({ className }: { className?: string }) {
-  return (
-    <span className={cx(styles.typing, className)} data-typing="">
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
-
-function Message({ name, time, children, mine }: { name: string; time: string; children: ReactNode; mine?: boolean }) {
-  return (
-    <div className={styles.message} data-mine={mine || undefined} data-seq="">
-      <Face name={name} />
-      <div>
-        <p className={styles.messageHead}>
-          <strong>{name}</strong>
-          <span>{time}</span>
-        </p>
-        <p className={styles.messageText}>{children}</p>
-      </div>
-    </div>
-  );
-}
-
-const Event = ({ children }: { children: ReactNode }) => (
-  <p className={styles.event} data-seq="">
-    {children}
-  </p>
-);
 
 type AppNavId = keyof Mocks["app"]["nav"];
 type Scene = "chat" | "tasks" | "flows";
@@ -778,217 +748,135 @@ export function PreviewMock({ copy }: { copy: Mocks }) {
   );
 }
 
-/* Do centro (500, 220) até cada nó, no quadro de 1000 por 440 do desenho. As posições dos nós no CSS usam os
-   mesmos números, em porcentagem. */
-const wirePaths: Record<AreaId, string> = {
-  sales: "M500 220 L180 120",
-  finance: "M500 220 L820 96",
-  projects: "M500 220 L800 350",
-  inbox: "M500 220 L210 340",
-};
+/* Os três fluxos que se montam, como na abertura do n8n, num quadro de 1160 por 440. Os passos ficam numa grade
+   de cinco colunas e três linhas: o CSS põe cada um no ponto dela em porcentagem do quadro, e as ligações saem da
+   bolinha da direita de um e chegam na da esquerda do outro, em curva. O último passo fica sempre na linha do meio,
+   e o "+" na frente dele. Os passos são os do catálogo das automações que rodam hoje. */
+const COLS = [120, 330, 540, 750, 940] as const;
+const ROWS = [120, 220, 320] as const;
+const HALF = 44;
+const PLUS = { x: 1080, y: 220 };
 
-const nodeIcons: Record<AreaId, Icon> = { sales: FunnelIcon, finance: CurrencyCircleDollarIcon, projects: KanbanIcon, inbox: ChatsCircleIcon };
+type FlowStep = { icon: Icon; tone: Tone; col: number; row: number; trigger?: boolean; brand?: boolean };
+type FlowLink = { from: number; to: number; tag?: "yes" | "no" };
 
-/* O diagrama das áreas: o Specular no centro, as quatro áreas em volta, os fios pontilhados com um ponto correndo
-   por eles e o balão de cada área aparecendo na vez dela. */
+const flowShapes: { steps: FlowStep[]; links: FlowLink[] }[] = [
+  {
+    /* O pagamento entra, o cliente recebe o recibo e os próximos passos, e na primeira parcela o projeto começa. */
+    steps: [
+      { icon: CurrencyCircleDollarIcon, tone: "green", col: 0, row: 1, trigger: true },
+      { icon: WhatsappLogoIcon, tone: "green", col: 1, row: 0, brand: true },
+      { icon: EnvelopeSimpleIcon, tone: "blue", col: 1, row: 2 },
+      { icon: TreeStructureIcon, tone: "amber", col: 2, row: 1 },
+      { icon: ListChecksIcon, tone: "blue", col: 3, row: 1 },
+      { icon: MegaphoneIcon, tone: "lilac", col: 4, row: 1 },
+    ],
+    links: [{ from: 0, to: 1 }, { from: 0, to: 2 }, { from: 1, to: 3 }, { from: 2, to: 3 }, { from: 3, to: 4, tag: "yes" }, { from: 4, to: 5 }],
+  },
+  {
+    /* O contrato é assinado, o cliente recebe as boas-vindas, e o tamanho da venda decide o caminho. */
+    steps: [
+      { icon: SignatureIcon, tone: "lilac", col: 0, row: 1, trigger: true },
+      { icon: EnvelopeSimpleIcon, tone: "blue", col: 1, row: 1 },
+      { icon: TreeStructureIcon, tone: "amber", col: 2, row: 1 },
+      { icon: ListChecksIcon, tone: "blue", col: 3, row: 0 },
+      { icon: BellIcon, tone: "amber", col: 3, row: 2 },
+      { icon: MegaphoneIcon, tone: "lilac", col: 4, row: 1 },
+    ],
+    links: [{ from: 0, to: 1 }, { from: 1, to: 2 }, { from: 2, to: 3, tag: "yes" }, { from: 2, to: 4, tag: "no" }, { from: 3, to: 5 }, { from: 4, to: 5 }],
+  },
+  {
+    /* Chega uma mensagem pedindo orçamento: o cliente recebe a resposta, a tarefa nasce e vendas assume. */
+    steps: [
+      { icon: WhatsappLogoIcon, tone: "green", col: 0, row: 1, trigger: true, brand: true },
+      { icon: FunnelIcon, tone: "amber", col: 1, row: 1 },
+      { icon: WhatsappLogoIcon, tone: "green", col: 2, row: 0, brand: true },
+      { icon: ListChecksIcon, tone: "blue", col: 2, row: 2 },
+      { icon: HeadsetIcon, tone: "lilac", col: 3, row: 1 },
+      { icon: MegaphoneIcon, tone: "lilac", col: 4, row: 1 },
+    ],
+    links: [{ from: 0, to: 1 }, { from: 1, to: 2 }, { from: 1, to: 3 }, { from: 2, to: 4 }, { from: 3, to: 4 }, { from: 4, to: 5 }],
+  },
+];
+
+const pointOf = (step: FlowStep) => ({ x: COLS[step.col] ?? 0, y: ROWS[step.row] ?? 0 });
+
+function curve(from: { x: number; y: number }, to: { x: number; y: number }, plain = false) {
+  const x1 = from.x + HALF;
+  const x2 = to.x - (plain ? 22 : HALF);
+  const pull = Math.max(36, (x2 - x1) / 2);
+  return `M${x1} ${from.y} C${x1 + pull} ${from.y} ${x2 - pull} ${to.y} ${x2} ${to.y}`;
+}
+
+/* As áreas trabalhando juntas, em três automações que se revezam. O movimento monta cada fluxo nó a nó, roda a
+   execução de ponta a ponta e passa para o próximo. Sem movimento, fica o primeiro, montado. */
 export function NetworkMock({ network }: { network: SiteCopy["network"] }) {
+  const { flow } = network;
   return (
-    <div className={styles.network} aria-hidden="true" data-sequence="network">
-      <svg className={styles.wires} viewBox="0 0 1000 440" preserveAspectRatio="none">
-        {network.nodes.map((node) => (
-          <g key={node.id} data-wire={node.id}>
-            <path className={styles.wire} d={wirePaths[node.id]} />
-            <path className={styles.spark} d={wirePaths[node.id]} />
-          </g>
-        ))}
-      </svg>
-      <div className={styles.hub}>
-        <span className={styles.hubTile}>
-          <i className={styles.mark} />
-        </span>
-        <em>{network.hub}</em>
-      </div>
-      {network.nodes.map((node) => {
-        const Glyph = nodeIcons[node.id];
-        return (
-          <div key={node.id} className={styles.node} data-node={node.id} data-tone={node.tone}>
-            <span className={styles.bubble} data-bubble="">
-              {node.bubble}
-            </span>
-            <span className={styles.nodeTile}>
-              <Glyph weight="fill" />
-            </span>
-            <em>{node.label}</em>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* O atendimento: uma conversa do WhatsApp passando de pessoa para pessoa. */
-export function InboxMock({ copy }: { copy: Mocks["inbox"] }) {
-  return (
-    <div className={styles.panel} aria-hidden="true" data-sequence="inbox">
-      <p className={styles.panelHead}>
-        <span>
-          <WhatsappLogoIcon weight="fill" /> Duarte Arquitetura
-        </span>
-        <span className={styles.faces}>
-          <Face name="Camila" />
-          <Face name="Aleph Ramos" />
-          <Face name="Marina Duarte" />
-        </span>
-      </p>
-      <Message name="Marina Duarte" time="9:12">
-        {copy.messages[0]}
-      </Message>
-      <Event>{copy.passed}</Event>
-      <Message name="Camila" time="9:26">
-        {copy.messages[1]}
-      </Message>
-      <Message name="Marina Duarte" time="9:31">
-        {copy.messages[2]}
-      </Message>
-      <Typing />
-    </div>
-  );
-}
-
-/* Os módulos em duas fileiras que correm em sentidos opostos. Cada fileira vem dobrada, para o laço fechar. */
-export function MarqueeMock({ rows }: { rows: string[][] }) {
-  return (
-    <div className={styles.marquee} aria-hidden="true">
-      {rows.map((row, index) => (
-        <ul key={index} className={styles.marqueeTrack} data-reverse={index % 2 === 1 || undefined}>
-          {[...row, ...row].map((name, position) => (
-            <li key={`${name}-${position}`}>{name}</li>
-          ))}
-        </ul>
-      ))}
-    </div>
-  );
-}
-
-/* O que fica guardado só para a equipe, com o cadeado que fecha. */
-export function VaultMock({ copy }: { copy: Mocks["vault"] }) {
-  return (
-    <div className={styles.vault} aria-hidden="true">
-      <p className={styles.vaultHead}>
-        {copy.title}
-        <span className={styles.lock} data-lock="">
-          <LockIcon weight="fill" />
-        </span>
-      </p>
-      {copy.rows.map((name) => (
-        <p key={name} className={styles.vaultRow}>
-          <FolderSimpleIcon /> {name}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-export function TeamMock({ copy }: { copy: Mocks["team"] }) {
-  return (
-    <div className={styles.panel} aria-hidden="true" data-sequence="team">
-      <p className={styles.panelHead}>
-        <span>
-          <HashIcon /> {copy.channel}
-        </span>
-        <span className={styles.faces}>
-          <Face name="Maya" />
-          <Face name="Camila" />
-          <Face name="Sam" />
-          <b className={styles.invite}>
-            <UserPlusIcon /> {copy.invite}
-          </b>
-        </span>
-      </p>
-      <Message name="Maya" time="11:02">
-        {copy.messages[0]}
-      </Message>
-      <Message name="Camila" time="11:05">
-        {copy.messages[1]}
-      </Message>
-      <Message name="Sam" time="11:09">
-        {copy.messages[2]}
-      </Message>
-    </div>
-  );
-}
-
-export function HandoffMock({ copy }: { copy: Mocks["handoff"] }) {
-  return (
-    <div className={styles.panel} aria-hidden="true" data-sequence="handoff">
-      <p className={styles.panelHead}>
-        <span>
-          <FileTextIcon /> ORC-2026-0005
-        </span>
-        <b className={styles.select}>{copy.model}</b>
-      </p>
-      <p className={styles.note} data-seq="">
-        <strong>{copy.quote}</strong> <span>10:02</span>
-        <br />
-        {copy.quoteText}
-      </p>
-      <p className={cx(styles.note, styles.ask)} data-seq="">
-        {copy.ask}
-      </p>
-      <p className={styles.note} data-seq="">
-        <strong>{copy.contract}</strong> <span>10:04</span>
-        <br />
-        {copy.contractText}
-      </p>
-      <Event>{copy.done}</Event>
-    </div>
-  );
-}
-
-/* Os ícones dos passos do fluxo, na mesma ordem das fileiras que o texto traz. */
-const flowIcons: Icon[][] = [[LightningIcon], [WhatsappLogoIcon, ListChecksIcon], [BellIcon, MegaphoneIcon]];
-
-/* O fluxo: o gatilho dispara, os passos rodam em pares e a aprovação fecha. Cada nó tem a bolinha de situação, que
-   gira enquanto roda e enche quando termina; os fios entre as fileiras se desenham na vez deles. */
-export function WorkflowMock({ copy }: { copy: Mocks["flow"] }) {
-  return (
-    <div className={styles.workflow} aria-hidden="true" data-sequence="workflow">
-      {copy.rows.map((row, index) => (
-        <div key={index} className={styles.flowRow} data-flow-row="" data-count={row.length}>
-          {index > 0 && <span className={styles.flowWire} data-flow-wire="" />}
-          {row.map((step, position) => {
-            const Glyph = flowIcons[index]?.[position] ?? LightningIcon;
-            return (
-              <div key={step.name} className={styles.flowNode} data-flow-node="">
-                <p>
-                  <Glyph weight="fill" />
-                  <strong>{step.kind}</strong>
-                  <i className={styles.port} />
-                </p>
-                <span>{step.name}</span>
-              </div>
-            );
-          })}
-        </div>
-      ))}
-      <div className={styles.flowRow} data-flow-row="" data-count={1}>
-        <span className={styles.flowWire} data-flow-wire="" />
-        <div className={cx(styles.flowNode, styles.approval)} data-flow-node="">
-          <p>
-            <CheckIcon weight="bold" />
-            <strong>{copy.approval}</strong>
-            <i className={styles.port} />
-          </p>
-          <span>{copy.question}</span>
-          <b className={styles.approve} data-flow-approve="">
-            <span data-flow-ask="">{copy.approve}</span>
-            <span data-flow-done="">{copy.approved}</span>
-          </b>
-        </div>
+    <div className={styles.autoScroller} data-flow-scroller="">
+      <div className={styles.autoStage} data-sequence="network">
+        {flowShapes.map((shape, flowIndex) => {
+          const texts = flow.flows[flowIndex] ?? [];
+          const last = shape.steps[shape.steps.length - 1];
+          return (
+            <div key={flowIndex} className={styles.autoBoard} data-flow-board={flowIndex} aria-hidden="true">
+              <svg className={styles.autoLines} viewBox="0 0 1160 440">
+                {shape.links.map((link) => {
+                  const from = pointOf(shape.steps[link.from]!);
+                  const to = pointOf(shape.steps[link.to]!);
+                  const d = curve(from, to);
+                  return (
+                    <g key={`${link.from}-${link.to}`} data-flow-link={`${link.from}-${link.to}`}>
+                      <path className={styles.autoLine} d={d} pathLength={1} data-flow-line="" />
+                      <path className={styles.autoRun} d={d} pathLength={1} data-flow-run="" />
+                      {link.tag && (
+                        <text className={styles.autoTag} x={(from.x + HALF + to.x - HALF) / 2} y={(from.y + to.y) / 2 - 10} textAnchor="middle" data-flow-tag="">
+                          {flow[link.tag]}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+                {last && (
+                  <g data-flow-link="end">
+                    <path className={styles.autoLine} d={curve(pointOf(last), PLUS, true)} pathLength={1} data-flow-line="" />
+                  </g>
+                )}
+              </svg>
+              {shape.steps.map((step, index) => (
+                <div key={index} className={styles.autoStep} data-flow-step={index} data-col={step.col} data-row={step.row} data-tone={step.tone} data-trigger={step.trigger || undefined}>
+                  <span className={styles.autoBox} data-flow-box="">
+                    {step.trigger && <LightningIcon weight="fill" className={styles.autoBolt} />}
+                    {!step.trigger && <i className={styles.autoPortIn} />}
+                    {step.brand ? <BrandIcon name="networks/whatsapp" color className={styles.autoGlyph} /> : <step.icon weight="fill" className={styles.autoGlyph} />}
+                    <i className={styles.autoPortOut} />
+                    <span className={styles.autoDone}>
+                      <CheckIcon weight="bold" />
+                    </span>
+                  </span>
+                  <span className={styles.autoLabel} data-flow-label="">
+                    <strong>{texts[index]?.title}</strong>
+                    <span>{texts[index]?.text}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+        <a className={styles.autoPlus} href={siteLinksSignup} data-flow-plus="" aria-label={flow.ctaLabel}>
+          <span className={styles.autoCta} data-flow-cta="">
+            {flow.cta}
+          </span>
+          <span className={styles.autoPlusBox}>
+            <PlusIcon weight="bold" />
+          </span>
+        </a>
       </div>
     </div>
   );
 }
+
+const siteLinksSignup = siteLinks.signup;
 
 const teamIcons: Record<TeamIcon, Icon> = { roles: ShieldCheckIcon, shared: UsersThreeIcon, assign: UserSwitchIcon, portfolio: BriefcaseIcon };
 
@@ -998,49 +886,62 @@ export function TeamGlyph({ icon }: { icon: TeamIcon }) {
 }
 
 const moduleIcons: Record<ModuleIcon, Icon> = {
-  funnel: FunnelIcon,
-  quote: FileTextIcon,
-  contract: SignatureIcon,
-  charge: ReceiptIcon,
-  finance: ChartLineUpIcon,
-  inbox: ChatsCircleIcon,
-  projects: KanbanIcon,
-  tasks: CheckCircleIcon,
-  stock: PackageIcon,
-  flows: LightningIcon,
-  ai: RobotIcon,
-  portfolio: BriefcaseIcon,
+  funnel: ModuleFunnelIcon,
+  quote: ModuleQuoteIcon,
+  contract: ModuleContractIcon,
+  charge: ModuleChargeIcon,
+  finance: ModuleFinanceIcon,
+  inbox: ModuleInboxIcon,
+  projects: ModuleProjectsIcon,
+  tasks: ModuleTasksIcon,
+  stock: ModuleStockIcon,
+  flows: ModuleFlowsIcon,
+  ai: ModuleAiIcon,
+  portfolio: ModulePortfolioIcon,
 };
 
 export function ModuleGlyph({ icon }: { icon: ModuleIcon }) {
   const Glyph = moduleIcons[icon];
-  return <Glyph weight="fill" />;
+  /* Em traço: o preenchido da casa é montado por máscara e, nestes desenhos, saía borrado. */
+  return <Glyph weight="regular" />;
 }
 
-const channelIcons: Record<ChannelIcon, Icon> = {
-  browser: BrowserIcon,
-  mobile: DeviceMobileIcon,
-  whatsapp: WhatsappLogoIcon,
-  instagram: InstagramLogoIcon,
-  api: CodeIcon,
-  webhooks: WebhooksLogoIcon,
-};
+/* As cores das casas da colmeia, por nome. Sem roxo. */
+const hexTones = ["rose", "tangerine", "sun", "leaf", "aqua", "sky", "coral"] as const;
 
-export function ChannelGlyph({ icon }: { icon: ChannelIcon }) {
-  const Glyph = channelIcons[icon];
-  return <Glyph weight="fill" />;
-}
+/**
+ * A colmeia da chamada final (2026-12-11, a pedido, sobre a chamada final da OpenBot: "precisa ficar igual à
+ * referência, um efeito mais bonito"): fileiras de hexágonos de canto arredondado, encaixadas, cada casa numa cor
+ * sólida, sem degradê, com a marca da Specular no meio. O desenho é o da referência; as casas são daqui (lá são
+ * rostos de pelúcia em imagem).
+ *
+ * O lugar do título é um recorte da própria colmeia (a pedido: "deixe o recorte como se fosse o próprio desenho dos
+ * hexágonos"): nas três fileiras de baixo, as casas do meio não são desenhadas (`data-hole`), e o que aparece ali é
+ * o fundo da página. O recorte alarga uma casa a cada fileira, então a borda dele é o zigue-zague dos hexágonos, e
+ * a base se abre para a página de baixo. A cor e o recorte saem de uma conta fixa com a fileira e a
+ * coluna, então o servidor e o navegador desenham a mesma colmeia.
+ */
+export function Honeycomb({ rows, columns }: { rows: number; columns: number }) {
+  const middle = (columns - 1) / 2;
+  /* Meia largura do recorte em cada uma das três fileiras de baixo, em casas. */
+  const reach = [3.1, 3.6, 4.1];
 
-/* O mosaico da chamada final: azulejos coloridos com o S, que piscam cada um no seu tempo. */
-const mosaicTones: Tone[] = ["lilac", "green", "amber", "blue", "coral", "mint"];
-
-export function Mosaic({ count }: { count: number }) {
   return (
-    <div className={styles.mosaic} aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <span key={index} className={styles.mosaicTile} data-tone={mosaicTones[(index * 5 + Math.floor(index / 7)) % mosaicTones.length]} data-beat={index % 7}>
-          <i className={styles.mark} />
-        </span>
+    <div className={styles.honeycomb} aria-hidden="true">
+      {Array.from({ length: rows }, (_, row) => (
+        <div key={row} className={styles.honeyRow}>
+          {Array.from({ length: columns }, (_, column) => {
+            /* As fileiras pares andam meia casa para o lado. */
+            const offset = Math.abs(column + (row % 2 === 1 ? 0.5 : 0) - middle);
+            const depth = row - (rows - reach.length);
+            const hole = depth >= 0 && offset < reach[depth];
+            return (
+              <span key={column} className={styles.hex} data-hex="" data-hole={hole ? "" : undefined} data-tone={hexTones[(row * 3 + column * 5 + Math.floor(column / 3)) % hexTones.length]}>
+                {!hole && <i className={styles.mark} />}
+              </span>
+            );
+          })}
+        </div>
       ))}
     </div>
   );

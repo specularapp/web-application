@@ -1,12 +1,12 @@
-import { siteLinks, type AreaId, type ChannelIcon, type ModuleIcon, type TeamIcon, type Tone } from "./base";
+import { siteLinks, type ModuleIcon, type TeamIcon, type Tone } from "./base";
 import { en } from "./copy/en";
 import { es } from "./copy/es";
 import { pt, type SiteText } from "./copy/pt";
 import type { SiteLocale } from "./locales";
-import { deliveryCopy } from "./sections/delivery.copy";
-import { financeCopy } from "./sections/finance.copy";
+import { aboutCopy } from "./sections/about.copy";
+import { clientCopy } from "./sections/client.copy";
+import { compareCopy } from "./sections/compare.copy";
 import { journeyCopy } from "./sections/journey.copy";
-import { salesCopy } from "./sections/sales.copy";
 
 export { siteLinks } from "./base";
 export type { ChannelIcon, ModuleIcon, TeamIcon, Tone } from "./base";
@@ -18,12 +18,6 @@ export type { ChannelIcon, ModuleIcon, TeamIcon, Tone } from "./base";
  */
 const texts: Record<SiteLocale, SiteText> = { pt, en, es };
 
-const networkNodes: { id: AreaId; tone: Tone }[] = [
-  { id: "sales", tone: "lilac" },
-  { id: "finance", tone: "green" },
-  { id: "projects", tone: "amber" },
-  { id: "inbox", tone: "blue" },
-];
 
 const teamCards: { icon: TeamIcon; tone: Tone }[] = [
   { icon: "roles", tone: "lilac" },
@@ -51,15 +45,6 @@ const moduleTiles: { icon: ModuleIcon; tones: [Tone, Tone] }[] = [
 /* Os seis módulos que o painel do menu mostra, na ordem do caminho de uma venda. */
 const menuModules = ["funnel", "quote", "contract", "charge", "projects", "inbox"] as const;
 
-const channelCards: { icon: ChannelIcon; tone: Tone }[] = [
-  { icon: "browser", tone: "lilac" },
-  { icon: "mobile", tone: "green" },
-  { icon: "whatsapp", tone: "amber" },
-  { icon: "instagram", tone: "blue" },
-  { icon: "api", tone: "coral" },
-  { icon: "webhooks", tone: "mint" },
-];
-
 type MenuEntry = { title: string; text: string; tone: Tone; href?: string };
 
 /** O painel que abre sob um item do menu: uma lista com destaque à esquerda, ou a grade dos módulos. */
@@ -79,9 +64,9 @@ export function getSiteCopy(locale: SiteLocale) {
       /* O destaque leva ao caminho da venda, e cada linha à seção que aprofunda o assunto. */
       featured: { title: journeyCopy[locale].title, text: journeyCopy[locale].text, href: "#fluxo" },
       items: [
-        { title: sections.vendas, text: salesCopy[locale].lead, tone: "blue", href: "#vendas" },
-        { title: sections.financeiro, text: financeCopy[locale].text, tone: "green", href: "#financeiro" },
-        { title: sections.entrega, text: deliveryCopy[locale].lead, tone: "amber", href: "#entrega" },
+        { title: sections.cliente, text: clientCopy[locale].lead, tone: "blue", href: "#cliente" },
+        { title: sections.comparar, text: compareCopy[locale].text, tone: "green", href: "#comparar" },
+        { title: sections.sobre, text: aboutCopy[locale].text, tone: "amber", href: "#sobre" },
       ],
       note: cards.modules.title,
     },
@@ -101,13 +86,6 @@ export function getSiteCopy(locale: SiteLocale) {
       items: menuModules.map((icon) => ({ icon, name: text.modules.names[icon], detail: text.modules.menu[icon], tone: moduleTiles.find((tile) => tile.icon === icon)?.tones[0] ?? "lilac" })),
       note: text.modules.menuNote,
     },
-    "#perguntas": {
-      kind: "list",
-      tone: "blue",
-      featured: { title: text.ui.faqTitle, text: text.ui.faqText },
-      items: text.faq.slice(0, 3).map((item, index) => ({ title: item.question, text: item.answer, tone: (["coral", "mint", "amber"] as const)[index] ?? "lilac" })),
-      note: text.ui.faqAsk,
-    },
   };
 
   return {
@@ -119,7 +97,6 @@ export function getSiteCopy(locale: SiteLocale) {
         { href: "#precos", label: sections.precos },
         { href: "#equipes", label: sections.equipes },
         { href: "#modulos", label: sections.modulos },
-        { href: "#perguntas", label: sections.perguntas },
       ].map((item) => ({ ...item, menu: menus[item.href] })),
     },
     ui: text.ui,
@@ -131,11 +108,9 @@ export function getSiteCopy(locale: SiteLocale) {
     network: {
       title: text.network.title,
       text: text.network.text,
-      hub: "Specular",
-      nodes: networkNodes.map((node) => ({ ...node, ...text.network.nodes[node.id] })),
+      flow: { flows: text.network.flows, yes: text.network.yes, no: text.network.no, cta: text.network.cta, ctaLabel: text.network.ctaLabel },
     },
     features: text.features,
-    marqueeRows: text.marquee,
     pricing: text.pricing,
     plans: text.plans,
     teams: {
@@ -144,14 +119,8 @@ export function getSiteCopy(locale: SiteLocale) {
       text: text.teams.text,
       cards: teamCards.map((card) => ({ ...card, ...text.teams.cards[card.icon] })),
     },
-    faq: text.faq,
     modulesIntro: { title: text.modules.title, text: text.modules.text },
-    modules: moduleTiles.map((tile) => ({ ...tile, name: text.modules.names[tile.icon] })),
-    channels: {
-      title: text.channels.title,
-      text: text.channels.text,
-      cards: channelCards.map((card) => ({ ...card, ...text.channels.cards[card.icon] })),
-    },
+    modules: moduleTiles.map((tile) => ({ ...tile, name: text.modules.names[tile.icon], text: text.modules.texts[tile.icon] })),
     closing: text.closing,
     footer: {
       statement: text.footer.statement,
@@ -160,11 +129,8 @@ export function getSiteCopy(locale: SiteLocale) {
           title: text.footer.product,
           links: [
             { href: "#fluxo", label: sections.fluxo },
-            { href: "#vendas", label: sections.vendas },
-            { href: "#financeiro", label: sections.financeiro },
-            { href: "#entrega", label: sections.entrega },
+            { href: "#sobre", label: sections.sobre },
             { href: "#cliente", label: sections.cliente },
-            { href: "#automacao", label: sections.automacao },
           ],
         },
         {
@@ -175,8 +141,7 @@ export function getSiteCopy(locale: SiteLocale) {
             { href: "#precos", label: sections.precos },
             { href: "#equipes", label: sections.equipes },
             { href: "#modulos", label: sections.modulos },
-            { href: "#perguntas", label: sections.perguntas },
-          ],
+              ],
         },
         {
           title: text.footer.account,
@@ -189,7 +154,6 @@ export function getSiteCopy(locale: SiteLocale) {
         {
           title: text.footer.company,
           links: [
-            { href: "#seguranca", label: sections.seguranca },
             { href: "/privacidade", label: text.footer.privacy },
             { href: "/termos", label: text.footer.terms },
             { href: "/exclusao-de-dados", label: text.footer.deletion },

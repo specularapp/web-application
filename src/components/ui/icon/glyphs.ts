@@ -1,9 +1,11 @@
 import {
   Agreement01Icon as HugeAgreement01Icon,
   AiBrain01Icon as HugeAiBrain01Icon,
+  AiMagicIcon as HugeAiMagicIcon,
   Alert02Icon as HugeAlert02Icon,
   AlertCircleIcon as HugeAlertCircleIcon,
   AlertIcon as HugeAlertIcon,
+  AnalyticsUpIcon as HugeAnalyticsUpIcon,
   Archive02Icon as HugeArchive02Icon,
   ArrowDown01Icon as HugeArrowDown01Icon,
   ArrowDown02Icon as HugeArrowDown02Icon,
@@ -69,6 +71,7 @@ import {
   Comment01Icon as HugeComment01Icon,
   ComputerIcon as HugeComputerIcon,
   ContactBookIcon as HugeContactBookIcon,
+  ContractsIcon as HugeContractsIcon,
   ContrastIcon as HugeContrastIcon,
   Copy01Icon as HugeCopy01Icon,
   Copy02Icon as HugeCopy02Icon,
@@ -105,8 +108,10 @@ import {
   Folder01Icon as HugeFolder01Icon,
   Folder02Icon as HugeFolder02Icon,
   FolderAddIcon as HugeFolderAddIcon,
+  FolderKanbanIcon as HugeFolderKanbanIcon,
   FolderOpenIcon as HugeFolderOpenIcon,
   FullScreenIcon as HugeFullScreenIcon,
+  FunnelIcon as HugeFunnelIcon,
   GalleryThumbnailsIcon as HugeGalleryThumbnailsIcon,
   GitForkIcon as HugeGitForkIcon,
   GithubIcon as HugeGithubIcon,
@@ -125,12 +130,14 @@ import {
   IdentityCardIcon as HugeIdentityCardIcon,
   Image01Icon as HugeImage01Icon,
   Image02Icon as HugeImage02Icon,
+  ImageCompositionIcon as HugeImageCompositionIcon,
   InboxIcon as HugeInboxIcon,
   InformationCircleIcon as HugeInformationCircleIcon,
   InputTextIcon as HugeInputTextIcon,
   InstagramIcon as HugeInstagramIcon,
   InternetIcon as HugeInternetIcon,
   Invoice01Icon as HugeInvoice01Icon,
+  Invoice03Icon as HugeInvoice03Icon,
   KanbanIcon as HugeKanbanIcon,
   Key01Icon as HugeKey01Icon,
   Layers01Icon as HugeLayers01Icon,
@@ -159,6 +166,7 @@ import {
   MinusSignIcon as HugeMinusSignIcon,
   Money01Icon as HugeMoney01Icon,
   MoneyReceive02Icon as HugeMoneyReceive02Icon,
+  MoneyReceiveCircleIcon as HugeMoneyReceiveCircleIcon,
   Moon02Icon as HugeMoon02Icon,
   MoreHorizontalCircle01Icon as HugeMoreHorizontalCircle01Icon,
   MoreHorizontalIcon as HugeMoreHorizontalIcon,
@@ -170,6 +178,7 @@ import {
   Notification01Icon as HugeNotification01Icon,
   NotificationBubbleIcon as HugeNotificationBubbleIcon,
   NotificationOff01Icon as HugeNotificationOff01Icon,
+  Package02Icon as HugePackage02Icon,
   PackageIcon as HugePackageIcon,
   PaintBoardIcon as HugePaintBoardIcon,
   PaintBrush01Icon as HugePaintBrush01Icon,
@@ -233,6 +242,7 @@ import {
   Tag02Icon as HugeTag02Icon,
   Target01Icon as HugeTarget01Icon,
   Target02Icon as HugeTarget02Icon,
+  TaskDaily01Icon as HugeTaskDaily01Icon,
   TaskDone01Icon as HugeTaskDone01Icon,
   TelegramIcon as HugeTelegramIcon,
   TextAlignCenterIcon as HugeTextAlignCenterIcon,
@@ -281,6 +291,7 @@ import {
   WebhookIcon as HugeWebhookIcon,
   WhatsappIcon as HugeWhatsappIcon,
   WorkflowSquare01Icon as HugeWorkflowSquare01Icon,
+  WorkflowSquare03Icon as HugeWorkflowSquare03Icon,
   Wrench01Icon as HugeWrench01Icon,
   Yoga01Icon as HugeYoga01Icon,
   YoutubeIcon as HugeYoutubeIcon,
@@ -582,3 +593,18 @@ export const TextHIcon = createIcon(HugeHeadingIcon, "TextHIcon");
 export const TextSubscriptIcon = createIcon(HugeTextSubscriptIcon, "TextSubscriptIcon");
 export const TextSuperscriptIcon = createIcon(HugeTextSuperscriptIcon, "TextSuperscriptIcon");
 export const VideoIcon = createIcon(HugeVideo01Icon, "VideoIcon");
+
+/* Os desenhos dos módulos na grade "Tudo o que vem dentro" do site público (2026-12-11): um por módulo, da própria
+   Hugeicons, mais específicos que os de uso geral (o funil de verdade no lugar do filtro, por exemplo). */
+export const ModuleAiIcon = createIcon(HugeAiMagicIcon, "ModuleAiIcon");
+export const ModuleChargeIcon = createIcon(HugeMoneyReceiveCircleIcon, "ModuleChargeIcon");
+export const ModuleContractIcon = createIcon(HugeContractsIcon, "ModuleContractIcon");
+export const ModuleFinanceIcon = createIcon(HugeAnalyticsUpIcon, "ModuleFinanceIcon");
+export const ModuleFlowsIcon = createIcon(HugeWorkflowSquare03Icon, "ModuleFlowsIcon");
+export const ModuleFunnelIcon = createIcon(HugeFunnelIcon, "ModuleFunnelIcon");
+export const ModuleInboxIcon = createIcon(HugeBubbleChatIcon, "ModuleInboxIcon");
+export const ModulePortfolioIcon = createIcon(HugeImageCompositionIcon, "ModulePortfolioIcon");
+export const ModuleProjectsIcon = createIcon(HugeFolderKanbanIcon, "ModuleProjectsIcon");
+export const ModuleQuoteIcon = createIcon(HugeInvoice03Icon, "ModuleQuoteIcon");
+export const ModuleStockIcon = createIcon(HugePackage02Icon, "ModuleStockIcon");
+export const ModuleTasksIcon = createIcon(HugeTaskDaily01Icon, "ModuleTasksIcon");

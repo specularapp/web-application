@@ -1,0 +1,257 @@
+/* "Specular para equipes": o título ao centro e, embaixo, painéis coloridos do tamanho da tela inteira, que andam
+   para o lado com a rolagem. A seção usa a paleta que a página declara (`--site-*` e `--tone-*`); a página zera
+   margem e recuo de `p`, `h3`, `ul` e `ol`, então o espaço aqui é sempre `gap`. */
+.root {
+  /* O recuo de dentro do painel, que alinha o conteúdo com a largura do site. */
+  --inset: max(var(--space-6), (100vw - 71.5rem) / 2);
+  /* Sem movimento o painel é alto, mas não a tela toda; com movimento ele é a tela. */
+  --panel-h: min(40rem, 100svh);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--space-12);
+  width: var(--site-width);
+  padding-block-start: var(--site-gap);
+  margin-inline: auto;
+  scroll-margin-block-start: calc(var(--space-12) * -1);
+}
+
+.root[data-live] {
+  --panel-h: 100svh;
+}
+
+.head {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  text-align: center;
+}
+
+.title {
+  font-size: clamp(var(--text-large-title), 5.2vw, var(--site-display));
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tighter);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.subtitle {
+  font-size: var(--site-lead);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.lead {
+  max-width: 39rem;
+  font-size: var(--site-lead);
+  line-height: 1.55;
+  color: var(--site-lead-ink);
+  text-wrap: balance;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: center;
+  padding-block-start: var(--space-3);
+}
+
+.link {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--site-text);
+  text-decoration: none;
+}
+
+/* Com o movimento ligado o trilho de fora é mais alto que o palco, e o palco gruda no topo da tela enquanto a
+   página rola por ele: é essa rolagem que leva os painéis para o lado. O palco é a tela inteira (2026-12-11, a
+   pedido: "o bg da animação lateral seja 100 vh e vw"). */
+.root[data-live] .track {
+  height: 320svh;
+}
+
+.stage {
+  position: relative;
+  width: 100vw;
+  margin-inline-start: calc(50% - 50vw);
+}
+
+.root[data-live] .stage {
+  position: sticky;
+  inset-block-start: 0;
+  height: 100svh;
+}
+
+/* Sem movimento o trilho rola de lado dentro dele mesmo; com movimento quem anda é a fileira, e o que sobra para
+   os lados fica cortado. */
+.rail {
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.root[data-live] .rail {
+  overflow: clip;
+  scroll-snap-type: none;
+}
+
+.rail:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: calc(var(--space-1) * -1);
+}
+
+.row {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+/* O painel: a tela inteira numa cor só. Em cima o assunto e o número; embaixo o título grande e a frase; o ícone,
+   enorme e de traço fino, do lado. O conteúdo fica na largura do site. */
+.panel {
+  --tone: var(--tone-blue);
+
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100vw;
+  height: var(--panel-h);
+  padding: calc(var(--space-16) + var(--space-10)) var(--inset) calc(var(--space-16) + var(--space-10));
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--site-ink);
+  background-color: var(--tone);
+  scroll-snap-align: center;
+}
+
+/* O fundo do painel (2026-12-11, refeito a pedido: "a textura ... está ruim ... tente achar uma solução melhor para
+   o ícone e textura"). Os desenhos que cobriam a tela inteira (pontos, anéis, fios e grade) saíram: em área tão
+   grande viravam ruído e brigavam com o ícone. Ficam a cor, um clarão macio no canto de cima, uma sombra leve no
+   de baixo e um grão quase invisível, atrás de tudo. A textura agora é do emblema do ícone, e não do painel. */
+.panel::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  content: "";
+  background-image:
+    radial-gradient(ellipse 70% 80% at 0% 0%, color-mix(in srgb, #fff 30%, transparent), transparent 72%),
+    radial-gradient(ellipse 60% 70% at 100% 100%, color-mix(in srgb, var(--site-ink) 9%, transparent), transparent 72%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: auto, auto, 11.25rem 11.25rem;
+}
+
+.panel:nth-child(2) {
+  --tone: var(--tone-mint);
+}
+
+.panel:nth-child(3) {
+  --tone: var(--tone-amber);
+}
+
+.panel:nth-child(4) {
+  --tone: var(--tone-coral);
+}
+
+.meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+}
+
+.meta span:first-child {
+  padding: var(--space-1) var(--space-3);
+  border: 0.0625rem solid color-mix(in srgb, var(--site-ink) 40%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.meta span:last-child {
+  color: color-mix(in srgb, var(--site-ink) 60%, transparent);
+}
+
+.copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-5);
+  align-self: end;
+  max-width: 44rem;
+}
+
+.copy h3 {
+  font-size: clamp(calc(var(--text-large-title) * 1.2), 6.4vw, calc(var(--text-large-title) * 2.7));
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tightest);
+  line-height: 0.96;
+  text-wrap: balance;
+}
+
+.copy p {
+  max-width: 30rem;
+  font-size: var(--site-lead);
+  line-height: var(--leading-normal);
+  color: color-mix(in srgb, var(--site-ink) 76%, transparent);
+}
+
+/* O emblema: o ícone, em tamanho de ícone e na tinta do texto, dentro de um disco de vidro claro, com halos que
+   se abrem em volta e somem (sombras empilhadas, cada uma mais larga e mais fraca). Fica do lado direito, centrado
+   na altura por margem, e não por `translate`, que é do movimento. */
+.glyph {
+  --glyph: min(15rem, 30svh);
+
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc(var(--inset) + var(--glyph) * 0.55);
+  display: grid;
+  place-items: center;
+  width: var(--glyph);
+  height: var(--glyph);
+  margin-block-start: calc(var(--glyph) / -2);
+  line-height: 0;
+  color: var(--site-ink);
+  pointer-events: none;
+  background-color: color-mix(in srgb, #fff 34%, transparent);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 0.0625rem color-mix(in srgb, #fff 55%, transparent),
+    0 0 0 calc(var(--glyph) * 0.22) color-mix(in srgb, #fff 13%, transparent),
+    0 0 0 calc(var(--glyph) * 0.48) color-mix(in srgb, #fff 8%, transparent),
+    0 0 0 calc(var(--glyph) * 0.8) color-mix(in srgb, #fff 5%, transparent);
+}
+
+.glyph svg {
+  width: 42%;
+  height: 42%;
+}
+
+@media (max-width: 47.9375rem) {
+  .root {
+    row-gap: var(--space-8);
+  }
+
+  .panel {
+    padding-block: calc(var(--space-16) + var(--space-6)) calc(var(--space-16) + var(--space-10));
+  }
+
+  .glyph {
+    --glyph: 8.5rem;
+
+    inset-block-start: 30%;
+    inset-inline-end: calc(var(--inset) + var(--glyph) * 0.5);
+  }
+
+  .copy p {
+    font-size: var(--text-callout);
+  }
+}

@@ -1,21 +1,21 @@
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
-import { ArrowRightIcon, ArrowUpRightIcon, CaretDownIcon, CheckIcon, GlobeHemisphereWestIcon } from "@/components/ui/icon";
+import { ArrowRightIcon, CaretDownIcon, ChatCircleTextIcon, GlobeHemisphereWestIcon } from "@/components/ui/icon";
 import { WelcomeSplash } from "@/features/auth/components/welcome-splash";
-import { formatPrice, plans, YEARLY_DISCOUNT } from "@/features/billing/plans";
 import { company, companyLines } from "@/lib/company";
 import { getSiteCopy, siteLinks, type SiteMenu } from "../content";
 import { siteLocaleHref, siteLocales, type SiteLocale } from "../locales";
 import { OPENING_LEAD } from "../opening";
-import { AutomationSection } from "../sections/automation";
+import { AboutSection, LightZone } from "../sections/about";
+import { BillingScene, HandoffScene, InboxScene, ModulesScene, TeamScene, VaultLink, VaultList } from "../sections/bento";
+import { BentoMotion } from "../sections/bento-motion";
 import { ClientSection } from "../sections/client";
 import { CompareSection } from "../sections/compare";
-import { DeliverySection } from "../sections/delivery";
-import { FinanceSection } from "../sections/finance";
 import { JourneySection } from "../sections/journey";
-import { SalesSection } from "../sections/sales";
-import { TrustSection } from "../sections/trust";
-import { ChannelGlyph, HandoffMock, InboxMock, MarqueeMock, ModuleGlyph, Mosaic, NetworkMock, PreviewMock, TeamGlyph, TeamMock, VaultMock, WorkflowMock } from "./site-mocks";
+import { PricingSection } from "../sections/pricing";
+import { TeamsSection } from "../sections/teams";
+import { Honeycomb, ModuleGlyph, NetworkMock, PreviewMock } from "./site-mocks";
+import { SitePulse } from "./site-pulse";
 import { SiteBeam } from "./site-beam";
 import { SiteMotion } from "./site-motion";
 import styles from "./site-page.module.css";
@@ -33,7 +33,7 @@ function Words({ text }: { text: string }) {
  * O site público do Specular (2026-12-10, a pedido), sobre a página da OpenBot como referência máxima: fundo escuro,
  * o título gigante no centro com a marca dentro, a janela do sistema logo abaixo, o diagrama das áreas, a grade de
  * recursos com telas vivas, o preço em tamanho de cartaz, os cartões coloridos que empilham na rolagem, as
- * perguntas, os módulos, os canais e a chamada final sobre um mosaico. O texto e as telas são do Specular.
+ * os módulos e a chamada final sobre uma colmeia, que dá direto no rodapé. O texto e as telas são do Specular.
  *
  * A página inteira é uma ilha de tema escuro (`data-scheme="dark"`), em qualquer tema do sistema. A marcação é do
  * servidor e já sai legível sem JavaScript; o movimento entra por cima, em `SiteMotion`, que lê os atributos
@@ -96,7 +96,7 @@ function MenuPanel({ menu, href, seeAll, tag }: { menu: SiteMenu; href: string; 
 }
 
 export function SitePage({ locale, opening }: { locale: SiteLocale; opening: boolean }) {
-  const { nav, ui, hero, network, features, marqueeRows, pricing, plans: planText, teams, faq, modulesIntro, modules, channels, closing, footer, mocks } = getSiteCopy(locale);
+  const { nav, ui, hero, network, features, pricing, plans: planText, teams, modulesIntro, modules, closing, footer, mocks } = getSiteCopy(locale);
   const language = siteLocales.find((item) => item.code === locale) ?? siteLocales[0];
   const lead = opening ? OPENING_LEAD : 0.1;
 
@@ -198,188 +198,66 @@ export function SitePage({ locale, opening }: { locale: SiteLocale; opening: boo
 
         <JourneySection locale={locale} />
 
-        <section id="recursos" className={styles.section} aria-labelledby="site-recursos">
-          <div className={styles.sectionHead}>
-            <h2 id="site-recursos" className={styles.display} data-reveal="">
-              {features.title}
-            </h2>
-            <p className={styles.lead} data-reveal="">
-              {features.text}
-            </p>
-          </div>
-          <div className={styles.bento}>
-            <article className={styles.card} data-area="inbox" data-reveal="">
-              <InboxMock copy={mocks.inbox} />
-              <h3>{features.cards.inbox.title}</h3>
-              <p>{features.cards.inbox.text}</p>
-            </article>
-            <article className={styles.card} data-area="modules" data-reveal="">
-              <MarqueeMock rows={marqueeRows} />
-              <h3>{features.cards.modules.title}</h3>
-              <p>{features.cards.modules.text}</p>
-            </article>
-            <article className={styles.card} data-area="vault" data-tint="" data-reveal="">
-              <div>
-                <h3>{features.cards.vault.title}</h3>
-                <p>{features.cards.vault.text}</p>
-              </div>
-              <VaultMock copy={mocks.vault} />
-            </article>
-            <article className={styles.card} data-area="team" data-reveal="">
-              <TeamMock copy={mocks.team} />
-              <h3>{features.cards.team.title}</h3>
-              <p>{features.cards.team.text}</p>
-            </article>
-            <article className={styles.card} data-area="handoff" data-reveal="">
-              <HandoffMock copy={mocks.handoff} />
-              <h3>{features.cards.handoff.title}</h3>
-              <p>{features.cards.handoff.text}</p>
-            </article>
-            <article className={styles.card} data-area="flows" data-reveal="">
-              <WorkflowMock copy={mocks.flow} />
-              <h3>{features.cards.flows.title}</h3>
-              <p>{features.cards.flows.text}</p>
-            </article>
-          </div>
-        </section>
+        <LightZone>
+          <AboutSection locale={locale} />
 
-        <SalesSection locale={locale} />
-
-        <FinanceSection locale={locale} />
-
-        <DeliverySection locale={locale} />
+          <section id="recursos" className={styles.section} aria-labelledby="site-recursos">
+            <div className={styles.sectionHead}>
+              <h2 id="site-recursos" className={styles.display} data-reveal="">
+                {features.title}
+              </h2>
+              <p className={styles.lead} data-reveal="">
+                {features.text}
+              </p>
+            </div>
+            <div className={styles.bento}>
+              <article className={styles.card} data-area="inbox" data-reveal="">
+                <InboxScene locale={locale} />
+                <h3>{features.cards.inbox.title}</h3>
+                <p>{features.cards.inbox.text}</p>
+              </article>
+              <article className={styles.card} data-area="modules" data-reveal="">
+                <ModulesScene />
+                <h3>{features.cards.modules.title}</h3>
+                <p>{features.cards.modules.text}</p>
+              </article>
+              <article className={styles.card} data-area="vault" data-tint="" data-dark="" data-scheme="dark" data-reveal="">
+                <div>
+                  <h3>{features.cards.vault.title}</h3>
+                  <p>{features.cards.vault.text}</p>
+                  <VaultLink />
+                </div>
+                <VaultList copy={mocks.vault} />
+              </article>
+              <article className={styles.card} data-area="team" data-reveal="">
+                <TeamScene locale={locale} />
+                <h3>{features.cards.team.title}</h3>
+                <p>{features.cards.team.text}</p>
+              </article>
+              <article className={styles.card} data-area="handoff" data-dark="" data-scheme="dark" data-reveal="">
+                <HandoffScene locale={locale} />
+                <h3>{features.cards.handoff.title}</h3>
+                <p>{features.cards.handoff.text}</p>
+              </article>
+              <article className={styles.card} data-area="billing" data-reveal="">
+                <BillingScene locale={locale} />
+                <h3>{features.cards.billing.title}</h3>
+                <p>{features.cards.billing.text}</p>
+              </article>
+            </div>
+            <BentoMotion />
+          </section>
+        </LightZone>
 
         <ClientSection locale={locale} />
 
-        <AutomationSection locale={locale} />
-
         <CompareSection locale={locale} />
 
-        <section id="precos" className={styles.pricing} aria-labelledby="site-precos">
-          <h2 id="site-precos" className={styles.pricingEyebrow} data-reveal="">
-            {pricing.eyebrow}
-          </h2>
-          <p className={styles.price} data-price="">
-            <span className={styles.priceText}>{pricing.price}</span>
-            <span className={styles.lens} aria-hidden="true" data-lens="" />
-          </p>
-          <ul className={styles.checks} data-reveal="">
-            {pricing.checks.map((item) => (
-              <li key={item}>
-                <CheckIcon weight="bold" aria-hidden="true" />
-                {item}
-              </li>
-            ))}
-          </ul>
-          <div className={styles.actions} data-reveal="">
-            <Button href={siteLinks.signup} radius="full">
-              {ui.start}
-            </Button>
-            <a href="#planos" className={styles.textLink}>
-              {ui.paidPlans} <ArrowRightIcon aria-hidden="true" />
-            </a>
-          </div>
-          <ul id="planos" className={styles.plans}>
-            {plans.map((plan) => (
-              <li key={plan.id} className={styles.plan} data-popular={plan.popular ? "" : undefined} data-reveal="">
-                <p className={styles.planHead}>
-                  <strong>{planText[plan.id].name}</strong>
-                  {plan.popular && <span className={styles.badge}>{ui.popular}</span>}
-                </p>
-                <p className={styles.planPrice}>
-                  <strong>R$ {formatPrice(plan.price.monthly)}</strong>
-                  <span>{ui.perMonth}</span>
-                </p>
-                <p className={styles.planNote}>
-                  {plan.price.yearly > 0 ? ui.yearly.replace("{price}", formatPrice(plan.price.yearly)).replace("{discount}", String(YEARLY_DISCOUNT)) : ui.freeNote}
-                </p>
-                <ul className={styles.planFeatures}>
-                  {planText[plan.id].features.map((feature) => (
-                    <li key={feature.label}>
-                      <CheckIcon weight="bold" aria-hidden="true" />
-                      <span>
-                        {feature.label}
-                        {feature.note && <small> {feature.note}</small>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <PricingSection pricing={pricing} planText={planText} ui={ui} />
 
-        {/* Para equipes: o texto fica parado à esquerda enquanto os cartões coloridos sobem e empilham à direita.
-            A lista numerada marca qual está em cima. No celular os cartões seguem em lista. */}
-        <section id="equipes" className={styles.teams} aria-labelledby="site-equipes">
-          <div className={styles.teamsHead} data-reveal="">
-            <h2 id="site-equipes" className={styles.display}>
-              {teams.title[0]}
-              <br />
-              {teams.title[1]}
-            </h2>
-            <p className={styles.teamsSubtitle}>{teams.subtitle}</p>
-            <p className={styles.lead}>{teams.text}</p>
-            <div className={styles.actions}>
-              <Button href={siteLinks.contact} radius="full">
-                {ui.talk}
-              </Button>
-              <a href="#precos" className={styles.textLink}>
-                {ui.alliancePlan} <ArrowRightIcon aria-hidden="true" />
-              </a>
-            </div>
-            <ol className={styles.teamsNav} data-teams-nav="">
-              {teams.cards.map((card, index) => (
-                <li key={card.tag} data-active={index === 0 ? "" : undefined}>
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                  {card.tag}
-                </li>
-              ))}
-            </ol>
-          </div>
-          <ul className={styles.teamsCards}>
-            {teams.cards.map((card, index) => (
-              <li key={card.tag} className={styles.teamsCard} data-tone={card.tone} data-teams-card="">
-                <p className={styles.teamsMeta}>
-                  <span>{card.tag}</span>
-                  <span>
-                    {String(index + 1).padStart(2, "0")} / {String(teams.cards.length).padStart(2, "0")}
-                  </span>
-                </p>
-                <span className={styles.teamsGlyph} aria-hidden="true">
-                  <TeamGlyph icon={card.icon} />
-                </span>
-                <h3>{card.title}</h3>
-                <p>{card.text}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <TeamsSection teams={teams} ui={ui} />
 
-        <TrustSection locale={locale} />
 
-        <section id="perguntas" className={styles.faqSection} aria-labelledby="site-perguntas">
-          <div className={styles.faqHead} data-reveal="">
-            <h2 id="site-perguntas" className={styles.display}>
-              {ui.faqTitle}
-            </h2>
-            <p className={styles.lead}>{ui.faqText}</p>
-            <a href={siteLinks.contact} className={styles.textLink}>
-              {ui.faqAsk} <ArrowRightIcon aria-hidden="true" />
-            </a>
-          </div>
-          <div className={styles.faq}>
-            {faq.map((item) => (
-              <details key={item.question} name="site-perguntas" data-reveal="">
-                <summary>
-                  {item.question}
-                  <CaretDownIcon aria-hidden="true" />
-                </summary>
-                <p>{item.answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
 
         <section id="modulos" className={styles.section} aria-labelledby="site-modulos">
           <div className={styles.sectionHead}>
@@ -390,59 +268,34 @@ export function SitePage({ locale, opening }: { locale: SiteLocale; opening: boo
               {modulesIntro.text}
             </p>
           </div>
-          <ul className={styles.modules}>
+          {/* A grade dos módulos: doze casas numa peça só, separadas por um fio, cada uma com o ícone, o nome e
+              uma linha do que o módulo faz. De tempo em tempo uma casa acende sozinha, como se o ponteiro passasse. */}
+          <SitePulse root="[data-modules]" target="li" every={1100} hold={1400} />
+          <ul className={styles.modules} data-reveal="" data-modules="">
             {modules.map((item) => (
-              <li key={item.name} className={styles.module} data-from={item.tones[0]} data-to={item.tones[1]} data-reveal="">
-                <span className={styles.moduleArt} aria-hidden="true">
-                  <span className={styles.moduleChip}>
-                    <ModuleGlyph icon={item.icon} />
-                  </span>
+              <li key={item.name} className={styles.module}>
+                <span className={styles.moduleIcon} aria-hidden="true">
+                  <ModuleGlyph icon={item.icon} />
                 </span>
-                <span className={styles.moduleName}>{item.name}</span>
+                <span className={styles.moduleCopy}>
+                  <strong>{item.name}</strong>
+                  <span>{item.text}</span>
+                </span>
               </li>
             ))}
           </ul>
         </section>
 
-        <section id="canais" className={styles.section} aria-labelledby="site-canais">
-          <div className={styles.sectionHead}>
-            <h2 id="site-canais" className={styles.display} data-reveal="">
-              {channels.title}
-            </h2>
-            <p className={styles.lead} data-reveal="">
-              {channels.text}
-            </p>
-          </div>
-          <ul className={styles.channels}>
-            {channels.cards.map((card) => (
-              <li key={card.name} className={styles.channel} data-tone={card.tone} data-reveal="">
-                <p className={styles.channelTop}>
-                  <span className={styles.channelGlyph} aria-hidden="true">
-                    <ChannelGlyph icon={card.icon} />
-                  </span>
-                  <span className={styles.channelBadge}>{ui.available}</span>
-                </p>
-                <h3>{card.name}</h3>
-                <p>{card.detail}</p>
-                <a href={siteLinks.signup}>
-                  {card.action} <ArrowUpRightIcon aria-hidden="true" />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className={styles.closing} aria-labelledby="site-comecar">
-          <Mosaic count={192} />
-          <span className={styles.closingVeil} aria-hidden="true" />
+        <section className={styles.closing} aria-labelledby="site-comecar" data-closing="">
+          <SitePulse root="[data-closing]" target="[data-hex]:not([data-hole])" every={600} hold={1500} count={2} />
+          <Honeycomb rows={7} columns={26} />
           <div className={styles.closingCopy} data-reveal="">
             <h2 id="site-comecar">{closing.title}</h2>
-            <p>{closing.text}</p>
             <div className={styles.actions}>
               <Button href={siteLinks.signup} radius="full">
                 {ui.start}
               </Button>
-              <Button href={siteLinks.contact} radius="full" variant="outline">
+              <Button href={siteLinks.contact} radius="full" variant="outline" iconStart={<ChatCircleTextIcon weight="regular" />}>
                 {ui.contact}
               </Button>
             </div>

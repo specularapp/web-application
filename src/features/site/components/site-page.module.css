@@ -2,7 +2,11 @@
    paleta dela sai dos tokens da casa: os cinzas são o rótulo misturado ao fundo (10% dá o grafite do fundo, 13% a
    superfície dos cartões) e os tons pastel são as cores do sistema clareadas. As medidas grandes também são conta
    sobre os tokens: o título do herói é três vezes o `large-title`. */
-.page {
+/* A paleta do site. Vale também em todo trecho que marca o próprio tema (`data-scheme`) dentro da página, como a
+   seção "Sobre", que é clara, e o cabeçalho enquanto passa por ela: as variáveis são recalculadas ali com as cores
+   daquele tema, em vez de herdar as do escuro já resolvidas no `.page`. */
+.page,
+.page [data-scheme] {
   --site-canvas: color-mix(in srgb, var(--color-label) 10%, var(--color-bg));
   --site-surface: color-mix(in srgb, var(--color-label) 13%, var(--color-bg));
   --site-raised: color-mix(in srgb, var(--color-label) 16%, var(--color-bg));
@@ -10,6 +14,9 @@
   --site-line-strong: color-mix(in srgb, var(--color-label) 16%, transparent);
   --site-text: var(--color-label);
   --site-soft: color-mix(in srgb, var(--color-label) 86%, var(--color-bg));
+  /* As descrições embaixo dos títulos (2026-12-11, a pedido: "uma cor menos destaque, para não ficar competindo com
+     os títulos"): mais apagadas que o texto suave, mais claras que o texto de apoio dos cartões. */
+  --site-lead-ink: color-mix(in srgb, var(--color-label) 64%, var(--color-bg));
   --site-muted: color-mix(in srgb, var(--color-label) 58%, var(--color-bg));
   --site-ink: color-mix(in srgb, var(--color-label) 8%, var(--color-bg));
   --site-paper: color-mix(in srgb, var(--color-label) 96%, var(--color-bg));
@@ -25,6 +32,12 @@
   --site-width: min(100% - var(--space-6) * 2, 71.5rem);
   --site-display: calc(var(--text-large-title) * 1.88);
   --site-lead: calc(var(--text-headline) * 1.14);
+}
+
+.page {
+  /* O preto da página, guardado já resolvido: a ilha clara herda este valor, e não o recalcula, então a cúpula que
+     devolve o preto no fim dela sai exatamente na cor do fundo. */
+  --site-night: var(--site-canvas);
 
   min-height: 100dvh;
   overflow-x: clip;
@@ -32,17 +45,22 @@
   background-color: var(--site-canvas);
 }
 
-.page h1,
-.page h2,
-.page h3,
-.page p,
-.page ul,
-.page ol {
+/* Sem algarismo tabular em nenhum texto do site (2026-12-11, a pedido: "tire tabular dos textos"). Os estilos do
+   site já não pedem; esta regra anula o que vem das peças do sistema que a página reaproveita (os selos, a caixa de
+   entrada e o quadro da prévia do topo), sem mexer nelas. A classe vai em dobro para vencer a classe simples de
+   cada peça. */
+.page.page * {
+  font-variant-numeric: normal;
+}
+
+/* O que está dentro de `data-document` fica de fora: ali quem desenha é a página real do sistema (orçamento,
+   contrato, cobrança, acompanhamento e pesquisa), com as margens e os marcadores dela. O `:where` deixa o peso
+   do seletor igual ao de antes. */
+.page :is(h1, h2, h3, p, ul, ol):where(:not([data-document] *)) {
   margin: 0;
 }
 
-.page ul,
-.page ol {
+.page :is(ul, ol):where(:not([data-document] *)) {
   padding: 0;
   list-style: none;
 }
@@ -88,6 +106,16 @@
 
 .header[data-scrolled]::before {
   opacity: 1;
+}
+
+/* Sobre a seção clara o véu é do branco da folha dela, e não do cinza do fundo do site. */
+.header[data-scheme="light"]::before {
+  background: linear-gradient(var(--color-bg) 35%, transparent);
+}
+
+/* Sobre os painéis coloridos de "Specular para equipes" não há véu: a cor do painel vai até o topo da tela. */
+.header[data-veil="none"]::before {
+  opacity: 0;
 }
 
 @keyframes site-header {
@@ -764,7 +792,7 @@
   max-width: 45rem;
   font-size: var(--site-lead);
   line-height: 1.55;
-  color: var(--site-soft);
+  color: var(--site-lead-ink);
   text-wrap: pretty;
 }
 
@@ -831,7 +859,7 @@
   max-width: 39rem;
   font-size: var(--site-lead);
   line-height: 1.55;
-  color: var(--site-soft);
+  color: var(--site-lead-ink);
 }
 
 .leadCenter {
@@ -857,13 +885,18 @@
   grid-template-areas:
     "inbox modules"
     "inbox vault"
-    "team flows"
-    "handoff flows";
+    "team billing"
+    "handoff billing";
   grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
   gap: var(--space-4);
 }
 
+/* O cartão do bento (2026-12-11, a pedido: "mais elegante ... evite usar roxo, use preto ... tire esse cinza
+   horrível"): branco, com um fio quase invisível e uma sombra longa e macia, como os bentos claros de referência.
+   No alto, atrás da tela de dentro, uma grade de pontos que some para baixo faz de palco para ela. */
 .card {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto auto;
   grid-template-columns: minmax(0, 1fr);
@@ -871,9 +904,23 @@
   min-width: 0;
   padding: var(--space-6);
   overflow: hidden;
-  background-color: var(--site-surface);
-  border: 0.0625rem solid var(--site-line);
+  background-color: var(--color-bg);
+  border: 0.0625rem solid color-mix(in srgb, var(--site-text) 9%, transparent);
   border-radius: var(--site-card-radius);
+  /* Sem a sombra longa (2026-12-11, a pedido: "está dando para ver o corte ... tire a sombra dos cards"): ela era
+     cortada pela cúpula de saída, que vem logo depois do bento. Fica só o fio e um degrau mínimo. */
+  box-shadow: 0 0.0625rem 0.125rem color-mix(in srgb, var(--site-text) 4%, transparent);
+}
+
+.card::before {
+  position: absolute;
+  inset: 0 0 30%;
+  z-index: -1;
+  content: "";
+  background-image: radial-gradient(color-mix(in srgb, var(--site-text) 14%, transparent) 0.0625rem, transparent 0.0625rem);
+  background-size: var(--space-4) var(--space-4);
+  -webkit-mask-image: radial-gradient(ellipse 75% 80% at 50% 10%, var(--site-ink), transparent);
+  mask-image: radial-gradient(ellipse 75% 80% at 50% 10%, var(--site-ink), transparent);
 }
 
 .card[data-area="inbox"] {
@@ -896,23 +943,24 @@
   grid-area: handoff;
 }
 
-.card[data-area="flows"] {
-  grid-area: flows;
+.card[data-area="billing"] {
+  grid-area: billing;
   padding-block-start: var(--space-10);
 }
 
-.card[data-area="flows"] > :first-child {
+.card[data-area="billing"] > :first-child {
   align-self: center;
+}
+
+/* A cena da caixa de entrada estica até a altura do cartão, que ocupa duas linhas da grade. */
+.card[data-area="inbox"] > :first-child {
+  align-self: stretch;
 }
 
 /* A tela viva fica em cima; o título e o texto assentam embaixo. */
 .card > :first-child {
   align-self: start;
   margin-block-end: var(--space-5);
-}
-
-.card[data-area="modules"] > :first-child {
-  margin-inline: calc(var(--space-6) * -1);
 }
 
 .card h3 {
@@ -922,23 +970,33 @@
   line-height: var(--leading-tight);
 }
 
-.card p {
+/* Só a frase do cartão: os parágrafos de dentro das cenas têm o desenho delas. */
+.card > p,
+.card[data-tint] > :first-child > p {
   max-width: 34rem;
   font-size: var(--text-subheadline);
   line-height: var(--leading-normal);
-  color: var(--site-muted);
+  color: var(--site-lead-ink);
 }
 
-/* O cartão de destaque: a cor cheia, o texto em tinta escura e a lista em papel claro saindo pela ponta. */
+/* Os dois cartões pretos da grade, longe um do outro (2026-12-11, a pedido: "bote 2 quadrados pretos, distantes"): o
+   da equipe, no alto à direita, e o do contrato, embaixo à esquerda. São ilhas escuras dentro do trecho claro, com
+   um clarão branco discreto no canto. */
+.card[data-dark] {
+  color: var(--site-text);
+  background-color: var(--color-bg);
+  background-image: radial-gradient(90% 90% at 100% 0%, color-mix(in srgb, var(--site-text) 12%, transparent), transparent 60%);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* O da equipe põe o texto de um lado e a lista em papel claro saindo pela ponta. */
 .card[data-tint] {
   grid-template-rows: auto;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-5);
   align-items: start;
   padding-block-end: 0;
-  color: var(--site-ink);
-  background-color: var(--tone-lilac);
-  border-color: transparent;
 }
 
 .card[data-tint] > :first-child {
@@ -948,117 +1006,11 @@
   margin: 0;
 }
 
-.card[data-tint] p {
-  color: color-mix(in srgb, var(--site-ink) 76%, transparent);
-}
-
 .card[data-tint] > :last-child {
   align-self: end;
   margin-inline-end: calc(var(--space-10) * -1);
   border-end-start-radius: 0;
   border-end-end-radius: 0;
-}
-
-/* O preço em tamanho de cartaz, com o brilho que passa por ele e a lente por cima. */
-.pricing {
-  display: grid;
-  gap: var(--space-6);
-  justify-items: center;
-  width: var(--site-width);
-  padding-block-start: var(--site-gap);
-  margin-inline: auto;
-  text-align: center;
-  scroll-margin-block-start: calc(var(--space-12) * -1);
-}
-
-.pricingEyebrow {
-  font-size: var(--text-headline);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
-}
-
-.price {
-  position: relative;
-  display: inline-grid;
-  line-height: 0.82;
-}
-
-.priceText {
-  font-size: clamp(8rem, 27vw, 21rem);
-  font-weight: var(--weight-bold);
-  letter-spacing: -0.07em;
-  color: transparent;
-  background-image:
-    linear-gradient(104deg, transparent 38%, var(--site-paper) 50%, transparent 62%),
-    linear-gradient(180deg, var(--site-text) 30%, color-mix(in srgb, var(--site-text) 38%, var(--site-canvas)));
-  background-position:
-    130% 0,
-    0 0;
-  background-repeat: no-repeat;
-  background-size:
-    260% 100%,
-    100% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: site-sheen 5.5s var(--ease-standard) infinite;
-}
-
-@keyframes site-sheen {
-  0%,
-  55% {
-    background-position:
-      130% 0,
-      0 0;
-  }
-
-  100% {
-    background-position:
-      -60% 0,
-      0 0;
-  }
-}
-
-.lens {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-end: -2%;
-  width: 0.64em;
-  aspect-ratio: 1;
-  font-size: clamp(8rem, 27vw, 21rem);
-  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--site-text) 20%, transparent), transparent 58%);
-  border-radius: var(--radius-full);
-  box-shadow:
-    inset 0 0 0 0.0625rem var(--site-line-strong),
-    inset 0 0.0625rem 0 color-mix(in srgb, var(--site-text) 40%, transparent),
-    inset 0 -0.12em 0.2em color-mix(in srgb, var(--tone-blue) 36%, transparent),
-    inset 0 0.12em 0.2em color-mix(in srgb, var(--tone-coral) 26%, transparent),
-    0 0.06em 0.2em color-mix(in srgb, var(--color-bg) 60%, transparent);
-  translate: 0 -50%;
-  -webkit-backdrop-filter: brightness(1.3) saturate(1.5);
-  backdrop-filter: brightness(1.3) saturate(1.5);
-}
-
-.checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-8);
-  justify-content: center;
-  font-size: var(--text-subheadline);
-}
-
-.checks li,
-.planFeatures li {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: baseline;
-}
-
-.checks svg,
-.planFeatures svg {
-  flex-shrink: 0;
-  width: 0.875rem;
-  height: 0.875rem;
-  translate: 0 0.125rem;
 }
 
 .textLink {
@@ -1077,485 +1029,128 @@
   transition: translate var(--duration-base) var(--ease-settle);
 }
 
-@media (hover: hover) {
-  .textLink:hover svg {
-    translate: 0.1875rem 0;
-  }
-}
-
-.plans {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-  width: 100%;
-  margin-block-start: var(--space-12);
-  text-align: start;
-  scroll-margin-block-start: calc(var(--space-16) + var(--space-8));
-}
-
-.plan {
-  display: grid;
-  gap: var(--space-2);
-  align-content: start;
-  padding: var(--space-6);
-  background-color: var(--site-surface);
-  border: 0.0625rem solid var(--site-line);
-  border-radius: var(--site-card-radius);
-}
-
-.plan[data-popular] {
-  background-color: var(--site-raised);
-  border-color: var(--site-line-strong);
-}
-
-.planHead {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--text-headline);
-}
-
-.badge {
-  padding: 0 var(--space-2);
-  font-size: var(--text-caption-2);
-  font-weight: var(--weight-semibold);
-  line-height: 1.8;
-  color: var(--site-ink);
-  background-color: var(--tone-lilac);
-  border-radius: var(--radius-full);
-}
-
-.planPrice {
-  display: flex;
-  gap: var(--space-2);
-  align-items: baseline;
-  margin-block-start: var(--space-3);
-}
-
-.planPrice strong {
-  font-size: calc(var(--text-large-title) * 1.25);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-tighter);
-  line-height: 1;
-}
-
-.planPrice span,
-.planNote {
-  font-size: var(--text-footnote);
-  color: var(--site-muted);
-}
-
-.planFeatures {
-  display: grid;
-  gap: var(--space-2);
-  padding-block-start: var(--space-5);
-  margin-block-start: var(--space-4);
-  font-size: var(--text-subheadline);
-  color: var(--site-soft);
-  border-block-start: 0.0625rem solid var(--site-line);
-}
-
-.planFeatures small {
-  font-size: var(--text-caption-1);
-  color: var(--site-muted);
-}
-
-/* Para equipes: o texto preso à esquerda e os cartões coloridos que sobem e empilham à direita, cada um parando
-   um degrau abaixo do anterior. */
-.teams {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  gap: var(--space-16);
-  align-items: start;
-  width: var(--site-width);
-  padding-block-start: var(--site-gap);
-  margin-inline: auto;
-  scroll-margin-block-start: calc(var(--space-12) * -1);
-}
-
-.teamsHead {
-  position: sticky;
-  inset-block-start: calc(var(--space-16) + var(--space-8));
-  display: grid;
-  gap: var(--space-4);
-  justify-items: start;
-}
-
-.teamsSubtitle {
-  font-size: var(--site-lead);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tight);
-}
-
-.teamsHead .actions {
-  justify-content: flex-start;
-  margin-block: var(--space-3) var(--space-8);
-}
-
-.teamsNav {
-  display: grid;
-  gap: var(--space-4);
-  font-size: var(--text-footnote);
-  color: var(--site-muted);
-}
-
-.teamsNav li {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
-  padding-inline-start: var(--space-3);
-  border-inline-start: 0.125rem solid transparent;
-  transition:
-    color var(--duration-slow) var(--ease-standard),
-    border-color var(--duration-slow) var(--ease-standard);
-}
-
-.teamsNav span {
-  font-family: var(--font-code);
-  font-size: var(--text-caption-2);
-}
-
-.teamsNav li[data-active] {
-  color: var(--site-text);
-  border-inline-start-color: var(--tone-lilac);
-}
-
-.teamsCards {
-  display: grid;
-  gap: var(--space-6);
-}
-
-.teamsCard {
-  position: sticky;
-  inset-block-start: calc(var(--space-16) + var(--space-8));
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2) var(--space-6);
-  min-height: 22.5rem;
-  padding: 0 var(--space-10) var(--space-10);
-  color: var(--site-ink);
-  background-color: var(--tone);
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--site-ink) 7%, transparent) 0.0625rem, transparent 0.0625rem),
-    linear-gradient(90deg, color-mix(in srgb, var(--site-ink) 7%, transparent) 0.0625rem, transparent 0.0625rem);
-  background-size: var(--space-6) var(--space-6);
-  border: 0.0625rem solid color-mix(in srgb, var(--site-ink) 16%, transparent);
-  border-radius: var(--site-radius);
-  box-shadow: 0 -0.5rem 2rem color-mix(in srgb, var(--color-bg) 30%, transparent);
-}
-
-.teamsCard:nth-child(2) {
-  inset-block-start: calc(var(--space-16) * 2 + var(--space-8));
-}
-
-.teamsCard:nth-child(3) {
-  inset-block-start: calc(var(--space-16) * 3 + var(--space-8));
-}
-
-.teamsCard:nth-child(4) {
-  inset-block-start: calc(var(--space-16) * 4 + var(--space-8));
-}
-
-.teamsMeta {
-  display: flex;
-  grid-row: 1;
-  grid-column: 1 / -1;
-  align-items: center;
-  justify-content: space-between;
-  padding-block: var(--space-5) var(--space-8);
-  font-family: var(--font-code);
-  font-size: var(--text-caption-2);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.teamsMeta span:first-child {
-  padding: var(--space-1) var(--space-2);
-  border: 0.0625rem solid color-mix(in srgb, var(--site-ink) 50%, transparent);
-  border-radius: var(--radius-sm);
-}
-
-.teamsGlyph {
-  grid-row: 3 / span 2;
-  grid-column: 2;
-  align-self: end;
-  line-height: 0;
-}
-
-.teamsGlyph svg {
-  width: 8rem;
-  height: 8rem;
-}
-
-.teamsCard h3 {
-  grid-row: 3;
-  grid-column: 1;
-  font-size: clamp(var(--text-large-title), 4.4vw, calc(var(--text-large-title) * 1.65));
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tightest);
-  line-height: 0.98;
-}
-
-.teamsCard > p:last-child {
-  grid-row: 4;
-  grid-column: 1;
-  max-width: 24rem;
-  font-size: var(--text-subheadline);
-  line-height: var(--leading-normal);
-  color: color-mix(in srgb, var(--site-ink) 76%, transparent);
-}
-
-/* As perguntas: o título à esquerda e a lista à direita, uma resposta aberta por vez. */
-.faqSection {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: var(--space-16);
-  align-items: start;
-  width: var(--site-width);
-  padding-block-start: var(--site-gap);
-  margin-inline: auto;
-  scroll-margin-block-start: calc(var(--space-12) * -1);
-}
-
-.faqHead {
-  display: grid;
-  gap: var(--space-5);
-  justify-items: start;
-}
-
-.faq {
-  display: grid;
-  interpolate-size: allow-keywords;
-}
-
-.faq details {
-  border-block-end: 0.0625rem solid var(--site-line);
-}
-
-.faq summary {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-6) var(--space-half);
-  font-size: calc(var(--text-headline) * 1.06);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-tight);
-  cursor: pointer;
-  list-style: none;
-}
-
-.faq summary::-webkit-details-marker {
-  display: none;
-}
-
-.faq summary svg {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  color: var(--site-muted);
-  transition: rotate var(--duration-slow) var(--ease-settle);
-}
-
-.faq details[open] summary svg {
-  rotate: 180deg;
-}
-
-.faq details::details-content {
-  block-size: 0;
-  overflow: clip;
-  transition:
-    block-size var(--duration-slow) var(--ease-settle),
-    content-visibility var(--duration-slow) allow-discrete;
-}
-
-.faq details[open]::details-content {
-  block-size: auto;
-}
-
-.faq details p {
-  max-width: 38rem;
-  padding: 0 var(--space-half) var(--space-6);
-  font-size: var(--text-subheadline);
-  line-height: var(--leading-relaxed);
-  color: var(--site-muted);
-}
-
-/* Tudo o que vem dentro: um azulejo por módulo, com o degradê das duas cores dele borrado no topo. */
+/* Tudo o que vem dentro: uma grade grande numa peça só (2026-12-11, a pedido: "deixe como se fosse um grid
+   grandão", e depois "dá para otimizar mais o design para ficar mais objetivo"). As doze casas encostam uma na
+   outra e o que as separa é um fio: o vão de 1px deixa aparecer o fundo da grade, que é a cor do fio. Cada casa é
+   direta: o ícone em traço à esquerda, o nome e uma linha ao lado. */
+/* Sem moldura (2026-12-11, a pedido: "tire esse border-radius ... sem border das pontas e topos/fundos, só nos
+   divisores"): a grade não tem borda nem canto, e os únicos fios são os que separam uma casa da outra. */
 .modules {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: 0.0625rem;
+  background-color: var(--site-line-strong);
 }
 
 .module {
   display: grid;
-  overflow: hidden;
-  background-color: var(--site-surface);
-  border: 0.0625rem solid var(--site-line);
-  border-radius: var(--site-card-radius);
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  padding: var(--space-6);
+  background-color: var(--site-canvas);
+  transition: background-color var(--duration-glide) var(--ease-standard);
 }
 
-.moduleArt {
-  position: relative;
+.moduleIcon {
   display: grid;
   place-items: center;
-  height: 6.25rem;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse 60% 90% at 22% 30%, var(--from), transparent 70%),
-    radial-gradient(ellipse 70% 100% at 80% 70%, var(--to), transparent 70%),
-    color-mix(in srgb, var(--from) 40%, var(--to));
-  transition: scale var(--duration-glide) var(--ease-settle);
+  width: var(--space-10);
+  height: var(--space-10);
+  font-size: var(--text-title-3);
+  color: var(--site-text);
+  background-color: color-mix(in srgb, var(--site-text) 5%, transparent);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 0.0625rem color-mix(in srgb, var(--site-text) 10%, transparent);
+  transition:
+    color var(--duration-glide) var(--ease-standard),
+    background-color var(--duration-glide) var(--ease-standard);
+}
+
+.moduleCopy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.moduleCopy strong {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.moduleCopy span {
+  font-size: var(--text-footnote);
+  line-height: var(--leading-normal);
+  color: var(--site-muted);
+  text-wrap: pretty;
+}
+
+/* A casa acesa: com o ponteiro em cima, ou quando o pisca a escolhe (`data-lit`), ela clareia um degrau e o ícone
+   inverte, branco com o desenho escuro. */
+.module[data-lit] {
+  background-color: color-mix(in srgb, var(--site-text) 4%, var(--site-canvas));
+}
+
+.module[data-lit] .moduleIcon {
+  color: var(--site-canvas);
+  background-color: var(--site-text);
 }
 
 @media (hover: hover) {
-  .module:hover .moduleArt {
-    scale: 1.06;
+  .module:hover {
+    background-color: color-mix(in srgb, var(--site-text) 4%, var(--site-canvas));
+  }
+
+  .module:hover .moduleIcon {
+    color: var(--site-canvas);
+    background-color: var(--site-text);
   }
 }
 
-.moduleChip {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--site-text);
-  background-color: var(--site-ink);
-  border-radius: var(--radius-full);
-  box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--site-ink) 30%, transparent);
-}
-
-.moduleChip svg {
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
-.moduleName {
-  padding: var(--space-4) var(--space-5);
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-semibold);
-}
-
-/* Onde usar: seis cartões de cor cheia, com o desenho grande em cima. */
-.channels {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.channel {
-  display: grid;
-  gap: var(--space-1);
-  align-content: end;
-  min-height: 19rem;
-  padding: var(--space-8);
-  color: var(--site-ink);
-  background-color: var(--tone);
-  border-radius: var(--site-radius);
-}
-
-.channelTop {
-  display: flex;
-  align-items: flex-start;
-  align-self: start;
-  justify-content: space-between;
-  margin-block-end: auto;
-}
-
-.channelGlyph {
-  line-height: 0;
-}
-
-.channelGlyph svg {
-  width: 4.5rem;
-  height: 4.5rem;
-}
-
-.channelBadge {
-  padding: var(--space-1) var(--space-2);
-  font-family: var(--font-code);
-  font-size: var(--text-caption-2);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border: 0.0625rem solid color-mix(in srgb, var(--site-ink) 40%, transparent);
-  border-radius: var(--radius-full);
-}
-
-.channel h3 {
-  margin-block-start: var(--space-8);
-  font-size: var(--text-large-title);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-tighter);
-  line-height: 1;
-}
-
-.channel > p:not(.channelTop) {
-  font-size: var(--text-footnote);
-  color: color-mix(in srgb, var(--site-ink) 72%, transparent);
-}
-
-.channel a {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  justify-self: start;
-  margin-block-start: var(--space-5);
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-semibold);
-  color: inherit;
-  text-decoration: none;
-}
-
-.channel a svg {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
-/* A chamada final: o mosaico colorido de ponta a ponta, borrado no meio para o título respirar. */
+/* A chamada final, no desenho da chamada final da OpenBot: a colmeia colorida de ponta a ponta, inteira em cima e
+   embaixo, com um recorte no meio das três fileiras de baixo, onde ficam o título e os botões sobre o fundo da
+   página (2026-12-11, a pedido: "tire esse blur do container ... o degradê ... deixe o recorte como se fosse o
+   próprio desenho dos hexágonos ... apenas o título e os botões"). Não há painel, halo nem degradê: o recorte é da
+   colmeia. As medidas das casas moram aqui porque a seção usa a altura das três fileiras para centrar o texto. */
 .closing {
-  position: relative;
+  --hex-w: 7.25rem;
+  --hex-gap: 0.375rem;
+  --hex-h: calc(var(--hex-w) * 1.1547);
+  /* De uma fileira para a outra: três quartos da casa mais o vão. */
+  --hex-pitch: calc(var(--hex-h) * 0.75 + var(--hex-gap));
+
   display: grid;
-  place-items: center;
-  min-height: 38rem;
+  grid-template-columns: minmax(0, 1fr);
   margin-block-start: var(--site-gap);
-  overflow: hidden;
-  isolation: isolate;
+  overflow-x: clip;
 }
 
-.closingVeil {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 46% 62% at 50% 50%, color-mix(in srgb, var(--site-canvas) 78%, transparent) 30%, transparent 100%);
-  -webkit-backdrop-filter: blur(1.5rem);
-  backdrop-filter: blur(1.5rem);
-  -webkit-mask-image: radial-gradient(ellipse 50% 66% at 50% 50%, var(--site-ink) 35%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 66% at 50% 50%, var(--site-ink) 35%, transparent 100%);
+.closing > * {
+  grid-area: 1 / 1;
 }
 
+/* O título e os botões, centrados no recorte: a caixa tem a altura das três fileiras de baixo e encosta no pé. */
 .closingCopy {
   position: relative;
+  z-index: 1;
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-8);
+  place-content: center;
+  place-self: end center;
   justify-items: center;
-  max-width: 36rem;
-  padding: var(--space-6);
+  width: min(calc(var(--hex-w) * 5.6), 100% - var(--space-8));
+  height: calc(var(--hex-h) + var(--hex-pitch) * 2);
   text-align: center;
 }
 
 .closingCopy h2 {
-  font-size: clamp(var(--text-title-1), 4.2vw, calc(var(--text-large-title) * 1.3));
-  font-weight: var(--weight-semibold);
+  font-size: clamp(var(--text-title-1), 4.4vw, calc(var(--text-large-title) * 1.5));
+  font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-tighter);
-  line-height: 1.05;
-}
-
-.closingCopy p {
-  font-size: var(--text-headline);
-  line-height: var(--leading-normal);
-  color: var(--site-soft);
+  line-height: 1.02;
+  text-wrap: balance;
 }
 
 .footer {
@@ -1623,93 +1218,34 @@
   border-block-start: 0.0625rem solid var(--site-line);
 }
 
-.page a:focus-visible,
-.faq summary:focus-visible {
+.page a:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
 
-.menuMark[data-tone="lilac"],
-.teamsCard[data-tone="lilac"],
-.channel[data-tone="lilac"] {
+.menuMark[data-tone="lilac"] {
   --tone: var(--tone-lilac);
 }
 
-.menuMark[data-tone="green"],
-.teamsCard[data-tone="green"],
-.channel[data-tone="green"] {
+.menuMark[data-tone="green"] {
   --tone: var(--tone-green);
 }
 
-.menuMark[data-tone="amber"],
-.teamsCard[data-tone="amber"],
-.channel[data-tone="amber"] {
+.menuMark[data-tone="amber"] {
   --tone: var(--tone-amber);
 }
 
-.menuMark[data-tone="blue"],
-.teamsCard[data-tone="blue"],
-.channel[data-tone="blue"] {
+.menuMark[data-tone="blue"] {
   --tone: var(--tone-blue);
 }
 
-.menuMark[data-tone="coral"],
-.channel[data-tone="coral"] {
+.menuMark[data-tone="coral"] {
   --tone: var(--tone-coral);
 }
 
-.menuMark[data-tone="mint"],
-.channel[data-tone="mint"] {
+.menuMark[data-tone="mint"] {
   --tone: var(--tone-mint);
-}
-
-.module[data-from="lilac"] {
-  --from: var(--tone-lilac);
-}
-
-.module[data-from="green"] {
-  --from: var(--tone-green);
-}
-
-.module[data-from="amber"] {
-  --from: var(--tone-amber);
-}
-
-.module[data-from="blue"] {
-  --from: var(--tone-blue);
-}
-
-.module[data-from="coral"] {
-  --from: var(--tone-coral);
-}
-
-.module[data-from="mint"] {
-  --from: var(--tone-mint);
-}
-
-.module[data-to="lilac"] {
-  --to: var(--tone-lilac);
-}
-
-.module[data-to="green"] {
-  --to: var(--tone-green);
-}
-
-.module[data-to="amber"] {
-  --to: var(--tone-amber);
-}
-
-.module[data-to="blue"] {
-  --to: var(--tone-blue);
-}
-
-.module[data-to="coral"] {
-  --to: var(--tone-coral);
-}
-
-.module[data-to="mint"] {
-  --to: var(--tone-mint);
 }
 
 /* Tela média: os links do cabeçalho somem, a grade vira uma coluna e os cartões de equipe deixam de empilhar. */
@@ -1733,29 +1269,8 @@
       "vault"
       "team"
       "handoff"
-      "flows";
+      "billing";
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .teams,
-  .faqSection {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-10);
-  }
-
-  .teamsHead,
-  .teamsCard,
-  .teamsCard:nth-child(n) {
-    position: static;
-  }
-
-  .teamsNav {
-    display: none;
-  }
-
-  .plans,
-  .channels {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .modules {
@@ -1793,8 +1308,6 @@
     margin-inline-end: 0;
   }
 
-  .plans,
-  .channels,
   .footerGrid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1803,18 +1316,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .teamsCard {
+  .closing {
+    --hex-w: 5.25rem;
+  }
+
+  /* No celular a casa fica em pé: o ícone em cima, o nome e a linha embaixo. */
+  .module {
     grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-    padding-inline: var(--space-6);
-    padding-block-end: var(--space-6);
-  }
-
-  .teamsGlyph {
-    display: none;
-  }
-
-  .channel {
-    min-height: 15rem;
+    gap: var(--space-3);
+    align-content: start;
+    padding: var(--space-5);
   }
 }
