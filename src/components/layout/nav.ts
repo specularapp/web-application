@@ -176,6 +176,8 @@ export const navGroups: NavGroup[] = [
           { label: "Segmentos", href: "/whatsapp/segmentos", icon: UsersThreeIcon },
           { label: "Modelos", href: "/whatsapp/modelos", icon: ChatTextIcon },
           { label: "Instagram", href: "/instagram", icon: InstagramLogoIcon },
+          /* Os comentários das publicações e das lives do Instagram, com resposta pública e privada (2026-12-13). */
+          { label: "Comentários", href: "/instagram/comentarios", icon: ChatCircleTextIcon },
         ],
       },
       {

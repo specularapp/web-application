@@ -37,6 +37,7 @@ export function emptyContext(team: RunContext["equipe"]): RunContext {
     orcamento: { numero: "", valor: "", valor_centavos: 0 },
     equipe: team,
     mensagem: { texto: "", de: "", nome: "", canal: "" },
+    comentario: { id: "", texto: "", usuario: "", midia: "", ao_vivo: false, em: "" },
     entrada: {},
     resposta: { status: 0, corpo: "" },
     campos: {},
@@ -67,6 +68,7 @@ export function sampleContext(team: RunContext["equipe"], client: SampleClient):
     orcamento: { numero: "ORC-2026-0029", valor: formatMoney(117_880), valor_centavos: 117_880 },
     equipe: team,
     mensagem: { texto: "Oi! Queria saber o valor do site.", de: "+55 11 98765-4321", nome: client.name, canal: "whatsapp" },
+    comentario: { id: "17900000000000000", texto: "Quanto custa? Quero orçamento!", usuario: "marina.costa", midia: "17800000000000000", ao_vivo: false, em: new Date().toISOString() },
     entrada: { evento: "pedido.criado", pedido: { numero: "1042", valor: 480 } },
     resposta: { status: 0, corpo: "" },
     campos: {},
@@ -102,6 +104,8 @@ export type RunEffects = {
   sendChannel: (input: { channel: "whatsapp" | "instagram"; to: string; text: string }) => Promise<{ ok: true } | { ok: false; error: string; unconnected?: boolean }>;
   /** Passa a conversa do contato para uma pessoa da equipe e tira das automações (2026-12-09). */
   handoff: (input: { channel: "whatsapp" | "instagram"; contact: string; contactName: string; reason: string; audience: "admins" | "everyone" }) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Responde um comentário do Instagram: em público, embaixo dele, ou em privado, no direct de quem comentou (2026-12-13). */
+  instagramComment: (input: { mode: "public" | "private"; commentId: string; mediaId: string; live: boolean; at: string; text: string }) => Promise<{ ok: true } | { ok: false; error: string; unconnected?: boolean }>;
   /** A autenticação de uma credencial da equipe, aberta no servidor (2026-12-06). */
   credential: (id: string, kind?: string) => Promise<{ ok: true; headers: Record<string, string>; query: Record<string, string> } | { ok: false; error: string }>;
 };
@@ -288,6 +292,22 @@ async function attempt(automation: Automation, node: AutomationNode, input: RunI
       const sent = await input.effects.sendChannel({ channel, to, text });
       if (!sent.ok) return { status: sent.unconnected ? "skipped" : "failed", detail: sent.error };
       return { status: "done", detail: mode === "test" && channel === "whatsapp" ? `Mensagem enviada para você (${to}) no lugar do destinatário.` : `Mensagem enviada pelo ${label}.` };
+    }
+    /* As respostas a um comentário do Instagram (2026-12-13): a pública aparece embaixo dele; a privada é um direct
+       para quem comentou, que a Meta só aceita uma vez por comentário, até sete dias depois dele, e numa live só
+       enquanto ela está no ar. As três regras são conferidas no serviço. No teste nada sai. */
+    case "action.instagram_comment_reply":
+    case "action.instagram_private_reply": {
+      const privately = node.kind === "action.instagram_private_reply";
+      const what = privately ? "resposta privada" : "resposta ao comentário";
+      const text = render(String(node.config.message ?? ""), context).trim().slice(0, privately ? 1000 : 2200);
+      if (!text) return { status: "failed", detail: "A resposta ficou vazia depois de trocar as variáveis." };
+      if (!input.effects) return { status: "skipped", detail: `A ${what} só roda no servidor da Specular.` };
+      if (mode === "test") return { status: "skipped", detail: `No teste nada é publicado no Instagram. A ${what} seria: "${text.slice(0, 80)}".` };
+      if (!context.comentario.id) return { status: "failed", detail: "Não há comentário para responder: este passo precisa de um gatilho de comentário ou de menção no Instagram." };
+      const sent = await input.effects.instagramComment({ mode: privately ? "private" : "public", commentId: context.comentario.id, mediaId: context.comentario.midia, live: context.comentario.ao_vivo, at: context.comentario.em, text });
+      if (!sent.ok) return { status: sent.unconnected ? "skipped" : "failed", detail: sent.error };
+      return { status: "done", detail: privately ? `Resposta privada enviada para @${context.comentario.usuario || "quem comentou"}.` : `Resposta publicada no comentário de @${context.comentario.usuario || "quem comentou"}.` };
     }
     case "action.human_handoff": {
       const channel = context.mensagem.canal;

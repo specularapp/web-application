@@ -21,6 +21,10 @@ export type TriggerKind =
   | "manual"
   | "whatsapp_message"
   | "instagram_message"
+  /* O que acontece em público no Instagram da equipe (2026-12-13): comentário em publicação, em live e menção. */
+  | "instagram_comment"
+  | "instagram_live_comment"
+  | "instagram_mention"
   | "webhook"
   /* Os eventos dos outros módulos (2026-12-06, a pedido: "fluxos que acontecem dentro do Specular, para quase todos
      os módulos, apenas mock a princípio"): já desenham e testam no editor, mas nenhum módulo os dispara ainda. */
@@ -44,7 +48,7 @@ export type LogicKind = "wait" | "condition" | "filter" | "noop" | "stop_error";
 /** Os passos que mexem nos dados do fluxo, como o "Data transformation" do n8n (2026-12-06). */
 export type DataKind = "set_fields" | "date_time";
 
-export type ActionKind = "send_email" | "notify_team" | "webhook" | "http_request" | "create_task" | "app_notification" | "whatsapp_message" | "instagram_message" | "human_handoff";
+export type ActionKind = "send_email" | "notify_team" | "webhook" | "http_request" | "create_task" | "app_notification" | "whatsapp_message" | "instagram_message" | "instagram_comment_reply" | "instagram_private_reply" | "human_handoff";
 
 export type NodeKind = `trigger.${TriggerKind}` | `logic.${LogicKind}` | `data.${DataKind}` | `action.${ActionKind}`;
 

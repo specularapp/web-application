@@ -118,11 +118,11 @@ Desde 2026-12-13 o Instagram tem **app próprio**, separado do app do WhatsApp (
 1. Produtos: **Instagram** (API do Instagram com login unificado) e **Login do Facebook para empresas**.
 2. Login do Facebook para empresas, Configurações:
    - URIs de redirecionamento válidas: `https://app.specular.com.br/api/instagram/conectar/retorno`
-3. Configuração própria do Instagram com as permissões `instagram_basic` e `instagram_manage_messages`. O id dela é o `config_id`.
+3. Configuração própria do Instagram com as permissões `instagram_basic`, `instagram_manage_messages` e `instagram_manage_comments`. O id dela é o `config_id`.
 4. Webhook do objeto **Instagram**:
    - URL de retorno: `https://app.specular.com.br/api/webhooks/instagram`
    - Token de verificação: `META_INSTAGRAM_VERIFY_TOKEN` (só deste app)
-   - Campos: `messages`, `messaging_postbacks`, `message_reactions`, `messaging_seen`, `messaging_referral`
+   - Campos: `messages`, `messaging_postbacks`, `message_reactions`, `messaging_seen`, `messaging_referral`, `comments`, `live_comments`, `mentions`
 5. Desautorização: `https://app.specular.com.br/api/instagram/desautorizar`
 6. Exclusão de dados: `https://app.specular.com.br/api/instagram/exclusao-de-dados`
 7. Privacidade, termos e site: os mesmos da seção 1.
@@ -139,9 +139,22 @@ A página onde o cliente conecta é `https://app.specular.com.br/configuracoes/i
 
 Com as três primeiras, o retorno do login do Instagram passa a ser o endereço próprio. As rotas do Instagram só aceitam o que o app do Instagram assinou; as do WhatsApp continuam como estavam.
 
-### O que ainda não existe
+### Comentários, lives e menções (2026-12-13)
 
-- **Comentários, lives e menções**: o sistema só trata mensagens diretas. Não há webhook de `comments`, `live_comments` ou `mentions`, nem tela que liste comentários por `GET /{ig-media-id}/comments`, nem resposta pública ou privada a comentário, nem gatilho de automação para isso. Pedir `instagram_manage_comments` na análise depende de construir essa parte antes.
+Para pedir `instagram_manage_comments`, a configuração do login e o webhook do app do Instagram precisam de:
+
+- Permissões na configuração: `instagram_basic`, `instagram_manage_messages` e `instagram_manage_comments`.
+- Campos do webhook: os de mensagem (acima) e `comments`, `live_comments` e `mentions`.
+
+O que o sistema faz:
+
+- **Assinatura**: ao conectar, a conta é inscrita em todos os campos. Se a Meta recusar os de comentário (configuração sem a permissão), a conexão segue só com mensagens.
+- **Webhook** (`/api/webhooks/instagram`): `comments`, `live_comments` e `mentions` disparam as automações da equipe. O que a própria conta comenta fica de fora, e cada entrega só vale uma vez.
+- **Automações**, grupo Instagram: os gatilhos **Mensagem no Instagram**, **Comentário no Instagram**, **Comentário em live** e **Menção no Instagram** (todos com filtro por palavra) e as ações **Responder no Instagram** (direct), **Responder comentário** (pública) e **Resposta privada ao comentário** (direct preso ao comentário). A execução é imediata, na chegada do webhook.
+- **Tela** `https://app.specular.com.br/instagram/comentarios`: lista as transmissões no ar e as publicações, busca os comentários por `GET /{ig-media-id}/comments` na hora (não depende do webhook, que a Meta pode não mandar antes de aprovar) e responde em público (`POST /{ig-comment-id}/replies`) ou em privado (`POST /{ig-id}/messages` com `recipient.comment_id`).
+- **Regras da resposta privada**, conferidas antes de chamar a Meta: uma por comentário, até sete dias depois do comentário, e em live só enquanto a transmissão está no ar. O registro de quem já recebeu fica no Redis, por oito dias.
+
+O que não existe: ocultar ou apagar comentário, e a imagem das publicações na tela (a prévia da Meta mora num domínio que a política de conteúdo não carrega).
 
 ### O que o sistema faz
 
@@ -170,7 +183,7 @@ Com as três primeiras, o retorno do login do Instagram passa a ser o endereço 
 - [ ] Razão social, CNPJ e endereço (`src/lib/company.ts`). Aparecem no rodapé das páginas legais e no site.
 - [x] App do WhatsApp criado; `META_APP_ID`, `META_APP_SECRET`, `META_WHATSAPP_CONFIG_ID` (o cadastro de coexistência) e `META_VERIFY_TOKEN` na Vercel em produção (2026-12-11).
 - [ ] App do Instagram criado; `META_INSTAGRAM_APP_ID`, `META_INSTAGRAM_APP_SECRET`, `META_INSTAGRAM_CONFIG_ID` e `META_INSTAGRAM_VERIFY_TOKEN` na Vercel em produção.
-- [ ] Comentários, lives e menções do Instagram, se entrarem na análise (seção 3).
+- [x] Comentários, lives e menções do Instagram no sistema (2026-12-13). Falta testar com uma conta real, quando o app existir.
 - [x] Usuário de teste do revisor: `npm run meta:reviewer`.
 - [ ] Verificação da empresa e cadastro como Tech Provider.
 - [ ] Gravar os vídeos, um por permissão.

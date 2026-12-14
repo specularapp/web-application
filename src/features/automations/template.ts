@@ -18,6 +18,8 @@ export type RunContext = {
   equipe: { nome: string; email: string };
   /** A mensagem que chegou, nos gatilhos de WhatsApp e de Instagram (2026-12-06). */
   mensagem: { texto: string; de: string; nome: string; canal: string };
+  /** O comentário ou a menção que chegou, nos gatilhos públicos do Instagram (2026-12-13). `em` é o instante dele. */
+  comentario: { id: string; texto: string; usuario: string; midia: string; ao_vivo: boolean; em: string };
   /** O corpo que chegou no gatilho de webhook, como veio (2026-12-06). */
   entrada: Record<string, unknown>;
   /** A resposta da última requisição HTTP do fluxo, para os passos seguintes usarem (2026-12-06). */

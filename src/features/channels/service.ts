@@ -257,6 +257,15 @@ export async function whatsappBusinessAccess(admin: ChannelsClient, organization
   return { ok: true, wabaId: connection.accountId, token: connection.token };
 }
 
+export type InstagramAccess = { ok: true; accountId: string; token: string; unified: boolean } | { ok: false; error: string; unconnected?: boolean };
+
+/** A conta do Instagram da equipe e o token, para os comentários, as lives e as menções (2026-12-13). */
+export async function instagramAccess(admin: ChannelsClient, organizationId: string): Promise<InstagramAccess> {
+  const connection = await openConnection(admin, organizationId, "instagram");
+  if (!connection.ok) return connection;
+  return { ok: true, accountId: connection.externalId, token: connection.token, unified: connection.unified };
+}
+
 /**
  * O nome e o @ de quem escreveu no Instagram ou no Messenger, que o webhook não manda. Melhor esforço: a Meta só
  * responde para quem já conversou com a conta, e sem resposta a conversa segue com o id.

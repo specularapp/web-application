@@ -26,6 +26,7 @@ export function sampleRunContext(teamName: string, teamEmail = "equipe@exemplo.c
     orcamento: { numero: "ORC-2026-0029", valor: "R$ 4.800,00", valor_centavos: 480_000 },
     equipe: { nome: teamName, email: teamEmail },
     mensagem: { texto: "Oi! Queria saber o valor de um site.", de: "+55 11 98765-4321", nome: "Marina Costa", canal: "whatsapp" },
+    comentario: { id: "17900000000000000", texto: "Quanto custa? Quero orçamento!", usuario: "marina.costa", midia: "17800000000000000", ao_vivo: false, em: new Date().toISOString() },
     entrada: { evento: "pedido.criado", pedido: { numero: "1042", valor: 480, cliente: "Marina Costa" } },
     resposta: { status: 200, corpo: '{"ok":true}' },
     campos: {},
@@ -64,6 +65,10 @@ function triggerPayload(kind: NodeKind, context: RunContext): FlowItem {
       return { mensagem: { ...mensagem, canal: "whatsapp" } };
     case "trigger.instagram_message":
       return { mensagem: { ...mensagem, de: "@marina.costa", canal: "instagram" } };
+    case "trigger.instagram_comment":
+    case "trigger.instagram_live_comment":
+    case "trigger.instagram_mention":
+      return { comentario: { ...context.comentario, ao_vivo: kind === "trigger.instagram_live_comment" } };
     case "trigger.webhook":
       return { entrada: context.entrada };
     case "trigger.lead_created":
@@ -139,6 +144,10 @@ function stepOutput(node: AutomationNode, input: FlowItem, context: RunContext, 
       return { para: config.to === "custom" ? String(config.phone ?? "") : config.to === "client" ? context.cliente.nome : context.mensagem.de, texto: render(String(config.message ?? ""), context), enviado: true };
     case "action.instagram_message":
       return { para: "@marina.costa", texto: render(String(config.message ?? ""), context), enviado: true };
+    case "action.instagram_comment_reply":
+      return { comentario: context.comentario.id, resposta: render(String(config.message ?? ""), context), publicada: true };
+    case "action.instagram_private_reply":
+      return { para: `@${context.comentario.usuario}`, texto: render(String(config.message ?? ""), context), enviada: true };
     case "action.human_handoff":
       return { conversa: context.mensagem.nome, motivo: render(String(config.reason ?? ""), context), com_atendente: true };
     default:

@@ -4,19 +4,23 @@ import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { dispatchAutomationEvent } from "@/features/automations/service";
 import { recordMetaEvents } from "@/features/inbox/service";
+import { parseInstagramActivity, type InstagramActivity } from "@/features/instagram/activity";
+import { firstDelivery, mentionDetails } from "@/features/instagram/service";
 import { env } from "@/lib/env";
 import { payloadTooLargeResponse, readTextWithLimit } from "@/lib/security/payload";
 import { checkRateLimit, clientIp } from "@/lib/security/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
 import { handleDataDeletion, handleDeauthorize, parseSignedRequest, type SignedRequest } from "./compliance";
 import { parseMetaEvents, readMetaPayload, validMetaSignature } from "./meta";
+import { teamOfChannel } from "./service";
 
 /*
  * As rotas do app próprio do Instagram (2026-12-13, a pedido: "vai ser um app separado, com endereços próprios. Não
  * altere nada do WhatsApp, que está em análise"). O webhook, a desautorização e a exclusão de dados do Instagram
  * ganham endereços deles e só aceitam o que foi assinado com o segredo do app do Instagram
  * (`META_INSTAGRAM_APP_SECRET`). O que acontece depois da conferência é o mesmo das rotas da Meta: as mensagens vão
- * para a caixa de entrada e disparam as automações; a conformidade apaga a conexão e as conversas.
+ * para a caixa de entrada e disparam as automações; a conformidade apaga a conexão e as conversas. Só aqui chegam
+ * também os comentários, os comentários de live e as menções, que disparam as automações deles.
  *
  * As rotas de sempre (`/api/webhooks/meta`, `/api/meta/desautorizar` e `/api/meta/exclusao-de-dados`) não foram
  * tocadas, e por isso o trecho que entrega as mensagens está repetido aqui em vez de ser dividido com elas. Quando
@@ -70,9 +74,12 @@ export async function instagramWebhookReceive(request: Request) {
 
   /* Este endereço é só do Instagram: o que não for dele é recebido e ignorado. */
   const events = parseMetaEvents(payload).filter((event) => !("channel" in event) || event.channel === "instagram");
-  if (events.length > 0) {
+  const activity = parseInstagramActivity(payload);
+  if (events.length > 0 || activity.length > 0) {
     after(async () => {
       const admin = createAdminClient();
+      await deliverActivity(admin, activity).catch((error: unknown) => console.error("comentários do Instagram falharam:", error));
+      if (events.length === 0) return;
       const fresh = await recordMetaEvents(admin, events).catch((error: unknown) => {
         console.error("caixa de entrada do Instagram falhou:", error);
         return [];
@@ -88,6 +95,36 @@ export async function instagramWebhookReceive(request: Request) {
   }
 
   return new Response("OK", { status: 200 });
+}
+
+/**
+ * Os comentários, os comentários de live e as menções: cada um dispara as automações ativas da equipe dona da conta,
+ * com o texto em `{{mensagem.texto}}` (é por ele que o gatilho filtra a palavra) e o comentário em `{{comentario}}`.
+ * O que a própria conta escreve fica de fora, senão a resposta da automação dispararia a automação de novo, e cada
+ * entrega só vale uma vez, porque a Meta reenvia o que demora.
+ */
+async function deliverActivity(admin: ReturnType<typeof createAdminClient>, activity: InstagramActivity[]) {
+  for (const event of activity) {
+    if (event.type === "comment" && (!event.fromId || event.fromId === event.accountId)) continue;
+    const organizationId = await teamOfChannel(admin, "instagram", event.accountId);
+    if (!organizationId) continue;
+
+    if (event.type === "comment") {
+      if (!(await firstDelivery("comentario", event.commentId))) continue;
+      await dispatchAutomationEvent(organizationId, event.live ? "instagram_live_comment" : "instagram_comment", {
+        mensagem: { texto: event.text, de: event.fromId, nome: event.username, canal: "instagram_comentario" },
+        comentario: { id: event.commentId, texto: event.text, usuario: event.username, midia: event.mediaId, ao_vivo: event.live, em: event.at },
+      }).catch((error: unknown) => console.error("automação de comentário falhou:", error));
+      continue;
+    }
+
+    if (!(await firstDelivery("mencao", event.commentId ?? event.mediaId))) continue;
+    const details = await mentionDetails(admin, organizationId, event.mediaId, event.commentId);
+    await dispatchAutomationEvent(organizationId, "instagram_mention", {
+      mensagem: { texto: details.text, de: "", nome: details.username, canal: "instagram_comentario" },
+      comentario: { id: event.commentId ?? "", texto: details.text, usuario: details.username, midia: event.mediaId, ao_vivo: false, em: event.at },
+    }).catch((error: unknown) => console.error("automação de menção falhou:", error));
+  }
 }
 
 const signedRequestSchema = z.string().min(10).max(4000);

@@ -1,0 +1,272 @@
+/* A tela de comentários do Instagram, no padrão das telas da casa: o topo, e embaixo duas colunas separadas por um
+   fio de ponta a ponta, sem caixa dentro de caixa. À esquerda as publicações; à direita os comentários. */
+.screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100%;
+}
+
+.skeletonTop {
+  display: flex;
+  align-items: center;
+  min-height: 3.5rem;
+  padding-inline: var(--space-5);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  padding: var(--space-12) var(--space-5);
+}
+
+.notice {
+  padding: var(--space-3) var(--space-5);
+  margin: 0;
+  font-size: var(--text-footnote);
+  line-height: var(--leading-normal);
+  color: var(--color-label-secondary);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+/* A coluna das publicações. */
+.side {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  border-inline-end: 0.0375rem solid var(--color-border);
+}
+
+.sideHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.25rem;
+  padding-inline: var(--space-5) var(--space-3);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.sideEmpty {
+  padding: var(--space-5);
+}
+
+.mediaList {
+  display: grid;
+  align-content: start;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.media {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-5);
+  color: var(--color-label);
+  text-decoration: none;
+  border-block-end: 0.0375rem solid var(--color-border);
+  transition: background-color var(--duration-base) var(--ease-standard);
+}
+
+.media:hover,
+.media[aria-current="true"] {
+  background-color: var(--color-fill-quaternary);
+}
+
+.media:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: calc(var(--space-half) * -1);
+}
+
+.mediaIcon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: var(--text-headline);
+  color: var(--color-label-secondary);
+  background-color: var(--color-fill-tertiary);
+  border-radius: var(--radius-md);
+}
+
+.mediaIcon[data-live] {
+  color: var(--color-danger);
+  background-color: color-mix(in oklab, var(--color-danger) 12%, transparent);
+}
+
+.mediaCopy {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.mediaTitle {
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mediaMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-half) var(--space-2);
+  align-items: center;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+/* A coluna dos comentários. */
+.thread {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+}
+
+.threadHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.25rem;
+  padding: var(--space-3) var(--space-5);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.threadTitle {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+  max-width: 44rem;
+}
+
+.external {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--text-footnote);
+  white-space: nowrap;
+}
+
+.comments {
+  display: grid;
+  align-content: start;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.comment {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-block-end: 0.0375rem solid var(--color-border);
+}
+
+.commentHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-footnote);
+}
+
+.commentHead strong {
+  font-weight: var(--weight-semibold);
+}
+
+.commentHead > span {
+  color: var(--color-label-secondary);
+}
+
+.commentText {
+  max-width: 48rem;
+  margin: 0;
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+/* As respostas já publicadas, recuadas, com um fio à esquerda. */
+.replies {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 46rem;
+  padding: 0 0 0 var(--space-4);
+  margin: 0;
+  font-size: var(--text-footnote);
+  list-style: none;
+  border-inline-start: 0.125rem solid var(--color-border);
+}
+
+.replies li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.replies strong {
+  font-weight: var(--weight-semibold);
+}
+
+.replies span {
+  color: var(--color-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.commentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block-start: var(--space-1);
+}
+
+.composer {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40rem;
+  padding-block-start: var(--space-1);
+}
+
+.composerFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.composerActions {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+/* No celular as publicações viram uma faixa em cima e os comentários ficam embaixo. */
+@media (max-width: 47.9375rem) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    border-inline-end: 0;
+  }
+
+  .mediaList {
+    max-height: 16rem;
+  }
+}

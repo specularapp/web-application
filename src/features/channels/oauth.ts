@@ -339,6 +339,10 @@ export async function requestWhatsAppHistory(phoneNumberId: string, token: strin
 
 export const INSTAGRAM_FIELDS = "messages,messaging_postbacks,message_reactions,messaging_seen,messaging_referral";
 
+/* Os campos públicos da conta (2026-12-13): comentário em publicação, comentário em live e menção. Dependem de a
+   configuração do login ter `instagram_manage_comments`. */
+export const INSTAGRAM_PUBLIC_FIELDS = "comments,live_comments,mentions";
+
 /*
  * O Instagram pelo login unificado: o Login do Facebook para empresas, com a configuração do Instagram, deixa entrar
  * com o Instagram ou com o Facebook e não exige página. O token é de usuário do sistema da empresa do cliente (sem troca
@@ -363,8 +367,14 @@ async function discoverInstagramUnified(code: string): Promise<Discovery> {
   const accountId = text(account?.id);
   if (!account || !accountId) return { ok: false, error: "Nenhuma conta profissional do Instagram foi compartilhada no login. Refaça e escolha a conta." };
 
-  const subscribed = await graph(facebookGraph(`${accountId}/subscribed_apps?subscribed_fields=${INSTAGRAM_FIELDS}`), { method: "POST", token });
-  if (!subscribed.ok) return { ok: false, error: why(subscribed, "A Meta não inscreveu a conta do Instagram no app") };
+  /* Primeiro com tudo (mensagens, comentários, lives e menções). Se a Meta recusar, por a configuração não ter a
+     permissão de comentários, vale só a de mensagens: sem ela, sim, a conexão não serve. */
+  const everything = await graph(facebookGraph(`${accountId}/subscribed_apps?subscribed_fields=${INSTAGRAM_FIELDS},${INSTAGRAM_PUBLIC_FIELDS}`), { method: "POST", token });
+  if (!everything.ok) {
+    console.error("inscrição dos comentários do Instagram falhou:", everything.error);
+    const subscribed = await graph(facebookGraph(`${accountId}/subscribed_apps?subscribed_fields=${INSTAGRAM_FIELDS}`), { method: "POST", token });
+    if (!subscribed.ok) return { ok: false, error: why(subscribed, "A Meta não inscreveu a conta do Instagram no app") };
+  }
 
   const me = await graph(facebookGraph("me?fields=client_business_id"), { method: "GET", token });
   const business = me.ok ? text(me.data.client_business_id) : "";

@@ -8,6 +8,7 @@ import { nodeCatalog, nodeIssues, nodeTitle, sanitizeConfig } from "./catalog";
 import { randomBytes } from "node:crypto";
 import { addDays, format } from "date-fns";
 import { sendThroughChannel } from "@/features/channels/service";
+import { privateReplyToInstagramComment, replyToInstagramComment } from "@/features/instagram/service";
 import { listTaskStages, saveTask } from "@/features/tasks/service";
 import { emptyContext, performStep, runAutomation, sampleContext, teamOf, type RunContext, type RunEffects, type Runner, type SampleClient, type StepOutcome } from "./engine";
 import type { SaveAutomationInput } from "./schemas";
@@ -303,6 +304,8 @@ export function effectsFor(organizationId: string): RunEffects {
       return error ? { ok: false, error: "Não deu para criar o aviso." } : { ok: true, count: targets.length };
     },
     sendChannel: ({ channel, to, text }) => sendThroughChannel(admin, organizationId, channel, to, text),
+    instagramComment: ({ mode, commentId, mediaId, live, at, text }) =>
+      mode === "private" ? privateReplyToInstagramComment(admin, organizationId, { commentId, mediaId, message: text, at: at || null, live }) : replyToInstagramComment(admin, organizationId, commentId, text),
     /* A conversa do contato passa para a equipe: as automações param de responder e quem cuida é avisado. */
     handoff: async ({ channel, contact, contactName, reason, audience }) => {
       const digits = channel === "whatsapp" ? contact.replace(/\D/g, "") : contact;
