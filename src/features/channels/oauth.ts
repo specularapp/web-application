@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { env } from "@/lib/env";
+import { env, hasInstagramApp } from "@/lib/env";
 import { siteConfig } from "@/lib/metadata";
 import { getRedis } from "@/lib/redis/client";
 import { facebookGraph, graph, instagramGraph, whatsappName, type ChannelKind, type GraphResult } from "./meta";
@@ -29,6 +29,10 @@ const stateKey = () => Buffer.from(hkdfSync("sha256", env.share().SHARE_LINK_SEC
 const sign = (payload: string) => createHmac("sha256", stateKey()).update(payload).digest("base64url");
 
 export const oauthRedirectUri = () => `${siteConfig.url}/api/meta/conectar/retorno`;
+
+/* Com o app próprio do Instagram (2026-12-13), o retorno do login tem endereço dele, cadastrado só naquele app. Sem
+   ele (Instagram no app principal, ou o login antigo), vale o endereço de sempre. */
+export const instagramRedirectUri = () => (hasInstagramApp() ? `${siteConfig.url}/api/instagram/conectar/retorno` : oauthRedirectUri());
 
 export function createState(state: OAuthState) {
   const signed: SignedState = { o: state.organizationId, u: state.userId, c: state.channel, n: randomBytes(16).toString("base64url"), e: Math.floor(Date.now() / 1000) + STATE_TTL_SECONDS };
@@ -77,7 +81,7 @@ export function authorizeUrl(channel: ChannelKind, state: string) {
   }
   const params = new URLSearchParams({
     client_id: (channel === "instagram" ? instagramApp().id : config.META_APP_ID) ?? "",
-    redirect_uri: oauthRedirectUri(),
+    redirect_uri: channel === "instagram" ? instagramRedirectUri() : oauthRedirectUri(),
     state,
     config_id: (channel === "whatsapp" ? config.META_WHATSAPP_CONFIG_ID : channel === "instagram" ? config.META_INSTAGRAM_CONFIG_ID : config.META_MESSENGER_CONFIG_ID) ?? "",
     response_type: "code",
@@ -139,8 +143,8 @@ async function inspectToken(token: string, app: MetaApp = mainApp()) {
 }
 
 /** O código do Login do Facebook para empresas trocado pelo token, no servidor. */
-async function exchangeFacebookCode(code: string, app: MetaApp = mainApp()) {
-  const params = new URLSearchParams({ client_id: app.id, client_secret: app.secret, redirect_uri: oauthRedirectUri(), code });
+async function exchangeFacebookCode(code: string, app: MetaApp = mainApp(), redirectUri = oauthRedirectUri()) {
+  const params = new URLSearchParams({ client_id: app.id, client_secret: app.secret, redirect_uri: redirectUri, code });
   return graph(facebookGraph(`oauth/access_token?${params.toString()}`), { method: "GET" });
 }
 
@@ -344,7 +348,8 @@ export const INSTAGRAM_FIELDS = "messages,messaging_postbacks,message_reactions,
  */
 async function discoverInstagramUnified(code: string): Promise<Discovery> {
   const app = instagramApp();
-  const exchanged = await exchangeFacebookCode(code, app);
+  /* O endereço da troca tem de ser o mesmo do pedido de login. */
+  const exchanged = await exchangeFacebookCode(code, app, instagramRedirectUri());
   if (!exchanged.ok) return { ok: false, error: why(exchanged, "A Meta recusou o código do login") };
   const token = text(exchanged.data.access_token);
   if (!token) return { ok: false, error: "A Meta não devolveu o token do login." };

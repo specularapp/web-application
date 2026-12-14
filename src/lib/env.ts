@@ -48,6 +48,15 @@ export function hasMetaLogin(channel: "whatsapp" | "instagram" | "messenger") {
   return Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET && config);
 }
 
+/**
+ * O app próprio do Instagram (2026-12-13): um app da Meta só do Instagram, separado do app do WhatsApp, com o login
+ * unificado. Com ele o Instagram usa endereços dele (retorno do login, webhook, desautorização e exclusão de dados) e
+ * nada do WhatsApp muda.
+ */
+export function hasInstagramApp() {
+  return Boolean(process.env.META_INSTAGRAM_APP_ID && process.env.META_INSTAGRAM_APP_SECRET && process.env.META_INSTAGRAM_CONFIG_ID);
+}
+
 export function hasAi() {
   return Boolean(process.env.OPENAI_API_KEY);
 }
@@ -161,6 +170,8 @@ export const env = {
       META_INSTAGRAM_CONFIG_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
       META_INSTAGRAM_APP_ID: z.string().regex(/^[0-9]{5,30}$/).optional(),
       META_INSTAGRAM_APP_SECRET: z.string().min(16).optional(),
+      /* O token de verificação do webhook do app do Instagram (`/api/webhooks/instagram`). */
+      META_INSTAGRAM_VERIFY_TOKEN: z.string().min(16).optional(),
       META_GRAPH_VERSION: z.string().regex(/^v[0-9]{2}\.0$/).default("v27.0"),
     }),
     () => {
@@ -173,6 +184,7 @@ export const env = {
         META_INSTAGRAM_CONFIG_ID: read("META_INSTAGRAM_CONFIG_ID"),
         META_INSTAGRAM_APP_ID: read("META_INSTAGRAM_APP_ID"),
         META_INSTAGRAM_APP_SECRET: read("META_INSTAGRAM_APP_SECRET"),
+        META_INSTAGRAM_VERIFY_TOKEN: read("META_INSTAGRAM_VERIFY_TOKEN"),
         META_GRAPH_VERSION: read("META_GRAPH_VERSION"),
       };
     },

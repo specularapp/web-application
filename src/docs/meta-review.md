@@ -111,26 +111,37 @@ Esta lista também está na Política de Privacidade (seção dos operadores).
 
 ## 3. App do Instagram (login unificado)
 
-Pode ser o **mesmo app** do WhatsApp (mais simples) ou um app próprio. O sistema aceita os dois jeitos.
+Desde 2026-12-13 o Instagram tem **app próprio**, separado do app do WhatsApp (que está em análise e não muda), com endereços dele. O sistema ainda aceita o Instagram no mesmo app do WhatsApp: sem `META_INSTAGRAM_APP_ID`, valem os endereços da seção 1.
 
-### Painel
+### Painel (app próprio)
 
 1. Produtos: **Instagram** (API do Instagram com login unificado) e **Login do Facebook para empresas**.
-2. Login do Facebook para empresas, Configurações: as mesmas chaves do WhatsApp.
-   - URIs de redirecionamento válidas: `https://app.specular.com.br/api/meta/conectar/retorno`
+2. Login do Facebook para empresas, Configurações:
+   - URIs de redirecionamento válidas: `https://app.specular.com.br/api/instagram/conectar/retorno`
 3. Configuração própria do Instagram com as permissões `instagram_basic` e `instagram_manage_messages`. O id dela é o `config_id`.
 4. Webhook do objeto **Instagram**:
-   - URL de retorno: `https://app.specular.com.br/api/webhooks/meta`
-   - Token de verificação: o mesmo `META_VERIFY_TOKEN`
+   - URL de retorno: `https://app.specular.com.br/api/webhooks/instagram`
+   - Token de verificação: `META_INSTAGRAM_VERIFY_TOKEN` (só deste app)
    - Campos: `messages`, `messaging_postbacks`, `message_reactions`, `messaging_seen`, `messaging_referral`
-5. Exclusão de dados, desautorização, privacidade, termos e site: os mesmos endereços da seção 1.
+5. Desautorização: `https://app.specular.com.br/api/instagram/desautorizar`
+6. Exclusão de dados: `https://app.specular.com.br/api/instagram/exclusao-de-dados`
+7. Privacidade, termos e site: os mesmos da seção 1.
+
+A página onde o cliente conecta é `https://app.specular.com.br/configuracoes/integracoes/canais` (cartão do Instagram, **Conectar com a Meta**), e as conversas ficam em `https://app.specular.com.br/instagram`.
 
 ### Variáveis na Vercel
 
-| Variável | Quando |
+| Variável | Para quê |
 | --- | --- |
-| `META_INSTAGRAM_CONFIG_ID` | Sempre: liga o login unificado |
-| `META_INSTAGRAM_APP_ID` e `META_INSTAGRAM_APP_SECRET` | Só se o Instagram tiver app próprio. No mesmo app, deixe sem, e vale `META_APP_ID` e `META_APP_SECRET` |
+| `META_INSTAGRAM_APP_ID` e `META_INSTAGRAM_APP_SECRET` | O app próprio. O segredo confere a assinatura do webhook e dos pedidos de desautorização e de exclusão |
+| `META_INSTAGRAM_CONFIG_ID` | Liga o login unificado |
+| `META_INSTAGRAM_VERIFY_TOKEN` | A verificação do webhook em `/api/webhooks/instagram`. Precisa estar na Vercel antes de verificar o webhook no painel |
+
+Com as três primeiras, o retorno do login do Instagram passa a ser o endereço próprio. As rotas do Instagram só aceitam o que o app do Instagram assinou; as do WhatsApp continuam como estavam.
+
+### O que ainda não existe
+
+- **Comentários, lives e menções**: o sistema só trata mensagens diretas. Não há webhook de `comments`, `live_comments` ou `mentions`, nem tela que liste comentários por `GET /{ig-media-id}/comments`, nem resposta pública ou privada a comentário, nem gatilho de automação para isso. Pedir `instagram_manage_comments` na análise depende de construir essa parte antes.
 
 ### O que o sistema faz
 
@@ -158,7 +169,8 @@ Pode ser o **mesmo app** do WhatsApp (mais simples) ou um app próprio. O sistem
 
 - [ ] Razão social, CNPJ e endereço (`src/lib/company.ts`). Aparecem no rodapé das páginas legais e no site.
 - [x] App do WhatsApp criado; `META_APP_ID`, `META_APP_SECRET`, `META_WHATSAPP_CONFIG_ID` (o cadastro de coexistência) e `META_VERIFY_TOKEN` na Vercel em produção (2026-12-11).
-- [ ] `META_INSTAGRAM_CONFIG_ID`, quando o app do Instagram existir.
+- [ ] App do Instagram criado; `META_INSTAGRAM_APP_ID`, `META_INSTAGRAM_APP_SECRET`, `META_INSTAGRAM_CONFIG_ID` e `META_INSTAGRAM_VERIFY_TOKEN` na Vercel em produção.
+- [ ] Comentários, lives e menções do Instagram, se entrarem na análise (seção 3).
 - [x] Usuário de teste do revisor: `npm run meta:reviewer`.
 - [ ] Verificação da empresa e cadastro como Tech Provider.
 - [ ] Gravar os vídeos, um por permissão.
