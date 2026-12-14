@@ -19,6 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     description: portfolio.owner.headline || (count > 0 ? `${count} ${count === 1 ? "projeto publicado" : "projetos publicados"} por ${owner}.` : `O portfólio de ${owner}.`),
     path: `/p/${slug}`,
     absoluteTitle: true,
+    ownImage: true,
   });
 }
 

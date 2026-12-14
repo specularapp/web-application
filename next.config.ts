@@ -42,6 +42,7 @@ const nextConfig: NextConfig = {
     "/orcamento/*/pdf": ["./public/fonts/inter/**"],
     "/contrato/*/pdf": ["./public/fonts/inter/**"],
     "/api/contratos/*/pdf": ["./public/fonts/inter/**"],
+    "/p/*/opengraph-image*": ["./public/fonts/inter/**"],
   },
   experimental: {
     /* Estas quatro exportam por barril: sem a otimização, importar uma função traz o pacote inteiro para o

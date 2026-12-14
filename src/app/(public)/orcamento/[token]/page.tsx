@@ -31,6 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     path: `/orcamento/${token}`,
     noIndex: true,
     absoluteTitle: true,
+    ownImage: true,
   });
 }
 

@@ -46,6 +46,8 @@ type PageMetadataInput = {
   path?: string;
   noIndex?: boolean;
   absoluteTitle?: boolean;
+  /** A rota tem o próprio `opengraph-image`: a página não declara imagem, porque declarar trocaria a do arquivo pela geral. */
+  ownImage?: boolean;
 };
 
 export function createMetadata({
@@ -54,6 +56,7 @@ export function createMetadata({
   path,
   noIndex = false,
   absoluteTitle = false,
+  ownImage = false,
 }: PageMetadataInput): Metadata {
   const url = path ? `${siteConfig.url}${path === "/" ? "" : path}` || siteConfig.url : undefined;
 
@@ -67,10 +70,10 @@ export function createMetadata({
       siteName: siteConfig.name,
       locale: siteConfig.locale,
       type: "website",
-      images: [shareImage(SHARE_IMAGE_PATH)],
+      ...(!ownImage && { images: [shareImage(SHARE_IMAGE_PATH)] }),
       ...(url && { url }),
     },
-    twitter: { card: "summary_large_image", title, description, images: [SHARE_IMAGE_PATH] },
+    twitter: { card: "summary_large_image", title, description, ...(!ownImage && { images: [SHARE_IMAGE_PATH] }) },
     ...(noIndex && { robots: { index: false, follow: false } }),
   };
 }

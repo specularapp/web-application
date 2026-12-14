@@ -41,7 +41,7 @@ export default defineConfig([
     rules: { "no-restricted-syntax": "off" },
   },
   {
-    files: ["src/app/**/opengraph-image.tsx", "src/app/**/twitter-image.tsx"],
+    files: ["src/app/**/opengraph-image.tsx", "src/app/**/twitter-image.tsx", "src/features/**/share-image.tsx"],
     rules: { "@next/next/no-img-element": "off" },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/types/database.ts"]),

@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     description: data.project.description || `${data.project.name}, um projeto de ${data.owner.name || `@${data.owner.slug}`}.`,
     path: `/p/${slug}/${projeto}`,
     absoluteTitle: true,
+    ownImage: true,
   });
 }
 

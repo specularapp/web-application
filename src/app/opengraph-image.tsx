@@ -2,25 +2,18 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { siteConfig } from "@/lib/metadata";
+import { BRAND_MARK as MARK, SHARE_TONES as TONES, svgSource } from "@/lib/share-image";
 
 export const alt = siteConfig.name;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const asset = (path: string) => readFile(join(process.cwd(), path));
-const svgSource = (source: string | Buffer) => `data:image/svg+xml;base64,${Buffer.from(source).toString("base64")}`;
-
 /* A chamada é a frase da descrição antes dos dois pontos. */
 const [headline] = siteConfig.description.split(": ");
 
-/* O fundo do site público e a paleta das casas da colmeia da chamada final (`site-mocks.module.css`). */
+/* O fundo do site público e a tinta da marca dentro de cada casa. A paleta das casas vem de `lib/share-image.ts`. */
 const CANVAS = "#1a1a1b";
 const INK = "#131316";
-const TONES = ["#ff7aa2", "#ff9f5a", "#ffd166", "#6fdd9c", "#5fd6e0", "#74a8ff", "#ff8577"];
-
-/* A marca da Specular, o mesmo desenho de `public/logotipo/specular-icon-black.svg`, num quadro de 148. */
-const MARK =
-  "M40.21 33.34L72.75 94.68A3.5 3.5 0 0 0 76.95 96.36L106 86.66A3.5 3.5 0 0 0 107.99 81.7L96.37 59.8L153.28 91.98L11.65 139.26A17.05 17.05 0 0 0 8.66 170.27L148.28 249.24A22.7 22.7 0 0 0 179.51 218.85L146.98 157.51A3.5 3.5 0 0 0 142.78 155.83L113.72 165.53A3.5 3.5 0 0 0 111.73 170.49L123.35 192.39L66.45 160.2L208.07 112.92A17.05 17.05 0 0 0 211.06 81.91L71.44 2.94A22.7 22.7 0 0 0 40.21 33.34Z";
 
 /**
  * A colmeia de fundo, desenhada em SVG: as mesmas casas da chamada final do site (hexágonos de canto redondo, em
@@ -78,9 +71,9 @@ function honeycomb() {
  */
 export default async function OpenGraphImage() {
   const [logo, regular, medium] = await Promise.all([
-    asset("public/logotipo/specular-logotipo-white.svg"),
-    asset("public/fonts/inter/Inter-Regular.ttf"),
-    asset("public/fonts/inter/Inter-Medium.ttf").catch(() => asset("public/fonts/inter/Inter-SemiBold.ttf")),
+    readFile(join(process.cwd(), "public/logotipo/specular-logotipo-white.svg")),
+    readFile(join(process.cwd(), "public/fonts/inter/Inter-Regular.ttf")),
+    readFile(join(process.cwd(), "public/fonts/inter/Inter-Medium.ttf")),
   ]);
 
   return new ImageResponse(
