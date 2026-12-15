@@ -25,7 +25,7 @@ export function AppearanceDialog({ open, value, onChange, onClose }: AppearanceD
   const set = onChange;
 
   return (
-    <Dialog open={open} onClose={onClose} label="Aparência da conversa" size="sm" surface="solid">
+    <Dialog open={open} onClose={onClose} label="Aparência da conversa" size="md" surface="solid">
       <DialogHeader
         title="Aparência da conversa"
         description="Só você vê. Fica guardada na sua conta."

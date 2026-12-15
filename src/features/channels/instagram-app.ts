@@ -75,9 +75,11 @@ export async function instagramWebhookReceive(request: Request) {
   /* Este endereço é só do Instagram: o que não for dele é recebido e ignorado. */
   const events = parseMetaEvents(payload).filter((event) => !("channel" in event) || event.channel === "instagram");
   const activity = parseInstagramActivity(payload);
+  const summary = { ...webhookSummary(payload, events), activity: activity.length };
   if (events.length > 0 || activity.length > 0) {
     after(async () => {
       const admin = createAdminClient();
+      await reportUnknownAccounts(admin, summary);
       await deliverActivity(admin, activity).catch((error: unknown) => console.error("comentários do Instagram falharam:", error));
       if (events.length === 0) return;
       const fresh = await recordMetaEvents(admin, events).catch((error: unknown) => {
@@ -94,7 +96,41 @@ export async function instagramWebhookReceive(request: Request) {
     });
   }
 
+  /* O resumo de cada entrega, sem o texto de ninguém: só o tipo, as contas e o que foi entendido. É por ele que se acha
+     no log da Vercel por que uma mensagem não entrou na caixa (2026-12-14, na homologação do Instagram). */
+  console.info("webhook do Instagram:", JSON.stringify(summary));
   return new Response("OK", { status: 200 });
+}
+
+type WebhookSummary = { object: string; accounts: string[]; fields: string[]; events: string[]; activity: number };
+
+/* O que chegou, em poucas palavras: o objeto, as contas (`entry.id`), os campos e os eventos entendidos. */
+function webhookSummary(payload: unknown, events: { type: string }[]): WebhookSummary {
+  const body = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+  const entries = Array.isArray(body.entry) ? (body.entry as Record<string, unknown>[]) : [];
+  const fields = new Set<string>();
+  for (const entry of entries) {
+    for (const item of Array.isArray(entry.messaging) ? (entry.messaging as Record<string, unknown>[]) : []) {
+      for (const key of Object.keys(item)) if (!["sender", "recipient", "timestamp"].includes(key)) fields.add(`messaging.${key}`);
+    }
+    for (const change of Array.isArray(entry.changes) ? (entry.changes as Record<string, unknown>[]) : []) fields.add(`changes.${String(change.field)}`);
+  }
+  return {
+    object: String(body.object ?? ""),
+    accounts: [...new Set(entries.map((entry) => String(entry.id ?? "")))].slice(0, 5),
+    fields: [...fields].slice(0, 10),
+    events: events.map((event) => event.type).slice(0, 10),
+    activity: 0,
+  };
+}
+
+/* A conta do evento sem conexão no Specular: o evento é descartado, e o log diz qual conta veio, para comparar com a
+   conectada (o "0" é o teste do painel da Meta). */
+async function reportUnknownAccounts(admin: ReturnType<typeof createAdminClient>, summary: WebhookSummary) {
+  for (const account of summary.accounts) {
+    if (!account || (await teamOfChannel(admin, "instagram", account))) continue;
+    console.warn(`webhook do Instagram: a conta ${account} não está conectada em nenhuma equipe; o evento foi ignorado.`);
+  }
 }
 
 /**

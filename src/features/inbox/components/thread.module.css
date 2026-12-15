@@ -276,10 +276,9 @@
   --bubble-bg: var(--tone-template);
 }
 
+/* A nota tem o mesmo desenho do balão de mensagem, com o rabinho e o canto, e só a cor muda (2026-12-14, a pedido). */
 .bubble[data-tone="note"] {
   --bubble-bg: var(--tone-note);
-
-  border: 0.0375rem dashed color-mix(in oklab, var(--note-hue) 70%, var(--color-label));
 }
 
 /* O rabinho: um triângulo de borda na cor do balão, colado no canto de cima, só na primeira do bloco */
@@ -310,13 +309,6 @@
   border-inline-end: var(--tail) solid transparent;
 }
 
-.bubble[data-tone="note"][data-first] {
-  border-radius: var(--radius-xl);
-}
-
-.bubble[data-tone="note"][data-first]::before {
-  display: none;
-}
 
 /* O Pix é o cartão dele, sem o fundo e o rabinho do balão. */
 .bubble[data-pix] {
@@ -367,6 +359,13 @@
 .bubbleAuthor svg {
   width: 0.75rem;
   height: 0.75rem;
+}
+
+/* A foto de quem escreveu, minúscula, na frente do nome (2026-12-14, a pedido: "para ficar alinhado"). */
+.bubbleAuthor .authorFace {
+  --avatar-size: 0.875rem;
+
+  flex-shrink: 0;
 }
 
 .bubble[data-tone="template"] .bubbleAuthor {

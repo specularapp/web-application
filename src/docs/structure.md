@@ -2402,10 +2402,12 @@ Pedidos de 2026-12-14, na caixa do WhatsApp e do Instagram:
   `negotiation_value`, migração `inbox/add_deal_values`). Sem valor digitado, cada um mostra apagada a soma dos
   orçamentos da conversa (aprovados para a venda; rascunho, enviado e visto para a negociação), os orçamentos da conversa com a situação e o valor, os produtos orçados somados, o próximo compromisso, as
   mensagens do contato e da equipe e a última mensagem. Sai dos orçamentos e compromissos que nasceram na conversa.
-- **Nota interna** em verde-água (`--note-hue`, o teal do sistema), no balão, no campo, no cadeado e no nome, no lugar
+- **Autor no balão**: a foto minúscula de quem escreveu vem na frente do nome, em toda mensagem da equipe e nas notas.
+- **Nota interna** com o mesmo desenho do balão de mensagem (rabinho e canto), só a cor muda, em verde-água (`--note-hue`, o teal do sistema), no balão, no campo, no cadeado e no nome, no lugar
   do amarelo que puxava para o laranja.
 - **Aparência da conversa**, de cada pessoa: em "Mais ações", "Fundo e cor do balão" abre o menu com a prévia ao vivo,
-  seis fundos (liso, pontos, rabiscos, ondas, losangos e aurora; refeitos a pedido, "estão muito feias") e seis cores
+  doze fundos em miniaturas de seis por linha (liso, pontos, rabiscos, ondas, losangos, grade, diagonais, colmeia,
+  confete, estrelas, círculos e aurora; refeitos a pedido, "estão muito feias") e seis cores
   de fundo e de balão. Os desenhos são SVG usados como máscara numa camada atrás do conteúdo (`wallpaper.module.css`):
   o traço pega a cor escolhida e fica nítido em qualquer tela; a aurora são manchas suaves da cor. Um fundo salvo que
   saiu da lista volta ao padrão sem levar junto as cores escolhidas. Fica nos dados da conta (`user_metadata.inbox_appearance`, `appearance.ts`), vale em

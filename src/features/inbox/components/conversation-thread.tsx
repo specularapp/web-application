@@ -301,7 +301,7 @@ export function ConversationThread({
                       <ConversationQuoteCard quote={message.quote} sending={sendingQuoteId === message.quote.id} onSend={onSendQuote ? () => onSendQuote(message.quote!) : undefined} />
                     </div>
                   ) : (
-                    <MessageBubble key={message.id} message={message} first={first} contactName={name} onReply={onReply} onRetry={onRetry} onReact={onReact} onAction={onMessageAction} meName={meName} />
+                    <MessageBubble key={message.id} message={message} first={first} contactName={name} onReply={onReply} onRetry={onRetry} onReact={onReact} onAction={onMessageAction} meName={meName} authorAvatarUrl={message.author === "contact" ? null : (team.find((member) => member.name === message.authorName)?.avatarUrl ?? null)} />
                   ),
                 )}
               </section>

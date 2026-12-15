@@ -5,7 +5,7 @@ import { z } from "zod";
  * de cada usuário, opções genéricas e variação de cores, e mudar a cor do balão também"). É detalhe de tela: fica nos
  * dados da conta (`user_metadata.inbox_appearance`), vale em qualquer navegador e não muda nada para o contato.
  */
-export const wallpaperValues = ["liso", "pontos", "rabiscos", "ondas", "losangos", "aurora"] as const;
+export const wallpaperValues = ["liso", "pontos", "rabiscos", "ondas", "losangos", "grade", "diagonais", "colmeia", "confete", "estrelas", "circulos", "aurora"] as const;
 export const tintValues = ["neutro", "ceu", "menta", "areia", "rosa", "grafite"] as const;
 export const bubbleValues = ["azul", "verde", "grafite", "menta", "rosa", "areia"] as const;
 
@@ -18,7 +18,7 @@ export type InboxAppearance = { wallpaper: Wallpaper; tint: Tint; bubble: Bubble
 /** O padrão é o fundo de antes da escolha: pontos sobre o cinza claro da casa, com o balão azul. */
 export const defaultAppearance: InboxAppearance = { wallpaper: "pontos", tint: "neutro", bubble: "azul" };
 
-export const wallpaperLabels: Record<Wallpaper, string> = { liso: "Liso", pontos: "Pontos", rabiscos: "Rabiscos", ondas: "Ondas", losangos: "Losangos", aurora: "Aurora" };
+export const wallpaperLabels: Record<Wallpaper, string> = { liso: "Liso", pontos: "Pontos", rabiscos: "Rabiscos", ondas: "Ondas", losangos: "Losangos", grade: "Grade", diagonais: "Diagonais", colmeia: "Colmeia", confete: "Confete", estrelas: "Estrelas", circulos: "Círculos", aurora: "Aurora" };
 
 /** O nome e o matiz do sistema de cada cor de fundo; o neutro é o fundo da casa. */
 export const tintMeta: Record<Tint, { label: string; hue: string | null }> = {

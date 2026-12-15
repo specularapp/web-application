@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowBendUpLeftIcon, CopyIcon, DotsThreeIcon, FileTextIcon, ImageIcon, LockSimpleIcon, PauseIcon, PencilSimpleIcon, PlayIcon, TrashIcon } from "@/components/ui/icon";
+import { Avatar } from "@/components/ui/avatar";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { memo, useEffect, useState, type CSSProperties } from "react";
 import { MessageText } from "../format";
@@ -10,6 +11,9 @@ import { DeliveryMark } from "./delivery-mark";
 import { PixMessageCard } from "./pix-message-card";
 import { ReplyQuote } from "./reply-quote";
 import styles from "./thread.module.css";
+
+/* A foto minúscula de quem escreveu, na frente do nome no balão. */
+const faceSize = { "--avatar-size": "0.875rem" } as CSSProperties;
 
 /** As barras da onda, estáveis pela mensagem, para não mudarem a cada desenho. */
 const bars = (id: string) => Array.from({ length: 28 }, (_, index) => 0.3 + (((id.charCodeAt(index % id.length) * (index + 7)) % 17) / 17) * 0.7);
@@ -62,6 +66,8 @@ export type MessageBubbleProps = {
   onAction?: (message: InboxMessage, action: "copy" | "edit" | "delete") => void;
   /** Quem está na tela, para oferecer editar só a nota que a pessoa escreveu. */
   meName?: string;
+  /** A foto de quem escreveu, achada pelo nome na equipe; sem ela, as iniciais. */
+  authorAvatarUrl?: string | null;
 };
 
 /**
@@ -69,7 +75,7 @@ export type MessageBubbleProps = {
  * interna é amarela, com cadeado, e só a equipe vê. A hora e os ticks moram na última linha; a que falhou diz isso em
  * texto, com o "Tentar de novo".
  */
-export const MessageBubble = memo(function MessageBubble({ message, first, contactName, onReply, onRetry, onReact, onAction, meName }: MessageBubbleProps) {
+export const MessageBubble = memo(function MessageBubble({ message, first, contactName, onReply, onRetry, onReact, onAction, meName, authorAvatarUrl }: MessageBubbleProps) {
   if (message.author === "system") {
     return (
       <div className={styles.system}>
@@ -112,6 +118,7 @@ export const MessageBubble = memo(function MessageBubble({ message, first, conta
         <div className={styles.bubble} data-tone={tone} data-first={first || undefined} data-media={media || undefined} data-reacted={reactions.length > 0 || undefined} data-pix={pix ? "" : undefined} data-pending={pending || undefined} aria-busy={pending || undefined}>
           {first && out && (
             <span className={styles.bubbleAuthor}>
+              {message.kind !== "template" && message.authorName && <Avatar name={message.authorName} src={authorAvatarUrl ?? undefined} seed={message.authorName} size="xs" className={styles.authorFace} style={faceSize} />}
               {message.kind === "note" ? (
                 <>
                   <LockSimpleIcon weight="fill" aria-hidden="true" /> Nota interna de {message.authorName}
