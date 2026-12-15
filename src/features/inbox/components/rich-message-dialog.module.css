@@ -99,3 +99,9 @@
     border-inline-start: 0;
   }
 }
+
+/* A logo da opção "Chave Pix da conta" e o glifo do endereço digitado, do tamanho das logos das contas. */
+.optionLogo.optionLogo {
+  width: 1.25rem;
+  height: 1.25rem;
+}

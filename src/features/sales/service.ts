@@ -277,7 +277,7 @@ export async function getSalesLookups(client: SalesClient, organizationId: strin
     client.from("quotes").select("id, reference, title, client_name, client_company").eq("organization_id", organizationId).eq("status", "approved").not("client_id", "is", null).order("issued_at", { ascending: false }).limit(500),
     client.from("charges").select("quote_id").eq("organization_id", organizationId).not("quote_id", "is", null).is("cancelled_at", null),
     client.from("sales_orders").select("quote_id").eq("organization_id", organizationId).not("quote_id", "is", null).is("cancelled_at", null),
-    client.from("finance_accounts").select("id, name, is_default").eq("organization_id", organizationId).eq("active", true).order("position"),
+    client.from("finance_accounts").select("id, name, is_default, bank, kind, hue").eq("organization_id", organizationId).eq("active", true).order("position"),
     client.from("finance_categories").select("id, name").eq("organization_id", organizationId).eq("kind", "income").is("archived_at", null).order("position"),
   ]);
 
@@ -308,7 +308,7 @@ export async function getSalesLookups(client: SalesClient, organizationId: strin
     quotes: (quotes.data ?? [])
       .filter((row) => !taken.has(row.id))
       .map((row) => ({ id: row.id, number: row.reference, title: row.title, clientName: row.client_company ?? row.client_name })),
-    accounts: (accounts.data ?? []).map((row) => ({ id: row.id, name: row.name, isDefault: row.is_default })),
+    accounts: (accounts.data ?? []).map((row) => ({ id: row.id, name: row.name, isDefault: row.is_default, bank: row.bank, kind: row.kind, hue: row.hue })),
     categories: (categories.data ?? []).map((row) => ({ id: row.id, name: row.name })),
   };
 }

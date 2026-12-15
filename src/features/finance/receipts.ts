@@ -73,7 +73,8 @@ export type ClientStatement = {
 export type ReceiptsScreenData = {
   receipts: FinanceReceipt[];
   statements: ClientStatement[];
-  accounts: { id: string; name: string; isDefault: boolean }[];
+  /** As contas com o banco, o tipo e o matiz, para o seletor mostrar a logo do banco (2026-12-15). */
+  accounts: { id: string; name: string; isDefault: boolean; bank: string | null; kind: import("@/features/finance/accounts").AccountKind; hue: import("@/features/finance/accounts").AccountHue }[];
   today: string;
 };
 

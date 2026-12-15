@@ -13,6 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { pixKeyTypes, richLimits, type RichKind, type RichMessage } from "@/features/channels/rich";
 import { bankOf, formatPixKey, pixKeyMasks, type SavedPixKey } from "@/features/finance/accounts";
 import { AccountMark } from "@/features/finance/components/account-mark";
+import { ProviderLogo } from "@/features/payments/components/provider-logo";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { ofProvider, paymentProviders, providerName, type PaymentProvider } from "@/features/payments/providers";
 import { onlyDigits } from "@/lib/masks";
 import { pixCopyPaste, type PixKeyType } from "@/lib/pix";
@@ -176,7 +178,7 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
                     label="Gerar o Pix com"
                     value={source}
                     onChange={(next) => setSource(next as "manual" | PaymentProvider)}
-                    options={[{ value: "manual", label: "Chave Pix da conta" }, ...pixProviders.map((entry) => ({ value: entry, label: paymentProviders[entry].label }))]}
+                    options={[{ value: "manual", label: "Chave Pix da conta", media: <BrandIcon name="pix" color className={styles.optionLogo} /> }, ...pixProviders.map((entry) => ({ value: entry, label: paymentProviders[entry].label, media: <ProviderLogo provider={entry} /> }))]}
                   />
                 </Field>
               )}
@@ -252,7 +254,7 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
                       setSource(next as "manual" | PaymentProvider);
                       if (next !== "manual" && !label.trim()) setLabel("Pagar agora");
                     }}
-                    options={[{ value: "manual", label: "Endereço digitado" }, ...providers.map((entry) => ({ value: entry, label: `Link de pagamento ${paymentProviders[entry].label}` }))]}
+                    options={[{ value: "manual", label: "Endereço digitado", media: <LinkIcon className={styles.optionLogo} /> }, ...providers.map((entry) => ({ value: entry, label: `Link de pagamento ${paymentProviders[entry].label}`, media: <ProviderLogo provider={entry} /> }))]}
                   />
                 </Field>
               )}

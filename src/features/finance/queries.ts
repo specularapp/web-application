@@ -174,12 +174,12 @@ export async function loadReceiptsScreenData(next = "/financeiro/recebimentos"):
       const [receipts, statements, accounts] = await Promise.all([
         listReceipts(supabase, organizationId),
         listClientStatements(supabase, organizationId),
-        supabase.from("finance_accounts").select("id, name, is_default").eq("organization_id", organizationId).eq("active", true).order("position"),
+        supabase.from("finance_accounts").select("id, name, is_default, bank, kind, hue").eq("organization_id", organizationId).eq("active", true).order("position"),
       ]);
       return {
         receipts,
         statements,
-        accounts: (accounts.data ?? []).map((row) => ({ id: row.id, name: row.name, isDefault: row.is_default })),
+        accounts: (accounts.data ?? []).map((row) => ({ id: row.id, name: row.name, isDefault: row.is_default, bank: row.bank, kind: row.kind, hue: row.hue })),
         today: financeToday(),
       };
     },

@@ -245,7 +245,8 @@ export async function generatePayment(admin: PaymentsClient, organizationId: str
   const { data } = await admin.from("payment_connections").select("secret_cipher").eq("organization_id", organizationId).eq("provider", input.provider).maybeSingle();
   if (!data) return { ok: false, error: `A conta ${ofProvider(input.provider)} não está conectada. Conecte em Configurações, Recebimentos.` };
   const secret = openSecret(data.secret_cipher);
-  if (!secret) return { ok: false, error: `Não deu para abrir a chave ${ofProvider(input.provider)}. Conecte a conta de novo.` };
+  /* A chave é cifrada com o segredo do servidor: conectada na produção, não abre no ambiente local, e vice-versa. */
+  if (!secret) return { ok: false, error: `A chave ${ofProvider(input.provider)} foi conectada em outro ambiente (produção ou local). Conecte a conta de novo aqui, em Configurações, Recebimentos.` };
 
   const reference = `spc${Date.now().toString(36)}${crypto.randomUUID().slice(0, 8)}`;
   return generateWith(input.provider, secret, input, reference);

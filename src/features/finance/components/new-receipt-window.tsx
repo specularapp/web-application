@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountMark } from "./account-mark";
 import { BankIcon, CalendarBlankIcon, CheckIcon, CoinsIcon, HandCoinsIcon, ListChecksIcon, ArrowsSplitIcon, UserIcon, WalletIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
@@ -163,7 +164,7 @@ export function NewReceiptWindow({ data, clientId: initialClient, onClose }: New
             <Select<ChargeMethod> label="Forma de pagamento" options={methodOptions} value={method} disabled={saving} onChange={setMethod} />
           </Field>
           <Field label="Conta de entrada" required revealError error={errorOf("accountId")}>
-            <Select<string> label="Conta" options={data.accounts.map((account) => ({ value: account.id, label: account.name }))} value={accountId || undefined} disabled={saving} onChange={setAccountId} />
+            <Select<string> label="Conta" options={data.accounts.map((account) => ({ value: account.id, label: account.name, media: <AccountMark account={account} /> }))} value={accountId || undefined} disabled={saving} onChange={setAccountId} />
           </Field>
         </WindowFormRow>
         {creditAvailable > 0 && (

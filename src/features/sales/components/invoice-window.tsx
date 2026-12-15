@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountMark } from "@/features/finance/components/account-mark";
 import { BankIcon, CalendarBlankIcon, CheckIcon, CoinsIcon, CreditCardIcon, InfoIcon, ListBulletsIcon, ReceiptIcon, ShoppingCartIcon, UserIcon } from "@/components/ui/icon";
 import { addDays, addMonths, format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
@@ -211,7 +212,7 @@ export function InvoiceWindow({ lookups, order, onClose }: InvoiceWindowProps) {
         </WindowFormRow>
         <WindowFormRow>
           <Field label="Conta de entrada" revealError error={errorOf("accountId")}>
-            <Select<string> label="Conta" options={lookups.accounts.map((account) => ({ value: account.id, label: account.name }))} value={accountId || undefined} disabled={saving} onChange={setAccountId} />
+            <Select<string> label="Conta" options={lookups.accounts.map((account) => ({ value: account.id, label: account.name, media: <AccountMark account={account} /> }))} value={accountId || undefined} disabled={saving} onChange={setAccountId} />
           </Field>
           <Field label="Categoria" revealError error={errorOf("categoryId")}>
             <Select<string> label="Categoria" options={[{ value: NO_CATEGORY, label: "Sem categoria", media: emptyOptionMedia() }, ...lookups.categories.map((category) => ({ value: category.id, label: category.name }))]} value={categoryId} disabled={saving} onChange={setCategoryId} />
