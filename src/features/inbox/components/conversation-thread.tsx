@@ -248,22 +248,22 @@ export function ConversationThread({
                   { id: "nao-lida", label: "Marcar como não lida", icon: ChatsCircleIcon, onSelect: onMarkUnread },
                   conversation.handoff
                     ? { id: "automacao", label: "Devolver para a automação", icon: RobotIcon, onSelect: () => onPatch({ handoff: null }, "As automações voltam a responder esta conversa") }
-                    : { id: "assumir", label: "Assumir o atendimento", icon: HeadsetIcon, onSelect: () => onPatch({ handoff: { at: new Date().toISOString(), reason: "Assumida pela equipe" } }, "Conversa com você: as automações param de responder") },
+                    : { id: "assumir", label: "Assumir o atendimento", icon: HeadsetIcon, accent: "var(--sys-blue)", onSelect: () => onPatch({ handoff: { at: new Date().toISOString(), reason: "Assumida pela equipe" } }, "Conversa com você: as automações param de responder") },
                   conversation.status === "resolvida"
                     ? { id: "reabrir", label: "Reabrir conversa", icon: ChatsCircleIcon, onSelect: () => onPatch({ status: "aberta" }, "Conversa reaberta") }
-                    : { id: "resolver", label: "Resolver conversa", icon: CheckCircleIcon, onSelect: () => onPatch({ status: "resolvida", waitingSince: null }, "Conversa resolvida") },
+                    : { id: "resolver", label: "Resolver conversa", icon: CheckCircleIcon, accent: "var(--sys-green)", onSelect: () => onPatch({ status: "resolvida", waitingSince: null }, "Conversa resolvida") },
                 ],
               },
               {
                 id: "atendimento",
                 items: [
                   ...(channel.templates && onOpenTemplates ? [{ id: "modelo", label: "Enviar modelo aprovado", icon: ChatTextIcon, onSelect: onOpenTemplates }] : []),
-                  ...(onSchedule ? [{ id: "agendar", label: "Agendar compromisso", icon: CalendarPlusIcon, onSelect: onSchedule }] : []),
-                  ...(onQuote ? [{ id: "orcamento", label: "Gerar orçamento", icon: CalculatorIcon, onSelect: onQuote }] : []),
-                  { id: "funil", label: "Abrir o funil de vendas", icon: FunnelIcon, href: "/crm" },
+                  ...(onSchedule ? [{ id: "agendar", label: "Agendar compromisso", icon: CalendarPlusIcon, accent: "var(--sys-red)", onSelect: onSchedule }] : []),
+                  ...(onQuote ? [{ id: "orcamento", label: "Gerar orçamento", icon: CalculatorIcon, accent: "var(--sys-orange)", onSelect: onQuote }] : []),
+                  { id: "funil", label: "Abrir o funil de vendas", icon: FunnelIcon, accent: "var(--sys-teal)", href: "/crm" },
                 ],
               },
-              ...(onAppearance ? [{ id: "aparencia", items: [{ id: "aparencia", label: "Fundo e cor do balão", icon: PaletteIcon, onSelect: onAppearance }] }] : []),
+              ...(onAppearance ? [{ id: "aparencia", items: [{ id: "aparencia", label: "Fundo e cor do balão", icon: PaletteIcon, accent: "var(--sys-pink)", onSelect: onAppearance }] }] : []),
             ]}
           />
           <IconButton label={panelOpen ? "Esconder a ficha do contato" : "Mostrar a ficha do contato"} variant="ghost" size="sm" aria-pressed={panelOpen} onClick={onTogglePanel}>

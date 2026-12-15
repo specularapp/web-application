@@ -48,6 +48,11 @@ export type DropdownAction = {
    * para desenhar uma informação auxiliar. */
   suffix?: ReactNode;
   tone?: "default" | "danger";
+  /**
+   * A cor só do glifo, como `var(--sys-green)` (2026-12-15, a pedido: "uma coloração em algumas coisas, para não
+   * ficar tudo igual"). O texto segue na tinta do menu e não há fundo: é um toque de cor, não um botão colorido.
+   */
+  accent?: string;
   /** Item marcado numa escolha única, como o período em vigor: vira `menuitemradio` com o check no fim. */
   selected?: boolean;
   /** Escolher não fecha o menu: para filtro, em que a pessoa ajusta várias coisas antes de sair. */
@@ -598,7 +603,7 @@ export function DropdownMenu({ label, triggerLabel, sections, icon, size = "sm",
 
     const content = (
       <>
-        {item.media ?? (item.icon && <item.icon aria-hidden="true" />)}
+        {item.media ?? (item.icon && <item.icon aria-hidden="true" style={item.accent ? { color: item.accent } : undefined} />)}
         <Label>{item.label}</Label>
         {trailing}
       </>
