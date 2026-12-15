@@ -98,7 +98,13 @@ export type InboxConversation = {
   id: string;
   contact: InboxContact;
   status: ConversationStatus;
+  /** O vendedor responsável: o do cabeçalho da conversa, que conta nas vendas. */
   assigneeId: string | null;
+  /** Os desenvolvedores responsáveis, escolhidos na ficha (2026-12-14); pode ser mais de um. */
+  developerIds: string[];
+  /** Os valores digitados na ficha, em centavos (2026-12-14); nulos mostram a soma dos orçamentos da conversa. */
+  soldValue: number | null;
+  negotiationValue: number | null;
   /** Mensagens do contato que a equipe ainda não leu. */
   unread: number;
   pinned: boolean;
@@ -112,7 +118,8 @@ export type InboxConversation = {
   messages: InboxMessage[];
 };
 
-export type TeamMember = { id: string; name: string; role: string };
+/** Quem é da equipe na caixa; a foto aparece pequena junto do cliente nas conversas de que a pessoa é responsável. */
+export type TeamMember = { id: string; name: string; role: string; avatarUrl?: string | null };
 
 export type MessageTemplate = {
   id: string;
@@ -131,6 +138,8 @@ export type QuickReply = { id: string; shortcut: string; title: string; text: st
 export type ContactStage = { id: string; label: string; hue: string };
 
 export type InboxSample = {
+  /** O fundo da conversa e a cor do balão que a pessoa escolheu para ela (2026-12-14). */
+  appearance?: import("./appearance").InboxAppearance;
   /** Quem manda, como o contato vê: o nome e a logo da equipe, para a prévia das mensagens. */
   sender?: { name: string; logoUrl: string | null };
   /** O instante em que a amostra foi montada: as datas relativas da tela partem dele. */

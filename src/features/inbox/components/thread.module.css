@@ -100,7 +100,7 @@
 }
 
 .starToggle.starToggle[aria-pressed="true"] {
-  color: color-mix(in oklab, var(--sys-yellow) 60%, var(--color-label));
+  color: color-mix(in oklab, var(--note-hue) 70%, var(--color-label));
 }
 
 @container thread (max-width: 34rem) {
@@ -110,6 +110,13 @@
 }
 
 /* ---------- Mensagens ---------- */
+
+/* A camada das mensagens e do campo, com o fundo da conversa por trás das duas. */
+.stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
 
 .body {
   position: relative;
@@ -272,7 +279,7 @@
 .bubble[data-tone="note"] {
   --bubble-bg: var(--tone-note);
 
-  border: 0.0375rem dashed color-mix(in oklab, var(--sys-yellow) 60%, var(--color-label));
+  border: 0.0375rem dashed color-mix(in oklab, var(--note-hue) 70%, var(--color-label));
 }
 
 /* O rabinho: um triângulo de borda na cor do balão, colado no canto de cima, só na primeira do bloco */
@@ -367,7 +374,7 @@
 }
 
 .bubble[data-tone="note"] .bubbleAuthor {
-  --author: color-mix(in oklab, var(--sys-yellow) 60%, var(--color-label));
+  --author: color-mix(in oklab, var(--note-hue) 70%, var(--color-label));
 }
 
 .bubble[data-media] .bubbleAuthor {

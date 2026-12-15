@@ -6,6 +6,7 @@ import { contactProfileOf, reactThroughChannel, richThroughChannel, sendTemplate
 import { listTeamMembers } from "@/features/organizations/service";
 import { dbMessage } from "@/lib/db/message";
 import type { Database, Json } from "@/types/database";
+import { APPEARANCE_KEY, appearanceOf, type InboxAppearance } from "./appearance";
 import { fillTemplate } from "./inbox";
 import type { EditInboxNoteInput, QuickReplyInput, ReactInboxMessageInput, SendInboxRichInput, SendInboxMessageInput, SendInboxTemplateInput, StartInboxConversationInput, UpdateInboxConversationInput } from "./schemas";
 import type { DeliveryStatus, InboxConversation, InboxMessage, MessageAuthor, MessageKind, MessageReaction, MessageTemplate, QuickReply, TeamMember } from "./types";
@@ -21,7 +22,7 @@ export type InboxClient = SupabaseClient<Database>;
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const CONVERSATION_COLUMNS =
-  "id, channel, contact_external_id, contact_name, contact_phone, contact_username, contact_email, contact_company, contact_role, contact_city, contact_tags, contact_stage, status, assignee_id, unread, pinned, starred, waiting_since, window_expires_at, last_message_at, created_at, handoff_at, handoff_reason";
+  "id, channel, contact_external_id, contact_name, contact_phone, contact_username, contact_email, contact_company, contact_role, contact_city, contact_tags, contact_stage, status, assignee_id, developer_ids, sold_value, negotiation_value, unread, pinned, starred, waiting_since, window_expires_at, last_message_at, created_at, handoff_at, handoff_reason";
 const MESSAGE_COLUMNS = "id, conversation_id, external_id, author, author_name, kind, body, status, error, attachment, template, reply_to_id, reactions, created_at";
 
 type ConversationRow = Pick<
@@ -40,6 +41,9 @@ type ConversationRow = Pick<
   | "contact_stage"
   | "status"
   | "assignee_id"
+  | "developer_ids"
+  | "sold_value"
+  | "negotiation_value"
   | "unread"
   | "pinned"
   | "starred"
@@ -122,6 +126,9 @@ function toConversation(row: ConversationRow, messages: InboxMessage[]): InboxCo
     },
     status,
     assigneeId: row.assignee_id,
+    developerIds: row.developer_ids ?? [],
+    soldValue: row.sold_value,
+    negotiationValue: row.negotiation_value,
     unread: row.unread,
     pinned: row.pinned,
     starred: row.starred,
@@ -177,7 +184,7 @@ export async function listInboxConversations(client: InboxClient, organizationId
 /** A equipe como a caixa de entrada mostra: quem pode ser responsável por uma conversa. */
 export async function inboxTeam(client: InboxClient, organizationId: string): Promise<TeamMember[]> {
   const members = await listTeamMembers(client, organizationId);
-  return members.map((member) => ({ id: member.userId, name: member.name || member.email || "Pessoa da equipe", role: member.headline || "Equipe" }));
+  return members.map((member) => ({ id: member.userId, name: member.name || member.email || "Pessoa da equipe", role: member.headline || "Equipe", avatarUrl: member.avatarUrl }));
 }
 
 const templateId = (template: WhatsAppTemplate) => `${template.name}:${template.language}`;
@@ -280,7 +287,7 @@ export async function retryInboxMessage(client: InboxClient, admin: InboxClient,
  * Uma mensagem além do texto numa conversa (2026-12-14): o Pix e o botão com link. Fica guardada com o texto e os botões que o balão mostra, e sai pela
  * Meta como o tipo de verdade. Dentro da janela de 24 horas, como o texto.
  */
-export async function sendInboxRich(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: SendInboxRichInput): Promise<Result<SentMessage & { fallback: boolean }>> {
+export async function sendInboxRich(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: SendInboxRichInput): Promise<Result<SentMessage & { fallback: boolean; qrError: string | null }>> {
   const conversation = await readConversation(client, organizationId, input.conversationId);
   if (!conversation) return { ok: false, error: "Conversa não encontrada." };
   if (!richByChannel[conversation.channel].includes(input.message.type)) return { ok: false, error: `O ${channelLabels[conversation.channel]} não manda esse tipo de mensagem.` };
@@ -318,7 +325,8 @@ export async function sendInboxRich(client: InboxClient, admin: InboxClient, org
   const sent = await richThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), input.message, reference);
   if (sent.ok) await takeOver(client, conversation.id, "Respondida pela equipe");
   const settled = (await settle(admin, created.id, sent)) ?? created;
-  return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error, fallback: sent.ok && Boolean(sent.fallback) } };
+  const qrError = sent.ok && "qr" in sent && sent.qr && !sent.qr.ok ? (sent.qr.error ?? "A Meta não aceitou a imagem.") : null;
+  return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error, fallback: sent.ok && Boolean(sent.fallback), qrError } };
 }
 
 /* A mensagem e a conversa dela, lidas pela sessão (a policy de leitura confere a equipe), mais se a pessoa escreve. */
@@ -480,6 +488,9 @@ export async function updateInboxConversation(client: InboxClient, organizationI
     values.assignee_id = input.assigneeId;
     if (input.assigneeId) values.waiting_since = null;
   }
+  if (input.developerIds !== undefined) values.developer_ids = [...new Set(input.developerIds)];
+  if (input.soldValue !== undefined) values.sold_value = input.soldValue;
+  if (input.negotiationValue !== undefined) values.negotiation_value = input.negotiationValue;
   if (input.pinned !== undefined) values.pinned = input.pinned;
   if (input.starred !== undefined) values.starred = input.starred;
   if (input.unread !== undefined) values.unread = input.unread;
@@ -696,4 +707,17 @@ export async function saveQuickReply(client: InboxClient, organizationId: string
 export async function deleteQuickReply(client: InboxClient, organizationId: string, id: string): Promise<Result<undefined>> {
   const { error } = await client.from("inbox_quick_replies").delete().eq("organization_id", organizationId).eq("id", id);
   return error ? { ok: false, error: dbMessage(error, "Não deu para excluir a resposta agora.") } : { ok: true, data: undefined };
+}
+
+/** A aparência da conversa de quem está na tela, dos dados da conta (2026-12-14). */
+export async function readInboxAppearance(client: InboxClient): Promise<InboxAppearance> {
+  const { data } = await client.auth.getUser();
+  return appearanceOf(data.user?.user_metadata?.[APPEARANCE_KEY]);
+}
+
+/** Grava a aparência da conversa nos dados da conta da própria pessoa; nada muda para a equipe nem para o contato. */
+export async function saveInboxAppearance(client: InboxClient, appearance: InboxAppearance): Promise<Result<InboxAppearance>> {
+  const { error } = await client.auth.updateUser({ data: { [APPEARANCE_KEY]: appearance } });
+  if (error) return { ok: false, error: "Não deu para guardar a aparência agora. Tente de novo em instantes." };
+  return { ok: true, data: appearance };
 }

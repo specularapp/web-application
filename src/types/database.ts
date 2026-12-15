@@ -2619,12 +2619,15 @@ export type Database = {
           contact_tags: string[]
           contact_username: string | null
           created_at: string
+          developer_ids: string[]
           handoff_at: string | null
           handoff_reason: string | null
           id: string
           last_message_at: string | null
+          negotiation_value: number | null
           organization_id: string
           pinned: boolean
+          sold_value: number | null
           starred: boolean
           status: string
           unread: number
@@ -2647,12 +2650,15 @@ export type Database = {
           contact_tags?: string[]
           contact_username?: string | null
           created_at?: string
+          developer_ids?: string[]
           handoff_at?: string | null
           handoff_reason?: string | null
           id?: string
           last_message_at?: string | null
+          negotiation_value?: number | null
           organization_id: string
           pinned?: boolean
+          sold_value?: number | null
           starred?: boolean
           status?: string
           unread?: number
@@ -2674,12 +2680,15 @@ export type Database = {
           contact_tags?: string[]
           contact_username?: string | null
           created_at?: string
+          developer_ids?: string[]
           handoff_at?: string | null
           handoff_reason?: string | null
           id?: string
           last_message_at?: string | null
+          negotiation_value?: number | null
           organization_id?: string
           pinned?: boolean
+          sold_value?: number | null
           starred?: boolean
           status?: string
           unread?: number

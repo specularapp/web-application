@@ -4,7 +4,7 @@ import type { ChannelKind } from "@/features/channels/meta";
 import { requireOrganization } from "@/features/organizations/context";
 import { createAdminClient } from "@/lib/supabase/server";
 import { contactStages, starterQuickReplies } from "./defaults";
-import { inboxTeam, inboxTemplates, listInboxConversations, listQuickReplies } from "./service";
+import { inboxTeam, inboxTemplates, listInboxConversations, listQuickReplies, readInboxAppearance } from "./service";
 import { listConversationQuotes } from "@/features/quotes/service";
 import { appointmentMessage, quoteEntry } from "./appointments";
 import type { InboxContact, InboxConversation, InboxMessage, InboxSample } from "./types";
@@ -39,12 +39,13 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
   const { data: connection } = await supabase.from("channel_connections").select("id").eq("organization_id", organizationId).eq("channel", channel).maybeSingle();
   if (!connection) return null;
 
-  const [conversations, team, templates, quickReplies, sender] = await Promise.all([
+  const [conversations, team, templates, quickReplies, sender, appearance] = await Promise.all([
     listInboxConversations(supabase, organizationId, channel),
     inboxTeam(supabase, organizationId),
     channel === "whatsapp" ? inboxTemplates(createAdminClient(), organizationId) : Promise.resolve([]),
     listQuickReplies(supabase, organizationId),
     senderOf(supabase, organizationId),
+    readInboxAppearance(supabase),
   ]);
   const [appointments, quotes] = await Promise.all([listConversationEvents(supabase, organizationId), listConversationQuotes(supabase, organizationId)]);
   const records = [
@@ -55,6 +56,7 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
     now: new Date().toISOString(),
     me: user.id,
     sender,
+    appearance,
     team,
     conversations: withRecords(conversations, records),
     templates,
@@ -80,7 +82,7 @@ const minutesAgo = (now: number, minutes: number) => new Date(now - minutes * 60
  */
 export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
   const { supabase, organizationId, user } = await requireOrganization(paths[channel]);
-  const [team, sender] = await Promise.all([inboxTeam(supabase, organizationId), senderOf(supabase, organizationId)]);
+  const [team, sender, appearance] = await Promise.all([inboxTeam(supabase, organizationId), senderOf(supabase, organizationId), readInboxAppearance(supabase)]);
   const now = Date.now();
   const me = team.find((member) => member.id === user.id)?.name ?? "Você";
   const instagram = channel === "instagram";
@@ -106,6 +108,9 @@ export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
       contact: contact("exemplo-1:contato", { name: "Marina Duarte", company: "Estúdio Aurora", role: "Sócia", stage: "conversa", phone: "5511988887777", username: "marina.duarte" }),
       status: "aberta",
       assigneeId: user.id,
+      developerIds: [],
+        soldValue: null,
+        negotiationValue: null,
       unread: 1,
       pinned: false,
       starred: false,
@@ -123,6 +128,9 @@ export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
       contact: contact("exemplo-2:contato", { name: "Rafael Nogueira", company: "Nogueira Arquitetura", role: "Diretor", stage: "proposta", phone: "5511977776666", username: "rafael.nogueira" }),
       status: "aguardando",
       assigneeId: user.id,
+      developerIds: [],
+        soldValue: null,
+        negotiationValue: null,
       unread: 0,
       pinned: false,
       starred: false,
@@ -136,5 +144,5 @@ export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
     },
   ];
 
-  return { now: new Date(now).toISOString(), me: user.id, sender, team, conversations, templates: [], quickReplies: starterQuickReplies, stages: contactStages };
+  return { now: new Date(now).toISOString(), me: user.id, sender, appearance, team, conversations, templates: [], quickReplies: starterQuickReplies, stages: contactStages };
 }

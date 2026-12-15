@@ -71,6 +71,11 @@ export const updateInboxConversationSchema = z
     id: z.uuid(),
     status: z.enum(["aberta", "aguardando", "resolvida"]).optional(),
     assigneeId: z.uuid().nullable().optional(),
+    /** Os desenvolvedores responsáveis da conversa; a lista inteira, que substitui a anterior. */
+    developerIds: z.array(z.uuid()).max(20, "No máximo 20 desenvolvedores").optional(),
+    /** Os valores da ficha, em centavos; nulo apaga o digitado e a ficha volta a somar os orçamentos. */
+    soldValue: z.number().int().min(0).max(100_000_000_000).nullable().optional(),
+    negotiationValue: z.number().int().min(0).max(100_000_000_000).nullable().optional(),
     pinned: z.boolean().optional(),
     starred: z.boolean().optional(),
     /** Zero marca como lida; um, como não lida. */

@@ -255,6 +255,7 @@ export function conversationQuoteOf(quote: Quote, conversationId: string | null)
     clientName: quote.client.company ?? quote.client.name,
     total: quoteTotals(quote).total,
     items: quote.lines.length,
+    products: quote.lines.map((line) => ({ name: line.name, quantity: line.quantity, unitPrice: line.unitPrice })),
     validUntil: quote.validUntil,
     shareToken: quote.shareToken,
     conversationId,
@@ -266,7 +267,7 @@ export function conversationQuoteOf(quote: Quote, conversationId: string | null)
 export async function listConversationQuotes(client: QuotesClient, organizationId: string): Promise<ConversationQuote[]> {
   const { data } = await client
     .from("quotes")
-    .select("id, reference, title, status, valid_until, share_token_version, client_name, client_company, created_at, conversation_id, discount_kind, discount_value, installments, cash_discount, quote_lines(quantity, unit_price, courtesy)")
+    .select("id, reference, title, status, valid_until, share_token_version, client_name, client_company, created_at, conversation_id, discount_kind, discount_value, installments, cash_discount, quote_lines(name, quantity, unit_price, courtesy, position)")
     .eq("organization_id", organizationId)
     .not("conversation_id", "is", null)
     .order("created_at", { ascending: false })
@@ -284,6 +285,7 @@ export async function listConversationQuotes(client: QuotesClient, organizationI
       clientName: row.client_company ?? row.client_name,
       total: quoteTotals({ lines, discount, installments: row.installments, cashDiscount: row.cash_discount }).total,
       items: lines.length,
+      products: row.quote_lines.toSorted((a, b) => a.position - b.position).map((line) => ({ name: line.name, quantity: Number(line.quantity), unitPrice: line.unit_price })),
       validUntil: row.valid_until,
       shareToken: shareToken("quote", row.id, row.share_token_version),
       conversationId: row.conversation_id ?? null,

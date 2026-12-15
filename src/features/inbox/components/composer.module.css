@@ -55,7 +55,7 @@
   border-color: color-mix(in oklab, var(--color-label) 22%, var(--ink-line));
 }
 
-/* A nota interna troca o papel pelo amarelo das notas, para ninguém mandar ao cliente o que era da equipe. */
+/* A nota interna troca o papel pelo verde-água das notas, para ninguém mandar ao cliente o que era da equipe. */
 .sheet[data-note] {
   background-color: var(--tone-note);
 }

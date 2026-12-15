@@ -18,6 +18,8 @@ export type ConversationQuote = {
   total: number;
   /** Quantas linhas o orçamento tem. */
   items: number;
+  /** Os produtos e serviços orçados, para a ficha da conversa mostrar o que está em jogo (2026-12-14). */
+  products?: { name: string; quantity: number; unitPrice: number }[];
   /** Até quando vale, em `yyyy-MM-dd`; nulo sem validade. */
   validUntil: string | null;
   shareToken: string;

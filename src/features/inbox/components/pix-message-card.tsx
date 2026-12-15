@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import QRCode from "qrcode";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyIcon, PixLogoIcon } from "@/components/ui/icon";
 import styles from "./pix-message-card.module.css";
@@ -23,6 +24,19 @@ export type PixMessageCardProps = {
 export function PixMessageCard({ amount, code, time, ticks }: PixMessageCardProps) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [qr, setQr] = useState<string | null>(null);
+
+  /* O QR Code do mesmo código, que também foi para o contato como imagem: desenhado só quando o detalhe abre. */
+  useEffect(() => {
+    if (!open || !code) return;
+    let alive = true;
+    void QRCode.toDataURL(code, { margin: 1, width: 360, errorCorrectionLevel: "M" })
+      .then((url) => alive && setQr(url))
+      .catch(() => alive && setQr(null));
+    return () => {
+      alive = false;
+    };
+  }, [open, code]);
   const value = (amount / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   const face = (
@@ -65,6 +79,10 @@ export function PixMessageCard({ amount, code, time, ticks }: PixMessageCardProp
       )}
       {code && open && (
         <div className={styles.details}>
+          {qr && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qr} alt={`QR Code do Pix de ${value}`} className={styles.qr} />
+          )}
           <span className={styles.detailsLabel}>Pix copia e cola</span>
           <code className={styles.code}>{code}</code>
           <div className={styles.detailsActions}>

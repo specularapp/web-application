@@ -4,8 +4,9 @@ import { refresh, revalidatePath } from "next/cache";
 import { firstIssue, guardAction } from "@/features/organizations/context";
 import { createAdminClient } from "@/lib/supabase/server";
 import { editInboxNoteSchema, inboxMessageIdSchema, quickReplyIdSchema, reactInboxMessageSchema, sendInboxRichSchema, quickReplySchema, sendInboxMessageSchema, sendInboxTemplateSchema, startInboxConversationSchema, updateInboxConversationSchema } from "./schemas";
-import { deleteQuickReply, editInboxNote, reactToInboxMessage, removeInboxMessage, retryInboxMessage, sendInboxRich, saveQuickReply, sendInboxMessage, sendInboxTemplate, startInboxConversation, updateInboxConversation, type SentMessage } from "./service";
+import { deleteQuickReply, editInboxNote, saveInboxAppearance, reactToInboxMessage, removeInboxMessage, retryInboxMessage, sendInboxRich, saveQuickReply, sendInboxMessage, sendInboxTemplate, startInboxConversation, updateInboxConversation, type SentMessage } from "./service";
 import type { InboxConversation, MessageReaction } from "./types";
+import { appearanceSchema, type InboxAppearance } from "./appearance";
 
 /*
  * As ações da caixa de entrada dos canais da Meta (2026-12-07): mandar, reenviar, modelo aprovado, conversa nova no
@@ -36,7 +37,7 @@ export async function retryInboxMessageAction(input: unknown): Promise<{ ok: tru
 }
 
 /** Uma mensagem além do texto: pergunta com opções, Pix, link, localização, pedir localização ou contato (2026-12-14). */
-export async function sendInboxRichAction(input: unknown): Promise<{ ok: true; data: SentMessage & { fallback: boolean } } | ActionError> {
+export async function sendInboxRichAction(input: unknown): Promise<{ ok: true; data: SentMessage & { fallback: boolean; qrError: string | null } } | ActionError> {
   const guard = await guardAction("inbox-rich");
   if (!guard.ok) return { ok: false, error: guard.error };
   const parsed = sendInboxRichSchema.safeParse(input);
@@ -121,4 +122,13 @@ export async function deleteQuickReplyAction(input: unknown): Promise<{ ok: true
   for (const path of QUICK_REPLY_PATHS) revalidatePath(path);
   refresh();
   return { ok: true };
+}
+
+/** O fundo da conversa e a cor do balão de quem está na tela, guardados na conta dele (2026-12-14). */
+export async function saveInboxAppearanceAction(input: unknown): Promise<{ ok: true; data: InboxAppearance } | ActionError> {
+  const guard = await guardAction("inbox-appearance");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = appearanceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  return saveInboxAppearance(guard.context.supabase, parsed.data);
 }

@@ -143,6 +143,9 @@ export type ConversationListProps = {
  * A lista de conversas: busca com o botão de filtros, os recortes em chips e, no topo, quem espera a equipe, do mais
  * antigo para o mais novo. Cada linha diz quem é, a última mensagem com os ticks, a hora e as não lidas.
  */
+/* O nome curto da etapa no selo da lista: o da ficha ("Novo contato", "Proposta enviada") não cabe antes do nome. */
+const stageShort: Record<string, string> = { novo: "Novo", conversa: "Conversa", proposta: "Proposta", negociacao: "Negociação", fechado: "Fechado" };
+
 export function ConversationList({ conversations, team, stages, selectedId, tab, query, me, now, drafts, rail, onTab, onQuery, onSelect, onNewConversation, unconnected = false }: ConversationListProps) {
   const channel = useInboxChannel();
   const ChannelGlyph = channel.icon;
@@ -192,12 +195,12 @@ export function ConversationList({ conversations, team, stages, selectedId, tab,
     },
     {
       id: "responsavel",
-      label: "Responsável",
-      items: [...team.map((member) => ({ id: member.id, name: member.name })), { id: "", name: "Sem responsável" }].map((member) => ({
+      label: "Vendedor responsável",
+      items: [...team.map((member) => ({ id: member.id, name: member.name, avatarUrl: member.avatarUrl ?? null })), { id: "", name: "Sem responsável", avatarUrl: null }].map((member) => ({
         kind: "toggle" as const,
         id: `responsavel-${member.id || "nenhum"}`,
         label: member.name,
-        media: member.id ? <Avatar name={member.name} seed={member.id} size="xs" /> : undefined,
+        media: member.id ? <Avatar name={member.name} src={member.avatarUrl ?? undefined} seed={member.id} size="xs" /> : undefined,
         checked: filters.assignees.includes(member.id),
         onChange: (on: boolean) => setFilters((current) => ({ ...current, assignees: flip(current.assignees, member.id, on) })),
       })),
@@ -242,6 +245,8 @@ export function ConversationList({ conversations, team, stages, selectedId, tab,
     const unread = conversation.unread > 0;
     const draft = drafts[conversation.id];
     const name = rail ? `${contact.name}${unread ? `, ${conversation.unread} não lidas` : ""}` : undefined;
+    const stage = stages.find((entry) => entry.id === contact.stage);
+    const owner = conversation.assigneeId ? team.find((member) => member.id === conversation.assigneeId) : undefined;
     return (
       <li key={conversation.id} className={styles.itemEnter} style={step(index)}>
         <button
@@ -256,17 +261,26 @@ export function ConversationList({ conversations, team, stages, selectedId, tab,
         >
           <span className={styles.itemAvatar}>
             <Avatar name={contact.name} seed={contact.id} size="sm" />
+            {/* Quem responde pela conversa, pequeno na quina da foto do cliente (2026-12-14, a pedido: "isso que irá
+                impactar nas vendas e contabilizar"). */}
+            {owner && !rail && (
+              <span className={styles.itemOwner} title={`Vendedor responsável: ${owner.name}`}>
+                <Avatar name={owner.name} src={owner.avatarUrl ?? undefined} seed={owner.id} size="xs" />
+              </span>
+            )}
             {rail && unread && <b className={styles.railUnread}>{conversation.unread > 99 ? "99+" : conversation.unread}</b>}
           </span>
           <span className={styles.itemText}>
             <span className={styles.itemRow}>
               <strong className={styles.itemName}>
-                {awaitingTeam(conversation) && (
-                  <Badge size="sm" tone="accent">
-                    Novo
-                  </Badge>
-                )}
                 <span>{contact.name}</span>
+                {/* A etapa do funil depois do nome, num selo mínimo: "Novo" enquanto é contato novo, depois a etapa em
+                    que a conversa está (2026-12-14, a pedido: "fica o nome e depois o badge de etapa do funil"). */}
+                {stage && (
+                  <span className={styles.stageTag} style={{ "--stage": stage.hue } as CSSProperties}>
+                    {stageShort[stage.id] ?? stage.label}
+                  </span>
+                )}
               </strong>
               {last && (
                 <time dateTime={last.at} title={formatFull(last.at)}>

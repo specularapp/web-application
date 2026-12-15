@@ -19,7 +19,7 @@ import {
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
-import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { TagDot, tagSections } from "@/components/ui/tag-picker";
@@ -33,6 +33,9 @@ import type { ContactStage, TeamMember, InboxContact, InboxConversation } from "
    literalmente o padrão da Le Ange"): o contato da conversa é o lead do funil, então a lateral do WhatsApp é a
    mesma ficha, e as classes vêm de lá para as duas nunca saírem de sincronia. */
 import profile from "@/features/crm/components/opportunity-profile.module.css";
+import { formatMoney } from "@/lib/utils/format";
+import { quoteStatuses } from "@/features/quotes/labels";
+import { InlineMoney } from "./inline-money";
 import styles from "./contact-panel.module.css";
 import { useInboxChannel } from "../channels";
 
@@ -55,6 +58,10 @@ export type ContactPanelProps = {
   now: string;
   onClose: () => void;
   onContactChange: (patch: Partial<InboxContact>, notice?: string) => void;
+  /** Os desenvolvedores responsáveis da conversa, escolhidos aqui; sem ela, a ficha só mostra. */
+  onDevelopersChange?: (developerIds: string[]) => void;
+  /** Os valores da ficha, digitados pela equipe; sem ela, a ficha só mostra. */
+  onValuesChange?: (patch: { soldValue?: number | null; negotiationValue?: number | null }) => void;
 };
 
 /** Uma linha da ficha, na receita da ficha do lead: o rótulo apagado à esquerda e o valor à direita. */
@@ -97,7 +104,7 @@ function Group({ title, rows }: { title: string; rows: { label: string; value?: 
  * etapa do funil com a barra das etapas e, em abas, a ficha, o rastreio e os arquivos trocados. O resumo saiu
  * (2026-10-26, a pedido).
  */
-export function ContactPanel({ conversation, team, stages, now, onClose, onContactChange }: ContactPanelProps) {
+export function ContactPanel({ conversation, team, stages, now, onClose, onContactChange, onDevelopersChange, onValuesChange }: ContactPanelProps) {
   const { toast } = useToast();
   const { contact } = conversation;
   const [tab, setTab] = useState<PanelTab>("ficha");
@@ -106,7 +113,45 @@ export function ContactPanel({ conversation, team, stages, now, onClose, onConta
   const stageIndex = stages.findIndex((stage) => stage.id === contact.stage);
   const stage = stages[stageIndex];
   const assignee = team.find((member) => member.id === conversation.assigneeId);
+  const developers = team.filter((member) => conversation.developerIds.includes(member.id));
+  const developerSections: DropdownSection[] = [
+    {
+      id: "desenvolvedores",
+      label: "Desenvolvedores responsáveis",
+      items: team.map((member) => ({
+        kind: "toggle" as const,
+        id: `dev-${member.id}`,
+        label: member.name,
+        media: <Avatar name={member.name} src={member.avatarUrl ?? undefined} seed={member.id} size="xs" />,
+        checked: conversation.developerIds.includes(member.id),
+        onChange: (on: boolean) => onDevelopersChange?.(on ? [...conversation.developerIds, member.id] : conversation.developerIds.filter((id) => id !== member.id)),
+      })),
+    },
+  ];
   const open = windowOpen(conversation.windowExpiresAt, now);
+
+  /* ---------- O que está em jogo na conversa (2026-12-14, a pedido: "valor da venda, produtos orçados, entre
+     diversas informações úteis num contexto geral"), lido dos orçamentos e compromissos que nasceram nela ---------- */
+  const quotes = [...new Map(conversation.messages.flatMap((message) => (message.quote ? [[message.quote.id, message.quote] as const] : []))).values()];
+  const sold = quotes.filter((quote) => quote.status === "approved").reduce((sum, quote) => sum + quote.total, 0);
+  const negotiating = quotes.filter((quote) => quote.status === "draft" || quote.status === "sent" || quote.status === "viewed").reduce((sum, quote) => sum + quote.total, 0);
+  const products = [
+    ...quotes
+      .flatMap((quote) => quote.products ?? [])
+      .reduce((all, product) => {
+        const current = all.get(product.name) ?? { name: product.name, quantity: 0, value: 0 };
+        all.set(product.name, { name: product.name, quantity: current.quantity + product.quantity, value: current.value + Math.round(product.unitPrice * product.quantity) });
+        return all;
+      }, new Map<string, { name: string; quantity: number; value: number }>())
+      .values(),
+  ].toSorted((a, b) => b.value - a.value);
+  const nowMs = Date.parse(now);
+  const nextEvent = conversation.messages
+    .flatMap((message) => (message.appointment ? [message.appointment] : []))
+    .filter((event) => event.status === "scheduled" && Date.parse(event.startsAt) >= nowMs)
+    .toSorted((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
+  const exchanged = conversation.messages.filter((message) => (message.author === "contact" || message.author === "agent") && message.kind !== "note" && !message.quote && !message.appointment);
+  const fromContact = exchanged.filter((message) => message.author === "contact").length;
   const channel = useInboxChannel();
   const address = channel.address(contact);
   const files = conversation.messages.filter((message) => message.attachment);
@@ -253,14 +298,114 @@ export function ContactPanel({ conversation, team, stages, now, onClose, onConta
       <div key={tab} className={profile.body} role="tabpanel" data-reveal="" id={`ficha-painel-${tab}`} aria-labelledby={`ficha-aba-${tab}`}>
         {tab === "ficha" && (
           <dl className={profile.fields}>
-            <Fact label="Responsável">
+            {/* O que está em jogo na conversa, em linhas como o resto da ficha (2026-12-14, a pedido: "tudo linha,
+                linha de valor e de coisas úteis relacionadas à oportunidade"). */}
+            <div className={profile.field}>
+              <dt title="Valor da venda">Valor da venda</dt>
+              <dd>
+                {onValuesChange ? (
+                  <InlineMoney label="Valor da venda" value={conversation.soldValue} suggestion={sold} onChange={(soldValue) => onValuesChange({ soldValue })} />
+                ) : (
+                  <span className={profile.static}>{formatMoney(conversation.soldValue ?? sold)}</span>
+                )}
+              </dd>
+            </div>
+            <div className={profile.field}>
+              <dt title="Em negociação">Em negociação</dt>
+              <dd>
+                {onValuesChange ? (
+                  <InlineMoney label="Em negociação" value={conversation.negotiationValue} suggestion={negotiating} onChange={(negotiationValue) => onValuesChange({ negotiationValue })} />
+                ) : (
+                  <span className={profile.static}>{formatMoney(conversation.negotiationValue ?? negotiating)}</span>
+                )}
+              </dd>
+            </div>
+            <div className={`${profile.field} ${styles.fieldTop}`}>
+              <dt title="Orçamentos">Orçamentos</dt>
+              <dd>
+                {quotes.length === 0 ? (
+                  <span className={profile.static} data-empty="">
+                    Nenhum
+                  </span>
+                ) : (
+                  <ul className={styles.lines}>
+                    {quotes.map((quote) => (
+                      <li key={quote.id}>
+                        <a className={styles.line} href={`/orcamentos/${quote.id}`} title={`${quote.number}, ${quote.title}`}>
+                          <span className={styles.lineName}>
+                            {quote.number}, {quoteStatuses[quote.status].label.toLowerCase()}
+                          </span>
+                          <span className={styles.lineValue}>{formatMoney(quote.total)}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
+            </div>
+            <div className={`${profile.field} ${styles.fieldTop}`}>
+              <dt title="Produtos orçados">Produtos orçados</dt>
+              <dd>
+                {products.length === 0 ? (
+                  <span className={profile.static} data-empty="">
+                    Nenhum
+                  </span>
+                ) : (
+                  <ul className={styles.lines}>
+                    {products.slice(0, 8).map((product) => (
+                      <li key={product.name} className={styles.line} title={product.name}>
+                        <span className={styles.lineName}>
+                          {product.quantity.toLocaleString("pt-BR")}× {product.name}
+                        </span>
+                        <span className={styles.lineValue}>{formatMoney(product.value)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
+            </div>
+            <Fact label="Próximo compromisso">{nextEvent ? `${nextEvent.title}, ${formatFull(nextEvent.startsAt)}` : "Nenhum marcado"}</Fact>
+            <Fact label="Mensagens">{`${fromContact} do contato, ${exchanged.length - fromContact} da equipe`}</Fact>
+            <Fact label="Última mensagem">{exchanged.length > 0 ? formatFull(exchanged[exchanged.length - 1].at) : "Nenhuma"}</Fact>
+            {/* O vendedor é o responsável do cabeçalho, que conta nas vendas; os desenvolvedores se escolhem aqui, mais
+                de um se precisar (2026-12-14, a pedido). */}
+            <Fact label="Vendedor responsável">
               {assignee && (
                 <span className={styles.person}>
-                  <Avatar name={assignee.name} seed={assignee.id} size="xs" />
+                  <Avatar name={assignee.name} src={assignee.avatarUrl ?? undefined} seed={assignee.id} size="xs" />
                   {assignee.name}
                 </span>
               )}
             </Fact>
+            <div className={`${profile.field} ${styles.fieldTop}`}>
+              <dt title="Desenvolvedores">Desenvolvedores</dt>
+              <dd>
+                {onDevelopersChange ? (
+                  <DropdownMenu
+                    label="Desenvolvedores responsáveis"
+                    triggerLabel={developers.length > 0 ? `Desenvolvedores: ${developers.map((member) => member.name).join(", ")}` : "Escolher os desenvolvedores"}
+                    sections={developerSections}
+                    triggerContent={
+                      <span className={styles.developers} data-empty={developers.length === 0 || undefined}>
+                        {developers.length === 0
+                          ? "Selecione"
+                          : developers.map((member) => (
+                              /* Um por linha, para nome comprido não quebrar a ficha (2026-12-14, a pedido). */
+                              <span key={member.id} className={styles.developer}>
+                                <Avatar name={member.name} src={member.avatarUrl ?? undefined} seed={member.id} size="xs" />
+                                <span className={styles.developerName}>{member.name}</span>
+                              </span>
+                            ))}
+                      </span>
+                    }
+                  />
+                ) : (
+                  <span className={profile.static} data-empty={developers.length === 0 || undefined}>
+                    {developers.length === 0 ? "Selecione" : developers.map((member) => member.name).join(", ")}
+                  </span>
+                )}
+              </dd>
+            </div>
             <Fact label="Situação">{statusLabels[conversation.status]}</Fact>
             <Fact label="Janela 24h">{open && conversation.windowExpiresAt ? `Aberta até ${formatTime(conversation.windowExpiresAt)}` : "Fechada"}</Fact>
             <Fact label={channel.addressLabel}>

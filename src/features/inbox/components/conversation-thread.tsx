@@ -10,6 +10,7 @@ import {
   CheckCircleIcon,
   DotsThreeIcon,
   FunnelIcon,
+  PaletteIcon,
   LockSimpleIcon,
   LockSimpleOpenIcon,
   PushPinIcon,
@@ -35,7 +36,10 @@ import { firstName, formatDayDivider, formatFull, formatTime, groupByDay, window
 import type { MessageQuote, QuickReply, TeamMember, InboxConversation, InboxMessage } from "../types";
 import { Composer } from "./composer";
 import { MessageBubble } from "./message-bubble";
+import { appearanceStyle } from "./appearance-style";
 import styles from "./thread.module.css";
+import wallpaper from "./wallpaper.module.css";
+import type { InboxAppearance } from "../appearance";
 import { useInboxChannel } from "../channels";
 
 /** Quão perto do fim a conversa ainda conta como "no fim": a mensagem nova desce junto. */
@@ -77,6 +81,9 @@ export type ConversationThreadProps = {
   confirmingId?: string | null;
   /** Abre a janela de gerar um orçamento para o contato; só existe onde há conversa para abrir. */
   onQuote?: () => void;
+  /** O fundo da conversa e a cor do balão de quem está na tela, e quem abre o menu deles (2026-12-14). */
+  appearance?: InboxAppearance;
+  onAppearance?: () => void;
   richKinds?: readonly RichKind[];
   onRich?: (kind: RichKind) => void;
   /** Envia ao contato um orçamento gerado daqui: marca como enviado e manda o link pela conversa. */
@@ -118,6 +125,8 @@ export function ConversationThread({
   onConfirmAppointment,
   confirmingId = null,
   onQuote,
+  appearance,
+  onAppearance,
   richKinds,
   onRich,
   onSendQuote,
@@ -165,7 +174,7 @@ export function ConversationThread({
         </span>
       ),
     },
-    ...team.map((member) => ({ value: member.id, label: member.name, caption: member.role, media: <Avatar name={member.name} seed={member.id} size="xs" /> })),
+    ...team.map((member) => ({ value: member.id, label: member.name, caption: member.role, media: <Avatar name={member.name} src={member.avatarUrl ?? undefined} seed={member.id} size="xs" /> })),
   ];
 
   return (
@@ -192,19 +201,19 @@ export function ConversationThread({
         </span>
 
         <div className={styles.actions}>
-          <span className={`${styles.assignee} ${styles.optional}`} title={assignee ? `Responsável: ${assignee.name}` : "Sem responsável"}>
+          <span className={`${styles.assignee} ${styles.optional}`} title={assignee ? `Vendedor responsável: ${assignee.name}` : "Sem vendedor responsável"}>
             <Listbox
-              label="Responsável pela conversa"
+              label="Vendedor responsável pela conversa"
               value={conversation.assigneeId ?? ""}
               options={assigneeOptions}
               iconOnly
-              icon={assignee ? <Avatar name={assignee.name} seed={assignee.id} size="xs" /> : <UserIcon />}
+              icon={assignee ? <Avatar name={assignee.name} src={assignee.avatarUrl ?? undefined} seed={assignee.id} size="xs" /> : <UserIcon />}
               searchable
               searchPlaceholder="Buscar pessoa da equipe"
               emptyLabel="Ninguém da equipe com esse nome."
               onChange={(id) => {
                 const member = team.find((item) => item.id === id);
-                onPatch({ assigneeId: member?.id ?? null, ...(member ? { waitingSince: null } : {}) }, member ? `Responsável: ${firstName(member.name)}` : "Conversa sem responsável");
+                onPatch({ assigneeId: member?.id ?? null, ...(member ? { waitingSince: null } : {}) }, member ? `Vendedor: ${firstName(member.name)}` : "Conversa sem vendedor responsável");
               }}
             />
           </span>
@@ -254,6 +263,7 @@ export function ConversationThread({
                   { id: "funil", label: "Abrir o funil de vendas", icon: FunnelIcon, href: "/crm" },
                 ],
               },
+              ...(onAppearance ? [{ id: "aparencia", items: [{ id: "aparencia", label: "Fundo e cor do balão", icon: PaletteIcon, onSelect: onAppearance }] }] : []),
             ]}
           />
           <IconButton label={panelOpen ? "Esconder a ficha do contato" : "Mostrar a ficha do contato"} variant="ghost" size="sm" aria-pressed={panelOpen} onClick={onTogglePanel}>
@@ -262,6 +272,9 @@ export function ConversationThread({
         </div>
       </header>
 
+      {/* O fundo da conversa vai por trás das mensagens e do campo, que flutua por cima dele (2026-12-14, a pedido: "o bg
+          tem que ficar atrás do input"); as mensagens terminam onde o campo começa, então o texto não passa por trás. */}
+      <div className={`${styles.stage} ${wallpaper.wallpaper}`} data-wallpaper={appearance?.wallpaper} style={appearance ? appearanceStyle(appearance) : undefined}>
       <div className={styles.body}>
         <div className={styles.messages} ref={scroller} onScroll={onScroll}>
           {days.length === 0 ? (
@@ -333,6 +346,7 @@ export function ConversationThread({
         richKinds={richKinds}
         onRich={onRich}
       />
+      </div>
     </>
   );
 }

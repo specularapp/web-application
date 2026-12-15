@@ -12,7 +12,10 @@
   --tone-contact: var(--color-bg-tertiary);
   --tone-agent: color-mix(in oklab, var(--sys-blue) 14%, var(--color-bg-tertiary));
   --tone-template: color-mix(in oklab, var(--sys-green) 16%, var(--color-bg-tertiary));
-  --tone-note: color-mix(in oklab, var(--sys-yellow) 20%, var(--color-bg-tertiary));
+  /* A nota interna num verde-água suave (2026-12-14, a pedido: "ao invés desse laranja feio, use outra cor melhor,
+     padronizando tudo"): o tom vem daqui para o balão, o campo, o cadeado e o nome. */
+  --note-hue: var(--sys-teal);
+  --tone-note: color-mix(in oklab, var(--note-hue) 14%, var(--color-bg-tertiary));
   --tick-read: var(--sys-blue);
   --unread-ink: color-mix(in oklab, var(--sys-green) 70%, var(--color-label));
 }
@@ -291,6 +294,33 @@
   display: inline-flex;
 }
 
+/* O responsável na quina de baixo da foto do cliente: pequeno, com o anel do fundo para se separar dela. */
+.itemOwner {
+  --avatar-size: 1rem;
+
+  position: absolute;
+  inset-inline-end: -0.25rem;
+  inset-block-end: -0.25rem;
+  display: grid;
+  padding: 0.0625rem;
+  background-color: var(--color-bg);
+  border-radius: var(--radius-full);
+}
+
+/* A etapa do funil depois do nome: letra pequena na cor da etapa, sobre um véu dela, sem fio. */
+.stageTag {
+  --stage: var(--sys-gray);
+
+  flex-shrink: 0;
+  padding: 0.0625rem 0.375rem;
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+  color: color-mix(in oklab, var(--stage) 85%, var(--color-label));
+  background-color: color-mix(in oklab, var(--stage) 12%, transparent);
+  border-radius: var(--radius-full);
+}
+
 .itemText {
   display: grid;
   gap: var(--space-half);
@@ -314,7 +344,8 @@
   font-weight: var(--weight-medium);
 }
 
-.itemName > span:last-child {
+.itemName > span:first-child {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -366,7 +397,7 @@
 }
 
 .preview svg[data-note] {
-  color: color-mix(in oklab, var(--sys-yellow) 60%, var(--color-label));
+  color: color-mix(in oklab, var(--note-hue) 70%, var(--color-label));
 }
 
 .item[data-unread] .preview {
@@ -393,7 +424,7 @@
 }
 
 .itemFlags svg[data-star] {
-  color: color-mix(in oklab, var(--sys-yellow) 60%, var(--color-label));
+  color: color-mix(in oklab, var(--note-hue) 70%, var(--color-label));
 }
 
 /* ---------- Trilho ---------- */

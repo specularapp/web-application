@@ -116,6 +116,13 @@ div.card {
   border-radius: var(--radius-lg);
 }
 
+.qr {
+  justify-self: center;
+  width: 10rem;
+  height: 10rem;
+  image-rendering: pixelated;
+}
+
 .detailsLabel {
   font-size: var(--text-caption-1);
   color: var(--color-label-secondary);

@@ -26,7 +26,8 @@ import {
   type SendResult,
   type WhatsAppTemplate,
 } from "./meta";
-import { instagramRichMessage, richByChannel, richSummary, whatsappRichPayload, type RichMessage } from "./rich";
+import { siteConfig } from "@/lib/metadata";
+import { instagramRichMessage, pixCodeOf, pixQrUrl, richByChannel, richSummary, whatsappRichPayload, type RichMessage } from "./rich";
 import { authorizeUrl, createState, discoverChannel, discoverWhatsAppSignup, refreshInstagramToken, requestWhatsAppHistory, type DiscoveredChannel, type OAuthState, type SignupHint } from "./oauth";
 import type { ConnectChannelInput } from "./schemas";
 
@@ -252,18 +253,32 @@ export async function reactThroughChannel(admin: ChannelsClient, organizationId:
  * conta não estiver habilitada para pagamentos e a Meta recusar, ele sai como texto com o código copia e cola, e o
  * resultado diz isso em `fallback`.
  */
-export async function richThroughChannel(admin: ChannelsClient, organizationId: string, channel: ChannelKind, to: string, rich: RichMessage, reference: string): Promise<SendResult & { fallback?: boolean }> {
+export async function richThroughChannel(admin: ChannelsClient, organizationId: string, channel: ChannelKind, to: string, rich: RichMessage, reference: string): Promise<SendResult & { fallback?: boolean; qr?: { ok: boolean; error?: string } }> {
   if (!richByChannel[channel].includes(rich.type)) return { ok: false, error: `O ${channelLabels[channel]} não manda esse tipo de mensagem.` };
   const connection = await openConnection(admin, organizationId, channel);
   if (!connection.ok) return connection;
+
+  let sent: SendResult & { fallback?: boolean };
   if (channel === "whatsapp") {
-    const sent = await sendWhatsAppPayload(connection.externalId, connection.token, to, whatsappRichPayload(rich, reference));
-    if (sent.ok || rich.type !== "pix" || sent.expired) return sent;
-    const summary = richSummary(rich, reference);
-    const text = await sendWhatsApp(connection.externalId, connection.token, to, `${summary.text}\n\n${summary.footer ?? ""}`.trim());
-    return text.ok ? { ...text, fallback: true } : sent;
+    sent = await sendWhatsAppPayload(connection.externalId, connection.token, to, whatsappRichPayload(rich, reference));
+    if (!sent.ok && rich.type === "pix" && !sent.expired) {
+      const summary = richSummary(rich, reference);
+      const text = await sendWhatsApp(connection.externalId, connection.token, to, `${summary.text}\n\n${summary.footer ?? ""}`.trim());
+      if (text.ok) sent = { ...text, fallback: true };
+    }
+  } else {
+    sent = await sendInstagramPayload(connection.externalId, connection.token, to, instagramRichMessage(rich, reference), connection.unified);
   }
-  return sendInstagramPayload(connection.externalId, connection.token, to, instagramRichMessage(rich, reference), connection.unified);
+  if (!sent.ok || rich.type !== "pix") return sent;
+
+  /* O QR Code vai logo depois do Pix, como imagem (2026-12-14, a pedido: "precisa enviar o QR junto com o Pix"): a Meta
+     busca o PNG na rota pública do Specular, desenhado do mesmo código copia e cola. */
+  const qrUrl = pixQrUrl(siteConfig.url, pixCodeOf(rich, reference));
+  const qr =
+    channel === "whatsapp"
+      ? await sendWhatsAppPayload(connection.externalId, connection.token, to, { type: "image", image: { link: qrUrl, caption: "QR Code do Pix: aponte a câmera do app do banco" } })
+      : await sendInstagramPayload(connection.externalId, connection.token, to, { attachment: { type: "image", payload: { url: qrUrl } } }, connection.unified);
+  return { ...sent, qr: qr.ok ? { ok: true } : { ok: false, error: qr.error } };
 }
 
 /** Um modelo aprovado pelo WhatsApp da equipe. */

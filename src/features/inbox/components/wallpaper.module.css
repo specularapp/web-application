@@ -1,0 +1,67 @@
+/*
+ * Os fundos da conversa (2026-12-14; refeitos a pedido: "melhore essas texturas, coloque opções mais legais"). Os
+ * desenhos são SVG usados como máscara numa camada atrás do conteúdo: o traço pega a cor da tinta (`--chat-ink`), fica
+ * nítido em qualquer tela e muda com a cor escolhida. A aurora é só cor, em manchas suaves (`--chat-hue`). Servem à
+ * conversa e às miniaturas do menu.
+ */
+.wallpaper {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--chat-bg, var(--color-bg-secondary));
+}
+
+.wallpaper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--chat-ink);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+}
+
+.wallpaper[data-wallpaper="liso"]::before,
+.wallpaper[data-wallpaper="aurora"]::before {
+  display: none;
+}
+
+/* Pontos: o fundo de antes, num ponto redondo e nítido a cada 18px. */
+.wallpaper[data-wallpaper="pontos"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='1.15' fill='black' stroke='none'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='1.15' fill='black' stroke='none'/%3E%3C/svg%3E");
+  -webkit-mask-size: 1.125rem 1.125rem;
+  mask-size: 1.125rem 1.125rem;
+}
+
+/* Rabiscos: ícones soltos de traço fino, como o fundo do WhatsApp. */
+.wallpaper[data-wallpaper="rabiscos"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 24h30a9 9 0 0 1 9 9v12a9 9 0 0 1-9 9H38l-9 8v-8h-7a9 9 0 0 1-9-9V33a9 9 0 0 1 9-9z'/%3E%3Cpath d='M26 38h22M26 45h14'/%3E%3Cpath d='M150 52c-9-7-16-12-16-20a8 8 0 0 1 16-4a8 8 0 0 1 16 4c0 8-7 13-16 20z'/%3E%3Cpath d='M70 110l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z'/%3E%3Ccircle cx='170' cy='128' r='13'/%3E%3Cpath d='M164 128l4 4 8-9'/%3E%3Cpath d='M22 196v-17l17-14 17 14v17z'/%3E%3Cpath d='M33 196v-10h12v10'/%3E%3Cpath d='M118 170v22M107 181h22'/%3E%3Cpath d='M186 192c0-16 12-26 26-26c0 16-12 26-26 26zM186 192l14-14'/%3E%3Ccircle cx='104' cy='36' r='1.6'/%3E%3Ccircle cx='202' cy='80' r='1.6'/%3E%3Ccircle cx='14' cy='122' r='1.6'/%3E%3Ccircle cx='86' cy='206' r='1.6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 24h30a9 9 0 0 1 9 9v12a9 9 0 0 1-9 9H38l-9 8v-8h-7a9 9 0 0 1-9-9V33a9 9 0 0 1 9-9z'/%3E%3Cpath d='M26 38h22M26 45h14'/%3E%3Cpath d='M150 52c-9-7-16-12-16-20a8 8 0 0 1 16-4a8 8 0 0 1 16 4c0 8-7 13-16 20z'/%3E%3Cpath d='M70 110l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z'/%3E%3Ccircle cx='170' cy='128' r='13'/%3E%3Cpath d='M164 128l4 4 8-9'/%3E%3Cpath d='M22 196v-17l17-14 17 14v17z'/%3E%3Cpath d='M33 196v-10h12v10'/%3E%3Cpath d='M118 170v22M107 181h22'/%3E%3Cpath d='M186 192c0-16 12-26 26-26c0 16-12 26-26 26zM186 192l14-14'/%3E%3Ccircle cx='104' cy='36' r='1.6'/%3E%3Ccircle cx='202' cy='80' r='1.6'/%3E%3Ccircle cx='14' cy='122' r='1.6'/%3E%3Ccircle cx='86' cy='206' r='1.6'/%3E%3C/svg%3E");
+  -webkit-mask-size: 13.75rem 13.75rem;
+  mask-size: 13.75rem 13.75rem;
+}
+
+/* Ondas: linhas suaves que correm de lado a lado. */
+.wallpaper[data-wallpaper="ondas"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36' viewBox='0 0 120 36' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 18c10-9 20-9 30 0s20 9 30 0 20-9 30 0 20 9 30 0'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='36' viewBox='0 0 120 36' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 18c10-9 20-9 30 0s20 9 30 0 20-9 30 0 20 9 30 0'/%3E%3C/svg%3E");
+  -webkit-mask-size: 7.5rem 2.25rem;
+  mask-size: 7.5rem 2.25rem;
+}
+
+/* Losangos: a trama geométrica com um ponto no centro de cada um. */
+.wallpaper[data-wallpaper="losangos"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 3l15 15-15 15L3 18z' stroke-width='1.2'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='black' stroke='none'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 3l15 15-15 15L3 18z' stroke-width='1.2'/%3E%3Ccircle cx='18' cy='18' r='1.4' fill='black' stroke='none'/%3E%3C/svg%3E");
+  -webkit-mask-size: 2.25rem 2.25rem;
+  mask-size: 2.25rem 2.25rem;
+}
+
+/* Aurora: três manchas grandes da cor escolhida, sem desenho, como luz difusa. */
+.wallpaper[data-wallpaper="aurora"] {
+  background-image:
+    radial-gradient(circle at 12% 18%, color-mix(in oklab, var(--chat-hue, var(--color-label)) 16%, transparent), transparent 42%),
+    radial-gradient(circle at 88% 30%, color-mix(in oklab, var(--chat-hue, var(--color-label)) 11%, transparent), transparent 45%),
+    radial-gradient(circle at 45% 92%, color-mix(in oklab, var(--chat-hue, var(--color-label)) 13%, transparent), transparent 50%);
+}

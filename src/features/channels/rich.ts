@@ -94,3 +94,8 @@ export function instagramRichMessage(rich: RichMessage, reference: string): Reco
       };
   }
 }
+
+/** O endereço público do QR Code do Pix, que a Meta busca para mandar a imagem ao contato. */
+export function pixQrUrl(origin: string, code: string) {
+  return `${origin.replace(/\/$/, "")}/api/pix/qr?c=${encodeURIComponent(code)}`;
+}

@@ -2383,3 +2383,31 @@ comunicar com a foto". Quem convidou vem do próprio convite gravado (`invited_b
   você para a equipe"; sem foto, as iniciais.
 - **Página de aceite** (`/convite/[token]`): a foto de quem convidou, com a logo da equipe na quina, e "Fulano convidou
   você para a Equipe" (`getInvitePreview`, pelo hash do token, só convite em aberto e no prazo).
+
+### Conversa: QR do Pix, etapa, responsáveis, vendas, nota e aparência
+
+Pedidos de 2026-12-14, na caixa do WhatsApp e do Instagram:
+
+- **QR Code junto com o Pix**: depois do Pix, sai uma segunda mensagem com a imagem do QR Code. A Meta busca o PNG na
+  rota pública `GET /api/pix/qr?c=<código>`, que só desenha código Pix válido (o CRC16 confere, `isPixCode` em
+  `lib/pix.ts`). Se a imagem não sair, a tela avisa. No Specular, o QR aparece também no detalhe do cartão do Pix.
+- **Etapa na lista**: depois do nome, um selo mínimo com a etapa do contato ("Novo", "Conversa", "Proposta",
+  "Negociação", "Fechado"), no lugar do "Novo" azul de antes.
+- **Vendedor e desenvolvedores**: o responsável do cabeçalho passou a se chamar **vendedor responsável** (é quem conta
+  nas vendas) e aparece pequeno na quina da foto do cliente na lista, com a foto certa no cabeçalho, na ficha e no
+  filtro. Na ficha entram os **desenvolvedores**, mais de um, em lista ligada pelo fio reto do menu lateral
+  (`inbox_conversations.developer_ids`, migração `inbox/add_developers`, com o gatilho que só aceita gente da equipe).
+- **Vendas na ficha**, em linhas como o resto: **valor da venda** e **em negociação**, que se editam na própria linha
+  (`InlineMoney`: toque, máscara de dinheiro, Enter salva, Esc desiste; `inbox_conversations.sold_value` e
+  `negotiation_value`, migração `inbox/add_deal_values`). Sem valor digitado, cada um mostra apagada a soma dos
+  orçamentos da conversa (aprovados para a venda; rascunho, enviado e visto para a negociação), os orçamentos da conversa com a situação e o valor, os produtos orçados somados, o próximo compromisso, as
+  mensagens do contato e da equipe e a última mensagem. Sai dos orçamentos e compromissos que nasceram na conversa.
+- **Nota interna** em verde-água (`--note-hue`, o teal do sistema), no balão, no campo, no cadeado e no nome, no lugar
+  do amarelo que puxava para o laranja.
+- **Aparência da conversa**, de cada pessoa: em "Mais ações", "Fundo e cor do balão" abre o menu com a prévia ao vivo,
+  seis fundos (liso, pontos, rabiscos, ondas, losangos e aurora; refeitos a pedido, "estão muito feias") e seis cores
+  de fundo e de balão. Os desenhos são SVG usados como máscara numa camada atrás do conteúdo (`wallpaper.module.css`):
+  o traço pega a cor escolhida e fica nítido em qualquer tela; a aurora são manchas suaves da cor. Um fundo salvo que
+  saiu da lista volta ao padrão sem levar junto as cores escolhidas. Fica nos dados da conta (`user_metadata.inbox_appearance`, `appearance.ts`), vale em
+  qualquer navegador e não muda nada para o contato. O padrão é o fundo de antes (pontos sobre o cinza claro). O
+  fundo vai por trás das mensagens e do campo, que flutua por cima.

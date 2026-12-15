@@ -20,7 +20,7 @@ import { markQuoteStatusAction } from "@/features/quotes/actions";
 import { quoteMessage, type ConversationQuote } from "@/features/quotes/conversation";
 import { appointmentMessage, quoteEntry } from "../appointments";
 import { callAction } from "@/lib/action";
-import { editInboxNoteAction, reactInboxMessageAction, removeInboxMessageAction, sendInboxRichAction, retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, updateInboxConversationAction } from "../actions";
+import { editInboxNoteAction, reactInboxMessageAction, removeInboxMessageAction, saveInboxAppearanceAction, sendInboxRichAction, retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, updateInboxConversationAction } from "../actions";
 import { byLastMessage, fillTemplate, firstName, formatPhone, windowOpen, type InboxTab } from "../inbox";
 import type { DeliveryStatus, MessageKind, MessageQuote, MessageReaction, MessageTemplate, InboxContact, InboxConversation, InboxMessage, InboxSample } from "../types";
 import { channels, InboxChannelProvider, type ChannelId } from "../channels";
@@ -28,6 +28,8 @@ import { whatsappPlain } from "../format";
 import { pixCodeOf, richByChannel, richSummary, type RichKind, type RichMessage } from "@/features/channels/rich";
 import { ContactPanel } from "./contact-panel";
 import { RichMessageDialog } from "./rich-message-dialog";
+import { AppearanceDialog } from "./appearance-dialog";
+import { defaultAppearance, type InboxAppearance } from "../appearance";
 import { ConversationList } from "./conversation-list";
 import { ConversationThread } from "./conversation-thread";
 import styles from "./inbox.module.css";
@@ -214,7 +216,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
     }));
 
   /* Na caixa de verdade, o que muda na conversa vai para o servidor; a tela já mostrou, e a falha só avisa. */
-  const persist = (id: string, change: { status?: InboxConversation["status"]; assigneeId?: string | null; pinned?: boolean; starred?: boolean; unread?: 0 | 1; stage?: string; tags?: string[]; handoff?: boolean }) => {
+  const persist = (id: string, change: { status?: InboxConversation["status"]; assigneeId?: string | null; developerIds?: string[]; soldValue?: number | null; negotiationValue?: number | null; pinned?: boolean; starred?: boolean; unread?: 0 | 1; stage?: string; tags?: string[]; handoff?: boolean }) => {
     if (!live || Object.keys(change).length === 0) return;
     void callAction(updateInboxConversationAction({ id, ...change })).then((result) => {
       if (!result.ok) toast({ title: "Não deu para guardar a mudança", description: result.error, tone: "danger" });
@@ -304,6 +306,26 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
     deliver(conversationId, [message.id]);
   };
 
+  /* ---------- Fundo da conversa e cor do balão, de cada pessoa (2026-12-14) ---------- */
+
+  const [appearance, setAppearance] = useState<InboxAppearance>(sample.appearance ?? defaultAppearance);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const appearanceTimer = useRef<number | undefined>(undefined);
+
+  /* Vale na hora na tela; a conta guarda depois de uma pausa curta, para não gravar a cada toque nas bolinhas. */
+  const latestAppearance = useRef(appearance);
+  const changeAppearance = (patch: Partial<InboxAppearance>) => {
+    const next = { ...latestAppearance.current, ...patch };
+    latestAppearance.current = next;
+    setAppearance(next);
+    window.clearTimeout(appearanceTimer.current);
+    appearanceTimer.current = window.setTimeout(() => {
+      void callAction(saveInboxAppearanceAction(latestAppearance.current)).then((result) => {
+        if (!result.ok) toast({ title: "Não deu para guardar a aparência", description: result.error, tone: "warning" });
+      });
+    }, 600);
+  };
+
   /* ---------- Enquete, Pix, link, localização, pedir localização e contato (2026-12-14) ---------- */
 
   const [richKind, setRichKind] = useState<RichKind | null>(null);
@@ -339,6 +361,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
     setRichKind(null);
     if (result.data.error) toast({ title: `O ${channel.name} não entregou`, description: result.data.error, tone: "danger" });
     else if (result.data.fallback) toast({ title: "O Pix saiu como texto", description: "A conta do WhatsApp não está habilitada para pagamentos: o contato recebeu o código copia e cola.", tone: "warning" });
+    if (result.data.qrError) toast({ title: "O QR Code do Pix não saiu", description: result.data.qrError, tone: "warning" });
   };
 
   /* ---------- Reagir, copiar, editar nota e apagar (2026-12-14) ---------- */
@@ -465,6 +488,9 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
       contact,
       status: "aberta",
       assigneeId: me,
+      developerIds: [],
+        soldValue: null,
+        negotiationValue: null,
       unread: 0,
       pinned: false,
       handoff: null,
@@ -573,6 +599,8 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
             onConfirmAppointment={(event) => void confirmAppointment(current, event)}
             confirmingId={confirmingId}
             onQuote={usable ? () => setQuoteOpen(true) : undefined}
+            appearance={appearance}
+            onAppearance={() => setAppearanceOpen(true)}
             richKinds={usable ? richByChannel[channelId] : []}
             onRich={usable ? setRichKind : undefined}
             onSendQuote={(quote) => void sendQuote(current, quote)}
@@ -620,6 +648,15 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
               panelChosen.current = true;
               setPanelOpen(false);
             }}
+            onValuesChange={(values) => {
+              patch(current.id, (conversation) => ({ ...conversation, ...values }));
+              persist(current.id, values);
+              notify("Valor salvo");
+            }}
+            onDevelopersChange={(developerIds) => {
+              patch(current.id, (conversation) => ({ ...conversation, developerIds }));
+              persist(current.id, { developerIds });
+            }}
             onContactChange={(change, notice) => {
               patch(current.id, (conversation) => ({ ...conversation, contact: { ...conversation.contact, ...change } }));
               if (live) persist(current.id, { ...(change.stage ? { stage: change.stage } : {}), ...(change.tags ? { tags: change.tags } : {}) });
@@ -663,6 +700,8 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
       {usable && current && (
         <RichMessageDialog kind={richKind} channel={channelId} channelName={channel.name} contactName={current.contact.name} sender={sample.sender} sending={sendingRich} onClose={() => setRichKind(null)} onSend={(message) => void sendRich(message)} />
       )}
+
+      <AppearanceDialog open={appearanceOpen} value={appearance} onChange={changeAppearance} onClose={() => setAppearanceOpen(false)} />
 
       <ConfirmDialog
         open={removing !== null}

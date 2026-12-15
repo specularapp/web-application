@@ -1,0 +1,158 @@
+/* O menu da aparência: a prévia ao vivo no alto e, embaixo, o fundo em miniaturas e as cores em bolinhas. */
+.mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1.125rem;
+  color: var(--color-label);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+/* O corpo rola por dentro quando a janela não cabe na altura da tela. */
+.body {
+  display: grid;
+  gap: var(--space-5);
+  min-height: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.preview {
+  composes: wallpaper from "./wallpaper.module.css";
+
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 0.0375rem solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.bubbleIn,
+.bubbleOut {
+  max-width: 80%;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-footnote);
+  line-height: var(--leading-normal);
+  color: var(--color-label);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.bubbleIn {
+  justify-self: start;
+  background-color: var(--color-bg-tertiary);
+  border-start-start-radius: var(--radius-xs);
+}
+
+.bubbleOut {
+  justify-self: end;
+  background-color: var(--tone-agent);
+  border-start-end-radius: var(--radius-xs);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.group > legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-secondary);
+}
+
+.patterns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.pattern {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: center;
+  padding: 0;
+  font: inherit;
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.patternTile {
+  composes: wallpaper from "./wallpaper.module.css";
+
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition: box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.pattern[aria-pressed="true"] .patternTile {
+  box-shadow: 0 0 0 0.125rem var(--color-bg), 0 0 0 0.25rem var(--color-label);
+}
+
+.pattern[aria-pressed="true"] {
+  color: var(--color-label);
+}
+
+.patternName {
+  font-size: var(--text-caption-1);
+}
+
+.pattern:focus-visible .patternTile,
+.swatch:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: #fff;
+  cursor: pointer;
+  background-color: var(--swatch);
+  border: 0;
+  border-radius: var(--radius-full);
+  transition: box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.swatch[data-neutral] {
+  color: var(--color-label);
+  background-color: var(--color-bg);
+  box-shadow: inset 0 0 0 0.0625rem var(--color-border);
+}
+
+.swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 0.125rem var(--color-bg), 0 0 0 0.25rem var(--swatch);
+}
+
+.swatch[data-neutral][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 0.0625rem var(--color-border), 0 0 0 0.125rem var(--color-bg), 0 0 0 0.25rem var(--color-label);
+}
+
+.swatch svg {
+  width: 1rem;
+  height: 1rem;
+}

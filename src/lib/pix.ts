@@ -70,3 +70,13 @@ export function pixCopyPaste(charge: PixCharge) {
     "6304";
   return body + crc16(body);
 }
+
+/**
+ * Se o texto é um código Pix copia e cola de verdade: começa pelo indicador do BR Code, só tem caracteres do padrão e o
+ * CRC16 do fim confere. É o que a rota do QR Code exige antes de desenhar, para não virar gerador de QR de qualquer coisa.
+ */
+export function isPixCode(code: string) {
+  if (code.length < 30 || code.length > 512 || !code.startsWith("000201") || !/^[\x20-\x7e]+$/.test(code)) return false;
+  const body = code.slice(0, -4);
+  return body.endsWith("6304") && crc16(body) === code.slice(-4).toUpperCase();
+}
