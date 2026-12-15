@@ -1,4 +1,5 @@
 import "server-only";
+import { generatePayment } from "@/features/payments/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pixCodeOf, richByChannel, richSummary } from "@/features/channels/rich";
 import { channelLabels, type ChannelKind, type MetaEvent, type InboundMessage, type WhatsAppTemplate } from "@/features/channels/meta";
@@ -295,9 +296,27 @@ export async function sendInboxRich(client: InboxClient, admin: InboxClient, org
     return { ok: false, error: conversation.channel === "whatsapp" ? "A janela de 24 horas fechou: para falar com o contato, mande um modelo aprovado." : `O ${channelLabels[conversation.channel]} só deixa responder até 24 horas depois da última mensagem do contato.` };
   }
 
+  /* A cobrança gerada na conta de recebimento da equipe (2026-12-15): o Pix do Mercado Pago traz o código, e o link de
+     pagamento traz o endereço do provedor. Falhou, nada sai para o contato. */
+  let message = input.message;
+  let payment: { provider: string; id: string } | null = null;
+  if (message.type === "pix" && message.provider) {
+    const generated = await generatePayment(admin, organizationId, { provider: message.provider, kind: "pix", amount: message.amount, title: message.description || `Pix para ${conversation.contact_name || "o cliente"}`, payerEmail: message.payerEmail, payerName: conversation.contact_name || null });
+    if (!generated.ok) return generated;
+    message = { ...message, code: generated.data.code ?? undefined, key: "", merchantName: "", merchantCity: "" };
+    payment = { provider: generated.data.provider, id: generated.data.externalId };
+  }
+  if (message.type === "link" && message.payment) {
+    const generated = await generatePayment(admin, organizationId, { provider: message.payment.provider, kind: "link", amount: message.payment.amount, title: message.text.slice(0, 120) });
+    if (!generated.ok) return generated;
+    if (!generated.data.url) return { ok: false, error: "O provedor não devolveu o link de pagamento." };
+    message = { ...message, url: generated.data.url };
+    payment = { provider: generated.data.provider, id: generated.data.externalId };
+  }
+
   /* O identificador do pedido no Pix e do BR Code: letras e números, único por mensagem. */
   const reference = `spc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  const summary = richSummary(input.message, reference);
+  const summary = richSummary(message, reference);
   const { data: created, error } = await client
     .from("inbox_messages")
     .insert({
@@ -312,17 +331,19 @@ export async function sendInboxRich(client: InboxClient, admin: InboxClient, org
       template: {
         footer: summary.footer ?? null,
         buttons: summary.buttons,
-        rich: input.message.type,
+        rich: message.type,
         reference,
         /* O Pix guarda o valor e o código: a conversa desenha o cartão do Pix com eles. */
-        ...(input.message.type === "pix" ? { amount: input.message.amount, code: pixCodeOf(input.message, reference) } : {}),
+        ...(message.type === "pix" ? { amount: message.amount, code: pixCodeOf(message, reference) } : {}),
+        ...(message.type === "link" && message.payment ? { amount: message.payment.amount } : {}),
+        ...(payment ? { payment } : {}),
       },
     })
     .select(MESSAGE_COLUMNS)
     .single();
   if (error || !created) return { ok: false, error: dbMessage(error, "Não deu para guardar a mensagem. Tente de novo em instantes.") };
 
-  const sent = await richThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), input.message, reference);
+  const sent = await richThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), message, reference);
   if (sent.ok) await takeOver(client, conversation.id, "Respondida pela equipe");
   const settled = (await settle(admin, created.id, sent)) ?? created;
   const qrError = sent.ok && "qr" in sent && sent.qr && !sent.qr.ok ? (sent.qr.error ?? "A Meta não aceitou a imagem.") : null;

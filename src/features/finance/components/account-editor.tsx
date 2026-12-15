@@ -20,7 +20,7 @@ import { callAction } from "@/lib/action";
 import { onlyDigits } from "@/lib/masks";
 import { formatMoney } from "@/lib/utils/format";
 import { saveAccountAction } from "../accounts-actions";
-import { accountKinds, accountKindValues, bankKeys, bankOf, banks, pixKeyLabels, type AccountHue, type AccountKind, type AccountPixKey, type FinanceAccount } from "../accounts";
+import { accountKinds, accountKindValues, bankKeys, bankOf, banks, pixKeyLabels, pixKeyMasks, type AccountHue, type AccountKind, type AccountPixKey, type FinanceAccount } from "../accounts";
 import type { PixKeyType } from "@/lib/pix";
 import { accountLimits } from "../schemas";
 import styles from "./account-editor.module.css";
@@ -179,10 +179,14 @@ function AccountForm({ account, today, onClose }: { account: FinanceAccount | nu
         {pixKeys.map((entry, index) => (
           <div key={index} className={styles.pixKey}>
             <Field label="Tipo">
-              <Select<string> label="Tipo da chave" size="sm" options={pixTypeOptions} value={entry.type} disabled={saving} onChange={(value) => changeKey(index, { type: value as PixKeyType })} />
+              <Select<string> label="Tipo da chave" size="sm" options={pixTypeOptions} value={entry.type} disabled={saving} onChange={(value) => changeKey(index, { type: value as PixKeyType, key: "" })} />
             </Field>
             <Field label="Chave">
-              <Input size="sm" value={entry.key} maxLength={77} placeholder={pixPlaceholders[entry.type]} disabled={saving} onChange={(event) => changeKey(index, { key: event.target.value })} />
+              {pixKeyMasks[entry.type] ? (
+                <Input key={entry.type} size="sm" type="text" mask={pixKeyMasks[entry.type]} value={entry.key} placeholder={pixPlaceholders[entry.type]} disabled={saving} onChange={(event) => changeKey(index, { key: onlyDigits(event.target.value) })} />
+              ) : (
+                <Input key={entry.type} size="sm" type={entry.type === "EMAIL" ? "email" : "text"} value={entry.key} maxLength={77} placeholder={pixPlaceholders[entry.type]} disabled={saving} onChange={(event) => changeKey(index, { key: entry.type === "EMAIL" ? event.target.value.replace(/\s/g, "").toLowerCase() : event.target.value.trim() })} />
+              )}
             </Field>
             <Button variant="ghost" size="sm" radius="md" iconOnly aria-label="Tirar esta chave" disabled={saving} onClick={() => setPixKeys((current) => current.filter((_, at) => at !== index))}>
               <TrashIcon />

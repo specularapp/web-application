@@ -4703,6 +4703,51 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_connections: {
+        Row: {
+          account_label: string
+          connected_by: string | null
+          created_at: string
+          id: string
+          live: boolean
+          organization_id: string
+          provider: string
+          secret_cipher: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_label?: string
+          connected_by?: string | null
+          created_at?: string
+          id?: string
+          live?: boolean
+          organization_id: string
+          provider: string
+          secret_cipher: string
+          updated_at?: string
+        }
+        Update: {
+          account_label?: string
+          connected_by?: string | null
+          created_at?: string
+          id?: string
+          live?: boolean
+          organization_id?: string
+          provider?: string
+          secret_cipher?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_connections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_entitlements: {
         Row: {
           created_at: string

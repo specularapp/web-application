@@ -14,9 +14,12 @@ export const richLimits = {
   merchantCity: 15,
 } as const;
 
+/** A conta de recebimento que gera a cobrança (2026-12-15): sem ela, o Pix sai pela chave e o link é o digitado. */
+export type RichProvider = "stripe" | "mercadopago" | "asaas" | "pagarme";
+
 export type RichMessage =
-  | { type: "pix"; amount: number; description: string; key: string; keyType: PixKeyType; merchantName: string; merchantCity: string; code?: string }
-  | { type: "link"; text: string; label: string; url: string };
+  | { type: "pix"; amount: number; description: string; key: string; keyType: PixKeyType; merchantName: string; merchantCity: string; code?: string; provider?: RichProvider; payerEmail?: string }
+  | { type: "link"; text: string; label: string; url: string; payment?: { provider: RichProvider; amount: number } };
 
 export type RichKind = RichMessage["type"];
 
@@ -38,7 +41,7 @@ export function pixCodeOf(pix: Extract<RichMessage, { type: "pix" }>, reference:
 export function richSummary(rich: RichMessage, reference: string): { text: string; footer?: string; buttons: string[] } {
   switch (rich.type) {
     case "pix":
-      return { text: `Pix de ${money(rich.amount)}${rich.description ? `\n${rich.description}` : ""}\n\nPix copia e cola:\n${pixCodeOf(rich, reference)}`, footer: `Para ${rich.merchantName}`, buttons: ["Copiar código Pix"] };
+      return { text: `Pix de ${money(rich.amount)}${rich.description ? `\n${rich.description}` : ""}\n\nPix copia e cola:\n${pixCodeOf(rich, reference)}`, footer: rich.merchantName ? `Para ${rich.merchantName}` : "Pix gerado pelo Mercado Pago", buttons: ["Copiar código Pix"] };
     case "link":
       return { text: rich.text, footer: rich.url, buttons: [rich.label] };
   }

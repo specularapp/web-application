@@ -1,5 +1,6 @@
 import "server-only";
 import { listSavedPixKeys } from "@/features/finance/accounts-service";
+import { listPaymentConnections } from "@/features/payments/service";
 import { listConversationEvents } from "@/features/calendar/service";
 import type { ChannelKind } from "@/features/channels/meta";
 import { requireOrganization } from "@/features/organizations/context";
@@ -40,7 +41,7 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
   const { data: connection } = await supabase.from("channel_connections").select("id").eq("organization_id", organizationId).eq("channel", channel).maybeSingle();
   if (!connection) return null;
 
-  const [conversations, team, templates, quickReplies, sender, appearance, pixKeys] = await Promise.all([
+  const [conversations, team, templates, quickReplies, sender, appearance, pixKeys, payments] = await Promise.all([
     listInboxConversations(supabase, organizationId, channel),
     inboxTeam(supabase, organizationId),
     channel === "whatsapp" ? inboxTemplates(createAdminClient(), organizationId) : Promise.resolve([]),
@@ -48,6 +49,7 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
     senderOf(supabase, organizationId),
     readInboxAppearance(supabase),
     listSavedPixKeys(supabase, organizationId),
+    listPaymentConnections(supabase, organizationId),
   ]);
   const [appointments, quotes] = await Promise.all([listConversationEvents(supabase, organizationId), listConversationQuotes(supabase, organizationId)]);
   const records = [
@@ -60,6 +62,7 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
     sender,
     appearance,
     pixKeys,
+    paymentProviders: payments.map((entry) => entry.provider),
     team,
     conversations: withRecords(conversations, records),
     templates,

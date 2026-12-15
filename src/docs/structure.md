@@ -2420,3 +2420,27 @@ Pedido de 2026-12-15: cada conta bancária (`/financeiro/contas`, aba **Pix** do
 até cinco chaves (`finance_accounts.pix_holder`, `pix_city` e `pix_keys`, migração `finance/add_pix_keys`), conferidas
 pelo formato de cada tipo (`pixKeySchema`). A janela do Pix da conversa lê essas chaves (`listSavedPixKeys`) e já abre
 com a da conta padrão escolhida: chave, quem recebe e cidade saem prontos, e "Digitar outra chave" volta aos campos.
+
+### Recebimentos: Stripe, Mercado Pago, Asaas e Pagar.me
+
+Pedido de 2026-12-15: cada equipe conecta a própria conta de recebimento em `/configuracoes/integracoes/recebimentos`
+(dono ou admin), colando a chave da conta. A chave é conferida no provedor antes de ser guardada, cifrada
+(`payment_connections`, migração `integrations/add_payment_connections`, `sealSecret`); a tela e a API nunca a leem de
+volta, e só o servidor a abre, pela chave de serviço, na hora de cobrar. Regra em `features/payments/service.ts`,
+exposta por `actions.ts` e por `api/v1/integracoes/recebimentos`.
+
+- Os quatro geram **link de pagamento** (no link, o cliente escolhe Pix, cartão ou boleto, conforme a conta): Stripe
+  (preço e Payment Link), Mercado Pago (preferência do Checkout Pro), Asaas (`paymentLinks`) e Pagar.me v5
+  (`paymentlinks`). O **Mercado Pago** também gera o **Pix copia e cola** direto (`/v1/payments`, pede o e-mail de
+  quem paga). O Pix direto da Stripe ficou de fora: as docs lidas no dia não confirmaram os parâmetros.
+- Na conversa, a janela do Pix ganha "Gerar com" (chave da conta ou Mercado Pago) e a do link ganha "Link" (endereço
+  digitado ou link de pagamento de cada conta conectada, com o valor). A cobrança é gerada no servidor antes do envio
+  (`sendInboxRich`); se o provedor recusar, nada sai para o contato. O Pix sem chave (o gerado pelo provedor) sai como
+  texto com o copia e cola e o QR Code, porque o pedido com Pix do WhatsApp exige a chave.
+- A tela segue o padrão das configurações (a mesma de Canais): busca, tabela ou cartões com a logo oficial de cada
+  provedor (`public/bancos/stripe.svg`, `asaas.svg`, `pagarme.svg`, e a do Mercado Pago que já existia), e a janela em
+  segmentos com a Conta e a aba Conectar.
+- As chaves Pix ganham máscara pelo tipo (CPF, CNPJ, telefone; `pixKeyMasks`) no editor da conta e na janela do Pix, e
+  o seletor da chave salva mostra a logo do banco e a chave formatada (`formatPixKey`).
+- A conexão é por chave, e não por OAuth: o login com a conta (Stripe Connect, OAuth do Mercado Pago) depende de um app
+  da plataforma registrado em cada provedor.

@@ -27,24 +27,40 @@ const body = z.string().trim().min(1, "Escreva a mensagem").max(richLimits.body,
 /**
  * As mensagens além do texto (2026-12-14): o Pix e o botão com link. Os limites são os das docs da Meta.
  */
+const richProvider = z.enum(["stripe", "mercadopago", "asaas", "pagarme"]);
+
 export const richMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("pix"),
     amount: z.number().int().min(1, "Informe o valor").max(100_000_000_00, "Valor alto demais"),
     description: z.string().trim().max(richLimits.pixDescription, "Descrição longa demais").default(""),
-    key: z.string().trim().min(3, "Informe a chave Pix").max(77, "Chave longa demais"),
+    /* A chave, quem recebe e a cidade só valem para o Pix pela chave: o gerado pela conta conectada vem com o código. */
+    key: z.string().trim().max(77, "Chave longa demais").default(""),
     keyType: z.enum(pixKeyTypes),
-    merchantName: z.string().trim().min(2, "Informe quem recebe").max(richLimits.merchantName, `Até ${richLimits.merchantName} caracteres`),
-    merchantCity: z.string().trim().min(2, "Informe a cidade").max(richLimits.merchantCity, `Até ${richLimits.merchantCity} caracteres`),
+    merchantName: z.string().trim().max(richLimits.merchantName, `Até ${richLimits.merchantName} caracteres`).default(""),
+    merchantCity: z.string().trim().max(richLimits.merchantCity, `Até ${richLimits.merchantCity} caracteres`).default(""),
     code: z.string().trim().max(512, "Código longo demais").optional(),
+    /** Gerar o Pix na conta conectada (2026-12-15): hoje, o Mercado Pago, que pede o e-mail de quem paga. */
+    provider: richProvider.optional(),
+    payerEmail: z.email("Confira o e-mail de quem paga").max(160).optional(),
   }),
   z.object({
     type: z.literal("link"),
     text: body,
     label: z.string().trim().min(1, "Escreva o texto do botão").max(richLimits.linkLabel, `Até ${richLimits.linkLabel} caracteres`),
-    url: z.url({ protocol: /^https?$/, message: "Use um endereço que começa com https://" }).max(2000),
+    /* Vazio quando o link é gerado pela conta conectada: o servidor põe o endereço do provedor. */
+    url: z.union([z.literal(""), z.url({ protocol: /^https?$/, message: "Use um endereço que começa com https://" }).max(2000)]),
+    payment: z.object({ provider: richProvider, amount: z.number().int().min(100, "O valor mínimo é R$ 1,00").max(100_000_000, "Confira o valor") }).optional(),
   }),
-]);
+]).superRefine((message, context) => {
+  if (message.type === "pix" && !message.provider) {
+    if (message.key.length < 3) context.addIssue({ code: "custom", path: ["key"], message: "Informe a chave Pix" });
+    if (message.merchantName.length < 2) context.addIssue({ code: "custom", path: ["merchantName"], message: "Informe quem recebe" });
+    if (message.merchantCity.length < 2) context.addIssue({ code: "custom", path: ["merchantCity"], message: "Informe a cidade" });
+  }
+  if (message.type === "pix" && message.provider && !message.payerEmail) context.addIssue({ code: "custom", path: ["payerEmail"], message: "Informe o e-mail de quem paga" });
+  if (message.type === "link" && !message.payment && !message.url) context.addIssue({ code: "custom", path: ["url"], message: "Use um endereço que começa com https://" });
+});
 
 export const sendInboxRichSchema = z.object({ conversationId: z.uuid(), message: richMessageSchema });
 

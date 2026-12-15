@@ -11,7 +11,9 @@ import { WhatsAppMockup, type MockSender } from "@/components/ui/message-mockup"
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { pixKeyTypes, richLimits, type RichKind, type RichMessage } from "@/features/channels/rich";
-import type { SavedPixKey } from "@/features/finance/accounts";
+import { bankOf, formatPixKey, pixKeyMasks, type SavedPixKey } from "@/features/finance/accounts";
+import { AccountMark } from "@/features/finance/components/account-mark";
+import { ofProvider, paymentProviders, providerName, type PaymentProvider } from "@/features/payments/providers";
 import { onlyDigits } from "@/lib/masks";
 import { pixCopyPaste, type PixKeyType } from "@/lib/pix";
 import frame from "./conversation-dialog.module.css";
@@ -28,6 +30,8 @@ export const richKindMeta: Record<RichKind, { label: string; hint: string; icon:
 /* O valor do seletor para digitar uma chave que não está salva. */
 const OTHER_KEY = "outra";
 
+const keyPlaceholders: Record<PixKeyType, string> = { CPF: "000.000.000-00", CNPJ: "00.000.000/0000-00", EMAIL: "financeiro@empresa.com.br", PHONE: "(11) 99999-9999", EVP: "A chave aleatória do banco" };
+
 const keyLabels: Record<PixKeyType, string> = { CPF: "CPF", CNPJ: "CNPJ", EMAIL: "E-mail", PHONE: "Telefone", EVP: "Chave aleatória" };
 
 export type RichMessageDialogProps = {
@@ -40,6 +44,10 @@ export type RichMessageDialogProps = {
   sending: boolean;
   /** As chaves salvas nas contas bancárias: a primeira já vem escolhida e preenche chave, quem recebe e cidade. */
   pixKeys?: SavedPixKey[];
+  /** As contas de recebimento conectadas (2026-12-15): geram o Pix (Mercado Pago) e o link de pagamento. */
+  providers?: PaymentProvider[];
+  /** O e-mail do contato, que o Pix do Mercado Pago pede. */
+  contactEmail?: string;
   onClose: () => void;
   onSend: (message: RichMessage) => void;
 };
@@ -59,7 +67,7 @@ export function RichMessageDialog({ kind, onClose, ...props }: RichMessageDialog
   );
 }
 
-function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [], preview, onClose, onSend }: Omit<RichMessageDialogProps, "kind"> & { kind: RichKind; preview: boolean }) {
+function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [], providers = [], contactEmail = "", preview, onClose, onSend }: Omit<RichMessageDialogProps, "kind"> & { kind: RichKind; preview: boolean }) {
   const meta = richKindMeta[kind];
   const firstName = contactName.split(" ")[0] || contactName;
 
@@ -71,7 +79,12 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
   const fromSaved = (saved: SavedPixKey | undefined) => (saved ? { key: saved.key, keyType: saved.type, merchantName: saved.holder, merchantCity: saved.city } : { key: "", keyType: "EVP" as PixKeyType, merchantName: "", merchantCity: "" });
   const [savedId, setSavedId] = useState(pixKeys[0]?.id ?? OTHER_KEY);
   const [pix, setPix] = useState<{ key: string; keyType: PixKeyType; merchantName: string; merchantCity: string }>(() => fromSaved(pixKeys[0]));
-  const typing = savedId === OTHER_KEY;
+  const pixProviders = providers.filter((entry) => paymentProviders[entry].makes.pix);
+  /* De onde sai a cobrança: a chave Pix (ou o endereço digitado, no link) ou uma conta de recebimento conectada. */
+  const [source, setSource] = useState<"manual" | PaymentProvider>("manual");
+  const [payerEmail, setPayerEmail] = useState(contactEmail);
+  const generated = source !== "manual";
+  const typing = savedId === OTHER_KEY && !generated;
   const [code, setCode] = useState("");
   const [qr, setQr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +92,7 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
   const cents = Number(amount) || 0;
   /* O código da prévia: o do banco, quando colado, ou o gerado pela chave; o que sai leva o identificador da mensagem. */
   const ready = cents > 0 && pix.key.trim().length >= 3 && pix.merchantName.trim().length >= 2 && pix.merchantCity.trim().length >= 2;
-  const previewCode = kind !== "pix" ? null : code.trim() || (ready ? pixCopyPaste({ key: pix.key, keyType: pix.keyType, amount: cents, merchantName: pix.merchantName, merchantCity: pix.merchantCity, description }) : null);
+  const previewCode = kind !== "pix" || source !== "manual" ? null : code.trim() || (ready ? pixCopyPaste({ key: pix.key, keyType: pix.keyType, amount: cents, merchantName: pix.merchantName, merchantCity: pix.merchantCity, description }) : null);
 
   useEffect(() => {
     let alive = true;
@@ -99,6 +112,11 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
   }, [previewCode]);
 
   const build = (): RichMessage | string => {
+    if (kind === "pix" && source !== "manual") {
+      if (cents < 100) return "O valor mínimo é R$ 1,00.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payerEmail.trim())) return `O Pix ${ofProvider(source)} pede o e-mail de quem paga.`;
+      return { type: "pix", amount: cents, description: description.trim(), key: "", keyType: "EVP", merchantName: "", merchantCity: "", provider: source, payerEmail: payerEmail.trim() };
+    }
     if (kind === "pix") {
       if (cents <= 0) return "Informe o valor.";
       if (pix.key.trim().length < 3) return "Informe a chave Pix.";
@@ -108,6 +126,10 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
     }
     if (!text.trim()) return "Escreva a mensagem.";
     if (!label.trim()) return "Escreva o texto do botão.";
+    if (source !== "manual") {
+      if (cents < 100) return "O valor mínimo é R$ 1,00.";
+      return { type: "link", text: text.trim(), label: label.trim(), url: "", payment: { provider: source, amount: cents } };
+    }
     if (!/^https?:\/\/[^\s.]+\.[^\s]+$/.test(url.trim())) return "Informe um endereço que começa com https://";
     return { type: "link", text: text.trim(), label: label.trim(), url: url.trim() };
   };
@@ -148,7 +170,22 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
                   <Input value={description} maxLength={richLimits.pixDescription} placeholder="Sinal da obra" onChange={(change) => setDescription(change.target.value)} />
                 </Field>
               </div>
-              {pixKeys.length > 0 && (
+              {pixProviders.length > 0 && (
+                <Field label="Gerar com" required>
+                  <Select
+                    label="Gerar o Pix com"
+                    value={source}
+                    onChange={(next) => setSource(next as "manual" | PaymentProvider)}
+                    options={[{ value: "manual", label: "Chave Pix da conta" }, ...pixProviders.map((entry) => ({ value: entry, label: paymentProviders[entry].label }))]}
+                  />
+                </Field>
+              )}
+              {generated && (
+                <Field label="E-mail de quem paga" required>
+                  <Input type="email" value={payerEmail} maxLength={160} placeholder="cliente@email.com" onChange={(change) => setPayerEmail(change.target.value)} />
+                </Field>
+              )}
+              {!generated && pixKeys.length > 0 && (
                 <Field label="Chave Pix" required>
                   <Select
                     label="Chave Pix salva"
@@ -158,7 +195,7 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
                       setPix(next === OTHER_KEY ? fromSaved(undefined) : fromSaved(pixKeys.find((entry) => entry.id === next)));
                     }}
                     options={[
-                      ...pixKeys.map((entry) => ({ value: entry.id, label: `${entry.accountName}, ${keyLabels[entry.type]} ${entry.key}` })),
+                      ...pixKeys.map((entry) => ({ value: entry.id, label: entry.accountName, caption: `${keyLabels[entry.type]} ${formatPixKey(entry.type, entry.key)}`, media: <AccountMark account={{ bank: entry.bank, kind: "checking", hue: bankOf(entry.bank)?.hue ?? "gray" }} /> })),
                       { value: OTHER_KEY, label: "Digitar outra chave" },
                     ]}
                   />
@@ -168,10 +205,14 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
               <>
               <div className={frame.pair}>
                 <Field label="Tipo da chave" required>
-                  <Select label="Tipo da chave" value={pix.keyType} onChange={(next) => setPix({ ...pix, keyType: next as PixKeyType })} options={pixKeyTypes.map((entry) => ({ value: entry, label: keyLabels[entry] }))} />
+                  <Select label="Tipo da chave" value={pix.keyType} onChange={(next) => setPix({ ...pix, keyType: next as PixKeyType, key: "" })} options={pixKeyTypes.map((entry) => ({ value: entry, label: keyLabels[entry] }))} />
                 </Field>
                 <Field label="Chave Pix" required>
-                  <Input value={pix.key} maxLength={77} placeholder={pix.keyType === "EMAIL" ? "financeiro@empresa.com.br" : pix.keyType === "EVP" ? "A chave aleatória do banco" : "Só números"} onChange={(change) => setPix({ ...pix, key: change.target.value })} />
+                  {pixKeyMasks[pix.keyType] ? (
+                    <Input key={pix.keyType} type="text" mask={pixKeyMasks[pix.keyType]} value={pix.key} placeholder={keyPlaceholders[pix.keyType]} onChange={(change) => setPix({ ...pix, key: onlyDigits(change.target.value) })} />
+                  ) : (
+                    <Input key={pix.keyType} type={pix.keyType === "EMAIL" ? "email" : "text"} value={pix.key} maxLength={77} placeholder={keyPlaceholders[pix.keyType]} onChange={(change) => setPix({ ...pix, key: pix.keyType === "EMAIL" ? change.target.value.replace(/\s/g, "").toLowerCase() : change.target.value.trim() })} />
+                  )}
                 </Field>
               </div>
               <div className={frame.pair}>
@@ -184,20 +225,37 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
               </div>
               </>
               )}
-              <Field label="Código do banco">
-                <Textarea rows={2} value={code} maxLength={512} placeholder="Opcional: o Pix copia e cola dinâmico gerado pelo banco, para a baixa automática" onChange={(change) => setCode(change.target.value)} />
-              </Field>
+              {!generated && (
+                <Field label="Código do banco">
+                  <Textarea rows={2} value={code} maxLength={512} placeholder="Opcional: o Pix copia e cola dinâmico gerado pelo banco, para a baixa automática" onChange={(change) => setCode(change.target.value)} />
+                </Field>
+              )}
               <p className={frame.note}>
-                {preview
+                {generated
+                  ? `${providerName(source, true)} gera o Pix na sua conta, e o código copia e cola e o QR Code saem para o contato.`
+                  : preview
                   ? "Sai como pedido com Pix no WhatsApp, com o botão de copiar o código. Se a conta não estiver habilitada para pagamentos, sai como texto com o código copia e cola."
                   : "Sai como texto com o código copia e cola."}{" "}
-                Sem o código do banco, o Specular gera o código pela chave, e a confirmação do pagamento é com você.
+                {!generated && " Sem o código do banco, o Specular gera o código pela chave, e a confirmação do pagamento é com você."}
               </p>
             </>
           )}
 
           {kind === "link" && (
             <>
+              {providers.length > 0 && (
+                <Field label="Link" required>
+                  <Select
+                    label="De onde vem o link"
+                    value={source}
+                    onChange={(next) => {
+                      setSource(next as "manual" | PaymentProvider);
+                      if (next !== "manual" && !label.trim()) setLabel("Pagar agora");
+                    }}
+                    options={[{ value: "manual", label: "Endereço digitado" }, ...providers.map((entry) => ({ value: entry, label: `Link de pagamento ${paymentProviders[entry].label}` }))]}
+                  />
+                </Field>
+              )}
               <Field label="Mensagem" required>
                 <Textarea rows={4} value={text} maxLength={richLimits.body} placeholder="Veja o portfólio com as obras parecidas com a sua" onChange={(change) => setText(change.target.value)} />
               </Field>
@@ -205,10 +263,17 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
                 <Field label="Texto do botão" required>
                   <Input value={label} maxLength={richLimits.linkLabel} placeholder="Ver portfólio" onChange={(change) => setLabel(change.target.value)} />
                 </Field>
-                <Field label="Endereço" required>
-                  <Input type="url" value={url} maxLength={2000} placeholder="https://" onChange={(change) => setUrl(change.target.value)} />
-                </Field>
+                {generated ? (
+                  <Field label="Valor" required>
+                    <Input type="text" mask="currency" value={amount} placeholder="0,00" onChange={(change) => setAmount(onlyDigits(change.target.value))} />
+                  </Field>
+                ) : (
+                  <Field label="Endereço" required>
+                    <Input type="url" value={url} maxLength={2000} placeholder="https://" onChange={(change) => setUrl(change.target.value)} />
+                  </Field>
+                )}
               </div>
+              {generated && <p className={frame.note}>{`${providerName(source, true)} cria o link de pagamento na sua conta, com Pix, cartão ou boleto, conforme o que a conta aceita.`}</p>}
             </>
           )}
 

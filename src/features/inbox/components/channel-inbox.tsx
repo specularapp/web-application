@@ -698,7 +698,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
       )}
 
       {usable && current && (
-        <RichMessageDialog kind={richKind} channel={channelId} channelName={channel.name} contactName={current.contact.name} sender={sample.sender} pixKeys={sample.pixKeys} sending={sendingRich} onClose={() => setRichKind(null)} onSend={(message) => void sendRich(message)} />
+        <RichMessageDialog kind={richKind} channel={channelId} channelName={channel.name} contactName={current.contact.name} sender={sample.sender} pixKeys={sample.pixKeys} providers={sample.paymentProviders} contactEmail={current.contact.email} sending={sendingRich} onClose={() => setRichKind(null)} onSend={(message) => void sendRich(message)} />
       )}
 
       <AppearanceDialog open={appearanceOpen} value={appearance} onChange={changeAppearance} onClose={() => setAppearanceOpen(false)} />

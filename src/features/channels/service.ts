@@ -260,11 +260,14 @@ export async function richThroughChannel(admin: ChannelsClient, organizationId: 
 
   let sent: SendResult & { fallback?: boolean };
   if (channel === "whatsapp") {
-    sent = await sendWhatsAppPayload(connection.externalId, connection.token, to, whatsappRichPayload(rich, reference));
+    /* O Pix gerado pela conta de recebimento não tem chave para o pedido do WhatsApp: sai direto como texto. */
+    const keyless = rich.type === "pix" && !rich.key.trim();
+    sent = keyless ? { ok: false, error: "" } : await sendWhatsAppPayload(connection.externalId, connection.token, to, whatsappRichPayload(rich, reference));
     if (!sent.ok && rich.type === "pix" && !sent.expired) {
       const summary = richSummary(rich, reference);
       const text = await sendWhatsApp(connection.externalId, connection.token, to, `${summary.text}\n\n${summary.footer ?? ""}`.trim());
-      if (text.ok) sent = { ...text, fallback: true };
+      if (text.ok) sent = { ...text, fallback: !keyless };
+      else if (keyless) sent = text;
     }
   } else {
     sent = await sendInstagramPayload(connection.externalId, connection.token, to, instagramRichMessage(rich, reference), connection.unified);

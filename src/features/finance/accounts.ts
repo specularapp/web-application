@@ -25,6 +25,29 @@ export type SavedPixKey = { id: string; accountName: string; bank: string | null
 
 export const pixKeyLabels: Record<PixKeyType, string> = { CPF: "CPF", CNPJ: "CNPJ", EMAIL: "E-mail", PHONE: "Telefone", EVP: "Chave aleatória" };
 
+/** A máscara do campo de cada tipo de chave: CPF, CNPJ e telefone ganham a deles; e-mail e aleatória vão sem. */
+export const pixKeyMasks: Partial<Record<PixKeyType, "cpf" | "cnpj" | "phone">> = { CPF: "cpf", CNPJ: "cnpj", PHONE: "phone" };
+
+const pixPatterns: Partial<Record<PixKeyType, (digits: string) => string>> = {
+  CPF: () => "###.###.###-##",
+  CNPJ: () => "##.###.###/####-##",
+  PHONE: (digits) => (digits.length > 10 ? "(##) #####-####" : "(##) ####-####"),
+};
+
+/** A chave como a pessoa lê: CPF, CNPJ e telefone com a pontuação; o resto como veio. */
+export function formatPixKey(type: PixKeyType, key: string) {
+  const pattern = pixPatterns[type];
+  if (!pattern) return key;
+  const digits = key.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, type === "PHONE" ? "" : "55");
+  let at = 0;
+  let out = "";
+  for (const char of pattern(digits)) {
+    if (at >= digits.length) break;
+    out += char === "#" ? digits[at++] : char;
+  }
+  return out;
+}
+
 /** Lê o que o banco guardou em `pix_keys`, descartando o que não for chave. */
 export function pixKeysOf(value: unknown): AccountPixKey[] {
   if (!Array.isArray(value)) return [];

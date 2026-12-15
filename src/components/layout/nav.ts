@@ -362,6 +362,7 @@ export const navGroups: NavGroup[] = [
           { label: "Equipe", href: "/configuracoes/perfil-da-equipe", icon: BuildingsIcon },
           { label: "Domínio", href: "/configuracoes/dominio", icon: GlobeIcon },
           { label: "Canais", href: "/configuracoes/integracoes/canais", icon: ChatsCircleIcon },
+          { label: "Recebimentos", href: "/configuracoes/integracoes/recebimentos", icon: CurrencyCircleDollarIcon },
           { label: "Webhooks", href: "/configuracoes/integracoes/webhooks", icon: WebhooksLogoIcon },
           { label: "API", href: "/configuracoes/integracoes/api", icon: CodeIcon },
           { label: "Plano e assinatura", href: "/configuracoes/plano", icon: CreditCardIcon },
