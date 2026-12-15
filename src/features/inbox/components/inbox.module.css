@@ -646,6 +646,13 @@
     box-shadow: var(--shadow-lg);
   }
 
+  /* A coluna ocupa a ficha inteira: deixada no automático, ela media o conteúdo, e uma aba mais estreita (o
+     Rastreio do Instagram) encolhia a ficha e abria uma faixa da conversa na lateral (2026-12-15). */
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+  }
+
   .panel > * {
     width: 100%;
   }
