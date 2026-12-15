@@ -76,3 +76,31 @@ export const clientFlagSchema = z.object({
   flag: z.enum(["active", "favorite"]),
   value: z.boolean(),
 });
+
+/**
+ * O que o próprio cliente preenche na ficha pública: os dados dele, e só eles. Etiquetas, situação, anotações e
+ * limite de crédito são da equipe e não entram. O telefone e o documento chegam mascarados e viram só dígitos.
+ */
+export const clientProfileSchema = z.object({
+  name: z.string().trim().min(2, "Informe o seu nome").max(clientLimits.name, "Nome longo demais"),
+  company: z.string().trim().max(clientLimits.company, "Nome da empresa longo demais"),
+  role: z.string().trim().max(clientLimits.role, "Cargo longo demais"),
+  email: z.union([z.literal(""), z.email("E-mail inválido").max(clientLimits.email)]),
+  phone: z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value === "" || /^\d{10,11}$/.test(value), "Telefone incompleto"),
+  website: z
+    .string()
+    .trim()
+    .transform(siteUrl)
+    .refine((value) => value.length <= clientLimits.website, "Endereço longo demais")
+    .refine((value) => value === "" || isSiteUrl(value), "Endereço de site inválido"),
+  city: z.string().trim().max(clientLimits.city, "Cidade longa demais"),
+  document: z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => value === "" || ((value.length === 11 || value.length === 14) && isValidTaxId(value)), "CPF ou CNPJ inválido"),
+});
+
+export type ClientProfileInput = z.infer<typeof clientProfileSchema>;

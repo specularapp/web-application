@@ -1,0 +1,52 @@
+/* O que as janelas abertas de dentro de uma conversa têm em comum: o teto de altura, o corpo que rola, os grupos com
+   o rótulo pequeno, a nota e o erro. Os fios usam a linha do menu. */
+/* As janelas que nascem de dentro de uma conversa (agendar, gerar orçamento) são mais altas que o teto das janelas
+   pequenas da casa: com ele, o fim do formulário ficava escondido atrás de uma rolagem mesmo sobrando tela. A classe vem dobrada para valer sobre o estilo da janela, que
+   é injetado depois; a bandeja do celular tem as próprias medidas e não é tocada. */
+@media (min-width: 48rem) {
+  .dialog.dialog {
+    max-height: min(44rem, calc(100dvh - var(--space-8)));
+  }
+}
+
+/* O corpo rola por dentro quando a janela não cabe na altura da tela, e o botão do pé segue à vista. */
+.body {
+  --line: 0.0375rem;
+
+  display: grid;
+  flex: 1;
+  gap: var(--space-4);
+  align-content: start;
+  min-height: 0;
+  padding: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.groupHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.75rem;
+}
+
+.groupLabel {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.note {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.error {
+  font-size: var(--text-footnote);
+  color: var(--color-danger);
+}

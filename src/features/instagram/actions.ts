@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { firstIssue, guardAction } from "@/features/organizations/context";
 import { createAdminClient } from "@/lib/supabase/server";
-import { commentPrivateReplySchema, commentReplySchema } from "./schemas";
-import { privateReplyToInstagramComment, replyToInstagramComment } from "./service";
+import { commentPrivateReplySchema, commentReplySchema, mediaCommentSchema } from "./schemas";
+import { commentOnInstagramMedia, privateReplyToInstagramComment, replyToInstagramComment } from "./service";
 
 /* As ações da tela de comentários do Instagram (2026-12-13): a resposta pública e a privada. Cascas finas sobre
    `service.ts`, que é quem fala com a Meta e confere as regras da resposta privada. */
@@ -17,6 +17,16 @@ export async function replyToCommentAction(input: unknown): Promise<CommentActio
   const parsed = commentReplySchema.safeParse(input);
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
   const result = await replyToInstagramComment(createAdminClient(), guard.context.organizationId, parsed.data.commentId, parsed.data.message);
+  if (result.ok) revalidatePath("/instagram/comentarios");
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
+}
+
+export async function commentOnMediaAction(input: unknown): Promise<CommentActionResult> {
+  const guard = await guardAction("instagram-comment-create");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = mediaCommentSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  const result = await commentOnInstagramMedia(createAdminClient(), guard.context.organizationId, parsed.data.mediaId, parsed.data.message);
   if (result.ok) revalidatePath("/instagram/comentarios");
   return result.ok ? { ok: true } : { ok: false, error: result.error };
 }

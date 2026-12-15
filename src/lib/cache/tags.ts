@@ -24,6 +24,8 @@ export const cacheTags = {
   feedbacks: "feedbacks",
   approvals: "approvals",
   time: "time",
+  /** Os compromissos da agenda (2026-12-14). */
+  calendar: "calendar",
   /** As metas do mês do painel (2026-12-10), que somam financeiro, clientes e orçamentos. */
   goals: "goals",
   organization: "organization",
@@ -54,6 +56,7 @@ const fallout: Record<DomainTag, DomainTag[]> = {
   feedbacks: ["feedbacks", "projects"],
   approvals: ["approvals", "projects", "tasks"],
   time: ["time"],
+  calendar: ["calendar"],
   goals: ["goals"],
   organization: ["organization", "shell", "records"],
   shell: ["shell"],

@@ -108,3 +108,17 @@
     --avatar-size: 5.5rem;
   }
 }
+
+/* O faturado do mês contra a meta da pessoa, na tabela e no cartão: o valor em cima e a barra embaixo. */
+.goal {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 9rem;
+  font-size: var(--text-footnote);
+  color: var(--color-label);
+}
+
+.goal small {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+}

@@ -6,7 +6,7 @@ import { LAYOUT_COOKIE, parseDashboardLayout } from "@/features/dashboard/layout
 import { parsePeriod, PERIOD_PARAM } from "@/features/dashboard/period";
 import { getFinanceBlock } from "@/features/finance/queries";
 import { recordDailyAccess } from "@/features/gamification/queries";
-import { getGoalsBlock } from "@/features/goals/queries";
+import { getGoalsBlock, getMemberGoalsBlock } from "@/features/goals/queries";
 import { getOnboardingGate } from "@/features/onboarding/guard";
 import { getOrganizationContext } from "@/features/organizations/context";
 import { getTeamSummary } from "@/features/organizations/service";
@@ -50,15 +50,25 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
   /* Os blocos saem juntos: cada um é do domínio dele, e esperar um pelo outro faria o painel abrir no
      tempo da soma em vez de no tempo do mais lento. */
-  const [finance, clients, tasks, team, quotes, goals] = await Promise.all([
+  const [finance, clients, tasks, teamSummary, quotes, goals, memberGoals] = await Promise.all([
     getFinanceBlock(),
     getClientsBlock(),
     getTasksBlock(),
     context ? getTeamSummary(context.supabase, context.organizationId) : EMPTY_TEAM,
     getQuotesBlock(),
     getGoalsBlock(),
+    getMemberGoalsBlock(),
     recordDailyAccess(),
   ]);
+
+  /* O bloco de equipe mostra o faturado e a meta de quem está em foco: os dois vêm das metas, pela pessoa. */
+  const team = {
+    ...teamSummary,
+    members: teamSummary.members.map((member) => {
+      const goal = memberGoals.members.find((entry) => entry.userId === member.id);
+      return goal ? { ...member, goal: { revenue: goal.current.revenue, target: goal.targets.revenue } } : member;
+    }),
+  };
 
   return (
     <>

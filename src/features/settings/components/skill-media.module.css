@@ -1,0 +1,14 @@
+.media {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-label);
+}
+
+.media[data-tone="soft"] {
+  color: var(--color-label-secondary);
+}
+
+.media[data-tone="other"] {
+  color: var(--color-label-tertiary);
+}

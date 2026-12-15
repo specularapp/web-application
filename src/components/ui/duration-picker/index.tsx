@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { CaretDownIcon, CaretUpIcon, TimerIcon } from "../icon";
+import { CaretDownIcon, CaretUpIcon, ClockIcon, TimerIcon } from "../icon";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useExitGhost } from "@/hooks/use-exit-ghost";
@@ -34,6 +34,13 @@ export type DurationPickerProps = {
   plain?: boolean;
   /** O nome da caixa para leitor de tela. */
   label?: string;
+  /**
+   * A roleta como relógio (2026-12-14, da hora de um compromisso da agenda): só horas e minutos, o valor são os
+   * minutos desde a meia-noite, e zero é meia-noite, e não "vazio". Pede `display`, que escreve `08:30`.
+   */
+  clock?: boolean;
+  /** Sem a coluna de dias, para durações que nunca passam de horas, como a de um compromisso. */
+  hideDays?: boolean;
   className?: string;
   style?: CSSProperties;
 };
@@ -187,6 +194,8 @@ export function DurationPicker({
   disabled = false,
   plain = false,
   label = "Escolher a estimativa",
+  clock = false,
+  hideDays = false,
   className,
   style,
 }: DurationPickerProps) {
@@ -252,9 +261,12 @@ export function DurationPicker({
     };
   }, [open, sheet, layer]);
 
+  const shown = clock || hideDays ? columns.filter((column) => column !== "days") : columns;
+  const filled = clock || value > 0;
+
   const wheels = (
-    <Wheels>
-      {columns.map((column) => (
+    <Wheels data-columns={shown.length}>
+      {shown.map((column) => (
         <Wheel key={column} column={column} value={parts[column]} values={options[column]} onPick={(next) => pick(column, next)} />
       ))}
     </Wheels>
@@ -270,17 +282,17 @@ export function DurationPicker({
         id={id}
         type="button"
         disabled={disabled}
-        data-empty={value > 0 ? undefined : ""}
+        data-empty={filled ? undefined : ""}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? dialogId : undefined}
         onClick={() => setOpen((current) => !current)}
       >
-        {value > 0 ? (display ? display(value) : write(value, hoursPerDay)) : placeholder}
+        {filled ? (display ? display(value) : write(value, hoursPerDay)) : placeholder}
       </Trigger>
       {!plain && (
         <Glyph aria-hidden="true">
-          <TimerIcon />
+          {clock ? <ClockIcon /> : <TimerIcon />}
         </Glyph>
       )}
       {name && <input type="hidden" name={name} value={value} readOnly />}
@@ -401,6 +413,10 @@ const Wheels = styled.div`
   grid-template-columns: repeat(3, minmax(3.25rem, 1fr));
   gap: var(--space-2);
   min-width: 0;
+
+  &[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(3.25rem, 1fr));
+  }
 `;
 
 /**

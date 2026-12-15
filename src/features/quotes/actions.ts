@@ -3,11 +3,17 @@
 import { headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { UNEXPECTED, firstIssue, guardedAction, revalidateDomain } from "@/features/organizations/context";
+import { getCatalogOptions } from "@/features/catalog/queries";
+import type { CatalogItem } from "@/features/catalog/summary";
+import type { ClientListItem } from "@/features/clients/list-options";
+import { getClientOptions } from "@/features/clients/queries";
 import { cacheTags } from "@/lib/cache/tags";
+import { houseDay, houseDayWithOffset } from "@/lib/utils/day";
 import { checkRateLimit, clientIp } from "@/lib/security/rate-limit";
 import { createAdminClient } from "@/lib/supabase/server";
-import { quoteFormSchema, quoteIdsSchema, quoteResponseSchema, quoteIdSchema, quoteStatusSchema } from "./schemas";
-import { deleteQuotes, duplicateQuote, markQuoteStatus, respondToQuote, rotateQuoteToken, saveQuote } from "./service";
+import { conversationQuoteSchema, quoteFormSchema, quoteIdsSchema, quoteLimits, quoteResponseSchema, quoteIdSchema, quoteStatusSchema } from "./schemas";
+import { conversationQuoteOf, deleteQuotes, duplicateQuote, getQuote, markQuoteStatus, respondToQuote, rotateQuoteToken, saveQuote } from "./service";
+import type { ConversationQuote } from "./conversation";
 import type { QuoteStatus } from "./summary";
 
 export type QuoteSaveResult = { ok: true; id: string; status: QuoteStatus } | { ok: false; error: string; field?: string };
@@ -136,6 +142,105 @@ export async function duplicateQuoteAction(input: unknown): Promise<QuoteSaveRes
 
       await revalidateDomain(organizationId, [cacheTags.quotes], ["/orcamentos"]);
       return { ok: true, id: copy.data.id, status: "draft" };
+    },
+    (error) => ({ ok: false, error }),
+  );
+}
+
+export type QuoteComposerData = { clients: ClientListItem[]; catalog: QuoteComposerItem[] };
+/** O item do catálogo como a janela de orçamento da conversa o lista: só o que ela mostra e soma. */
+export type QuoteComposerItem = Pick<CatalogItem, "id" | "name" | "category" | "price" | "unit" | "kind" | "imageUrl" | "hue"> & {
+  /** O que há para entregar (saldo menos o reservado), só para produto com estoque controlado; nulo sem controle. */
+  available: number | null;
+};
+export type QuoteComposerResult = { ok: true; data: QuoteComposerData } | { ok: false; error: string };
+export type ConversationQuoteResult = { ok: true; quote: ConversationQuote } | { ok: false; error: string; field?: string };
+
+/** O que a janela de gerar orçamento de dentro de uma conversa precisa: os clientes e os itens ativos do catálogo. */
+export async function loadQuoteComposerAction(): Promise<QuoteComposerResult> {
+  return guardedAction<QuoteComposerResult>(
+    "quote-composer",
+    async () => {
+      const [clients, catalog] = await Promise.all([getClientOptions("/orcamentos"), getCatalogOptions("/orcamentos")]);
+      return {
+        ok: true,
+        data: {
+          clients: clients.filter((client) => client.active),
+          catalog: catalog
+            .filter((item) => item.active)
+            .map((item) => ({
+              id: item.id,
+              name: item.name,
+              category: item.category,
+              price: item.price,
+              unit: item.unit,
+              kind: item.kind,
+              imageUrl: item.imageUrl,
+              hue: item.hue,
+              available: item.kind === "product" && item.stock ? item.stock.quantity - item.stock.committed : null,
+            })),
+        },
+      };
+    },
+    (error) => ({ ok: false, error }),
+  );
+}
+
+/**
+ * Gera um orçamento de dentro de uma conversa: em rascunho, com os itens do catálogo (o preço é lido do catálogo no
+ * servidor; da tela vem só qual item e quanto) e os itens avulsos, que trazem nome e valor. As condições são as de partida do editor: à vista, no Pix,
+ * sem desconto. Quem quiser mexer nelas abre o orçamento no editor. Devolve o que o cartão da conversa mostra.
+ */
+export async function createConversationQuoteAction(input: unknown): Promise<ConversationQuoteResult> {
+  return guardedAction<ConversationQuoteResult>(
+    "quote-conversation",
+    async ({ supabase, organizationId, user }) => {
+      const parsed = conversationQuoteSchema.safeParse(input);
+      if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+
+      const catalog = await getCatalogOptions("/orcamentos");
+      const lines = [];
+      for (const line of parsed.data.lines) {
+        if ("catalogItemId" in line) {
+          const item = catalog.find((entry) => entry.id === line.catalogItemId && entry.active);
+          if (!item) return { ok: false, error: "Um dos itens não está mais no catálogo.", field: "lines" };
+          lines.push({
+            id: crypto.randomUUID(),
+            catalogItemId: item.id,
+            name: item.name.slice(0, quoteLimits.lineName),
+            description: item.description.slice(0, quoteLimits.lineDescription),
+            quantity: line.quantity,
+            unitPrice: item.price,
+            unit: item.unit,
+            courtesy: "no" as const,
+          });
+        } else {
+          /* O item avulso não tem unidade escolhida: entra por projeto, que é a unidade de um serviço sem medida. */
+          lines.push({ id: crypto.randomUUID(), catalogItemId: null, name: line.name, description: "", quantity: line.quantity, unitPrice: line.unitPrice, unit: "project" as const, courtesy: "no" as const });
+        }
+      }
+
+      const saved = await saveQuote(supabase, organizationId, user.id, {
+        title: parsed.data.title,
+        clientId: parsed.data.clientId,
+        issuedAt: houseDay(),
+        validUntil: parsed.data.validDays === null ? null : houseDayWithOffset(parsed.data.validDays),
+        lines,
+        discount: null,
+        installments: 1,
+        paymentMethods: ["pix"],
+        cashDiscount: 0,
+        notes: "",
+        intent: "draft",
+        conversationId: parsed.data.conversationId,
+      });
+      if (!saved.ok) return { ok: false, error: saved.error, field: saved.error.includes("cliente") ? "clientId" : undefined };
+
+      const quote = await getQuote(supabase, organizationId, saved.data.id);
+      if (!quote) return { ok: false, error: "O orçamento foi gerado, mas não pôde ser lido de volta." };
+
+      await revalidateDomain(organizationId, [cacheTags.quotes], ["/orcamentos"]);
+      return { ok: true, quote: conversationQuoteOf(quote, parsed.data.conversationId) };
     },
     (error) => ({ ok: false, error }),
   );

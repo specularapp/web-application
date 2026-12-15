@@ -2,7 +2,12 @@
 
 import { firstIssue, guardAction, revalidateDomain } from "@/features/organizations/context";
 import { cacheTags } from "@/lib/cache/tags";
-import { clientFlagSchema, clientFormSchema, clientIdsSchema } from "./schemas";
+import { headers } from "next/headers";
+import { checkRateLimit, clientIp } from "@/lib/security/rate-limit";
+import { isShareToken } from "@/lib/security/share-token";
+import { createAdminClient } from "@/lib/supabase/server";
+import { createClientProfileLink, submitClientProfile } from "./profile-service";
+import { clientFlagSchema, clientFormSchema, clientIdsSchema, clientProfileSchema } from "./schemas";
 import { deleteClients, getClient, saveClient, setClientFlag } from "./service";
 import type { Client } from "./summary";
 
@@ -75,4 +80,36 @@ export async function setClientFlagAction(input: unknown): Promise<ClientFlagRes
 
   await revalidateDomain(guard.context.organizationId, [cacheTags.clients], ["/clientes"]);
   return { ok: true };
+}
+
+export type ClientProfileLinkResult = { ok: true; url: string } | { ok: false; error: string };
+
+/** O link da ficha para o cliente preencher os próprios dados. Quem pede é alguém da equipe, com a sessão dela. */
+export async function createClientProfileLinkAction(input: unknown): Promise<ClientProfileLinkResult> {
+  const guard = await guardAction("client-profile-link");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const id = typeof input === "object" && input !== null && "id" in input ? String(input.id) : "";
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Cliente inválido." };
+  const result = await createClientProfileLink(guard.context.supabase, guard.context.organizationId, id);
+  return result.ok ? { ok: true, url: result.data.url } : { ok: false, error: result.error };
+}
+
+/**
+ * O envio da ficha pelo próprio cliente, sem sessão: o token do endereço é a credencial, o zod fecha os campos e há
+ * teto de tentativas por endereço de origem. A gravação é a função do banco, com a chave do servidor.
+ */
+export async function submitClientProfileAction(token: string, input: unknown) {
+  if (!isShareToken(token)) return { ok: false as const, error: "Este link não vale mais. Peça um novo a quem enviou." };
+  const parsed = clientProfileSchema.safeParse(input);
+  if (!parsed.success) return { ok: false as const, ...firstIssue(parsed.error) };
+  const ip = clientIp(await headers());
+  const limit = await checkRateLimit("publicForm", `client-profile:${token.slice(0, 12)}:${ip}`, crypto.randomUUID());
+  if (!limit.allowed) return { ok: false as const, error: "Muitas tentativas. Aguarde alguns minutos." };
+  const admin = createAdminClient();
+  const result = await submitClientProfile(admin, token, parsed.data);
+  if (!result.ok) return { ok: false as const, error: result.error };
+  /* O cadastro mudou sem ninguém da equipe na tela: o cache de clientes da equipe dele cai para a ficha nova aparecer. */
+  const { data: owner } = await admin.from("clients").select("organization_id").eq("id", result.data.id).maybeSingle();
+  if (owner) await revalidateDomain(owner.organization_id, [cacheTags.clients], ["/clientes"], false);
+  return { ok: true as const };
 }

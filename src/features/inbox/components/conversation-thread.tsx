@@ -3,6 +3,8 @@
 import {
   ArrowDownIcon,
   ArrowLeftIcon,
+  CalculatorIcon,
+  CalendarPlusIcon,
   ChatsCircleIcon,
   ChatTextIcon,
   CheckCircleIcon,
@@ -22,6 +24,10 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { AppointmentCard } from "@/features/calendar/components/appointment-card";
+import type { CalendarEvent } from "@/features/calendar/summary";
+import { ConversationQuoteCard } from "@/features/quotes/components/conversation-quote-card";
+import type { ConversationQuote } from "@/features/quotes/conversation";
 import { IconButton } from "@/components/ui/icon-button";
 import { Listbox, type ListboxOption } from "@/components/ui/listbox";
 import { firstName, formatDayDivider, formatFull, formatTime, groupByDay, windowOpen } from "../inbox";
@@ -56,6 +62,20 @@ export type ConversationThreadProps = {
   onRetry: (message: InboxMessage) => void;
   onOpenTemplates?: () => void;
   onManageQuickReplies?: () => void;
+  /** Abre a janela de agendar um compromisso com o contato; só existe na caixa de verdade. */
+  onSchedule?: () => void;
+  /** Muda quando a tela escreve no campo por conta própria (a confirmação de um agendamento): o campo remonta com o texto. */
+  draftVersion?: number;
+  /** Confirma com o contato um compromisso marcado daqui: marca na agenda e manda a frase pela conversa. */
+  onConfirmAppointment?: (event: CalendarEvent) => void;
+  /** O compromisso com a confirmação em curso, pelo id. */
+  confirmingId?: string | null;
+  /** Abre a janela de gerar um orçamento para o contato; só existe onde há conversa para abrir. */
+  onQuote?: () => void;
+  /** Envia ao contato um orçamento gerado daqui: marca como enviado e manda o link pela conversa. */
+  onSendQuote?: (quote: ConversationQuote) => void;
+  /** O orçamento com o envio em curso, pelo id. */
+  sendingQuoteId?: string | null;
 };
 
 /**
@@ -83,6 +103,13 @@ export function ConversationThread({
   onRetry,
   onOpenTemplates,
   onManageQuickReplies,
+  onSchedule,
+  draftVersion = 0,
+  onConfirmAppointment,
+  confirmingId = null,
+  onQuote,
+  onSendQuote,
+  sendingQuoteId = null,
 }: ConversationThreadProps) {
   const { contact } = conversation;
   const name = firstName(contact.name);
@@ -210,6 +237,8 @@ export function ConversationThread({
                 id: "atendimento",
                 items: [
                   ...(channel.templates && onOpenTemplates ? [{ id: "modelo", label: "Enviar modelo aprovado", icon: ChatTextIcon, onSelect: onOpenTemplates }] : []),
+                  ...(onSchedule ? [{ id: "agendar", label: "Agendar compromisso", icon: CalendarPlusIcon, onSelect: onSchedule }] : []),
+                  ...(onQuote ? [{ id: "orcamento", label: "Gerar orçamento", icon: CalculatorIcon, onSelect: onQuote }] : []),
                   { id: "funil", label: "Abrir o funil de vendas", icon: FunnelIcon, href: "/crm" },
                 ],
               },
@@ -231,9 +260,25 @@ export function ConversationThread({
                 <div className={styles.day}>
                   <span title={formatFull(day.at).split(" às")[0]}>{formatDayDivider(day.at, now)}</span>
                 </div>
-                {day.items.map(({ message, first }) => (
-                  <MessageBubble key={message.id} message={message} first={first} contactName={name} onReply={onReply} onRetry={onRetry} />
-                ))}
+                {day.items.map(({ message, first }) =>
+                  message.appointment ? (
+                    /* O compromisso marcado daqui entra como cartão, do lado da equipe, e não como balão. */
+                    <div key={message.id} className={styles.row} data-out="" data-first="">
+                      <AppointmentCard
+                        event={message.appointment}
+                        team={team}
+                        confirming={confirmingId === message.appointment.id}
+                        onConfirm={onConfirmAppointment ? () => onConfirmAppointment(message.appointment!) : undefined}
+                      />
+                    </div>
+                  ) : message.quote ? (
+                    <div key={message.id} className={styles.row} data-out="" data-first="">
+                      <ConversationQuoteCard quote={message.quote} sending={sendingQuoteId === message.quote.id} onSend={onSendQuote ? () => onSendQuote(message.quote!) : undefined} />
+                    </div>
+                  ) : (
+                    <MessageBubble key={message.id} message={message} first={first} contactName={name} onReply={onReply} onRetry={onRetry} />
+                  ),
+                )}
               </section>
             ))
           )}
@@ -259,7 +304,7 @@ export function ConversationThread({
       </div>
 
       <Composer
-        key={conversation.id}
+        key={`${conversation.id}:${draftVersion}`}
         contactName={name}
         open={open}
         closedAt={conversation.windowExpiresAt}
@@ -271,6 +316,8 @@ export function ConversationThread({
         onSend={onSend}
         onOpenTemplates={onOpenTemplates}
         onManageQuickReplies={onManageQuickReplies}
+        onSchedule={onSchedule}
+        onQuote={onQuote}
       />
     </>
   );

@@ -1,0 +1,107 @@
+/* O cartão que um registro da casa deixa numa conversa: o compromisso agendado, o orçamento gerado. Um desenho só,
+   para os dois dizerem a mesma coisa do mesmo jeito: o que é, a situação, o número grande, o detalhe e duas ações em
+   pílula do mesmo tamanho. Os fios usam a linha do menu. */
+
+.card {
+  --line: 0.0375rem;
+
+  display: grid;
+  gap: var(--space-3);
+  width: min(23rem, 100%);
+  padding: var(--space-4);
+  color: var(--color-label);
+  background: var(--color-bg-secondary);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.cardHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding-block-end: var(--space-3);
+  border-block-end: var(--line) solid var(--color-border);
+}
+
+.cardTile {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--hue);
+  background: color-mix(in oklab, var(--hue) 16%, transparent);
+  border-radius: var(--radius-md);
+}
+
+.cardTile svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.cardTitle {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.cardTitle strong {
+  overflow: hidden;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardTitle small {
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardWhen {
+  display: grid;
+  gap: var(--space-half);
+}
+
+.cardDay {
+  font-family: var(--font-display);
+  font-size: var(--text-title-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+}
+
+.cardTime {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.cardPeople {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.cardActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* Link e botão saem iguais: a mesma altura, a largura inteira da coluna e o texto numa linha só. */
+.cardActions > * {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height-sm);
+  white-space: nowrap;
+}
+
+.cardActions[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+}

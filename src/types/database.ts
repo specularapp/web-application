@@ -852,6 +852,136 @@ export type Database = {
           },
         ]
       }
+      calendar_event_people: {
+        Row: {
+          created_at: string
+          event_id: string
+          organization_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          event_id: string
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_event_people_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_event_people_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_events: {
+        Row: {
+          checklist: NonNullable<Json>
+          client_id: string | null
+          closed_at: string | null
+          confirmed_at: string | null
+          conversation_id: string | null
+          created_at: string
+          created_by: string | null
+          duration_minutes: number
+          id: string
+          kind: Database["public"]["Enums"]["calendar_event_kind"]
+          location: string
+          notes: string
+          organization_id: string
+          owner_id: string | null
+          starts_at: string
+          status: Database["public"]["Enums"]["calendar_event_status"]
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          checklist?: NonNullable<Json>
+          client_id?: string | null
+          closed_at?: string | null
+          confirmed_at?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          duration_minutes: number
+          id?: string
+          kind?: Database["public"]["Enums"]["calendar_event_kind"]
+          location?: string
+          notes?: string
+          organization_id: string
+          owner_id?: string | null
+          starts_at: string
+          status?: Database["public"]["Enums"]["calendar_event_status"]
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          checklist?: NonNullable<Json>
+          client_id?: string | null
+          closed_at?: string | null
+          confirmed_at?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          duration_minutes?: number
+          id?: string
+          kind?: Database["public"]["Enums"]["calendar_event_kind"]
+          location?: string
+          notes?: string
+          organization_id?: string
+          owner_id?: string | null
+          starts_at?: string
+          status?: Database["public"]["Enums"]["calendar_event_status"]
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_balances"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "calendar_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       catalog_items: {
         Row: {
           active: boolean
@@ -1533,6 +1663,10 @@ export type Database = {
           name: string
           organization_id: string
           phone: string | null
+          profile_requested_at: string | null
+          profile_submitted_at: string | null
+          profile_token_hash: string | null
+          profile_token_version: number
           reference: string
           role: string | null
           tags: string[]
@@ -1558,6 +1692,10 @@ export type Database = {
           name: string
           organization_id: string
           phone?: string | null
+          profile_requested_at?: string | null
+          profile_submitted_at?: string | null
+          profile_token_hash?: string | null
+          profile_token_version?: number
           reference?: string
           role?: string | null
           tags?: string[]
@@ -1582,6 +1720,10 @@ export type Database = {
           name?: string
           organization_id?: string
           phone?: string | null
+          profile_requested_at?: string | null
+          profile_submitted_at?: string | null
+          profile_token_hash?: string | null
+          profile_token_version?: number
           reference?: string
           role?: string | null
           tags?: string[]
@@ -4208,6 +4350,9 @@ export type Database = {
       organization_goals: {
         Row: {
           approved_quotes: number
+          commission_base: string
+          commission_rate: number
+          commission_tiers: NonNullable<Json>
           new_clients: number
           organization_id: string
           revenue: number
@@ -4217,6 +4362,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approved_quotes?: number
+          commission_base?: string
+          commission_rate?: number
+          commission_tiers?: NonNullable<Json>
           new_clients?: number
           organization_id: string
           revenue?: number
@@ -4225,6 +4373,9 @@ export type Database = {
         }
         Update: {
           approved_quotes?: number
+          commission_base?: string
+          commission_rate?: number
+          commission_tiers?: NonNullable<Json>
           new_clients?: number
           organization_id?: string
           revenue?: number
@@ -4282,6 +4433,54 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "organization_invites_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_member_goals: {
+        Row: {
+          approved_quotes: number
+          commission_base: string | null
+          commission_rate: number
+          commission_tiers: NonNullable<Json>
+          new_clients: number
+          organization_id: string
+          revenue: number
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_quotes?: number
+          commission_base?: string | null
+          commission_rate?: number
+          commission_tiers?: NonNullable<Json>
+          new_clients?: number
+          organization_id: string
+          revenue?: number
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          approved_quotes?: number
+          commission_base?: string | null
+          commission_rate?: number
+          commission_tiers?: NonNullable<Json>
+          new_clients?: number
+          organization_id?: string
+          revenue?: number
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_member_goals_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -5085,6 +5284,7 @@ export type Database = {
           client_id: string | null
           client_name: string
           client_phone: string | null
+          conversation_id: string | null
           created_at: string
           discount_kind: Database["public"]["Enums"]["discount_kind"] | null
           discount_value: number | null
@@ -5117,6 +5317,7 @@ export type Database = {
           client_id?: string | null
           client_name: string
           client_phone?: string | null
+          conversation_id?: string | null
           created_at?: string
           discount_kind?: Database["public"]["Enums"]["discount_kind"] | null
           discount_value?: number | null
@@ -5148,6 +5349,7 @@ export type Database = {
           client_id?: string | null
           client_name?: string
           client_phone?: string | null
+          conversation_id?: string | null
           created_at?: string
           discount_kind?: Database["public"]["Enums"]["discount_kind"] | null
           discount_value?: number | null
@@ -5183,6 +5385,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_conversations"
             referencedColumns: ["id"]
           },
           {
@@ -7363,6 +7572,7 @@ export type Database = {
         Args: { p_token_hash: string }
         Returns: Json
       }
+      client_profile_by_token: { Args: { p_token_hash: string }; Returns: Json }
       complete_onboarding: {
         Args: { p_organization_id: string }
         Returns: undefined
@@ -7499,6 +7709,22 @@ export type Database = {
         Returns: undefined
       }
       mark_quote_viewed: { Args: { p_token_hash: string }; Returns: undefined }
+      member_goals_progress: {
+        Args: { p_from: string; p_organization_id: string; p_to: string }
+        Returns: {
+          approved_quotes: number
+          new_clients: number
+          revenue: number
+          user_id: string
+        }[]
+      }
+      member_sales_progress: {
+        Args: { p_from: string; p_organization_id: string; p_to: string }
+        Returns: {
+          net_sales: number
+          user_id: string
+        }[]
+      }
       mfa_satisfied: { Args: Record<PropertyKey, never>; Returns: boolean }
       move_stock: {
         Args: {
@@ -7666,6 +7892,10 @@ export type Database = {
           name: string
           organization_id: string
           phone: string | null
+          profile_requested_at: string | null
+          profile_submitted_at: string | null
+          profile_token_hash: string | null
+          profile_token_version: number
           reference: string
           role: string | null
           tags: string[]
@@ -7694,6 +7924,10 @@ export type Database = {
         Returns: undefined
       }
       seed_task_stages: { Args: { p_organization: string }; Returns: undefined }
+      set_calendar_event_people: {
+        Args: { p_event_id: string; p_user_ids: string[] }
+        Returns: undefined
+      }
       set_current_org: {
         Args: { p_organization_id: string }
         Returns: undefined
@@ -7742,6 +7976,20 @@ export type Database = {
           p_would_recommend: boolean
         }
         Returns: Json
+      }
+      submit_client_profile: {
+        Args: {
+          p_city: string
+          p_company: string
+          p_document: string
+          p_email: string
+          p_name: string
+          p_phone: string
+          p_role: string
+          p_token_hash: string
+          p_website: string
+        }
+        Returns: string
       }
       submit_intake_form: {
         Args: { p_answers: Json; p_consent: boolean; p_token_hash: string }
@@ -7792,6 +8040,18 @@ export type Database = {
         }[]
       }
       task_visible: { Args: { p_task_id: string }; Returns: boolean }
+      team_member_profiles: {
+        Args: { p_organization_id: string }
+        Returns: {
+          bio: string
+          cover_url: string
+          links: Json
+          location: string
+          phone: string
+          skills: string[]
+          user_id: string
+        }[]
+      }
       team_members: {
         Args: { p_organization_id: string }
         Returns: {
@@ -7846,6 +8106,14 @@ export type Database = {
       automation_status: "active" | "paused" | "draft"
       billing_cycle: "monthly" | "yearly"
       billing_plan: "free" | "pro" | "alliance"
+      calendar_event_kind:
+        | "meeting"
+        | "call"
+        | "visit"
+        | "delivery"
+        | "task"
+        | "reminder"
+      calendar_event_status: "scheduled" | "done" | "canceled"
       catalog_kind: "product" | "service"
       catalog_unit:
         | "project"
@@ -8272,6 +8540,15 @@ export const Constants = {
       automation_status: ["active", "paused", "draft"],
       billing_cycle: ["monthly", "yearly"],
       billing_plan: ["free", "pro", "alliance"],
+      calendar_event_kind: [
+        "meeting",
+        "call",
+        "visit",
+        "delivery",
+        "task",
+        "reminder",
+      ],
+      calendar_event_status: ["scheduled", "done", "canceled"],
       catalog_kind: ["product", "service"],
       catalog_unit: [
         "project",

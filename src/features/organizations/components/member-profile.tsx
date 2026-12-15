@@ -7,15 +7,17 @@ import {
   FolderOpenIcon,
   MapPinIcon,
   PhoneIcon,
+  ListChecksIcon,
   ShieldCheckIcon,
   StarIcon,
-  ListChecksIcon, UserIcon,
+  UserIcon,
   WhatsappLogoIcon,
 } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import type { Route } from "next";
 import { avatarHue } from "@/components/ui/avatar";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import {
   PROFILE_RECENT,
@@ -35,9 +37,13 @@ import {
 import { TextLink } from "@/components/ui/link";
 import { Text } from "@/components/ui/text";
 import { applyPattern } from "@/lib/masks";
+import { CopyFact } from "@/features/settings/components/profile-header";
+import { SkillMedia } from "@/features/settings/components/skill-media";
+import { networkOf } from "@/features/settings/links";
 import { compactMoney } from "@/lib/utils/format";
 import { memberProjectStatuses } from "../constants";
 import type { TeamMember, TeamMemberAccess } from "../summary";
+import styles from "./member-profile.module.css";
 
 export type MemberProfileProps = { member: TeamMember };
 
@@ -52,7 +58,10 @@ const points = new Intl.NumberFormat("pt-BR");
 const longDate = (iso: string) => format(parseISO(iso), "d 'de' MMM. 'de' yyyy", { locale: ptBR });
 const shortStamp = (iso: string) => format(parseISO(iso), "d MMM., HH:mm", { locale: ptBR });
 
-// O perfil de quem é da equipe, sobre o mesmo cartão de perfil do cliente: o papel de acesso e a
+// O perfil de quem é da equipe no padrão da página de conta (2026-12-14, a pedido: "precisa refletir a capa da conta,
+// info e tudo mais"): a capa e a foto redonda com o fio que a pessoa pôs na conta, a função como subtítulo, cidade,
+// e-mail e telefone só como ícone que copia, o sobre, as habilidades com a logo, os links e o contato. Antes, sobre o
+// mesmo cartão de perfil do cliente: o papel de acesso e a
 // situação em etiquetas, os pontos de gamificação, o que a pessoa produziu em números, os botões de
 // contato e as seções de apresentação, contato, habilidades e, cada uma depois de um fio, os projetos
 // em que está e a atividade recente. A função abre a seção de contato, e não o topo (pedido de
@@ -63,6 +72,7 @@ export function MemberProfile({ member }: MemberProfileProps) {
   const access = accessMeta[member.access];
   const pending = member.status === "pending";
   const phone = member.phone ? applyPattern("phone", member.phone) : null;
+  const links = member.links ?? [];
   const actions: ProfileAction[] = [
     ...(member.phone
       ? [{ label: "WhatsApp", icon: WhatsappLogoIcon, href: `https://wa.me/55${member.phone}`, primary: true, background: "var(--color-whatsapp)", foreground: "var(--color-on-whatsapp)", external: true }]
@@ -74,8 +84,13 @@ export function MemberProfile({ member }: MemberProfileProps) {
   return (
     <Profile
       hue={avatarHue(member.name)}
+      cover={member.coverUrl}
       avatar={{ name: member.name, src: member.avatarUrl ?? undefined }}
+      photoShape="circle"
+      photoBorder
       title={member.name}
+      subtitle={member.headline ?? undefined}
+      subtitleTone="muted"
       badges={
         <>
           <Badge tone={access.tone} size="sm" icon={<access.icon />}>
@@ -90,6 +105,10 @@ export function MemberProfile({ member }: MemberProfileProps) {
               Ativo
             </Badge>
           )}
+          {/* Os dados só como ícone, que copiam no clique, como no topo da página de conta. */}
+          <CopyFact icon={MapPinIcon} label="Cidade" value={member.city ?? ""} />
+          <CopyFact icon={EnvelopeSimpleIcon} label="E-mail" value={member.email} />
+          <CopyFact icon={PhoneIcon} label="Telefone" value={phone ?? ""} />
         </>
       }
       menu={
@@ -121,11 +140,41 @@ export function MemberProfile({ member }: MemberProfileProps) {
         </ProfileSection>
       )}
 
+      {member.skills.length > 0 && (
+        <ProfileSection title="Habilidades">
+          <ProfileTags>
+            {member.skills.map((skill) => (
+              <Badge key={skill} size="sm" icon={<SkillMedia name={skill} />}>
+                {skill}
+              </Badge>
+            ))}
+          </ProfileTags>
+        </ProfileSection>
+      )}
+
+      {links.length > 0 && (
+        <ProfileSection title="Links">
+          <ul className={styles.links}>
+            {links.map((link) => {
+              const network = networkOf(link.url);
+              return (
+                <li key={link.url}>
+                  <a href={link.url} target="_blank" rel="noopener noreferrer" className={styles.link}>
+                    {network.logo ? <BrandIcon name={network.logo} color={!network.mono} className={styles.logo} /> : <network.icon aria-hidden="true" className={styles.logo} />}
+                    {link.label.trim() || network.label}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </ProfileSection>
+      )}
+
       <ProfileSection title="Contato">
         <ProfileFacts>
           <ProfileFact icon={BriefcaseIcon} label="Função">
-            <Text as="span" variant="subheadline" weight="medium">
-              {member.role}
+            <Text as="span" variant="subheadline" weight="medium" tone={member.headline ? undefined : "tertiary"}>
+              {member.headline ?? "Não informada"}
             </Text>
           </ProfileFact>
           <ProfileFact icon={EnvelopeSimpleIcon} label="E-mail">
@@ -150,25 +199,8 @@ export function MemberProfile({ member }: MemberProfileProps) {
               {longDate(member.joinedAt)}
             </Text>
           </ProfileFact>
-          <ProfileFact icon={access.icon} label="Acesso">
-            <Text as="span" variant="subheadline" weight="medium">
-              {access.label}
-            </Text>
-          </ProfileFact>
         </ProfileFacts>
       </ProfileSection>
-
-      {member.skills.length > 0 && (
-        <ProfileSection title="Habilidades">
-          <ProfileTags>
-            {member.skills.map((skill) => (
-              <Badge key={skill} size="md">
-                {skill}
-              </Badge>
-            ))}
-          </ProfileTags>
-        </ProfileSection>
-      )}
 
       {!pending && (
         <>

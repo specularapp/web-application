@@ -61,6 +61,8 @@ export const quoteFormSchema = z
     notes: z.string().trim().max(quoteLimits.notes, "Observações longas demais"),
     /** Salvar como rascunho ou já marcar como enviado. */
     intent: z.enum(["draft", "send"]),
+    /** A conversa de onde o orçamento foi gerado; o vínculo só existe na criação. */
+    conversationId: z.uuid().nullable().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.validUntil && data.validUntil < data.issuedAt) {
@@ -72,6 +74,40 @@ export const quoteFormSchema = z
   });
 
 export type QuoteFormInput = z.infer<typeof quoteFormSchema>;
+
+/** Quantas linhas o orçamento gerado de uma conversa aceita: é um orçamento rápido, e o completo mora no editor. */
+export const MAX_CONVERSATION_LINES = 10;
+
+const conversationQuantity = z.number().min(0.01, "Informe a quantidade").max(9999, "Quantidade alta demais");
+
+/**
+ * O orçamento gerado de dentro de uma conversa: o cliente, o título, os itens com a quantidade e por quantos dias
+ * vale. O preço do item do catálogo não vem da tela: o servidor lê do catálogo. Só o item avulso traz o próprio valor.
+ */
+export const conversationQuoteSchema = z.object({
+  conversationId: z.uuid().nullable(),
+  clientId: z.string().trim().min(1, "Escolha o cliente"),
+  title: z.string().trim().min(3, "Dê um título ao orçamento").max(quoteLimits.title, "Título longo demais"),
+  /* Cada linha é um item do catálogo, pelo id, ou um item avulso, com nome e valor escritos na hora: é o que deixa
+     quem ainda não montou o catálogo orçar de dentro da conversa. */
+  lines: z
+    .array(
+      z.union([
+        z.object({ catalogItemId: z.string().trim().min(1), quantity: conversationQuantity }),
+        z.object({
+          name: z.string().trim().min(2, "Informe o nome do item").max(quoteLimits.lineName, "Nome longo demais"),
+          unitPrice: int.min(1, "Informe o valor do item").max(999_999_999_99, "Valor alto demais"),
+          quantity: conversationQuantity,
+        }),
+      ]),
+    )
+    .min(1, "Adicione ao menos um item")
+    .max(MAX_CONVERSATION_LINES, `No máximo ${MAX_CONVERSATION_LINES} itens`),
+  /** Por quantos dias vale, a partir de hoje; nulo é sem validade. */
+  validDays: z.number().int().min(1).max(365).nullable(),
+});
+
+export type ConversationQuoteInput = z.infer<typeof conversationQuoteSchema>;
 
 /** A resposta do cliente pelo link público: o token e a decisão. */
 export const quoteResponseSchema = z.object({

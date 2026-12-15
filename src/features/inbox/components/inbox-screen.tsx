@@ -12,6 +12,8 @@ export type InboxScreenProps = {
   sample: InboxSample;
   /** O canal está conectado na Meta e a caixa é a de verdade. */
   live?: boolean;
+  /** A caixa de exemplo do ambiente local e de homologação: as conversas moram só na tela. */
+  demo?: boolean;
 };
 
 /**
@@ -20,14 +22,14 @@ export type InboxScreenProps = {
  * Server Component: quem tem estado é a caixa. Com o canal conectado na Meta ela lê o banco (`live`); sem conexão, os
  * dados de exemplo, montados pela página para o servidor e o navegador desenharem as mesmas datas.
  */
-export function InboxScreen({ channel, title, sample, live = false }: InboxScreenProps) {
+export function InboxScreen({ channel, title, sample, live = false, demo = false }: InboxScreenProps) {
   return (
     <div className={styles.page}>
       <VisuallyHidden as="h1">{title}</VisuallyHidden>
       {/* A transmissão sai daqui (2026-12-09, a pedido: "no whatsapp, coloque um botão de transmissão"): o botão leva à
           tela de transmissões com a janela de nova já aberta. */}
       {channel === "whatsapp" && <BroadcastHeaderAction />}
-      <ChannelInbox channel={channel} sample={sample} live={live} />
+      <ChannelInbox channel={channel} sample={sample} live={live} demo={demo} />
     </div>
   );
 }

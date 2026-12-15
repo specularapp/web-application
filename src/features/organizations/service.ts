@@ -777,8 +777,18 @@ function storagePathOf(publicUrl: string | null | undefined) {
  * produziu no sistema. Os números saem de projetos, tarefas e cobranças em três consultas para o time
  * inteiro, e não uma por pessoa: com dez pessoas seriam trinta idas ao banco para desenhar um bloco.
  */
+/* Os links vêm do jsonb da conta: a forma foi fechada na entrada, mas quem lê confere de novo, porque um dado torto
+   não pode derrubar o painel. */
+function linksOf(value: unknown): { label: string; url: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const link = entry as { label?: unknown; url?: unknown } | null;
+    return link && typeof link.label === "string" && typeof link.url === "string" && /^https?:\/\//i.test(link.url) ? [{ label: link.label, url: link.url }] : [];
+  });
+}
+
 export async function getTeamSummary(client: TeamClient, organizationId: string): Promise<TeamSummary> {
-  const [people, invites, projects, tasks, charges] = await Promise.all([
+  const [people, invites, projects, tasks, charges, profiles] = await Promise.all([
     listTeamMembers(client, organizationId),
     client.from("organization_invites").select("id, name, email, role, created_at").eq("organization_id", organizationId).is("accepted_at", null),
     client
@@ -788,7 +798,12 @@ export async function getTeamSummary(client: TeamClient, organizationId: string)
       .order("started_at", { ascending: false }),
     client.from("tasks").select("owner_id, task_stages!inner(kind)").eq("organization_id", organizationId).neq("task_stages.kind", "done"),
     client.from("charges").select("owner_id, charge_installments(amount, paid_at)").eq("organization_id", organizationId),
+    /* O que cada um preencheu na própria conta (capa, sobre, cidade, telefone, habilidades e links), para o perfil
+       aberto pelo bloco. Se a leitura falhar, o perfil sai sem estes dados em vez de derrubar o painel. */
+    client.rpc("team_member_profiles", { p_organization_id: organizationId }),
   ]);
+
+  const accounts = new Map((profiles.data ?? []).map((row) => [row.user_id, row]));
 
   const { data: membership } = await client
     .from("organization_members")
@@ -849,10 +864,15 @@ export async function getTeamSummary(client: TeamClient, organizationId: string)
     status: "active",
     access: member.role,
     email: member.email ?? "",
-    phone: null,
+    phone: accounts.get(member.userId)?.phone?.replace(/\D/g, "") || null,
+    city: accounts.get(member.userId)?.location?.trim() || undefined,
+    bio: accounts.get(member.userId)?.bio?.trim() || undefined,
+    coverUrl: accounts.get(member.userId)?.cover_url ?? null,
+    headline: member.headline?.trim() || null,
+    links: linksOf(accounts.get(member.userId)?.links),
     joinedAt: joined.get(member.userId) ?? new Date().toISOString().slice(0, 10),
     points: 0,
-    skills: [],
+    skills: accounts.get(member.userId)?.skills ?? [],
     metrics: metrics.get(member.userId) ?? emptyMetrics(),
     projects: owned.get(member.userId) ?? [],
     activity: [],

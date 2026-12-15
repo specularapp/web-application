@@ -10,23 +10,51 @@ import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DataTable, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
+import { DataTable, DataTableEmptyValue, DataTableTitle, type DataTableColumn } from "@/components/ui/data-table";
 import { DropdownMenu, type DropdownItem, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Progress } from "@/components/ui/progress";
 import { Text } from "@/components/ui/text";
 import type { AiUsage } from "@/features/ai/summary";
+import type { MemberGoal } from "@/features/goals/summary";
 import { invitableRoleOptions, memberRoleOptions, roleBadges, roleLabels } from "@/features/onboarding/labels";
 import { cancelInviteAction, changeInviteRoleAction, changeMemberRoleAction, removeMemberAction } from "@/features/organizations/actions";
 import { InviteDialog } from "@/features/organizations/components/invite-dialog";
 import type { MemberRole } from "@/features/organizations/schemas";
 import type { TeamInvite, TeamMember, TeamState } from "@/features/organizations/service";
 import { callAction } from "@/lib/action";
+import { formatMoney } from "@/lib/utils/format";
 import { slugify } from "@/lib/utils/slug";
 import { saveTeamView, type TeamView } from "../team-view-cookie";
 import { SettingsPage } from "./settings-page";
 import styles from "./team-settings.module.css";
 
 type Row = { kind: "member"; id: string; member: TeamMember } | { kind: "invite"; id: string; invite: TeamInvite };
+
+/* O faturado do mês contra a meta de faturamento da pessoa: o valor, a meta e a barra de quanto já foi. Sem meta,
+   só o faturado. */
+function GoalCell({ goal }: { goal: MemberGoal | undefined }) {
+  if (!goal) return <DataTableEmptyValue />;
+  const { revenue } = goal.current;
+  const target = goal.targets.revenue;
+  if (target <= 0) {
+    return (
+      <span className={styles.goal}>
+        <span>{formatMoney(revenue)}</span>
+        <small>Sem meta</small>
+      </span>
+    );
+  }
+  const ratio = Math.min(1, revenue / target);
+  return (
+    <span className={styles.goal}>
+      <span>
+        {formatMoney(revenue)} de {formatMoney(target)}
+      </span>
+      <Progress value={ratio} max={1} variant="bar" size="xs" tone={ratio >= 1 ? "success" : ratio >= 0.5 ? "accent" : "warning"} aria-label={`${Math.round(ratio * 100)}% da meta de faturamento`} />
+    </span>
+  );
+}
 
 type RoleFilter = MemberRole | "todas";
 type StatusFilter = "todos" | "active" | "pending";
@@ -109,7 +137,7 @@ function seenText(row: Row, now: string) {
  * situação, a entrada e o último acesso. O leque de cada linha troca a permissão (só o
  * dono, como manda a policy) e tira a pessoa ou cancela o convite (dono e administrador).
  */
-export function TeamSettings({ team, members, invites, viewer, ai, now, view }: TeamState & { ai: AiUsage; now: string; view: TeamView }) {
+export function TeamSettings({ team, members, invites, viewer, ai, now, view, goals = [] }: TeamState & { ai: AiUsage; now: string; view: TeamView; /** A meta e o faturado de cada pessoa no mês, para a coluna e o cartão. */ goals?: MemberGoal[] }) {
   if (!team) {
     return (
       <SettingsPage ai={ai}>
@@ -122,14 +150,14 @@ export function TeamSettings({ team, members, invites, viewer, ai, now, view }: 
      lista seguiria sendo a da equipe anterior enquanto as ações já iriam para a nova. */
   return (
     <SettingsPage ai={ai}>
-      <TeamTable key={team.id} organizationId={team.id} members={members} invites={invites} viewer={viewer} now={now} initialView={view} />
+      <TeamTable key={team.id} organizationId={team.id} members={members} invites={invites} viewer={viewer} now={now} initialView={view} goals={goals} />
     </SettingsPage>
   );
 }
 
-type TeamTableProps = { organizationId: string; members: TeamMember[]; invites: TeamInvite[]; viewer: TeamMember; now: string; initialView: TeamView };
+type TeamTableProps = { organizationId: string; members: TeamMember[]; invites: TeamInvite[]; viewer: TeamMember; now: string; initialView: TeamView; goals: MemberGoal[] };
 
-function TeamTable({ organizationId, members, invites, viewer, now, initialView }: TeamTableProps) {
+function TeamTable({ organizationId, members, invites, viewer, now, initialView, goals }: TeamTableProps) {
   const { toast } = useToast();
   const [people, setPeople] = useState(members);
   const [pending, setPending] = useState(invites);
@@ -262,6 +290,8 @@ function TeamTable({ organizationId, members, invites, viewer, now, initialView 
     return <DropdownMenu label={`Opções de ${nameOf(row)}`} triggerLabel={`Mais opções de ${nameOf(row)}`} icon={<DotsThreeIcon weight="bold" />} size="sm" searchable={false} sections={sections} />;
   };
 
+  const goalOf = (row: Row) => (row.kind === "member" ? goals.find((goal) => goal.userId === row.member.userId) : undefined);
+
   const columns: DataTableColumn<Row>[] = [
     {
       id: "person",
@@ -304,6 +334,17 @@ function TeamTable({ organizationId, members, invites, viewer, now, initialView 
       sortable: true,
       sortValue: statusOf,
       cell: (row) => <StatusBadge row={row} />,
+    },
+    /* O faturado do mês de cada pessoa contra a meta dela (2026-12-14, a pedido: "ver como está cada funcionário em
+       relação a faturado e meta dentro de membros"). Convite pendente ainda não fatura. */
+    {
+      id: "goal",
+      header: "Faturado e meta",
+      width: "14rem",
+      hideBelow: "md",
+      sortable: true,
+      sortValue: (row) => goalOf(row)?.current.revenue ?? -1,
+      cell: (row) => <GoalCell goal={goalOf(row)} />,
     },
     {
       id: "joined",
@@ -435,6 +476,14 @@ function TeamTable({ organizationId, members, invites, viewer, now, initialView 
                   <dt>{row.kind === "invite" ? "Convite" : "Entrou em"}</dt>
                   <dd>{row.kind === "invite" && row.invite.invitedAt ? joinedLabel(row.invite.invitedAt, now) : joinedText(row, now)}</dd>
                 </div>
+                {row.kind === "member" && goalOf(row) && (
+                  <div className={styles.fact}>
+                    <dt>Faturado no mês</dt>
+                    <dd>
+                      <GoalCell goal={goalOf(row)} />
+                    </dd>
+                  </div>
+                )}
                 <div className={styles.fact}>
                   <dt>Último acesso</dt>
                   <dd>{seenText(row, now)}</dd>

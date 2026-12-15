@@ -8,6 +8,12 @@ export const commentReplySchema = z.object({
   message: z.string().trim().min(1, "Escreva a resposta.").max(2200, "A resposta passa de 2.200 caracteres."),
 });
 
+/** Um comentário da conta na própria publicação. O limite é o do Instagram. */
+export const mediaCommentSchema = z.object({
+  mediaId: id,
+  message: z.string().trim().min(1, "Escreva o comentário.").max(2200, "O comentário passa de 2.200 caracteres."),
+});
+
 /** A resposta privada: um direct preso ao comentário. `at` é quando o comentário foi feito. */
 export const commentPrivateReplySchema = z.object({
   commentId: id,

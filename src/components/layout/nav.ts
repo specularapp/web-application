@@ -40,12 +40,14 @@ import {
   SparkleIcon,
   SquaresFourIcon,
   StackIcon,
+  TargetIcon,
   TrayIcon,
   TruckIcon,
   UserCircleIcon,
   UserIcon,
   UsersThreeIcon,
   BuildingsIcon,
+  CalendarDotsIcon,
   WebhooksLogoIcon,
   WhatsappLogoIcon,
   WrenchIcon,
@@ -154,7 +156,7 @@ export type NavHighlight = NavLink & { hue: string };
 // Só rota que existe entra aqui: `href` é tipado por rota e link para página inventada nem compila.
 // Todos os módulos liberados em 2026-12-06, a pedido: "libere todos os módulos o acesso, para irmos trabalhando 1
 // a 1". O `locked` segue no tipo para quando um módulo precisar voltar a ficar à vista e fechado.
-// Calendário e relatório da referência ficam de fora até as páginas nascerem.
+// O relatório da referência fica de fora até a página nascer; o calendário nasceu como Agenda em 2026-12-14.
 export const navGroups: NavGroup[] = [
   {
     title: "Trabalho",
@@ -162,6 +164,9 @@ export const navGroups: NavGroup[] = [
     hue: "var(--sys-blue)",
     entries: [
       { label: "Painel", href: "/dashboard", icon: SquaresFourIcon },
+      /* A agenda logo abaixo do Painel (2026-12-14, a pedido: "quero fazer um módulo de agenda"): é o que se abre
+         de manhã para ver o dia, da pessoa por padrão e da equipe pelo filtro. */
+      { label: "Agenda", href: "/agenda", icon: CalendarDotsIcon },
       /* Os canais de mensagem numa pasta só, logo abaixo do Painel (2026-12-06, a pedido: "crie um módulo de
          Instagram igual ao WhatsApp e coloque ambos em um grupo"): é onde se trabalha o dia inteiro. */
       {
@@ -175,6 +180,9 @@ export const navGroups: NavGroup[] = [
           { label: "Transmissões", href: "/whatsapp/transmissoes", icon: MegaphoneIcon },
           { label: "Segmentos", href: "/whatsapp/segmentos", icon: UsersThreeIcon },
           { label: "Modelos", href: "/whatsapp/modelos", icon: ChatTextIcon },
+          /* As respostas rápidas em página própria, como os modelos (2026-12-14, a pedido): valem para o WhatsApp e
+             para o Instagram, e antes só se chegava a elas pelo raio do campo de uma conversa. */
+          { label: "Respostas rápidas", href: "/whatsapp/respostas-rapidas", icon: LightningIcon },
           { label: "Instagram", href: "/instagram", icon: InstagramLogoIcon },
           /* Os comentários das publicações e das lives do Instagram, com resposta pública e privada (2026-12-13). */
           { label: "Comentários", href: "/instagram/comentarios", icon: ChatCircleTextIcon },
@@ -335,6 +343,9 @@ export const navGroups: NavGroup[] = [
       /* Membros solto, sem a pasta "Equipe" (a pedido, 2026-12-07: "deixe membros fora de equipe, não tem
          necessidade"): a pasta só guardava ele. */
       { label: "Membros", href: "/configuracoes/equipe", icon: UsersThreeIcon },
+      /* A página de metas (2026-12-14, a pedido): a meta do mês da equipe e de cada colaborador, com o faturado, a
+         venda e a comissão de cada um. Ao lado de Membros, porque é de gente que ela fala. */
+      { label: "Metas", href: "/metas", icon: TargetIcon },
     ],
   },
   {

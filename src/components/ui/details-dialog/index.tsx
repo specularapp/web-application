@@ -121,7 +121,15 @@ export function DetailsDialog({ open, onClose, label, size = "sm", flush = false
   return (
     <Dialog open={open} onClose={onClose} label={label} size={size} surface="glass">
       <FloatingClose>
-        <IconButton label="Fechar" variant="ghost" size="sm" onClick={onClose}>
+        {/* Sem margem, o conteúdo começa na capa do perfil, que pode ser escura: o X ganha o vidro claro dos botões que
+            ficam sobre a capa na página de conta (2026-12-14), para não sumir nela. */}
+        <IconButton
+          label="Fechar"
+          variant="ghost"
+          size="sm"
+          onClick={onClose}
+          {...(flush ? { background: "var(--glass-layer-bg)", foreground: "var(--color-label)" } : {})}
+        >
           <XIcon />
         </IconButton>
       </FloatingClose>

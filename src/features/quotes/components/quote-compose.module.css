@@ -1,0 +1,273 @@
+/* O que a janela de gerar orçamento de dentro de uma conversa tem de próprio: as linhas de item e o total. O resto
+   (teto de altura, corpo, grupos, nota e erro) vem dos estilos comuns das janelas de conversa. */
+.lines {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* Uma linha do orçamento: o item do catálogo, a quantidade e o tirar. */
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* A linha avulsa troca o seletor por dois campos: o nome, na largura toda, e embaixo o valor ao lado da quantidade. */
+.line[data-free] > :first-child {
+  grid-column: 1 / -1;
+}
+
+.line + .line {
+  padding-block-start: var(--space-2);
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* O total, no pé do formulário: o número grande de um lado e o que ele soma do outro. */
+.total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-fill-quaternary);
+  border-radius: var(--radius-lg);
+}
+
+.totalText {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.totalLabel {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.totalHint {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+}
+
+.totalValue {
+  font-family: var(--font-display);
+  font-size: var(--text-title-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  color: var(--color-label);
+  white-space: nowrap;
+}
+
+/* O catálogo listado: a busca com os tipos ao lado e a lista rolando por dentro, com o fio da casa em volta. */
+.catalogTools {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.scopes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.scope {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 1.75rem;
+  padding-inline: var(--space-3);
+  font: inherit;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.scope[aria-selected="true"] {
+  color: var(--color-label);
+  border-color: var(--color-label);
+}
+
+.scope:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.scope:focus-visible,
+.option:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.125rem;
+}
+
+.scopeCount {
+  color: var(--color-label-tertiary);
+}
+
+.catalog {
+  display: grid;
+  max-height: 15rem;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.catalog > li + li {
+  border-block-start: var(--line) solid var(--color-separator);
+}
+
+.option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.option:hover:not(:disabled) {
+  background: var(--color-fill-quaternary);
+}
+
+.option:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.optionText {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+  line-height: var(--leading-tight);
+}
+
+/* O nome cabe em até duas linhas antes de cortar: na janela estreita, uma linha só cortava quase todo nome. */
+.optionName {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.optionCaption {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionCaption [data-out] {
+  color: var(--color-warning);
+}
+
+.optionPrice {
+  display: grid;
+  justify-items: end;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  color: var(--color-label);
+  white-space: nowrap;
+}
+
+.optionPrice small {
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-regular);
+  color: var(--color-label-tertiary);
+}
+
+/* O mais para pôr no orçamento; escolhido, vira a quantidade numa pílula escura. */
+.optionMark {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.option[data-chosen] .optionMark {
+  color: var(--color-bg);
+  background: var(--color-label);
+  border-color: var(--color-label);
+}
+
+.optionCount {
+  font-weight: var(--weight-semibold);
+}
+
+/* O item do catálogo já no orçamento: a arte pequena, o nome e o preço, no lugar do seletor de antes. */
+.picked {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.catalogNote {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+/* Catálogo vazio: o aviso e os atalhos para cadastrar, no fio da casa. */
+.catalogEmpty {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--line) dashed var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.catalogEmptyTitle {
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+}
+
+.catalogEmptyText {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-wrap: pretty;
+}
+
+@media (max-width: 30rem) {
+  .line {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .line > :first-child {
+    grid-column: 1 / -1;
+  }
+
+}

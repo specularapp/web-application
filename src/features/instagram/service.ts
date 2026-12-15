@@ -4,7 +4,7 @@ import { facebookGraph, graph, instagramGraph, type GraphResult } from "@/featur
 import { instagramAccess, type InstagramAccess } from "@/features/channels/service";
 import { getRedis } from "@/lib/redis/client";
 import type { Database } from "@/types/database";
-import type { CommentsData, InstagramCommentItem, InstagramMediaItem } from "./types";
+import type { CommentsData, InstagramCommentItem, InstagramMediaItem, InstagramProfile } from "./types";
 
 /*
  * Os comentários, as lives e as menções do Instagram da equipe (2026-12-13, para o app próprio do Instagram na Meta,
@@ -69,31 +69,74 @@ async function releasePrivateReply(commentId: string) {
 const mediaKind = (type: string, product: string): InstagramMediaItem["kind"] =>
   product === "REELS" ? "reel" : type === "VIDEO" ? "video" : type === "CAROUSEL_ALBUM" ? "carousel" : "image";
 
-const toMedia = (entry: Record<string, unknown>, live: boolean): InstagramMediaItem | null => {
+/* A mídia só é aceita da entrega da própria Meta, que é o que a política de conteúdo da casa libera. */
+const MEDIA_HOST = /^https:\/\/[a-z0-9.-]+\.(cdninstagram\.com|fbcdn\.net)\//i;
+const mediaUrl = (value: unknown) => (MEDIA_HOST.test(text(value)) ? text(value) : null);
+const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
+
+/* A conta respondeu quando há uma resposta dela embaixo; sem saber o nome da conta, qualquer resposta conta. */
+const answeredBy = (replies: Record<string, unknown>[], account: string | null) => (account ? replies.some((reply) => text(reply.username) === account) : replies.length > 0);
+
+/* Os comentários sem resposta, entre os que vieram junto da publicação. O que a própria conta comentou não entra. */
+function unansweredOf(entry: Record<string, unknown>, account: string | null) {
+  if (!("comments" in entry)) return Number(entry.comments_count) > 0 ? null : 0;
+  /* O comentário que a conta escondeu não espera resposta: escondê-lo já foi a resposta. */
+  return list(record(entry.comments).data).filter((comment) => comment.hidden !== true && text(comment.username) !== account && !answeredBy(list(record(comment.replies).data), account)).length;
+}
+
+const toMedia = (entry: Record<string, unknown>, live: boolean, account: string | null): InstagramMediaItem | null => {
   const id = text(entry.id);
   if (!isInstagramId(id)) return null;
+  const video = text(entry.media_type) === "VIDEO";
   return {
     id,
-    caption: text(entry.caption).slice(0, 280),
+    caption: text(entry.caption).slice(0, 2200),
     kind: live ? "live" : mediaKind(text(entry.media_type), text(entry.media_product_type)),
     permalink: /^https:\/\/(www\.)?instagram\.com\//.test(text(entry.permalink)) ? text(entry.permalink) : null,
     at: text(entry.timestamp) || new Date().toISOString(),
     comments: Number(entry.comments_count) > 0 ? Number(entry.comments_count) : 0,
     live,
+    image: video ? mediaUrl(entry.thumbnail_url) : mediaUrl(entry.media_url),
+    video: video ? mediaUrl(entry.media_url) : null,
+    likes: count(entry.like_count),
+    unanswered: unansweredOf(entry, account),
   };
 };
 
-/** As transmissões que estão no ar agora. Sem permissão ou sem live, a lista vem vazia. */
-async function liveMedia(access: Access): Promise<InstagramMediaItem[]> {
-  const result = await graph(url(access, `${access.accountId}/live_media?fields=id,media_type,media_product_type,permalink,timestamp,comments_count`), { method: "GET", token: access.token });
-  if (!result.ok) return [];
-  return list(result.data.data).flatMap((entry) => toMedia(entry, true) ?? []);
+const MEDIA_FIELDS = "id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count";
+/* Os comentários vêm junto de cada publicação, só com o que a conta de sem resposta precisa: quem comentou e quem
+   respondeu. A Meta pode recusar a expansão; aí o feed vem sem a conta, e a publicação aberta segue mostrando tudo. */
+const UNANSWERED_FIELDS = "comments.limit(50){username,hidden,replies.limit(25){username}}";
+
+/** A conta conectada: o nome dela é o que diz qual resposta é da equipe. Sem permissão, o feed segue sem cabeçalho. */
+async function profileOf(access: Access): Promise<InstagramProfile | null> {
+  const result = await graph(url(access, `${access.accountId}?fields=username,name,profile_picture_url,followers_count,follows_count,media_count,biography,website`), { method: "GET", token: access.token });
+  if (!result.ok || !text(result.data.username)) return null;
+  return {
+    username: text(result.data.username).slice(0, 60),
+    name: text(result.data.name).slice(0, 120),
+    picture: mediaUrl(result.data.profile_picture_url),
+    followers: count(result.data.followers_count),
+    following: count(result.data.follows_count),
+    posts: count(result.data.media_count),
+    bio: text(result.data.biography).slice(0, 300),
+    website: /^https?:\/\/[^\s]{3,200}$/.test(text(result.data.website)) ? text(result.data.website) : null,
+  };
 }
 
-async function recentMedia(access: Access): Promise<{ ok: true; media: InstagramMediaItem[] } | { ok: false; error: string }> {
-  const result = await graph(url(access, `${access.accountId}/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,comments_count&limit=24`), { method: "GET", token: access.token });
+/** As transmissões que estão no ar agora. Sem permissão ou sem live, a lista vem vazia. */
+async function liveMedia(access: Access, account: string | null = null): Promise<InstagramMediaItem[]> {
+  const result = await graph(url(access, `${access.accountId}/live_media?fields=id,media_type,media_product_type,media_url,permalink,timestamp,comments_count`), { method: "GET", token: access.token });
+  if (!result.ok) return [];
+  return list(result.data.data).flatMap((entry) => toMedia(entry, true, account) ?? []);
+}
+
+async function recentMedia(access: Access, account: string | null): Promise<{ ok: true; media: InstagramMediaItem[] } | { ok: false; error: string }> {
+  const read = (fields: string) => graph(url(access, `${access.accountId}/media?fields=${fields}&limit=24`), { method: "GET", token: access.token });
+  let result = await read(`${MEDIA_FIELDS},${UNANSWERED_FIELDS}`);
+  if (!result.ok) result = await read(MEDIA_FIELDS);
   if (!result.ok) return { ok: false, error: failed(result, "Não deu para ler as publicações") };
-  return { ok: true, media: list(result.data.data).flatMap((entry) => toMedia(entry, false) ?? []) };
+  return { ok: true, media: list(result.data.data).flatMap((entry) => toMedia(entry, false, account) ?? []) };
 }
 
 /** O que impede a resposta privada de um comentário, ou nada. */
@@ -103,8 +146,8 @@ function privateBlock(comment: { at: string }, media: { live: boolean }, replied
   return null;
 }
 
-async function commentsOf(access: Access, media: InstagramMediaItem): Promise<{ ok: true; comments: InstagramCommentItem[] } | { ok: false; error: string }> {
-  const fields = "id,text,username,timestamp,replies{id,text,username,timestamp}";
+async function commentsOf(access: Access, media: InstagramMediaItem, account: string | null): Promise<{ ok: true; comments: InstagramCommentItem[] } | { ok: false; error: string }> {
+  const fields = "id,text,username,timestamp,like_count,hidden,replies{id,text,username,timestamp}";
   const result = await graph(url(access, `${media.id}/comments?fields=${fields}&limit=50`), { method: "GET", token: access.token });
   if (!result.ok) return { ok: false, error: failed(result, "Não deu para ler os comentários") };
 
@@ -116,39 +159,54 @@ async function commentsOf(access: Access, media: InstagramMediaItem): Promise<{ 
       const id = text(entry.id);
       const at = text(entry.timestamp) || new Date().toISOString();
       const block = privateBlock({ at }, media, replied.has(id));
+      const replies = list(record(entry.replies).data).filter((reply) => isInstagramId(text(reply.id)));
       return {
         id,
         text: text(entry.text),
         username: text(entry.username),
         at,
+        likes: count(entry.like_count) ?? 0,
+        hidden: entry.hidden === true,
+        answered: entry.hidden === true || text(entry.username) === account || answeredBy(replies, account),
         privateReplied: replied.has(id),
         privateBlock: block,
-        replies: list(record(entry.replies).data)
-          .filter((reply) => isInstagramId(text(reply.id)))
-          .map((reply) => ({ id: text(reply.id), text: text(reply.text), username: text(reply.username), at: text(reply.timestamp) || at })),
+        replies: replies.map((reply) => ({ id: text(reply.id), text: text(reply.text), username: text(reply.username), at: text(reply.timestamp) || at })),
       };
     }),
   };
 }
 
 /**
- * A tela de comentários: as transmissões no ar, as publicações recentes e os comentários da escolhida (a primeira
- * com comentário, ou a primeira, quando nenhuma foi pedida). Busca tudo na Meta na hora, por `GET
- * /{ig-media-id}/comments`: não depende do webhook, que a Meta pode não mandar antes de aprovar o app.
+ * A tela de comentários: a conta, as transmissões no ar e as publicações recentes, cada uma com a mídia e a conta de
+ * comentários sem resposta; e, quando uma publicação é pedida, os comentários dela. Busca tudo na Meta na hora: não
+ * depende do webhook, que a Meta pode não mandar antes de aprovar o app.
  */
 export async function loadInstagramComments(admin: Admin, organizationId: string, mediaId: string | null): Promise<CommentsData> {
   const access = await instagramAccess(admin, organizationId);
-  if (!access.ok) return { connected: !access.unconnected, error: access.error, account: null, media: [], selected: null, comments: [], commentsError: null };
+  if (!access.ok) return { connected: !access.unconnected, error: access.error, account: null, profile: null, media: [], selected: null, comments: [], commentsError: null };
 
-  const [live, recent] = await Promise.all([liveMedia(access), recentMedia(access)]);
-  if (!recent.ok && live.length === 0) return { connected: true, error: recent.error, account: access.accountId, media: [], selected: null, comments: [], commentsError: null };
+  const profile = await profileOf(access);
+  const account = profile?.username ?? null;
+  const base = { connected: true, account: account ?? access.accountId, profile };
+
+  const [live, recent] = await Promise.all([liveMedia(access, account), recentMedia(access, account)]);
+  if (!recent.ok && live.length === 0) return { ...base, error: recent.error, media: [], selected: null, comments: [], commentsError: null };
 
   const media = [...live, ...(recent.ok ? recent.media.filter((item) => !live.some((entry) => entry.id === item.id)) : [])];
-  const selected = media.find((item) => item.id === mediaId) ?? media.find((item) => item.live) ?? media.find((item) => item.comments > 0) ?? media[0] ?? null;
-  if (!selected) return { connected: true, error: null, account: access.accountId, media, selected: null, comments: [], commentsError: null };
+  const selected = mediaId ? (media.find((item) => item.id === mediaId) ?? null) : null;
+  if (!selected) return { ...base, error: null, media, selected: null, comments: [], commentsError: null };
 
-  const comments = await commentsOf(access, selected);
-  return { connected: true, error: null, account: access.accountId, media, selected: selected.id, comments: comments.ok ? comments.comments : [], commentsError: comments.ok ? null : comments.error };
+  const comments = await commentsOf(access, selected, account);
+  /* Com os comentários da aberta em mãos, a conta de sem resposta dela é a exata, e não a do feed. */
+  const exact = comments.ok ? comments.comments.filter((comment) => !comment.answered).length : selected.unanswered;
+  return {
+    ...base,
+    error: null,
+    media: media.map((item) => (item.id === selected.id ? { ...item, unanswered: exact } : item)),
+    selected: selected.id,
+    comments: comments.ok ? comments.comments : [],
+    commentsError: comments.ok ? null : comments.error,
+  };
 }
 
 /** A resposta pública: aparece embaixo do comentário, para todo mundo. */
@@ -158,6 +216,15 @@ export async function replyToInstagramComment(admin: Admin, organizationId: stri
   if (!access.ok) return access;
   const result = await graph(url(access, `${commentId}/replies`), { method: "POST", token: access.token, body: { message: message.slice(0, 2200) } });
   return result.ok ? { ok: true } : { ok: false, error: failed(result, "A Meta não publicou a resposta") };
+}
+
+/** Um comentário da própria conta na publicação dela, fora de qualquer resposta: o campo do pé do post sem alvo. */
+export async function commentOnInstagramMedia(admin: Admin, organizationId: string, mediaId: string, message: string): Promise<CommentResult> {
+  if (!isInstagramId(mediaId)) return { ok: false, error: "Publicação inválida." };
+  const access = await instagramAccess(admin, organizationId);
+  if (!access.ok) return access;
+  const result = await graph(url(access, `${mediaId}/comments`), { method: "POST", token: access.token, body: { message: message.slice(0, 2200) } });
+  return result.ok ? { ok: true } : { ok: false, error: failed(result, "A Meta não publicou o comentário") };
 }
 
 export type PrivateReplyInput = { commentId: string; mediaId: string; message: string; /** Quando o comentário foi feito, se quem chama sabe. */ at?: string | null; live?: boolean };

@@ -12,11 +12,13 @@ export function buildContentSecurityPolicy(nonce: string) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'nonce-${nonce}'`,
     "style-src-attr 'unsafe-inline'",
-    "img-src 'self' blob: data: https://*.supabase.co https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://*.stripe.com https://*.facebook.com",
+    // As duas últimas origens são a entrega de mídia da Meta (2026-12-14): é de lá que saem a imagem e o vídeo das
+    // publicações do Instagram da equipe, que a tela de comentários mostra para a pessoa saber o que está respondendo.
+    "img-src 'self' blob: data: https://*.supabase.co https://avatars.githubusercontent.com https://lh3.googleusercontent.com https://*.stripe.com https://*.facebook.com https://*.cdninstagram.com https://*.fbcdn.net",
     "font-src 'self' data:",
     // O áudio gravado na conversa da tarefa e o arquivo anexado por upload vivem em `blob:` até o
     // armazenamento existir, e sem isto o `default-src` recusaria os dois: o player ficava mudo.
-    "media-src 'self' blob: data:",
+    "media-src 'self' blob: data: https://*.cdninstagram.com https://*.fbcdn.net",
     // O Payment Element fala com api.stripe.com, manda telemetria para r.stripe.com e busca a
     // configuração de meios de pagamento em merchant-ui-api.stripe.com. Sem os três, o formulário
     // monta e não carrega o cartão.

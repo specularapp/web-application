@@ -48,7 +48,7 @@ db/
 
 ## Domínios em `features`
 
-`auth`, `organizations`, `onboarding`, `dashboard`, `crm`, `clients`, `catalog`, `stock`, `sales`, `quotes`, `contracts`, `billing`, `projects`, `tasks`, `portfolio`, `resume`, `finance`, `automations`, `ai`, `gamification`, `goals`, `settings`, `integrations`, `channels`, `credentials`, `inbox`.
+`auth`, `organizations`, `onboarding`, `dashboard`, `crm`, `clients`, `catalog`, `stock`, `sales`, `quotes`, `contracts`, `billing`, `projects`, `tasks`, `portfolio`, `resume`, `finance`, `automations`, `ai`, `gamification`, `goals`, `settings`, `integrations`, `channels`, `credentials`, `inbox`, `calendar`.
 
 ## Convenções
 
@@ -1959,3 +1959,297 @@ A pedido: "na equipe precisa ter como colocar a logo com o ícone e a logo horiz
 - **Nos documentos**: o orçamento na tela (`QuoteDocument`) e no PDF (`QuotePdfDocument`) trocam o nome escrito pela logo horizontal, com 2,25rem de altura, até 16rem de largura e sem corte, ao lado do selo de verificado. Sem banner, o ícone sai, porque a horizontal já traz o símbolo; com banner, o ícone fica redondo no recorte como marca secundária. No PDF a imagem passa por `horizontalLogoImage` (`pdf-images.ts`), que a reduz para a caixa do cabeçalho e manda a medida na folha junto (`PdfSizedImage`). Sem logo horizontal, ou com ela fora do ar, tudo segue como antes, com o ícone e o nome. `QuoteIssuer` ganhou `horizontalLogoUrl`, lido em `getIssuer` e, no link público, à parte da `quote_by_token`, junto com o banner. O contrato não tem cabeçalho da equipe desde 2026-09-14 e a cobrança pública só escreve o nome, então o orçamento é o único documento com a marca.
 - **No banco**: a migração foi aplicada no "Specular App" em 2026-12-10, com o OK do usuário, e o `npm run db:types` gerou o mesmo `src/types/database.ts` que tinha sido escrito à mão. A leitura da equipe (`teamColumns`, `getIssuer`) pede `horizontal_logo_url`, então este código não sobe para um banco sem a migração.
 - **Conferido no navegador** (equipe Specular, que tem banner): envio em SVG (gravado em WebP de 1600 por 365, na proporção do original), troca por PNG com o arquivo anterior apagado, remoção com a confirmação, o documento público e o PDF com e sem a horizontal, o tema escuro e 320px sem rolagem lateral. A logo enviada no teste foi removida no fim. Não conferido: o cabeçalho com a horizontal numa equipe sem banner, em que o ícone sai.
+
+## Agenda (2026-12-14)
+
+`/agenda`, logo abaixo do Painel no menu, a pedido: "quero fazer um módulo de agenda que será basicamente a agenda
+tanto da equipe quanto do colaborador". O domínio é `features/calendar` (rota em português, código em inglês), e a
+pilha é a de sempre: `db/migrations/calendar`, `service.ts`, `queries.ts`, `actions.ts` e `api/v1/agenda` (lista por
+`?de=` e `?ate=`, cria, e em `agenda/[id]` lê, edita, muda a situação e exclui). Não confundir com `api/cron/agenda`,
+que é o relógio do NPS e do e-mail e não tem relação com esta tela.
+
+**No banco.** `calendar_events` guarda o compromisso: título, tipo (`meeting`, `call`, `visit`, `delivery`, `task`,
+`reminder`), situação (`scheduled`, `done`, `canceled`, com `closed_at` conferido por `check`), cliente opcional, quem
+responde, o instante em que começa, a duração em minutos (5 a 720), local, observações e a conferência em `jsonb`
+(lista curta, sempre lida e gravada inteira, até 30 itens). `calendar_event_people` guarda quem mais está envolvido.
+Toda a equipe lê (`is_member`) e escreve (`can_write`): a agenda é da equipe, e o filtro é que mostra a de cada um.
+O gatilho `assert_calendar_person_in_organization` recusa responsável ou envolvido que não é da equipe, e
+`set_calendar_event_people` troca a lista de envolvidos numa transação só, com a sessão de quem chama.
+
+**Horário é do fuso da casa.** O compromisso pertence ao dia de São Paulo em que começa (`eventDay`), e toda conta de
+relógio (`minuteOfDay`, `instantOf`, `eventSpan`) mora em `calendar/summary.ts`, usada igual pelo servidor e pela
+tela. Assim o mesmo compromisso cai na mesma hora para a equipe inteira e o HTML do servidor bate com o da hidratação.
+
+**A tela.** A barra da casa em cima (busca e os filtros Agenda de, Tipo e Situação), e embaixo duas colunas que rolam
+cada uma por conta, sem caixa, separadas por fio.
+
+- **Faixa de dias** (`day-strip.tsx`): o dia aberto escrito no alto (`14 dez. 2026`, que abre o calendário) e catorze
+  quadrados a partir do primeiro dia da janela, hoje por padrão, com o dia da semana, o número e quantos compromissos há,
+  numa pílula. O volume pinta o quadrado e a pílula em três degraus (`loadOf`): verde até dois, laranja até cinco e
+  vermelho acima disso. As setas andam sete dias e Hoje volta. O servidor carrega a janela inteira, da equipe toda, numa
+  consulta: trocar de dia, de pessoa ou de filtro dentro dela é conta da tela, e o endereço acompanha por
+  `history.replaceState` (`de`, `dia`, `pessoa`, `compromisso`). Só sair da janela navega.
+- **Linha do tempo** (`day-timeline.tsx`): as 24 horas em grade de 4,5rem por hora (umas oito horas e meia à vista; a medida
+  mora no componente e desce ao CSS por variável, porque as contas de linha usam o mesmo número), com o sol em cima e a lua embaixo. O trilho é uma faixa cinza de 0,375rem que passa pelo meio de cada bloco e os
+  liga: entre dois compromissos seguidos o trecho vai da cor de um à cor do outro (`.link`), e o que já passou fica
+  cinza. Quem divide o horário com outro (segunda coluna em diante) não tem bloco no trilho, e leva o matiz num fio
+  na borda do cartão. Cada compromisso é o bloco colorido do tipo, com a altura da duração, e o cartão. O cartão
+  mostra o que a altura deixa: abaixo de uma hora, uma linha com título e horário; a partir de uma hora, duas; e cada
+  1,25rem a mais vira uma linha, o cliente com a foto primeiro e depois os itens da conferência, com "Mais N itens"
+  quando não cabem. Os rostos de quem responde e de quem está envolvido ficam no alto à direita e o quadrado de
+  concluir no canto de baixo; no cartão de uma ou duas linhas os dois ficam lado a lado, para um não cobrir o outro.
+  O menor cartão tem a altura de meia hora, 2,25rem (e não o alvo de 44px), para dois compromissos de trinta minutos
+  em sequência não irem para colunas; o quadrado mantém o alvo inteiro. Cartões vizinhos têm 0,25rem de folga, e
+  compromissos no mesmo horário dividem a largura em colunas (`layoutDay`).
+- **Agora e o que já passou**: o relógio da tela é um `useSyncExternalStore` de dez em dez segundos, nulo no servidor
+  para a hidratação não divergir. A linha vermelha só existe no dia de hoje e desliza de um passo ao outro (`--clock-step`).
+  Cada cartão recebe `--elapsed`, de zero a um: no bloco o trecho do começo até agora vira o cinza do trilho (e o
+  glifo assume a cor do tipo quando o cinza chega nele), e no cartão um véu escurece o fundo, atrás do texto: tudo nos dias que passaram, nada nos que vêm. Clicar numa hora
+  vazia abre um compromisso novo naquele quarto de hora; ao abrir, a grade desce até duas horas antes de agora (no
+  celular, a página).
+- **Ficha** (`event-panel.tsx`): o cliente no alto, título, tipo, cliente (com a foto na lista), responsável,
+  envolvidos, data, hora, duração, local, conferência e observações. A hora é a roleta da casa (`DurationPicker` com
+  `clock`, que mostra só horas e minutos e trata zero como meia-noite), a mesma da estimativa das tarefas; a duração
+  usa a mesma roleta com `hideDays`, de cinco minutos a doze horas. Os campos gravam pelo botão (Agendar, com o
+  descartar em lixeira ao lado; Salvar; ou Reagendar quando a data, a hora ou a duração mudaram). Sem nada por salvar,
+  o pé oferece Cancelar, Reagendar (abre o calendário da data) e Finalizar; concluído ou cancelado, Reabrir. Excluir
+  fica no leque, com confirmação.
+- **Conferência**: no molde das subtarefas da tarefa, com a contagem e a barra no cabeçalho e, em cada linha, a caixa,
+  o item e quem cuida dele na ponta (o rosto, ou o glifo apagado enquanto ninguém assumiu). Cada item guarda
+  `assigneeId` no próprio `jsonb`. Num compromisso já agendado ela grava na hora, item a item.
+- **Conflito** (`conflictsOf` e `openSlots`): quando o horário cruza com outro compromisso marcado de alguém em comum
+  no mesmo dia, a ficha avisa com qual e sugere até três horários livres dentro do expediente (8h às 19h). É aviso, e
+  não trava: o banco aceita os dois. Só enxerga a janela de dias carregada.
+- **Linhas**: todo fio e toda moldura da agenda usam a linha do menu, `0,0375rem` em `--color-border` (`--line`, na
+  prancha), e não `1px` em `--color-separator`. As horas da grade não têm fio: só o número na margem, e
+  o ponteiro em cima acende a hora.
+- **Vazio**: sem nada aberto, a coluna da ficha mostra o vazio das tabelas (`EmptyState` com os anéis e os glifos dos
+  tipos). O Criar compromisso só aparece ali com o dia vazio; havendo compromissos, criar é pelo topo ou pela hora.
+
+**Padrão da agenda.** A agenda abre na da própria pessoa (o que ela responde ou em que está envolvida); Toda a equipe
+e cada colega ficam no filtro Agenda de. No celular a ficha toma o lugar da
+agenda quando há algo aberto, com o voltar no topo.
+
+**Fora desta primeira versão:** lembrete por notificação ou e-mail, recorrência, vínculo com tarefa, projeto e
+oportunidade, convite ao cliente e sincronização com calendário externo.
+
+## Agendar de dentro da conversa (2026-12-14)
+
+A caixa de WhatsApp e Instagram (`features/inbox`, uma só para os dois canais) agenda um compromisso sem sair da
+conversa, a pedido: "dentro da mensagem em whatsapp e instagram, tenha como eu criar uma reunião ou algo para a agenda".
+
+- **Onde abre**: o glifo de calendário na barra do campo de escrever e "Agendar compromisso" no leque de mais ações.
+- **A janela** (`calendar/components/schedule-dialog.tsx`): o contato no alto, o tipo num dropdown (os seis tipos da
+  agenda), cinco dias por vez (até trinta à frente), e a hora e a duração nas mesmas roletas da ficha da agenda. Os
+  próximos quatro horários livres do expediente, lidos da agenda de quem marca, ficam embaixo como atalho, e a hora
+  que bate com outro compromisso dela ganha um aviso, que não trava. Depois do expediente a janela já abre em amanhã.
+  Ela tem teto de altura próprio (44rem), maior que o das janelas pequenas, para o formulário caber sem rolar.
+- **O que grava**: um compromisso da agenda, de quem marcou, com `conversation_id` apontando para a conversa
+  (`db/migrations/calendar/…_add_conversation.sql`). Nada é gravado nas tabelas da caixa, e agendar não envia nada ao
+  contato: com "Escrever a confirmação na conversa" ligado, a frase (`confirmationText`) só é escrita no campo.
+- **Confirmar** (a pedido, no mesmo dia: "o confirmar deixa como confirmado e ainda envia a mensagem automática"): o
+  botão do cartão grava `confirmed_at` no compromisso (`confirmCalendarEvent`, também em `PATCH api/v1/agenda/[id]`
+  com `confirmed: true`) e manda a frase de confirmação ao contato pelo mesmo caminho de qualquer mensagem do campo.
+  Com a janela de 24 horas fechada o canal não aceita texto: a agenda muda e o aviso diz que a mensagem não saiu.
+  Confirmado não é situação nova: o compromisso segue agendado, a etiqueta passa a dizer Confirmado (`statusOf`), o
+  botão some, e mudar o horário apaga a confirmação.
+- **O cartão** (`appointment-card.tsx`): a leitura da caixa (`inbox/queries.ts`) busca os compromissos ligados a
+  conversas e os põe no meio das mensagens, pela hora em que foram marcados, como uma entrada com `appointment`
+  (`inbox/appointments.ts`); a conversa desenha o cartão no lado da equipe, com o tipo, a situação, o dia, o horário,
+  quem vai, Abrir na agenda e Confirmar, em pílulas do mesmo tamanho. Só a equipe vê o cartão.
+- **Caixa de exemplo** (`getDemoInbox`): sem o canal conectado na Meta, o ambiente local e o de homologação
+  (`isHomologation`) mostram duas conversas de exemplo, que moram só na tela, para dar para ver o campo, o agendar e o
+  cartão. O compromisso agendado por ali é de verdade e vai para a agenda, sem vínculo de conversa; o cartão fica na
+  tela até recarregar. Em produção isto não existe: a caixa sem conexão segue vazia.
+- **Vazio**: sem conversa aberta, ou sem o canal conectado, a área da conversa mostra o vazio das tabelas
+  (`EmptyState` com os anéis), com o glifo do canal.
+- **Comentários de exemplo** (`getDemoInstagramComments`, a pedido: "moca para mim a parte de comentários"): pela
+  mesma regra, sem o Instagram conectado o ambiente local e o de homologação mostram em `/instagram/comentarios` uma
+  conta de exemplo com seis publicações (a arte gerada da casa no lugar da imagem), comentários, respostas e os
+  bloqueios da resposta privada. Responder ali só desenha a resposta na tela (`demo` em `CommentsScreen`): nada é lido
+  nem escrito na Meta. Em produção a tela sem conexão segue no convite para conectar.
+
+## Comentários do Instagram no desenho do Instagram (2026-12-14)
+
+A pedido: "quero que apareça tipo um feed do instagram e um alerta de quantos comentários sem resposta tem em cada
+post, para eu abrir e responder direto por lá". A tela `/instagram/comentarios` deixou a lista com duas colunas e
+passou a ser o perfil da conta conectada.
+
+- **Cabeçalho** (`profileOf`): a foto, o nome de usuário, o nome, as publicações, os seguidores, quem a conta segue,
+  a bio e o site, lidos de `/{ig-id}` (`username, name, profile_picture_url, followers_count, follows_count,
+  media_count, biography, website`). O que a Meta não entrega não aparece.
+- **Feed**: a grade de quatro colunas (três no celular), com a imagem de cada publicação (`media_url`, ou
+  `thumbnail_url` no vídeo), as curtidas e os comentários no pé e, em cada publicação que tem, um **selo** igual ao de Ao
+  vivo, no canto oposto, dizendo quantos comentários ainda não têm resposta da conta. A soma fica só no número da aba Sem resposta. As abas filtram: Publicações, Vídeos e Sem resposta.
+- **Sem resposta**: um comentário está respondido quando há uma resposta da própria conta embaixo dele (pelo nome de
+  usuário do perfil; sem o perfil, qualquer resposta conta). O feed lê isso junto das publicações, numa chamada só
+  (`comments.limit(50){username,replies.limit(25){username}}`); se a Meta recusar a expansão, o feed vem sem o alerta
+  (`unanswered` nulo) e a publicação aberta segue com a conta exata.
+- **Janela do post**: a mídia de um lado (imagem, ou vídeo com os controles) e, do outro, a legenda e os comentários
+  no desenho do Instagram: embaixo de cada um o tempo, as curtidas, Responder e, do que é só da casa, No direct e a
+  marca de Sem resposta; as respostas ficam recolhidas em "Ver respostas (N)". No pé, os números da publicação e o
+  campo de uma linha com Postar. O campo é um só: com Responder ele responde ao comentário (o `@nome` já vem escrito,
+  e apagar tudo solta o comentário); com No direct, manda a resposta privada; sem nenhum dos dois, publica um
+  comentário da conta na publicação (`commentOnInstagramMedia`, `POST /{ig-media-id}/comments`). Enter envia. A
+  publicação aberta mora em `?midia=`: a janela abre no clique e os comentários chegam em seguida.
+- **Topo da página**: Atualizar e Abrir no Instagram ficam no topo fixo (`HeaderSlot`), e não no cabeçalho do perfil.
+- **Escondido não é pendência**: o comentário que a conta escondeu não entra na conta de sem resposta.
+- **Imagens da Meta**: a política de conteúdo (`lib/security/csp.ts`) passou a liberar `*.cdninstagram.com` e
+  `*.fbcdn.net` em `img-src` e `media-src`, e o serviço só aceita endereço dessas duas origens. As imagens saem
+  diretas (`next/image` com `unoptimized`), sem passar pelo otimizador da casa.
+
+## Gerar orçamento de dentro da conversa (2026-12-14)
+
+A pedido: "dentro de mensagens no wpp e ig, ter como eu gerar orçamento dentro da conversa". Segue o agendamento,
+peça por peça.
+
+- **Onde abre**: o glifo da calculadora na barra do campo de escrever e "Gerar orçamento" no leque de mais ações.
+- **A janela** (`quotes/components/quote-compose-dialog.tsx`): o cliente (com a foto; o contato da conversa já vem
+  escolhido quando o telefone, o e-mail ou o nome batem com um cadastro, e "Cadastrar como cliente" o cria com o que a
+  conversa sabe), o título, os itens com a quantidade, a validade (7, 15, 30 dias ou sem) e o total somado na hora.
+  O item vem do catálogo ou é **avulso**, com nome e valor escritos ali: é o que deixa quem ainda não montou o
+  catálogo orçar. Até dez linhas.
+- **O que grava** (`createConversationQuoteAction`): um orçamento em rascunho, pelo mesmo `saveQuote` do editor, com as
+  condições de partida dele (à vista, no Pix, sem desconto) e `conversation_id` apontando para a conversa
+  (`db/migrations/quotes/…_add_conversation.sql`). O preço do item do catálogo é lido no servidor; da tela vem só qual
+  item e quanto. Nada é gravado nas tabelas da caixa.
+- **O cartão** (`conversation-quote-card.tsx`): o número, a situação, o total, quantos itens, a validade e para quem é,
+  com Abrir (o orçamento na casa) e Enviar. **Enviar** marca o orçamento como enviado e manda o link público ao
+  contato pelo caminho de envio de sempre (`quoteMessage`); com a janela de 24 horas fechada nada muda, e o aviso
+  manda copiar o link. Depois de enviado, o segundo botão passa a Copiar link.
+- **Um cartão só** (`inbox/components/conversation-card.tsx`): o compromisso e o orçamento usam o mesmo desenho na
+  conversa, e as duas janelas dividem os estilos comuns (`conversation-dialog.module.css`).
+- Na caixa de exemplo o orçamento gerado é de verdade (rascunho na sua base), sem vínculo de conversa; o cartão fica na
+  tela até recarregar.
+
+## Respostas rápidas, ficha do cliente e meta por colaborador (2026-12-14)
+
+Três pedidos do mesmo dia.
+
+### Página de respostas rápidas
+
+`/whatsapp/respostas-rapidas`, na pasta Mensagens, a pedido: "assim como temos a página de modelos, termos uma página
+de respostas rápidas". Mesma moldura da de modelos (`WhatsappScreen`): a busca, a tabela e os cartões, e criar e editar
+na janela em segmentos (`whatsapp/components/quick-replies-board.tsx`). São as mesmas respostas de
+`inbox_quick_replies` que o raio do campo de uma conversa oferece, no WhatsApp e no Instagram, pelas mesmas actions de
+`features/inbox`. Sem nenhuma salva, a tela mostra as quatro de partida como sugestão, com o aviso: salvar uma delas a
+torna da equipe (e, a partir daí, só as salvas valem nas conversas, que é a regra que já existia).
+
+### Ficha que o próprio cliente preenche
+
+A pedido: "um formulário da ficha do cliente para ele preencher com as informações dele". No leque do cliente,
+**Copiar link da ficha** gera o link público `/ficha/[token]` e o deixa na área de transferência.
+
+- **Link**: o token é derivado no servidor (`shareCredentials("client-profile", id, versão)`), e o cadastro guarda só o
+  resumo (`clients.profile_token_hash`), como nos outros links públicos. Pedir de novo devolve o mesmo link.
+- **Página** (`clients/components/public-client-profile.tsx`): a identidade da equipe no topo e os campos do cadastro
+  (nome, empresa, cargo, e-mail, telefone, CPF ou CNPJ, cidade e site), já com o que a base tem, para o cliente
+  conferir e completar. Etiquetas, situação, anotações e limite de crédito são da equipe e não aparecem.
+- **Gravação**: `submit_client_profile`, definer só para `service_role`, com o zod (`clientProfileSchema`) e teto de
+  tentativas antes. **Campo em branco não apaga** o que a equipe já tinha. O cache de clientes da equipe cai ao enviar.
+- `/ficha/` entrou nos prefixos públicos do `proxy.ts`. A página é `noindex`.
+
+### Meta de cada colaborador
+
+A pedido: "definir a meta de cada colaborador no meu time". A janela de metas do painel ganhou o segmento **Por
+colaborador**: para cada pessoa da equipe, os mesmos três alvos da meta da equipe (faturamento, clientes novos e
+orçamentos aprovados), com o que ela já fez no mês embaixo de cada um. Salvar grava a meta da equipe e só as dos
+colaboradores que mudaram.
+
+- **Banco**: `organization_member_goals`, uma linha por pessoa, valendo para todo mês até mudar, como a da equipe. A
+  equipe lê; só dono e administrador escrevem. O gatilho `assert_goal_member` recusa quem não é da equipe.
+- **O que cada um fez** (`member_goals_progress`): as mesmas contas de `goals_progress`, atribuídas a alguém. O
+  dinheiro que entrou vai para quem responde pela cobrança (ou para quem lançou, quando não veio de cobrança); o
+  cliente novo, para quem cadastrou; o orçamento aprovado, para quem responde por ele.
+- **API**: `GET` e `PUT` em `api/v1/metas/colaboradores`.
+- O colaborador ainda não vê a própria meta no painel: nesta versão ela é definida e acompanhada por quem administra.
+
+### Comissão, com níveis
+
+A pedido: "definir meta de comissionamento também com porcentagem em cima de faturamento ou venda líquida" e "definir
+porcentagem de meta a partir de níveis". Terceiro segmento da janela de metas, **Comissão**.
+
+- **A regra** (`CommissionPlan`): sobre o que é calculada (faturamento ou venda líquida), a porcentagem de partida e
+  até seis **níveis** (a partir de tanto no mês, a porcentagem passa a ser outra). Atingido um nível, a porcentagem
+  dele vale para o **valor inteiro** do mês, e não só para o que passou dele (`commissionOf`).
+- **De quem**: a regra da equipe mora em `organization_goals` e vale para todos; cada colaborador pode ter uma
+  **regra própria**, em `organization_member_goals` (base nula é "segue a equipe").
+- **As bases**: faturamento é o mesmo da meta (o dinheiro que entrou, de quem responde pela cobrança ou de quem
+  lançou). **Venda líquida** é o total dos orçamentos que o cliente aprovou no mês, sem as cortesias e sem o desconto,
+  de quem responde pelo orçamento (`member_sales_progress`). Pedido, nota e devolução não entram nesta conta.
+- **Números**: a porcentagem é guardada em centésimos de ponto percentual (550 é 5,50%) e o valor do nível em
+  centavos, que é como os campos mascarados da casa trabalham. Todos os campos da aba são mascarados (`percent` e
+  `currency`).
+- **Na tela**: cada colaborador mostra a comissão do mês pela regra em vigor, com a porcentagem aplicada, a base e o
+  nível atingido, recalculada enquanto a pessoa edita. Salvar grava a regra da equipe e só as próprias que mudaram.
+- A comissão é só calculada e mostrada: não gera lançamento no financeiro nem fecha o mês.
+
+### Página de metas, e o faturado de cada um em Membros e no painel
+
+A pedido: "precisa ter uma página só para gerenciamento de meta, padrão igual as outras páginas, e eu preciso
+conseguir ver como está cada funcionário em relação a faturado e meta dentro de membros e minha equipe".
+
+- **`/metas`** (`features/goals/components/goals-screen.tsx` e `goals-board.tsx`), no menu ao lado de Membros. Em
+  cima, a meta da equipe no mês, um número por métrica com a barra de quanto já foi. Embaixo, cada colaborador com o
+  faturado, a meta, o atingido, os clientes novos, os orçamentos aprovados, a venda líquida e a comissão do mês, em
+  tabela ou em cartões, com busca por nome. Toda a equipe vê; **Ajustar metas** aparece só para quem administra e
+  abre a mesma janela do painel (meta da equipe, por colaborador e comissão).
+- **Em Membros** (`/configuracoes/equipe`): a coluna **Faturado e meta**, com o faturado do mês contra a meta de
+  faturamento da pessoa e a barra; no modo de cartões, a mesma medida entra nos fatos do cartão. Convite pendente
+  não tem a medida.
+- **No painel, bloco de equipe**: a pessoa em foco ganha um terceiro selo, o alvo com a porcentagem da meta de
+  faturamento atingida (a dica do ponteiro diz os dois valores), quando tem meta. Selo e não linha, para o cartão não
+  crescer e quebrar o bloco.
+- **De onde vem**: `getMemberGoalsBlock` (`features/goals/queries.ts`), no mesmo cache das metas, que cai quando o
+  financeiro, os clientes ou os orçamentos mudam. Se a leitura falhar, a tela de membros e o painel abrem sem a
+  medida em vez de quebrar. `getGoalsPage` lê direto, sem cache, porque é onde a pessoa confere o número.
+- Salvar meta revalida `/dashboard`, `/metas` e `/configuracoes/equipe`.
+
+### Ritmo do mês, redesenhado, com projeção
+
+A pedido: "ritmo do mês está ruim, melhore a interface e deixe mais completo e organizado" e "coloque projeção dentro
+do ritmo do mês, e melhore a coloração". `pace-block.tsx`, na mesma altura de antes (o par do bloco de equipe):
+
+- **Estados** (`paceOf`): batidas, adiantado (5 pontos à frente do mês), no ritmo, atrasado (10 pontos atrás) e
+  **em risco** (25 pontos atrás, novo). A folga maior para trás continua: venda chega em degrau.
+- **Uma cor por estado**, a mesma no selo, na barra das metas, na projeção e nos números: verde para batidas e
+  adiantado, azul no ritmo, laranja atrasado, vermelho em risco. A barra do mês é a régua, na cor do texto (preta no tema claro, clara no escuro), fora da paleta dos estados.
+- **Projeção**: o ritmo de hoje levado até o fim do mês, o avanço dividido pelo pedaço do mês que passou. Aparece na
+  barra das metas, na mesma cor e mais clara, até onde o mês fecha, e no número **Projeção**. O **Previsto** é o
+  mesmo cálculo para o faturamento, em reais; a dica do ponteiro compara com a meta.
+- Em cima, o veredito e "Dia 14 de 31, faltam 18". Embaixo, sob o fio da casa: Projeção, Previsto e **Por dia**
+  (quanto falta faturar por dia para bater a meta de faturamento).
+- O cache do resumo de metas passou a `goals:block:v2`, para o resumo guardado antes da projeção não voltar sem ela.
+
+### Perfil de quem é da equipe no padrão da conta
+
+A pedido: "a parte de visualização do perfil precisa refletir a capa da conta, info e tudo mais, organize e mantenha
+o padrão". O perfil que o bloco de equipe do painel abre (`organizations/components/member-profile.tsx`):
+
+- **De onde vem**: a policy de `profiles` só deixa cada um ler o próprio perfil, então o dos colegas chega pela função
+  `team_member_profiles` (migração `organizations/add_team_member_profiles`), com a mesma guarda de `team_members`
+  (`is_any_member`): capa, sobre, cidade, telefone, habilidades e links. Se a leitura falhar, o painel abre e o perfil
+  sai sem esses dados.
+- **No padrão da página de conta**: a capa da conta, a foto redonda com o fio, a função (o título do perfil) como
+  subtítulo, e cidade, e-mail e telefone só como ícone que copia (`CopyFact`), ao lado do papel e da situação. Depois,
+  os números, os botões de contato, **Sobre**, **Habilidades** com a logo de cada uma (`SkillMedia`, agora em
+  `settings/components/skill-media.tsx`), **Links** com a logo da rede, **Contato**, projetos e atividade.
+- Corrigido: a **Função** mostrava o papel de acesso ("Proprietário"), repetido no selo e no fato "Acesso". Agora é a
+  função que a pessoa escreveu na conta, e o fato "Acesso" saiu, porque o selo já diz.
+- O X da janela sem margem (`DetailsDialog` com `flush`) ganhou o vidro claro dos botões sobre a capa, para não sumir
+  em capa escura.
+
+### Catálogo listado na janela de orçamento da conversa
+
+A pedido: "no gerar orçamento em mensagens, precisa listar as opções de itens que temos e tudo mais". A janela
+(`quotes/components/quote-compose-dialog.tsx`) trocou o seletor por linha pela lista do catálogo à vista:
+
+- **Produtos e serviços**: busca por nome ou categoria, os tipos (Todos, Produtos, Serviços, com a contagem) e a
+  lista rolando por dentro, cada item com a arte, o tipo, a categoria, o estoque disponível do produto (saldo menos o
+  reservado; "Sem estoque" em laranja), o preço e a unidade. Tocar no item o põe no orçamento; tocar de novo soma um.
+  O botão de atualizar relê o catálogo sem fechar a janela, para quem cadastrou um item em outra aba.
+- **Catálogo vazio**: o aviso e os atalhos **Cadastrar produto** e **Cadastrar serviço**, que abrem o cadastro em outra
+  aba, e a linha avulsa já aberta.
+- **No orçamento**: os itens escolhidos, com a arte, o preço por unidade, o total da linha e a quantidade, e o
+  **Item avulso** para o que não está cadastrado. O preço do item do catálogo continua lido no servidor.
+- O catálogo é o mesmo de `/produtos` e `/servicos` (`catalog_items`), só os itens ativos.

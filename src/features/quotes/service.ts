@@ -9,6 +9,7 @@ import { houseDay } from "@/lib/utils/day";
 import { logRecordEvent } from "@/features/records/history";
 import type { Database } from "@/types/database";
 import type { QuotesListPage, QuotesQuery } from "./list-options";
+import type { ConversationQuote } from "./conversation";
 import type { QuoteFormInput } from "./schemas";
 import type { LatestQuote, Quote, QuoteIssuer, QuoteLayout, QuoteLine, QuotePerson, QuoteSeller, QuoteStatus, QuotesSummary } from "./summary";
 import { quoteTotals } from "./totals";
@@ -244,6 +245,53 @@ export async function getQuote(client: QuotesClient, organizationId: string, id:
   return { ...toQuote(row, (row.owner_id && people.get(row.owner_id)) || NOBODY, issuer), status: readStatus(row) };
 }
 
+/** O orçamento como o cartão de uma conversa o mostra, com o total já somado. */
+export function conversationQuoteOf(quote: Quote, conversationId: string | null): ConversationQuote {
+  return {
+    id: quote.id,
+    number: quote.number,
+    title: quote.title,
+    status: quote.status,
+    clientName: quote.client.company ?? quote.client.name,
+    total: quoteTotals(quote).total,
+    items: quote.lines.length,
+    validUntil: quote.validUntil,
+    shareToken: quote.shareToken,
+    conversationId,
+    createdAt: quote.createdAt,
+  };
+}
+
+/** Os orçamentos da equipe que foram gerados de dentro de uma conversa, na ordem em que nasceram. */
+export async function listConversationQuotes(client: QuotesClient, organizationId: string): Promise<ConversationQuote[]> {
+  const { data } = await client
+    .from("quotes")
+    .select("id, reference, title, status, valid_until, share_token_version, client_name, client_company, created_at, conversation_id, discount_kind, discount_value, installments, cash_discount, quote_lines(quantity, unit_price, courtesy)")
+    .eq("organization_id", organizationId)
+    .not("conversation_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(500);
+
+  return (data ?? []).map((row) => {
+    const lines = row.quote_lines.map((line) => ({ quantity: Number(line.quantity), unitPrice: line.unit_price, courtesy: line.courtesy }));
+    const discount = row.discount_kind && row.discount_value !== null ? { kind: row.discount_kind, value: row.discount_value } : null;
+    const expired = (row.status === "sent" || row.status === "viewed") && row.valid_until !== null && row.valid_until < houseDay();
+    return {
+      id: row.id,
+      number: row.reference,
+      title: row.title,
+      status: expired ? "expired" : row.status,
+      clientName: row.client_company ?? row.client_name,
+      total: quoteTotals({ lines, discount, installments: row.installments, cashDiscount: row.cash_discount }).total,
+      items: lines.length,
+      validUntil: row.valid_until,
+      shareToken: shareToken("quote", row.id, row.share_token_version),
+      conversationId: row.conversation_id ?? null,
+      createdAt: row.created_at,
+    };
+  });
+}
+
 /** O bloco do painel: o último orçamento que a pessoa criou, com os totais já somados. */
 export async function getQuotesSummary(
   client: QuotesClient,
@@ -365,6 +413,8 @@ export async function saveQuote(
       status: sending ? "sent" : "draft",
       sent_at: sending ? new Date().toISOString() : null,
       share_token_hash: hash,
+      /* Só entra quando veio de uma conversa: o resto dos orçamentos não depende desta coluna. */
+      ...(input.conversationId ? { conversation_id: input.conversationId } : {}),
     });
 
     if (error) return { ok: false, error: dbMessage(error, SAVE_FAILED) };

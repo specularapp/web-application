@@ -1,0 +1,1099 @@
+/* A agenda toma a altura da tela e não rola a página: a linha do tempo e a ficha rolam cada uma por conta, que é
+   o que deixa a faixa de dias e os botões da ficha sempre à vista. Mesma moldura do quadro de tarefas. */
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.board {
+  /* A linha do menu, na mesma espessura e na mesma tinta: todo fio e toda moldura da agenda saem daqui. */
+  --line: 0.0375rem;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.bar {
+  padding: var(--space-5) var(--space-5) var(--space-4);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  min-height: 0;
+}
+
+.agenda {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-inline-end: var(--line) solid var(--color-border);
+}
+
+/* ---------- Faixa de dias ---------- */
+
+.strip {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-block-end: var(--line) solid var(--color-border);
+}
+
+.stripHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stripMonth {
+  font-size: var(--text-headline);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-label);
+}
+
+.stripNav {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.stripNav[data-pending] {
+  opacity: 0.6;
+}
+
+/* Os dias rolam dentro da própria faixa quando não cabem, e nunca a página. */
+.days {
+  display: grid;
+  grid-auto-columns: minmax(2.75rem, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+  padding: var(--space-half);
+  margin: calc(var(--space-half) * -1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.day {
+  display: grid;
+  gap: var(--space-half);
+  justify-items: center;
+  min-height: 4rem;
+  padding: var(--space-2) var(--space-1);
+  font: inherit;
+  color: var(--color-label);
+  cursor: pointer;
+  background: var(--color-fill-quaternary);
+  border: var(--line) solid transparent;
+  border-radius: var(--radius-lg);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.day:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .day:hover {
+    background: var(--color-fill-tertiary);
+  }
+}
+
+.day[data-today] {
+  border-color: var(--color-accent);
+}
+
+.day[data-selected] {
+  color: var(--color-bg);
+  background: var(--color-label);
+  border-color: var(--color-label);
+}
+
+.dayWeek {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  text-transform: capitalize;
+}
+
+.day[data-selected] .dayWeek {
+  color: inherit;
+  opacity: 0.72;
+}
+
+.dayNumber {
+  font-family: var(--font-display);
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+
+/* O volume do dia pinta o quadrado e a pílula do número: verde com pouco, laranja cheio e vermelho lotado. */
+.day[data-load="low"] {
+  --load: var(--sys-green);
+}
+
+.day[data-load="mid"] {
+  --load: var(--sys-orange);
+}
+
+.day[data-load="high"] {
+  --load: var(--sys-red);
+}
+
+.day[data-load]:not([data-selected]) {
+  background: color-mix(in oklab, var(--load) 12%, var(--color-fill-quaternary));
+}
+
+@media (hover: hover) {
+  .day[data-load]:not([data-selected]):hover {
+    background: color-mix(in oklab, var(--load) 20%, var(--color-fill-quaternary));
+  }
+}
+
+/* Quantos compromissos o dia tem: só o número, numa pílula da cor do volume. Sem nenhum, o lugar fica vazio. */
+.dayCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.125rem;
+  padding-inline: var(--space-1);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  color: var(--color-label);
+  background: color-mix(in oklab, var(--load, transparent) 30%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.dayCount[data-empty] {
+  background: transparent;
+}
+
+.day[data-selected] .dayCount {
+  color: inherit;
+}
+
+/* ---------- Linha do tempo ---------- */
+
+.timeline {
+  /* A altura da hora vem do componente, que faz as contas de linha com o mesmo número. */
+  --hour: 4.5rem;
+  --minute: calc(var(--hour) / 60);
+  --gutter: 3.5rem;
+  --rail: 2.5rem;
+  --rail-line: 0.375rem;
+  --passed: var(--sys-gray-5);
+  --min-card: 2.25rem;
+  --card-gap: 0.25rem;
+  /* O passo do relógio da tela: a linha de agora e o trecho que já passou deslizam de um passo ao outro. */
+  --clock-step: 10s;
+
+  /* Posicionada para a grade medir a própria distância daqui, que é o que a rolagem até a hora certa usa. */
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.timelineBody {
+  display: grid;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+}
+
+/* O sol abre o dia e a lua fecha, sentados no trilho. */
+.cap {
+  display: grid;
+  place-items: center;
+  width: var(--rail);
+  height: 2.25rem;
+  margin-inline-start: var(--gutter);
+  color: var(--color-label-secondary);
+}
+
+/* O sol e a lua ficam afastados das pontas do trilho, para não parecerem parte dele. */
+.cap:first-child {
+  align-items: start;
+}
+
+.cap:not(:first-child) {
+  align-items: end;
+}
+
+.grid {
+  position: relative;
+  height: calc(var(--hour) * 24);
+}
+
+/* O trilho: uma faixa de alto a baixo, no meio da coluna dos blocos, na cor do que já passou. Do sol à lua ela
+   passa por dentro de cada bloco, e é ela que liga um ao outro. */
+.grid::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--gutter) + var(--rail) / 2);
+  width: var(--rail-line);
+  content: "";
+  background: var(--passed);
+  border-radius: var(--radius-full);
+  transform: translateX(-50%);
+}
+
+/* O trecho entre dois compromissos, por cima do trilho: sai da cor de um e chega na cor do outro. */
+.link {
+  position: absolute;
+  top: calc(var(--from) * var(--minute));
+  inset-inline-start: calc(var(--gutter) + var(--rail) / 2);
+  width: var(--rail-line);
+  height: calc((var(--to) - var(--from)) * var(--minute));
+  background: linear-gradient(var(--from-hue), var(--to-hue));
+  transform: translateX(-50%);
+}
+
+.hour {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(var(--at) * var(--hour));
+  height: var(--hour);
+}
+
+.hourLabel {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: calc(var(--gutter) - var(--space-3));
+  font-family: var(--font-display);
+  font-size: var(--text-title-3);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  color: var(--color-label-quaternary);
+  text-align: end;
+  transform: translateY(-50%);
+}
+
+.hour:first-of-type .hourLabel {
+  transform: none;
+}
+
+/* Cada hora é um alvo, sem fio nem moldura: o clique no vazio cria um compromisso naquele horário, e só o
+   ponteiro em cima acende a hora, no mesmo canto dos cartões. */
+.slot {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: calc(var(--gutter) + var(--rail) + var(--space-3)) 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-lg);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.slot:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .slot:hover {
+    background: var(--color-fill-quaternary);
+  }
+}
+
+.events {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: var(--gutter) 0;
+  padding: 0;
+  margin: 0;
+  pointer-events: none;
+  list-style: none;
+}
+
+/* A folga fica dentro da altura do compromisso, na coluna do cartão: dois colados no relógio (um acaba às 14h e
+   o outro começa às 14h) não encostam os cartões na tela. */
+.event {
+  position: absolute;
+  top: calc(var(--start) * var(--minute));
+  inset-inline-start: calc(var(--lane) / var(--lanes) * 100%);
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  gap: var(--space-3);
+  width: calc(100% / var(--lanes));
+  height: max(calc(var(--span) * var(--minute)), var(--min-card));
+  padding-inline-end: var(--space-2);
+  pointer-events: auto;
+}
+
+.event[data-lane-last] {
+  padding-inline-end: 0;
+}
+
+/* O bloco do trilho, na largura dele e de cantos largos: a altura é a duração, o glifo é o tipo. Ele encosta no
+   bloco vizinho pelo trilho, que passa por trás. */
+.block {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding-block-start: var(--space-2);
+  overflow: hidden;
+  color: var(--color-bg);
+  background: var(--hue);
+  border-radius: var(--radius-lg);
+}
+
+.block svg {
+  position: relative;
+  width: 1.125rem;
+  height: 1.125rem;
+  transition: color var(--duration-base) var(--ease-standard);
+}
+
+.event[data-compact] .block {
+  align-content: center;
+  padding-block-start: 0;
+}
+
+/* O que já passou vira cinza, do alto do bloco até agora, e a fatia cresce junto com o relógio; quando o cinza
+   cobre o glifo, ele assume a cor do tipo. No cartão é um véu, atrás do texto, para escurecer o fundo e não a
+   leitura. */
+.block::before,
+.card::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: calc(var(--elapsed, 0) * 100%);
+  pointer-events: none;
+  content: "";
+  transition: height var(--clock-step) linear;
+}
+
+.block::before {
+  background: var(--passed);
+}
+
+.card::before {
+  /* No claro o mesmo véu pesaria: lá ele entra mais leve, só para marcar. */
+  background: light-dark(color-mix(in oklab, var(--color-scrim-soft) 28%, transparent), color-mix(in oklab, var(--color-scrim-soft) 55%, transparent));
+}
+
+.event[data-started] .block svg {
+  color: var(--hue);
+}
+
+/* Quem divide o horário com outro não tem bloco no trilho: o matiz vem num fio na borda do cartão. */
+.event[data-off-rail] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.event[data-off-rail] .card {
+  border-inline-start: 0.1875rem solid var(--hue);
+}
+
+/* A folga entre cartões vizinhos é só do cartão: o bloco do trilho ocupa a altura inteira do compromisso, para
+   encostar sem fresta no trecho do trilho que chega nele e no que sai. */
+.cardWrap {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  padding-block: calc(var(--card-gap) / 2);
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-auto-rows: min-content;
+  align-content: start;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: var(--space-2) 3.75rem var(--space-2) var(--space-3);
+  overflow: hidden;
+  font: inherit;
+  color: var(--color-label);
+  text-align: start;
+  cursor: pointer;
+  background: var(--color-bg-secondary);
+  border: var(--line) solid transparent;
+  border-radius: var(--radius-lg);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.card > span {
+  position: relative;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .card:hover {
+    background: var(--color-bg-tertiary);
+  }
+}
+
+.event[data-selected] .card {
+  border-color: var(--hue);
+}
+
+/* O cartão curto tem uma linha só, com o título, o horário, os rostos e o quadrado lado a lado. */
+.event[data-compact] .card {
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  gap: var(--space-2);
+  align-content: center;
+  align-items: baseline;
+  padding-block: 0;
+  padding-inline-end: 6.5rem;
+}
+
+.event[data-compact][data-narrow] .card {
+  padding-inline-end: var(--touch-target);
+}
+
+.title {
+  overflow: hidden;
+  font-size: var(--text-callout);
+  font-weight: var(--weight-semibold);
+  line-height: 1.375rem;
+  letter-spacing: var(--tracking-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event[data-compact] .title {
+  font-size: var(--text-subheadline);
+}
+
+.when,
+.who,
+.todo,
+.todoMore {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-footnote);
+  line-height: 1.125rem;
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O cliente com o rosto, e cada item da conferência com o quadradinho dele: cabem quantos a altura deixar. */
+.who,
+.todo {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.who > span:last-child,
+.todo > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.who > span:first-child {
+  flex-shrink: 0;
+}
+
+.who {
+  line-height: 1.25rem;
+}
+
+.todoMark {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline: 0.125rem;
+  border: 0.09375rem solid var(--color-label-tertiary);
+  border-radius: var(--radius-xs);
+}
+
+.todo[data-done] {
+  color: var(--color-label-tertiary);
+  text-decoration: line-through;
+}
+
+.todo[data-done] .todoMark {
+  background: var(--color-label-tertiary);
+}
+
+.todoMore {
+  color: var(--color-label-tertiary);
+}
+
+.event[data-status="done"] .title,
+.event[data-status="canceled"] .title {
+  color: var(--color-label-secondary);
+  text-decoration: line-through;
+}
+
+.event[data-status="done"] .block {
+  background: color-mix(in oklab, var(--hue) 45%, var(--passed));
+}
+
+.event[data-status="canceled"] {
+  opacity: 0.55;
+}
+
+.event[data-status="canceled"] .block {
+  background: var(--passed);
+}
+
+/* O quadrado de concluir, no matiz do tipo, no canto de baixo à direita: vazio enquanto está marcado, cheio com
+   o visto quando acabou. */
+.check {
+  position: absolute;
+  inset-block-end: -0.25rem;
+  inset-inline-end: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  color: var(--color-bg);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.event[data-compact] .check {
+  inset-block: 50% auto;
+  transform: translateY(-50%);
+}
+
+.check::before {
+  grid-area: 1 / 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  content: "";
+  border: 0.125rem solid var(--hue);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.check svg {
+  grid-area: 1 / 1;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  opacity: 0;
+}
+
+.check[aria-checked="true"]::before {
+  background: var(--hue);
+}
+
+.check[aria-checked="true"] svg {
+  opacity: 1;
+}
+
+.check:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -4px;
+}
+
+.check:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* Os rostos de quem responde e de quem está envolvido, no alto à direita; no cartão curto, ao lado do quadrado,
+   com o do cliente na frente. */
+.faces {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-3);
+  pointer-events: none;
+}
+
+.event[data-compact] .faces {
+  inset-block: 50% auto;
+  inset-inline-end: calc(var(--touch-target) + var(--space-2));
+  transform: translateY(-50%);
+}
+
+.event[data-compact][data-narrow] .faces {
+  display: none;
+}
+
+/* No cartão de duas linhas não há altura para os rostos em cima e o quadrado embaixo: os dois ficam lado a lado,
+   no meio da altura, como no de uma linha. */
+.event[data-short] .card {
+  padding-inline-end: 6.5rem;
+}
+
+.event[data-short] .faces,
+.event[data-short] .check {
+  inset-block: 50% auto;
+  transform: translateY(-50%);
+}
+
+.event[data-short] .faces {
+  inset-inline-end: calc(var(--touch-target) + var(--space-2));
+}
+
+.event[data-short][data-narrow] .card {
+  padding-inline-end: var(--touch-target);
+}
+
+.event[data-short][data-narrow] .faces {
+  display: none;
+}
+
+/* Agora: a linha atravessa o dia e desce com o relógio, com a hora escrita na margem. */
+.now {
+  position: absolute;
+  top: calc(var(--at) * var(--minute));
+  inset-inline: 0;
+  z-index: 1;
+  height: 0;
+  pointer-events: none;
+  border-block-start: var(--line) solid var(--sys-red);
+  transition: top var(--clock-step) linear;
+}
+
+.nowLabel {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  padding-inline-end: var(--space-1);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  color: var(--sys-red);
+  background: var(--color-bg);
+  transform: translateY(-50%);
+}
+
+/* ---------- Ficha do compromisso ---------- */
+
+.panelSide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.panelEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: var(--space-6) var(--space-5);
+}
+
+.panelScroll {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  min-height: 0;
+  padding: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.panelHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.panelTitle {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.panelTools {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.back {
+  display: none;
+}
+
+.person {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-width: 0;
+}
+
+.personText {
+  display: grid;
+  gap: var(--space-half);
+  min-width: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.groupLabel {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-secondary);
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: var(--space-half) var(--space-3) var(--space-half) var(--space-half);
+  font-size: var(--text-footnote);
+  color: var(--color-label);
+  background: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+.chip > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.addPeople {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 var(--space-3);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  border: var(--line) dashed var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.addPeople svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* O aviso de que o horário bate com outro, com os horários livres logo abaixo: a pessoa resolve sem sair daqui. */
+.conflict {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: color-mix(in oklab, var(--color-danger) 10%, transparent);
+  border-radius: var(--radius-lg);
+}
+
+.conflictHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.conflictHead svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-block-start: 0.0625rem;
+  color: var(--color-danger);
+}
+
+.conflictTitle {
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-danger);
+}
+
+.conflictText {
+  font-size: var(--text-footnote);
+  color: var(--color-label);
+}
+
+.openTimes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.openTime {
+  display: grid;
+  gap: var(--space-half);
+  justify-items: center;
+  min-height: var(--touch-target);
+  padding: var(--space-2);
+  font: inherit;
+  color: var(--color-label);
+  cursor: pointer;
+  background: var(--color-bg);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.openTime strong {
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.openTime small {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.openTime:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .openTime:hover {
+    border-color: var(--color-label-secondary);
+  }
+}
+
+.listHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.listCount {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.listProgress {
+  width: 4.5rem;
+}
+
+.checklist {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+/* A linha da conferência: a caixa, o item numa linha só e, na ponta, quem cuida e o tirar. */
+.checkItem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: var(--touch-target);
+}
+
+.checkItem + .checkItem {
+  border-block-start: var(--line) solid var(--color-border);
+}
+
+.checkLabel {
+  overflow: hidden;
+  font-size: var(--text-subheadline);
+  color: var(--color-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checkItem[data-done] .checkLabel {
+  color: var(--color-label-secondary);
+  text-decoration: line-through;
+}
+
+.assigns {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Sem responsável, o glifo apagado é o convite para atribuir. */
+.assign {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-label-tertiary);
+}
+
+.addItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.formError {
+  font-size: var(--text-footnote);
+  color: var(--color-danger);
+}
+
+.panelFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-4) var(--space-5);
+  border-block-start: var(--line) solid var(--color-border);
+}
+
+.footStart {
+  margin-inline-end: auto;
+}
+
+/* O botão principal toma o que sobra da linha, na mesma altura do de ícone ao lado. */
+.footGrow {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- Esqueleto ---------- */
+
+.skeleton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+}
+
+.skeletonDays {
+  display: grid;
+  grid-auto-columns: minmax(2.75rem, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+
+.skeletonRows {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+}
+
+.skeletonRow {
+  display: grid;
+  grid-template-columns: 2.5rem 2.75rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+.skeletonPanel {
+  display: grid;
+  gap: var(--space-5);
+  align-content: start;
+  padding: var(--space-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .now,
+  .day,
+  .card,
+  .card::before,
+  .block::before,
+  .block svg,
+  .check::before {
+    transition: none;
+  }
+}
+
+/* No celular a página volta a rolar em fluxo e a ficha toma o lugar da agenda quando há algo aberto. */
+@media (max-width: 63.9375rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agenda {
+    border-inline-end: 0;
+  }
+
+  .layout[data-open] .agenda,
+  .layout:not([data-open]) .panelSide {
+    display: none;
+  }
+
+  .back {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 47.9375rem) {
+  .screen {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .bar {
+    padding: var(--space-3);
+  }
+
+  .strip {
+    padding: var(--space-3);
+  }
+
+  .timeline {
+    --gutter: 2.75rem;
+    --rail: 2.25rem;
+
+    overflow-y: visible;
+  }
+
+  .timelineBody {
+    padding: var(--space-3) var(--space-3) var(--space-6);
+  }
+
+  .panelScroll {
+    padding: var(--space-4) var(--space-3);
+    overflow-y: visible;
+  }
+
+  .panelFoot {
+    padding: var(--space-3);
+  }
+
+  .hourLabel {
+    font-size: var(--text-headline);
+  }
+
+  /* Dividindo a largura do celular com outro, o cartão fica só com o texto e o quadrado. */
+  .event[data-narrow] .faces {
+    display: none;
+  }
+
+  .event[data-narrow] .card {
+    padding-inline-end: var(--touch-target);
+  }
+}

@@ -1,272 +1,700 @@
-/* A tela de comentários do Instagram, no padrão das telas da casa: o topo, e embaixo duas colunas separadas por um
-   fio de ponta a ponta, sem caixa dentro de caixa. À esquerda as publicações; à direita os comentários. */
+/* A tela de comentários do Instagram no desenho do próprio Instagram: o feed em grade e a janela do post. Os fios
+   usam a linha do menu. */
 .screen {
+  --line: 0.0375rem;
+
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 100%;
 }
 
-.skeletonTop {
-  display: flex;
-  align-items: center;
-  min-height: 3.5rem;
-  padding-inline: var(--space-5);
-  border-block-end: 0.0375rem solid var(--color-border);
-}
-
-.board {
-  display: grid;
-  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
-  min-height: 0;
-}
-
 .empty {
   display: grid;
   place-items: center;
-  padding: var(--space-12) var(--space-5);
+  padding: var(--space-8) var(--space-5);
 }
 
 .notice {
-  padding: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-4);
   margin: 0;
   font-size: var(--text-footnote);
-  line-height: var(--leading-normal);
-  color: var(--color-label-secondary);
-  border-block-end: 0.0375rem solid var(--color-border);
+  color: var(--color-label);
+  background: color-mix(in oklab, var(--color-warning) 12%, transparent);
+  border-radius: var(--radius-lg);
 }
 
-/* A coluna das publicações. */
-.side {
+/* ---------- Feed ---------- */
+
+.feed {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-6);
   align-content: start;
-  min-width: 0;
-  border-inline-end: 0.0375rem solid var(--color-border);
+  width: min(58rem, 100%);
+  padding: var(--space-6) var(--space-5) var(--space-8);
+  margin-inline: auto;
 }
 
-.sideHead {
+/* O cabeçalho da conta, como o do perfil no Instagram: a foto grande de um lado e, do outro, o nome de usuário com
+   as ações, o nome, os números, a bio e o site. */
+.profile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+  padding-inline: var(--space-4);
+}
+
+.profileText {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.profileTop {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
   align-items: center;
   justify-content: space-between;
-  min-height: 3.25rem;
-  padding-inline: var(--space-5) var(--space-3);
-  border-block-end: 0.0375rem solid var(--color-border);
 }
 
-.sideEmpty {
-  padding: var(--space-5);
+.profileName {
+  margin: 0;
+  font-size: var(--text-subheadline);
+  color: var(--color-label);
 }
 
-.mediaList {
+/* Os números do perfil, com o valor em destaque e o nome ao lado, na ordem em que se lê: 128 publicações. */
+.profileStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  font-size: var(--text-subheadline);
+  color: var(--color-label);
+}
+
+.profileStats > div {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--space-1);
+}
+
+.profileStats dt {
+  color: var(--color-label);
+}
+
+.profileStats dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+
+.profileBio {
+  margin: 0;
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+  color: var(--color-label);
+  white-space: pre-wrap;
+}
+
+.profileSite {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-self: start;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-link);
+  text-decoration: none;
+}
+
+.profileSite svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.profileSite:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* As abas do feed, como as do perfil: um fio em cima da grade e a aba em vigor marcada nele. */
+.tabs {
+  display: flex;
+  gap: var(--space-8);
+  justify-content: center;
+  border-block-start: var(--line) solid var(--color-border);
+}
+
+.tab {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-1);
+  margin-block-start: calc(var(--line) * -1);
+  font: inherit;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-block-start: 0.0625rem solid transparent;
+}
+
+.tab svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.tab[aria-pressed="true"] {
+  color: var(--color-label);
+  border-block-start-color: var(--color-label);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.tabCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.125rem;
+  padding-inline: var(--space-1);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  color: var(--color-on-danger);
+  background: var(--color-danger-solid);
+  border-radius: var(--radius-full);
+}
+
+.picture {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  background: var(--color-fill-tertiary);
+  border-radius: var(--radius-full);
+}
+
+.picture[data-size="xs"] {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.picture[data-size="xl"] {
+  width: 8rem;
+  height: 8rem;
+}
+
+.picture img {
+  object-fit: cover;
+}
+
+/* A grade do feed, como a do perfil: quadrados colados, quatro por linha, três quando falta largura. */
+.grid {
   display: grid;
-  align-content: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.125rem;
   padding: 0;
   margin: 0;
-  overflow-y: auto;
   list-style: none;
 }
 
-.media {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: center;
-  padding: var(--space-3) var(--space-5);
+.tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
   color: var(--color-label);
-  text-decoration: none;
-  border-block-end: 0.0375rem solid var(--color-border);
-  transition: background-color var(--duration-base) var(--ease-standard);
+  cursor: pointer;
+  background: var(--color-bg-secondary);
+  border: 0;
+  border-radius: 0;
 }
 
-.media:hover,
-.media[aria-current="true"] {
-  background-color: var(--color-fill-quaternary);
+.tile:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
-.media:focus-visible {
-  outline: 0.125rem solid var(--color-focus);
-  outline-offset: calc(var(--space-half) * -1);
+.tileImage {
+  object-fit: cover;
+  transition: transform var(--duration-base) var(--ease-standard);
 }
 
-.mediaIcon {
+@media (hover: hover) {
+  .tile:hover .tileImage {
+    transform: scale(1.03);
+  }
+}
+
+/* Sem imagem, a legenda toma o quadrado. */
+.tileCaption {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  font-size: var(--text-headline);
+  padding: var(--space-4);
+  overflow: hidden;
+  font-size: var(--text-footnote);
   color: var(--color-label-secondary);
-  background-color: var(--color-fill-tertiary);
-  border-radius: var(--radius-md);
+  text-align: center;
 }
 
-.mediaIcon[data-live] {
-  color: var(--color-danger);
-  background-color: color-mix(in oklab, var(--color-danger) 12%, transparent);
+.tileKind {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-on-accent);
 }
 
-.mediaCopy {
+.tileKind svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  filter: drop-shadow(0 0 0.125rem var(--color-scrim));
+}
+
+/* O selo da publicação, um só desenho para os dois avisos: Ao vivo num canto e, no outro, quantos comentários
+   ainda esperam resposta da equipe. */
+.tileBadge {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  padding: var(--space-half) var(--space-2);
+  font-size: var(--text-caption-2);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-normal);
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-on-accent);
+  text-transform: uppercase;
+  background: var(--sys-red);
+  border-radius: var(--radius-sm);
+}
+
+.tileBadge[data-side="end"] {
+  inset-inline: auto var(--space-2);
+}
+
+/* As curtidas e os comentários sobre a imagem, no pé do quadrado. */
+.tileStats {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-6) var(--space-3) var(--space-2);
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-semibold);
+  color: var(--color-on-accent);
+  background: linear-gradient(transparent, var(--color-scrim));
+}
+
+.tileStats span {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.tileStats svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* ---------- A janela do post ---------- */
+
+/* Larga e alta como a do Instagram: a mídia de um lado, a conversa do outro. A classe vem dobrada para valer sobre o
+   estilo da janela da casa, que é injetado depois; a bandeja do celular fica com as medidas dela. */
+@media (min-width: 48rem) {
+  .post.post {
+    width: min(70rem, calc(100vw - var(--space-8)));
+    max-width: none;
+    height: min(46rem, calc(100dvh - var(--space-8)));
+    max-height: none;
+  }
+}
+
+.postGrid {
+  --line: 0.0375rem;
+
   display: grid;
-  gap: var(--space-half);
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  min-height: 0;
+}
+
+.postMedia {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--color-bg-grouped);
+}
+
+.postImage {
+  object-fit: contain;
+}
+
+.postVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.postNoMedia {
+  padding: var(--space-6);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+  text-align: center;
+}
+
+.postSide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  border-inline-start: var(--line) solid var(--color-border);
+}
+
+.postHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: var(--line) solid var(--color-border);
+}
+
+.postHeadText {
+  display: grid;
   min-width: 0;
 }
 
-.mediaTitle {
+.postHeadText strong {
   overflow: hidden;
-  font-size: var(--text-footnote);
-  font-weight: var(--weight-medium);
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mediaMeta {
+.postHeadText span {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.postScroll {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.comments,
+.replies {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.replies {
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+}
+
+.loadingComments {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* Uma fala da conversa, na legenda, no comentário e na resposta: o rosto e, ao lado, o nome com o texto. */
+.entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.entryBody {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.entryText {
+  margin: 0;
+  font-size: var(--text-subheadline);
+  line-height: var(--leading-normal);
+  color: var(--color-label);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.entryText strong {
+  font-weight: var(--weight-semibold);
+}
+
+.entryText[data-hidden] {
+  color: var(--color-label-tertiary);
+}
+
+.entryMeta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-half) var(--space-2);
+  gap: var(--space-1) var(--space-3);
   align-items: center;
   font-size: var(--text-caption-1);
   color: var(--color-label-secondary);
 }
 
-/* A coluna dos comentários. */
-.thread {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  align-content: start;
-  min-width: 0;
-}
-
-.threadHead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-5);
+.entryAction {
+  display: inline-flex;
+  gap: var(--space-1);
   align-items: center;
-  justify-content: space-between;
-  min-height: 3.25rem;
-  padding: var(--space-3) var(--space-5);
-  border-block-end: 0.0375rem solid var(--color-border);
+  min-height: 1.5rem;
+  padding: 0;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: none;
+  border: 0;
 }
 
-.threadTitle {
+.entryAction:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+@media (hover: hover) {
+  .entryAction:not(:disabled):hover {
+    color: var(--color-label);
+  }
+}
+
+.entryAction:disabled {
+  color: var(--color-label-quaternary);
+  cursor: not-allowed;
+}
+
+.entryMeta strong {
+  font-weight: var(--weight-semibold);
+}
+
+/* O comentário a que se está respondendo fica marcado enquanto o campo do pé aponta para ele. */
+.entry[data-replying] > .entryBody > .entryText {
+  background: var(--color-fill-quaternary);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 var(--space-1) var(--color-fill-quaternary);
+}
+
+.pending {
+  font-weight: var(--weight-semibold);
+  color: var(--sys-red);
+}
+
+/* "Ver respostas (1)", com o traço na frente, como no Instagram. */
+.repliesToggle {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-self: start;
+  min-height: 1.5rem;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-secondary);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.repliesToggle::before {
+  width: 1.5rem;
+  height: var(--line);
+  content: "";
+  background: var(--color-label-tertiary);
+}
+
+.repliesToggle:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+.noComments {
+  margin: 0;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.postFoot {
+  display: grid;
+  border-block-start: var(--line) solid var(--color-border);
+}
+
+/* Os números da publicação e, embaixo, quando foi publicada. */
+.postStats {
   display: grid;
   gap: var(--space-half);
-  min-width: 0;
-  max-width: 44rem;
-}
-
-.external {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  font-size: var(--text-footnote);
-  white-space: nowrap;
-}
-
-.comments {
-  display: grid;
-  align-content: start;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.comment {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-5);
-  border-block-end: 0.0375rem solid var(--color-border);
-}
-
-.commentHead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  font-size: var(--text-footnote);
-}
-
-.commentHead strong {
-  font-weight: var(--weight-semibold);
-}
-
-.commentHead > span {
-  color: var(--color-label-secondary);
-}
-
-.commentText {
-  max-width: 48rem;
-  margin: 0;
+  padding: var(--space-3) var(--space-4);
   font-size: var(--text-subheadline);
-  line-height: var(--leading-normal);
-  overflow-wrap: anywhere;
+  color: var(--color-label);
 }
 
-/* As respostas já publicadas, recuadas, com um fio à esquerda. */
-.replies {
-  display: grid;
-  gap: var(--space-1);
-  max-width: 46rem;
-  padding: 0 0 0 var(--space-4);
-  margin: 0;
-  font-size: var(--text-footnote);
-  list-style: none;
-  border-inline-start: 0.125rem solid var(--color-border);
-}
-
-.replies li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-}
-
-.replies strong {
+.postStats strong {
   font-weight: var(--weight-semibold);
 }
 
-.replies span {
+.postStats span {
+  font-size: var(--text-caption-1);
   color: var(--color-label-secondary);
-  overflow-wrap: anywhere;
 }
 
-.commentActions {
+.replying {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  padding-block-start: var(--space-1);
-}
-
-.composer {
-  display: grid;
-  gap: var(--space-2);
-  max-width: 40rem;
-  padding-block-start: var(--space-1);
-}
-
-.composerFoot {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  border-block-start: var(--line) solid var(--color-border);
 }
 
-.composerActions {
-  display: inline-flex;
-  gap: var(--space-2);
+.replying strong {
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
 }
 
-/* No celular as publicações viram uma faixa em cima e os comentários ficam embaixo. */
+/* O campo do pé: o glifo, o texto sem moldura e o Postar em texto, numa linha com um fio em cima. */
+.composer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-4);
+  border-block-start: var(--line) solid var(--color-border);
+}
+
+.composer > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-label);
+}
+
+.composerField {
+  width: 100%;
+  max-height: 5rem;
+  padding: var(--space-1) 0;
+  font-family: var(--font-body);
+  /* Piso de 16px, senão o iPhone dá zoom ao focar. */
+  font-size: max(16px, var(--text-subheadline));
+  line-height: var(--leading-normal);
+  color: var(--color-label);
+  resize: none;
+  field-sizing: content;
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+
+.composerField::placeholder {
+  color: var(--color-placeholder);
+}
+
+.postButton {
+  min-height: 2rem;
+  padding: 0;
+  font: inherit;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-link);
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.postButton:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.postButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* ---------- Esqueleto ---------- */
+
+.skeletonTop {
+  display: flex;
+  align-items: center;
+  min-height: var(--topbar-height);
+  padding-inline: var(--space-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tileImage {
+    transition: none;
+  }
+}
+
+
+/* No celular o cabeçalho empilha, e a janela do post vira uma coluna: a mídia em cima e a conversa embaixo. */
 @media (max-width: 47.9375rem) {
-  .board {
+  .feed {
+    padding: var(--space-4) var(--space-3) var(--space-8);
+  }
+
+  .profile {
+    gap: var(--space-4);
+    padding-inline: 0;
+  }
+
+  .picture[data-size="xl"] {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tabs {
+    gap: var(--space-4);
+  }
+
+  .postGrid {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(12rem, 40dvh) minmax(0, 1fr);
   }
 
-  .side {
-    border-inline-end: 0;
-  }
-
-  .mediaList {
-    max-height: 16rem;
+  .postSide {
+    border-block-start: var(--line) solid var(--color-border);
+    border-inline-start: 0;
   }
 }

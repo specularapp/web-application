@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpIcon, ChatTextIcon, FileTextIcon, ImageIcon, LightningIcon, LockSimpleIcon, PaperclipIcon, PlusIcon, SmileyIcon, WaveformIcon, XIcon } from "@/components/ui/icon";
+import { ArrowUpIcon, CalculatorIcon, CalendarPlusIcon, ChatTextIcon, FileTextIcon, ImageIcon, LightningIcon, LockSimpleIcon, PaperclipIcon, PlusIcon, SmileyIcon, WaveformIcon, XIcon } from "@/components/ui/icon";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
@@ -48,6 +48,10 @@ export type ComposerProps = {
   onOpenTemplates?: () => void;
   /** Abre a janela de respostas rápidas da equipe; sem ela o painel só lista. */
   onManageQuickReplies?: () => void;
+  /** Abre a janela de agendar um compromisso com o contato, quando a caixa é a de verdade. */
+  onSchedule?: () => void;
+  /** Abre a janela de gerar um orçamento para o contato. */
+  onQuote?: () => void;
   /**
    * Só a mensagem escrita, sem anexar, sem modelo e sem nota interna: é o campo da conversa de uma ficha, como
    * o chat do lead da pousada, em que o que sai é texto (2026-10-26).
@@ -60,7 +64,7 @@ export type ComposerProps = {
  * nota interna, respostas rápidas, emojis e enviar). O "/" abre as respostas rápidas, Enter envia e Shift + Enter quebra
  * a linha. Com a janela de 24 horas fechada, o aviso fica acima do campo, que segue aberto para nota interna.
  */
-export function Composer({ contactName, open, closedAt, replyTo, onCancelReply, draft, onDraft, quickReplies, onSend, onOpenTemplates, onManageQuickReplies, textOnly = false }: ComposerProps) {
+export function Composer({ contactName, open, closedAt, replyTo, onCancelReply, draft, onDraft, quickReplies, onSend, onOpenTemplates, onManageQuickReplies, onSchedule, onQuote, textOnly = false }: ComposerProps) {
   const channel = useInboxChannel();
   const templates = channel.templates && onOpenTemplates ? onOpenTemplates : null;
   const [text, setText] = useState(draft);
@@ -319,6 +323,20 @@ export function Composer({ contactName, open, closedAt, replyTo, onCancelReply, 
             <IconButton label="Respostas rápidas" variant="ghost" size="sm" className={styles.tool} data-on={showQuick || undefined} aria-pressed={showQuick} onClick={() => setPanel((current) => (current === "quick" || showQuick ? null : "quick"))}>
               <LightningIcon weight={showQuick ? "fill" : "regular"} />
             </IconButton>
+            {onSchedule && (
+              <Tooltip content="Agendar compromisso com o contato">
+                <IconButton label="Agendar compromisso" variant="ghost" size="sm" className={styles.tool} onClick={onSchedule}>
+                  <CalendarPlusIcon />
+                </IconButton>
+              </Tooltip>
+            )}
+            {onQuote && (
+              <Tooltip content="Gerar orçamento para o contato">
+                <IconButton label="Gerar orçamento" variant="ghost" size="sm" className={styles.tool} onClick={onQuote}>
+                  <CalculatorIcon />
+                </IconButton>
+              </Tooltip>
+            )}
             <span className={styles.wideOnly}>
               <IconButton label="Emojis" variant="ghost" size="sm" className={styles.tool} data-on={panel === "emoji" || undefined} aria-pressed={panel === "emoji"} onClick={() => setPanel((current) => (current === "emoji" ? null : "emoji"))}>
                 <SmileyIcon weight={panel === "emoji" ? "fill" : "regular"} />

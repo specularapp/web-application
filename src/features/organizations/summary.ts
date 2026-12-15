@@ -39,6 +39,12 @@ export type TeamMember = {
   /** Função na equipe, como "Designer" ou "Desenvolvedora", e não o papel de acesso. */
   role: string;
   avatarUrl: string | null;
+  /** A capa da conta da pessoa, a mesma da página de conta; sem ela, o perfil fica só no matiz. */
+  coverUrl?: string | null;
+  /** O título do perfil, como "Designer": a função na equipe que a própria pessoa escreveu na conta. */
+  headline?: string | null;
+  /** Os links que a pessoa pôs na conta: site e redes. */
+  links?: { label: string; url: string }[];
   status: TeamMemberStatus;
   access: TeamMemberAccess;
   email: string;
@@ -53,6 +59,8 @@ export type TeamMember = {
   points: number;
   skills: string[];
   metrics: TeamMemberMetrics;
+  /** O faturado do mês e a meta de faturamento da pessoa, em centavos, quando a tela os carrega; zero é sem meta. */
+  goal?: { revenue: number; target: number };
   projects: TeamMemberProject[];
   /** Da mais recente para a mais antiga. */
   activity: TeamMemberEvent[];

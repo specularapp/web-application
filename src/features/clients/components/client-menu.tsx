@@ -2,6 +2,7 @@
 
 import {
   CheckSquareIcon,
+  ClipboardTextIcon,
   ClockCounterClockwiseIcon,
   EyeIcon,
   FileTextIcon,
@@ -20,7 +21,7 @@ import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
-import { deleteClientsAction, setClientFlagAction } from "../actions";
+import { createClientProfileLinkAction, deleteClientsAction, setClientFlagAction } from "../actions";
 import type { Client } from "../summary";
 import { callAction } from "@/lib/action";
 
@@ -59,6 +60,21 @@ export function ClientMenu({ client, onView, onEdit, onDeleted }: ClientMenuProp
   const { toast } = useToast();
   const [active, setActive] = useState(client.active);
   const [favorite, setFavorite] = useState(client.favorite);
+
+  /* Gera o link da ficha e já o deixa copiado; se o navegador não deixar copiar, o aviso mostra o endereço. */
+  const copyProfileLink = async () => {
+    const result = await callAction(createClientProfileLinkAction({ id: client.id }));
+    if (!result.ok) {
+      toast({ title: "Não deu para gerar o link da ficha", description: result.error, tone: "danger" });
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(result.url);
+      toast({ title: "Link da ficha copiado", description: `Envie a ${client.name} para preencher os dados do cadastro.`, tone: "success" });
+    } catch {
+      toast({ title: "Link da ficha", description: result.url, tone: "neutral" });
+    }
+  };
   /* Aberta uma vez, a janela fica montada: é o que deixa a saída animar em vez de sumir de um corte, e o
      pedaço dela já está na mão a partir daí. */
   const [history, setHistory] = useState<"never" | "open" | "closed">("never");
@@ -155,9 +171,16 @@ export function ClientMenu({ client, onView, onEdit, onDeleted }: ClientMenuProp
       label: "Financeiro",
       items: [{ id: "expense", label: "Gerar despesa", icon: HandCoinsIcon, href: `/despesas/nova?fornecedor=${client.id}` as Route, submenu: true }],
     }]),
-    ...(client.phone
-      ? [{ id: "contact", label: "Contato", items: [{ id: "whatsapp", label: "Chamar no WhatsApp", icon: WhatsappLogoIcon, href: `https://wa.me/55${client.phone}` as const, submenu: true }] }]
-      : []),
+    {
+      id: "contact",
+      label: "Contato",
+      items: [
+        ...(client.phone ? [{ id: "whatsapp", label: "Chamar no WhatsApp", icon: WhatsappLogoIcon, href: `https://wa.me/55${client.phone}` as const, submenu: true }] : []),
+        /* A ficha que o próprio cliente preenche (2026-12-14): o link vai para a área de transferência, para a
+           pessoa mandar por onde fala com ele. */
+        { id: "profile", label: "Copiar link da ficha", icon: ClipboardTextIcon, onSelect: () => void copyProfileLink() },
+      ],
+    },
     {
       id: "tracking",
       label: "Acompanhamento",

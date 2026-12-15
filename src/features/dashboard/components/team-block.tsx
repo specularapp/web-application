@@ -1,7 +1,7 @@
 "use client";
 
 import styled from "@emotion/styled";
-import { BriefcaseIcon, CaretRightIcon, CurrencyCircleDollarIcon, UserPlusIcon, UsersThreeIcon, type Icon } from "@/components/ui/icon";
+import { BriefcaseIcon, CaretRightIcon, CurrencyCircleDollarIcon, TargetIcon, UserPlusIcon, UsersThreeIcon, type Icon } from "@/components/ui/icon";
 import dynamic from "next/dynamic";
 import { useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
@@ -14,7 +14,7 @@ import { fadeIn, focusRing } from "@/components/ui/styles";
 import { Text } from "@/components/ui/text";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import type { TeamMember, TeamMemberMetrics, TeamMemberStatus, TeamSummary } from "@/features/organizations/summary";
-import { compactMoney } from "@/lib/utils/format";
+import { compactMoney, formatMoney } from "@/lib/utils/format";
 
 /* O perfil do membro entra por importação dinâmica (varredura de peso de 2026-09-08): ele não tem
    diretiva de cliente, mas quem o monta é este bloco, que é cliente, então ele caía no pacote inicial
@@ -337,6 +337,20 @@ export function TeamBlock({ summary }: TeamBlockProps) {
               </dd>
             </Measure>
           ))}
+          {/* A meta do mês de quem está em foco (2026-12-14, a pedido): o quanto do faturamento já foi, num selo do
+              mesmo tamanho dos outros, para o cartão não ganhar uma linha a mais. */}
+          {focused.goal && focused.goal.target > 0 && (
+            <Measure title={`${formatMoney(focused.goal.revenue)} faturados de ${formatMoney(focused.goal.target)} de meta no mês`}>
+              <VisuallyHidden as="dt">Meta do mês</VisuallyHidden>
+              <dd>
+                <Fading key={`goal-${focused.id}`}>
+                  <Badge tone={focused.goal.revenue >= focused.goal.target ? "success" : "neutral"} size="sm" icon={<TargetIcon />}>
+                    {Math.round(Math.min(1, focused.goal.revenue / focused.goal.target) * 100)}%
+                  </Badge>
+                </Fading>
+              </dd>
+            </Measure>
+          )}
         </Metrics>
         <IconButton label={`Abrir perfil de ${focused.name}`} variant="ghost" size="sm" data-open-details>
           <CaretRightIcon weight="bold" />

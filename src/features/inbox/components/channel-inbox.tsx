@@ -1,6 +1,6 @@
 "use client";
 
-import { ChatsCircleIcon, LinkIcon, NotePencilIcon } from "@/components/ui/icon";
+import { CalendarPlusIcon, ChatTextIcon, ChatsCircleIcon, LightningIcon, LinkIcon, NotePencilIcon, UserIcon } from "@/components/ui/icon";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
@@ -8,9 +8,17 @@ import { usePresence } from "@/hooks/use-presence";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QuickRepliesDialog } from "./quick-replies-dialog";
+import { ScheduleDialog } from "@/features/calendar/components/schedule-dialog";
+import { confirmCalendarEventAction } from "@/features/calendar/actions";
+import { confirmationText } from "@/features/calendar/share";
+import type { CalendarEvent } from "@/features/calendar/summary";
+import { QuoteComposeDialog } from "@/features/quotes/components/quote-compose-dialog";
+import { markQuoteStatusAction } from "@/features/quotes/actions";
+import { quoteMessage, type ConversationQuote } from "@/features/quotes/conversation";
+import { appointmentMessage, quoteEntry } from "../appointments";
 import { callAction } from "@/lib/action";
 import { retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, updateInboxConversationAction } from "../actions";
-import { byLastMessage, fillTemplate, firstName, formatPhone, type InboxTab } from "../inbox";
+import { byLastMessage, fillTemplate, firstName, formatPhone, windowOpen, type InboxTab } from "../inbox";
 import type { DeliveryStatus, MessageKind, MessageQuote, MessageTemplate, InboxContact, InboxConversation, InboxMessage, InboxSample } from "../types";
 import { channels, InboxChannelProvider, type ChannelId } from "../channels";
 import { whatsappPlain } from "../format";
@@ -54,6 +62,8 @@ export type ChannelInboxProps = {
   sample: InboxSample;
   /** A caixa de verdade, com o canal conectado na Meta: mandar e mudar a conversa saem para o servidor. */
   live?: boolean;
+  /** A caixa de exemplo (local e homologação): há conversa para abrir e agendar, mas nada é gravado na caixa nem enviado. */
+  demo?: boolean;
 };
 
 /**
@@ -63,7 +73,7 @@ export type ChannelInboxProps = {
  * dados de exemplo. A ficha do contato ainda não é guardada nos dois casos. O que muda de um canal para outro mora em
  * `channels.tsx`.
  */
-export function ChannelInbox({ channel: channelId, sample, live = false }: ChannelInboxProps) {
+export function ChannelInbox({ channel: channelId, sample, live = false, demo = false }: ChannelInboxProps) {
   const channel = channels[channelId];
   const router = useRouter();
   const { toast } = useToast();
@@ -83,6 +93,12 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
   const [repliesOpen, setRepliesOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  /* Soma um quando a tela escreve no campo por conta própria, para o campo remontar com o texto novo. */
+  const [draftVersion, setDraftVersion] = useState(0);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [sendingQuoteId, setSendingQuoteId] = useState<string | null>(null);
   const timers = useRef<number[]>([]);
   const [synced, setSynced] = useState(sample.conversations);
 
@@ -103,6 +119,67 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
     }, LIVE_REFRESH);
     return () => window.clearInterval(timer);
   }, [live, router]);
+
+  /** Escreve no campo da conversa sem enviar: mandar continua sendo um gesto da pessoa. */
+  const write = (conversationId: string, text: string) => {
+    setDrafts((list) => ({ ...list, [conversationId]: text }));
+    setDraftVersion((version) => version + 1);
+  };
+
+  /* O compromisso marcado entra na conversa como cartão, na hora; a próxima leitura da caixa traz o mesmo cartão da
+     agenda, com o mesmo id, e toma o lugar deste. */
+  const scheduled = (conversationId: string, event: CalendarEvent, confirm: boolean) => {
+    setScheduleOpen(false);
+    setConversations((list) => list.map((conversation) => (conversation.id === conversationId ? { ...conversation, messages: [...conversation.messages, appointmentMessage(event)] } : conversation)));
+    if (confirm) write(conversationId, confirmationText(event));
+    toast({ title: "Compromisso agendado", description: confirm ? "A confirmação está escrita no campo, é só enviar." : event.title, tone: "success" });
+  };
+
+  /* Enviar o orçamento: ele passa a enviado e o link público sai para o contato pelo mesmo caminho de qualquer
+     mensagem do campo. Com a janela de 24 horas fechada o canal não aceita texto: nada muda, porque marcar como
+     enviado o que não saiu faria a situação mentir, e o aviso manda copiar o link. */
+  const sendQuote = async (conversation: InboxConversation, quote: ConversationQuote) => {
+    if (!windowOpen(conversation.windowExpiresAt, new Date().toISOString())) {
+      toast({ title: "A janela de 24 horas está fechada", description: "O canal não aceita mensagem agora. Abra o orçamento e copie o link para mandar por outro caminho.", tone: "warning" });
+      return;
+    }
+    setSendingQuoteId(quote.id);
+    const result = await callAction(markQuoteStatusAction({ id: quote.id, status: "sent" }));
+    setSendingQuoteId(null);
+    if (!result.ok) {
+      toast({ title: "Não deu para enviar o orçamento", description: result.error, tone: "danger" });
+      return;
+    }
+    const entry = quoteEntry({ ...quote, status: "sent" });
+    patch(conversation.id, (item) => ({ ...item, messages: item.messages.map((message) => (message.id === entry.id ? entry : message)) }));
+    send(quoteMessage(quote), "text", []);
+    toast({ title: "Orçamento enviado", description: `O link foi para ${firstName(conversation.contact.name)}.`, tone: "success" });
+  };
+
+  /* Há conversa para abrir: a caixa de verdade ou a de exemplo. */
+  const usable = live || demo;
+
+  /* Confirmar o compromisso: fica confirmado na agenda e a frase de confirmação sai para o contato pelo mesmo
+     caminho de qualquer mensagem escrita no campo. Com a janela de 24 horas fechada o canal não deixa mandar texto,
+     então só a agenda muda, e o aviso diz isso. */
+  const confirmAppointment = async (conversation: InboxConversation, event: CalendarEvent) => {
+    setConfirmingId(event.id);
+    const result = await callAction(confirmCalendarEventAction({ id: event.id }));
+    setConfirmingId(null);
+    if (!result.ok) {
+      toast({ title: "Não deu para confirmar o compromisso", description: result.error, tone: "danger" });
+      return;
+    }
+    const entry = appointmentMessage(result.event);
+    patch(conversation.id, (item) => ({ ...item, messages: item.messages.map((message) => (message.id === entry.id ? entry : message)) }));
+    const canSend = windowOpen(conversation.windowExpiresAt, new Date().toISOString());
+    if (canSend) send(confirmationText(result.event), "text", []);
+    toast({
+      title: "Compromisso confirmado",
+      description: canSend ? `A confirmação foi enviada para ${firstName(conversation.contact.name)}.` : "A janela de 24 horas está fechada, então a mensagem de confirmação não foi enviada.",
+      tone: canSend ? "success" : "warning",
+    });
+  };
 
   const sorted = useMemo(() => conversations.toSorted(byLastMessage), [conversations]);
   const current = conversations.find((conversation) => conversation.id === selectedId) ?? null;
@@ -371,22 +448,30 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
             onRetry={retry}
             onOpenTemplates={openTemplates}
             onManageQuickReplies={live ? () => setRepliesOpen(true) : undefined}
+            onSchedule={live || demo ? () => setScheduleOpen(true) : undefined}
+            draftVersion={draftVersion}
+            onConfirmAppointment={(event) => void confirmAppointment(current, event)}
+            confirmingId={confirmingId}
+            onQuote={usable ? () => setQuoteOpen(true) : undefined}
+            onSendQuote={(quote) => void sendQuote(current, quote)}
+            sendingQuoteId={sendingQuoteId}
           />
         ) : (
           <div className={styles.threadEmpty}>
+            {/* O vazio no desenho do vazio das tabelas (2026-12-14, a pedido), com o glifo do canal no meio. */}
             <EmptyState
-              icon={ChatsCircleIcon}
-              size="sm"
-              title={live ? "Selecione uma conversa" : `Conecte o ${channel.name}`}
+              icon={usable ? ChatsCircleIcon : channel.icon}
+              satellites={[channel.icon, ChatTextIcon, NotePencilIcon, UserIcon, CalendarPlusIcon, LightningIcon]}
+              title={usable ? "Selecione uma conversa" : `Conecte o ${channel.name}`}
               description={
-                !live
+                !usable
                   ? `As conversas do ${channel.name} da equipe chegam aqui depois de conectar a conta em Configurações, Canais.`
                   : openNew
                     ? `As mensagens do ${channel.name} da equipe aparecem aqui. Escolha uma conversa na lista ou comece uma nova.`
                     : `As mensagens diretas do ${channel.name} da equipe aparecem aqui. Escolha uma conversa na lista.`
               }
             >
-              {!live && (
+              {!usable && (
                 <Button size="sm" radius="md" variant="secondary" iconStart={<LinkIcon />} href="/configuracoes/integracoes/canais">
                   Conectar o {channel.name}
                 </Button>
@@ -423,6 +508,35 @@ export function ChannelInbox({ channel: channelId, sample, live = false }: Chann
       )}
 
       {live && <QuickRepliesDialog open={repliesOpen} replies={sample.quickReplies} onClose={() => setRepliesOpen(false)} />}
+
+      {(live || demo) && current && (
+        <ScheduleDialog
+          open={scheduleOpen}
+          onClose={() => setScheduleOpen(false)}
+          /* Só a conversa de verdade existe no banco; a de exemplo agenda sem vínculo, e o cartão fica na tela. */
+          conversationId={live ? current.id : null}
+          contactName={current.contact.name}
+          channelName={channel.name}
+          me={me}
+          onScheduled={(event, confirm) => scheduled(current.id, event, confirm)}
+        />
+      )}
+
+      {usable && current && (
+        <QuoteComposeDialog
+          open={quoteOpen}
+          onClose={() => setQuoteOpen(false)}
+          /* Só a conversa de verdade existe no banco; a de exemplo gera sem vínculo, e o cartão fica na tela. */
+          conversationId={live ? current.id : null}
+          contact={{ name: current.contact.name, phone: current.contact.phone, email: current.contact.email, company: current.contact.company, city: current.contact.city }}
+          channelName={channel.name}
+          onCreated={(quote) => {
+            setQuoteOpen(false);
+            setConversations((list) => list.map((conversation) => (conversation.id === current.id ? { ...conversation, messages: [...conversation.messages, quoteEntry(quote)] } : conversation)));
+            toast({ title: "Orçamento gerado", description: `${quote.number} está em rascunho. Envie pelo cartão da conversa.`, tone: "success" });
+          }}
+        />
+      )}
 
       {channel.templates && (
       <TemplateDialog

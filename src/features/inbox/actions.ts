@@ -60,6 +60,9 @@ export async function updateInboxConversationAction(input: unknown): Promise<{ o
   return result.ok ? { ok: true } : result;
 }
 
+/* Onde as respostas rápidas aparecem: as três caixas, que as usam, e a página que as gerencia. */
+const QUICK_REPLY_PATHS = ["/whatsapp", "/instagram", "/messenger", "/whatsapp/respostas-rapidas"];
+
 export async function saveQuickReplyAction(input: unknown): Promise<{ ok: true; id: string } | ActionError> {
   const guard = await guardAction("inbox-quick-reply");
   if (!guard.ok) return { ok: false, error: guard.error };
@@ -67,7 +70,7 @@ export async function saveQuickReplyAction(input: unknown): Promise<{ ok: true; 
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
   const result = await saveQuickReply(guard.context.supabase, guard.context.organizationId, guard.context.user.id, parsed.data);
   if (!result.ok) return result;
-  for (const path of ["/whatsapp", "/instagram", "/messenger"]) revalidatePath(path);
+  for (const path of QUICK_REPLY_PATHS) revalidatePath(path);
   refresh();
   return { ok: true, id: result.data.id };
 }
@@ -79,7 +82,7 @@ export async function deleteQuickReplyAction(input: unknown): Promise<{ ok: true
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
   const result = await deleteQuickReply(guard.context.supabase, guard.context.organizationId, parsed.data.id);
   if (!result.ok) return result;
-  for (const path of ["/whatsapp", "/instagram", "/messenger"]) revalidatePath(path);
+  for (const path of QUICK_REPLY_PATHS) revalidatePath(path);
   refresh();
   return { ok: true };
 }

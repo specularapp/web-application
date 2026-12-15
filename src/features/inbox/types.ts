@@ -4,6 +4,9 @@
  * integração entrar, só a leitura e o envio trocam.
  */
 
+import type { CalendarEvent } from "@/features/calendar/summary";
+import type { ConversationQuote } from "@/features/quotes/conversation";
+
 export type DeliveryStatus = "sending" | "sent" | "delivered" | "read" | "failed";
 
 export type MessageAuthor = "contact" | "agent" | "system";
@@ -33,6 +36,14 @@ export type InboxMessage = {
   attachment?: MessageAttachment;
   replyTo?: MessageQuote;
   template?: { header?: string; footer?: string; buttons?: string[] };
+  /**
+   * Um compromisso da agenda marcado de dentro da conversa (2026-12-14). Não é mensagem guardada: a leitura da caixa
+   * monta esta entrada a partir da agenda, na hora em que o compromisso foi marcado, e a conversa desenha o cartão.
+   * Nada disto vai ao contato.
+   */
+  appointment?: CalendarEvent;
+  /** Um orçamento gerado de dentro da conversa, pela mesma regra do compromisso: vem dos orçamentos, e não das mensagens. */
+  quote?: ConversationQuote;
 };
 
 export type ConversationStatus = "aberta" | "aguardando" | "resolvida";

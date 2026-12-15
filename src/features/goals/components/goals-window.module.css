@@ -1,0 +1,67 @@
+/* O título de cada colaborador na janela de metas: o rosto, o nome e quanto da meta dele já foi feito. */
+.member {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+}
+
+.memberName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memberRatio {
+  margin-inline-start: auto;
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-regular);
+  color: var(--color-label-secondary);
+  white-space: nowrap;
+}
+
+/* A comissão do mês de cada um, na ponta da linha do nome. */
+.memberValue {
+  margin-inline-start: auto;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+  white-space: nowrap;
+}
+
+.ownRule {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--touch-target);
+  font-size: var(--text-subheadline);
+  color: var(--color-label);
+}
+
+/* Os níveis da comissão: a partir de quanto, a porcentagem e o tirar, numa linha por nível. */
+.tiers {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.tier {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.tierFoot {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}

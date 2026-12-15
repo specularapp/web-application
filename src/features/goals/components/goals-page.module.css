@@ -1,0 +1,137 @@
+/* A página de metas, na moldura das listas da casa: a barra, os três números da equipe e a tabela (ou os cartões)
+   dos colaboradores. Os fios usam a linha do menu. */
+.screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 100%;
+}
+
+.board {
+  --line: 0.0375rem;
+
+  display: grid;
+  grid-auto-rows: min-content;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-5);
+}
+
+/* A meta da equipe no mês: um número por métrica, com a barra de quanto já foi. */
+.team {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.stat {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.statLabel {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.statValue {
+  font-family: var(--font-display);
+  font-size: var(--text-title-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  color: var(--color-label);
+}
+
+.statFoot {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+/* Quanto da meta já foi, na célula da tabela: a barra e a porcentagem ao lado. */
+.reach {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 7rem;
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.muted {
+  font-size: var(--text-footnote);
+  color: var(--color-label-tertiary);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: var(--line) solid var(--color-border);
+  border-radius: var(--radius-xl);
+}
+
+.cardHead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.cardName {
+  overflow: hidden;
+  font-size: var(--text-subheadline);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--text-footnote);
+}
+
+.fact dt {
+  color: var(--color-label-secondary);
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  color: var(--color-label);
+}
+
+@media (max-width: 47.9375rem) {
+  .board {
+    padding: var(--space-3);
+  }
+}
