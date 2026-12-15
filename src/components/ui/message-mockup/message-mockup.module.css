@@ -106,6 +106,17 @@
 }
 
 /* O balão de quem escreve para o cliente, com a hora, os dois vistos e o botão do link embaixo, depois de um fio. */
+/* O cartão próprio (o do Pix) no lugar do balão, do lado da empresa, como o balão, na largura que o celular dá. */
+.waCustom {
+  justify-self: start;
+  max-width: 86%;
+}
+
+/* O cartão de dentro respeita a largura da tela do aparelho, mesmo quando pede mais. */
+.waCustom > * {
+  max-width: 100%;
+}
+
 .waBubble {
   display: grid;
   gap: var(--space-1);

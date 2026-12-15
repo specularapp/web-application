@@ -22,23 +22,12 @@ export const sendInboxMessageSchema = z.object({
   replyToId: z.uuid().optional(),
 });
 
-const option = z.string().trim().min(1, "Preencha a opção").max(richLimits.option, `Cada opção com até ${richLimits.option} caracteres`);
 const body = z.string().trim().min(1, "Escreva a mensagem").max(richLimits.body, `Use até ${richLimits.body} caracteres`);
 
 /**
- * As mensagens além do texto (2026-12-14): pergunta com opções (a "enquete"), Pix, botão com link, localização, pedir
- * a localização e contato. Os limites são os das docs da Meta; o canal decide o que aceita, no serviço.
+ * As mensagens além do texto (2026-12-14): o Pix e o botão com link. Os limites são os das docs da Meta.
  */
 export const richMessageSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("options"),
-    text: body,
-    options: z
-      .array(option)
-      .min(2, "Dê ao menos duas opções")
-      .max(richLimits.instagramOptions, `No máximo ${richLimits.instagramOptions} opções`)
-      .refine((options) => new Set(options.map((entry) => entry.toLowerCase())).size === options.length, "As opções precisam ser diferentes"),
-  }),
   z.object({
     type: z.literal("pix"),
     amount: z.number().int().min(1, "Informe o valor").max(100_000_000_00, "Valor alto demais"),
@@ -54,21 +43,6 @@ export const richMessageSchema = z.discriminatedUnion("type", [
     text: body,
     label: z.string().trim().min(1, "Escreva o texto do botão").max(richLimits.linkLabel, `Até ${richLimits.linkLabel} caracteres`),
     url: z.url({ protocol: /^https?$/, message: "Use um endereço que começa com https://" }).max(2000),
-  }),
-  z.object({
-    type: z.literal("location"),
-    latitude: z.number().min(-90).max(90),
-    longitude: z.number().min(-180).max(180),
-    name: z.string().trim().max(100).optional(),
-    address: z.string().trim().max(200).optional(),
-  }),
-  z.object({ type: z.literal("location_request"), text: body }),
-  z.object({
-    type: z.literal("contact"),
-    name: z.string().trim().min(2, "Informe o nome").max(120),
-    phone: z.string().trim().max(30).optional(),
-    email: z.union([z.literal(""), z.email("E-mail inválido")]).optional(),
-    company: z.string().trim().max(120).optional(),
   }),
 ]);
 

@@ -263,9 +263,7 @@ export async function richThroughChannel(admin: ChannelsClient, organizationId: 
     const text = await sendWhatsApp(connection.externalId, connection.token, to, `${summary.text}\n\n${summary.footer ?? ""}`.trim());
     return text.ok ? { ...text, fallback: true } : sent;
   }
-  const message = instagramRichMessage(rich, reference);
-  if (!message) return { ok: false, error: "O Instagram não manda esse tipo de mensagem." };
-  return sendInstagramPayload(connection.externalId, connection.token, to, message, connection.unified);
+  return sendInstagramPayload(connection.externalId, connection.token, to, instagramRichMessage(rich, reference), connection.unified);
 }
 
 /** Um modelo aprovado pelo WhatsApp da equipe. */

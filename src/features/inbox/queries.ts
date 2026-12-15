@@ -11,6 +11,14 @@ import type { InboxContact, InboxConversation, InboxMessage, InboxSample } from 
 
 const paths: Record<ChannelKind, string> = { whatsapp: "/whatsapp", instagram: "/instagram", messenger: "/messenger" };
 
+type Reader = Awaited<ReturnType<typeof requireOrganization>>["supabase"];
+
+/* O nome e a logo da equipe, como o contato vê quem manda: a prévia das mensagens usa. */
+async function senderOf(supabase: Reader, organizationId: string) {
+  const { data } = await supabase.from("organizations").select("name, logo_url").eq("id", organizationId).maybeSingle();
+  return { name: data?.name || "Sua empresa", logoUrl: data?.logo_url ?? null };
+}
+
 /* Os compromissos e os orçamentos que nasceram de dentro de cada conversa entram no meio das mensagens dela, na
    ordem do relógio. */
 function withRecords(conversations: InboxConversation[], entries: { conversationId: string | null; message: InboxMessage }[]) {
@@ -31,11 +39,12 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
   const { data: connection } = await supabase.from("channel_connections").select("id").eq("organization_id", organizationId).eq("channel", channel).maybeSingle();
   if (!connection) return null;
 
-  const [conversations, team, templates, quickReplies] = await Promise.all([
+  const [conversations, team, templates, quickReplies, sender] = await Promise.all([
     listInboxConversations(supabase, organizationId, channel),
     inboxTeam(supabase, organizationId),
     channel === "whatsapp" ? inboxTemplates(createAdminClient(), organizationId) : Promise.resolve([]),
     listQuickReplies(supabase, organizationId),
+    senderOf(supabase, organizationId),
   ]);
   const [appointments, quotes] = await Promise.all([listConversationEvents(supabase, organizationId), listConversationQuotes(supabase, organizationId)]);
   const records = [
@@ -45,6 +54,7 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
   return {
     now: new Date().toISOString(),
     me: user.id,
+    sender,
     team,
     conversations: withRecords(conversations, records),
     templates,
@@ -70,7 +80,7 @@ const minutesAgo = (now: number, minutes: number) => new Date(now - minutes * 60
  */
 export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
   const { supabase, organizationId, user } = await requireOrganization(paths[channel]);
-  const team = await inboxTeam(supabase, organizationId);
+  const [team, sender] = await Promise.all([inboxTeam(supabase, organizationId), senderOf(supabase, organizationId)]);
   const now = Date.now();
   const me = team.find((member) => member.id === user.id)?.name ?? "Você";
   const instagram = channel === "instagram";
@@ -126,5 +136,5 @@ export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
     },
   ];
 
-  return { now: new Date(now).toISOString(), me: user.id, team, conversations, templates: [], quickReplies: starterQuickReplies, stages: contactStages };
+  return { now: new Date(now).toISOString(), me: user.id, sender, team, conversations, templates: [], quickReplies: starterQuickReplies, stages: contactStages };
 }

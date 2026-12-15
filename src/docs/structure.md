@@ -2352,22 +2352,34 @@ com a Meta" (o WhatsApp estava em análise com o Wallace; a escolha foi do usuá
   `emojibase-data`, que fica como dependência de desenvolvimento); o `proxy` deixa a pasta passar como estática.
 - O botão de conversa nova virou um "+".
 
-### Enquete, Pix e outros tipos da Meta
+### Pix e botão com link na conversa
 
-A pedido: "integre tudo do Meta, deixe pronto, para enviar enquete, pix etc., tudo bem completo e funcional". O
-anexar do campo ganhou a seção **Mensagem**, com o que o canal manda (`channels/rich.ts`, pelas docs da Meta lidas no
-dia):
+A pedido: "integre tudo do Meta, para enviar enquete, pix etc."; depois "pegue o estilo de enquete e pix do leange-erp"
+e "remova contato, pedir localização, localização e enquete". O anexar do campo tem a seção **Mensagem** com o
+**Pix** e o **Botão com link** (`channels/rich.ts`, pelas docs da Meta lidas no dia), com ícones de contorno como os
+outros itens da lista.
 
-- **Enquete**: nem o WhatsApp Cloud API nem o Instagram têm enquete nativa. Vira pergunta com opções: no WhatsApp, até
-  3 em botões e até 10 em lista; no Instagram, até 13 respostas rápidas. O toque do contato volta como mensagem com a
-  opção.
+- **A janela** (`inbox/components/rich-message-dialog.tsx`), no desenho da janela interativa do ERP da Leange: o
+  formulário à esquerda e, no WhatsApp, "Como o contato vê" à direita, com o celular da casa (o nome e a logo da
+  equipe, de `InboxSample.sender`). No Pix, dentro do celular, o cartão verde do WhatsApp e, logo embaixo, o QR Code
+  (`qrcode`) com o copia e cola.
 - **Pix**: no WhatsApp sai como pedido com Pix (`order_details`, `pix_dynamic_code`); no Instagram, texto com o código.
-  O código copia e cola é o do banco, quando colado na janela, ou o BR Code estático gerado pela chave (`lib/pix.ts`,
-  conferido com o exemplo do manual do Banco Central). Se a conta do WhatsApp não estiver habilitada para pagamentos e
-  a Meta recusar, o Pix sai como texto com o código e a tela avisa. A confirmação do pagamento é com a equipe.
-- **Botão com link** (`cta_url` no WhatsApp, cartão com botão no Instagram), **Localização**, **Pedir localização** e
-  **Contato** (só WhatsApp).
-- A mensagem fica guardada como texto com os botões (`template.rich`), e o balão a mostra como o contato vê. Reenviar
-  uma falha dessas é pelo anexar de novo.
+  O código é o do banco, quando colado, ou o BR Code estático gerado pela chave (`lib/pix.ts`, conferido com o exemplo
+  do manual do Banco Central). Se a Meta recusar o pedido (conta sem pagamentos habilitados), sai como texto com o
+  código e a tela avisa. A confirmação do pagamento é com a equipe. Na conversa, o Pix é o cartão verde do WhatsApp
+  (`pix-message-card.tsx`, do ERP da Leange), que abre o código e o copiar; o valor e o código ficam em
+  `template.amount` e `template.code`.
+- **Botão com link**: `cta_url` no WhatsApp, cartão com botão no Instagram.
 - O que chega: localização e contato do contato viram texto legível, com o link do mapa e o telefone.
 - Rota: `POST /api/v1/conversas/[id]/interativas`.
+
+### Foto de quem convida
+
+A pedido: "quando eu enviar convite, ir com a minha foto corretamente para o usuário na notificação, tudo precisa
+comunicar com a foto". Quem convidou vem do próprio convite gravado (`invited_by`), com o nome e a foto do perfil:
+
+- **Sino**: a notificação leva `actor_avatar_url`, e o aviso mostra o rosto de quem convidou.
+- **E-mail**: o bloco novo `person` do layout de e-mail (`lib/email/layout.ts`), com a foto redonda, o nome e "Convidou
+  você para a equipe"; sem foto, as iniciais.
+- **Página de aceite** (`/convite/[token]`): a foto de quem convidou, com a logo da equipe na quina, e "Fulano convidou
+  você para a Equipe" (`getInvitePreview`, pelo hash do token, só convite em aberto e no prazo).

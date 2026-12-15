@@ -7,6 +7,8 @@ type InviteEmail = {
   name: string;
   teamName: string;
   inviterName: string | null;
+  /** A foto de quem convida, um endereço público; sem ela, as iniciais. */
+  inviterAvatarUrl?: string | null;
   url: string;
 };
 
@@ -29,6 +31,7 @@ export async function sendInviteEmail(input: InviteEmail) {
       {
         badge: "Convite para a equipe",
         blocks: [
+          { type: "person", name: who, photoUrl: input.inviterAvatarUrl, caption: `Convidou você para a equipe ${input.teamName}` },
           { type: "title", text: `${who} convidou você para a ${input.teamName}` },
           { type: "text", html: `Olá, ${strong(input.name)}. Aceite o convite para trabalhar junto na equipe ${strong(input.teamName)} dentro da Specular.` },
           { type: "button", label: "Aceitar o convite", url: input.url },

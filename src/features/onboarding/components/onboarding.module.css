@@ -349,3 +349,21 @@
     min-width: 8rem;
   }
 }
+
+/* Quem convidou, com a foto, e a logo da equipe pequena na quina (2026-12-14). */
+.inviter {
+  position: relative;
+  display: inline-block;
+  width: fit-content;
+  margin-block-end: var(--space-2);
+}
+
+.inviterTeam {
+  position: absolute;
+  inset-inline-end: -0.25rem;
+  inset-block-end: -0.25rem;
+  display: grid;
+  padding: 0.125rem;
+  background-color: var(--color-bg);
+  border-radius: var(--radius-md);
+}

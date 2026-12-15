@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { dbMessage } from "@/lib/db/message";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BillingPlan } from "@/features/billing/schemas";
@@ -516,7 +517,7 @@ async function memberLimitBlock(client: TeamClient, organizationId: string, emai
  * equipe em que a pessoa está agora (ou na mais recente dela), que é onde o sino vai mostrar. Sem equipe nenhuma
  * não há onde mostrar, e o e-mail segue sendo o caminho. Falhar aqui não derruba o convite, que já foi gravado.
  */
-async function notifyInvitee(input: CreateInviteInput, token: string, context: { teamName: string; inviterName: string | null }) {
+async function notifyInvitee(input: CreateInviteInput, token: string, context: { teamName: string; inviterName: string | null; inviterAvatarUrl: string | null }) {
   try {
     const admin = createAdminClient();
     const { data: profile } = await admin.from("profiles").select("id, current_organization_id").eq("email", input.email).maybeSingle();
@@ -541,6 +542,8 @@ async function notifyInvitee(input: CreateInviteInput, token: string, context: {
       p_action_label: "Ver convite",
       p_action_href: `/convite/${token}`,
       p_actor_name: inviter?.slice(0, 120) ?? undefined,
+      /* A foto de quem convida, para o sino mostrar o rosto e não as iniciais (2026-12-14, a pedido). */
+      p_actor_avatar_url: context.inviterAvatarUrl ?? undefined,
     });
     if (error) {
       console.error("notificação do convite falhou:", error.code ?? error.message);
@@ -551,6 +554,35 @@ async function notifyInvitee(input: CreateInviteInput, token: string, context: {
   } catch (error) {
     console.error("notificação do convite falhou:", error instanceof Error ? error.message : error);
   }
+}
+
+/* O nome e a foto do perfil de quem convida. A policy de `profiles` só deixa ler o próprio, por isso o cliente admin. */
+async function inviterProfile(userId: string): Promise<{ name: string | null; avatarUrl: string | null } | null> {
+  const { data } = await createAdminClient().from("profiles").select("full_name, avatar_url").eq("id", userId).maybeSingle();
+  return data ? { name: data.full_name?.trim() || null, avatarUrl: data.avatar_url ?? null } : null;
+}
+
+/**
+ * O convite como a página de aceite mostra (2026-12-14): a equipe com a logo e quem convidou, com a foto. Achado pelo
+ * hash do token, como o `accept_invite` acha; só convite em aberto e dentro do prazo. O token é o segredo do link: quem
+ * tem o link já leu o mesmo no e-mail.
+ */
+export async function getInvitePreview(token: string): Promise<{ teamName: string; teamLogoUrl: string | null; inviterName: string | null; inviterAvatarUrl: string | null; role: MemberRole } | null> {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const hash = createHash("sha256").update(token).digest("hex");
+  const admin = createAdminClient();
+  const { data: invite } = await admin
+    .from("organization_invites")
+    .select("organization_id, invited_by, role, expires_at")
+    .eq("token_hash", hash)
+    .is("accepted_at", null)
+    .maybeSingle();
+  if (!invite || Date.parse(invite.expires_at) < Date.now()) return null;
+  const [{ data: team }, inviter] = await Promise.all([
+    admin.from("organizations").select("name, logo_url").eq("id", invite.organization_id).maybeSingle(),
+    invite.invited_by ? inviterProfile(invite.invited_by) : Promise.resolve(null),
+  ]);
+  return { teamName: team?.name ?? "Equipe", teamLogoUrl: team?.logo_url ?? null, inviterName: inviter?.name ?? null, inviterAvatarUrl: inviter?.avatarUrl ?? null, role: invite.role };
 }
 
 export async function inviteMember(
@@ -572,26 +604,32 @@ export async function inviteMember(
 
   const { data: invite } = await client
     .from("organization_invites")
-    .select("id, name, email, role")
+    .select("id, name, email, role, invited_by")
     .eq("organization_id", input.organizationId)
     .eq("email", input.email)
     .is("accepted_at", null)
     .maybeSingle();
+
+  /* Quem convida, pelo próprio convite gravado: o nome e a foto do perfil vão para o e-mail e para o sino, iguais na
+     tela e na API (2026-12-14, a pedido: "ir com a minha foto corretamente para o usuário na notificação"). */
+  const inviter = invite?.invited_by ? await inviterProfile(invite.invited_by) : null;
+  const who = { teamName: context.teamName, inviterName: inviter?.name || context.inviterName, inviterAvatarUrl: inviter?.avatarUrl ?? null };
 
   await Promise.all([
     sendInviteEmail({
       to: input.email,
       name: input.name,
       teamName: context.teamName,
-      inviterName: context.inviterName,
+      inviterName: who.inviterName,
+      inviterAvatarUrl: who.inviterAvatarUrl,
       url: `${context.origin}/convite/${token}`,
     }),
-    notifyInvitee(input, token, context),
+    notifyInvitee(input, token, who),
   ]);
 
   return {
     ok: true,
-    data: invite ?? { id: crypto.randomUUID(), name: input.name, email: input.email, role: input.role },
+    data: invite ? { id: invite.id, name: invite.name, email: invite.email, role: invite.role } : { id: crypto.randomUUID(), name: input.name, email: input.email, role: input.role },
   };
 }
 

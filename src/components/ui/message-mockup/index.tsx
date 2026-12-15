@@ -11,7 +11,18 @@ export type MockButton = { text: string; kind: "link" | "reply" };
  * Uma mensagem da conversa. `content` desenha o corpo no lugar de `text` (as variáveis em destaque, por exemplo); `text`
  * segue sendo o que o leitor de tela ouve. Cabeçalho, rodapé e botões são os do modelo do WhatsApp (2026-12-09).
  */
-export type MockMessage = { day: string; time: string; text: string; note?: string; content?: ReactNode; header?: string | null; footer?: string | null; buttons?: MockButton[] };
+export type MockMessage = {
+  day: string;
+  time: string;
+  text: string;
+  note?: string;
+  content?: ReactNode;
+  header?: string | null;
+  footer?: string | null;
+  buttons?: MockButton[];
+  /** Um cartão próprio no lugar do balão, como o do Pix, que o WhatsApp desenha do jeito dele (2026-12-14). */
+  custom?: ReactNode;
+};
 
 /** Quem assina a mensagem: a equipe, com a logo quando há. */
 export type MockSender = { name: string; logoUrl?: string | null };
@@ -47,6 +58,9 @@ export function WhatsAppMockup({ sender, messages, button }: { sender: MockSende
               <div key={index} className={styles.waGroup}>
                 <span className={styles.waDay}>{message.day}</span>
                 {message.note && <span className={styles.waNote}>{message.note}</span>}
+                {message.custom ? (
+                  <div className={styles.waCustom}>{message.custom}</div>
+                ) : (
                 <div className={styles.waBubble}>
                   {message.header && <strong className={styles.waHeader}>{message.header}</strong>}
                   <p>{message.content ?? message.text}</p>
@@ -61,6 +75,7 @@ export function WhatsAppMockup({ sender, messages, button }: { sender: MockSende
                     </span>
                   ))}
                 </div>
+                )}
               </div>
             ))}
           </div>

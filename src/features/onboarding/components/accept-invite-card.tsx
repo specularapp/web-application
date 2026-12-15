@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/layout/logo";
 import { useToast } from "@/components/providers/toast-provider";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { TextLink } from "@/components/ui/link";
@@ -15,9 +16,11 @@ import { callAction } from "@/lib/action";
 type AcceptInviteCardProps = {
   token: string;
   email: string | null;
+  /** A equipe e quem convidou, com a foto (2026-12-14); nulo quando o link não vale mais. */
+  invite?: { teamName: string; teamLogoUrl: string | null; inviterName: string | null; inviterAvatarUrl: string | null } | null;
 };
 
-export function AcceptInviteCard({ token, email }: AcceptInviteCardProps) {
+export function AcceptInviteCard({ token, email, invite }: AcceptInviteCardProps) {
   const { toast } = useToast();
   const router = useRouter();
   const [accepting, setAccepting] = useState(false);
@@ -42,8 +45,16 @@ export function AcceptInviteCard({ token, email }: AcceptInviteCardProps) {
         <section className={styles.card}>
           <div className={styles.head}>
             <div className={styles.headText}>
+              {invite && (
+                <span className={styles.inviter}>
+                  <Avatar name={invite.inviterName ?? invite.teamName} src={invite.inviterAvatarUrl ?? undefined} size="lg" shape="circle" />
+                  <span className={styles.inviterTeam}>
+                    <Avatar name={invite.teamName} src={invite.teamLogoUrl ?? undefined} size="xs" shape="rounded" />
+                  </span>
+                </span>
+              )}
               <Text as="h1" variant="title2" weight="medium">
-                Convite para um time
+                {invite ? `${invite.inviterName ?? "Alguém da equipe"} convidou você para a ${invite.teamName}` : "Convite para um time"}
               </Text>
               <Text variant="subheadline" tone="secondary">
                 Aceite para entrar no time e começar a trabalhar junto

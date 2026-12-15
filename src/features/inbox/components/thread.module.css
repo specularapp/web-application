@@ -311,6 +311,17 @@
   display: none;
 }
 
+/* O Pix é o cartão dele, sem o fundo e o rabinho do balão. */
+.bubble[data-pix] {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.bubble[data-pix]::before {
+  display: none;
+}
+
 .bubble[data-media] {
   padding: var(--space-1);
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { richByChannel, richLimits, richSummary } from "@/features/channels/rich";
+import { pixCodeOf, richByChannel, richSummary } from "@/features/channels/rich";
 import { channelLabels, type ChannelKind, type MetaEvent, type InboundMessage, type WhatsAppTemplate } from "@/features/channels/meta";
 import { contactProfileOf, reactThroughChannel, richThroughChannel, sendTemplateThroughChannel, sendThroughChannel, teamOfChannel, whatsappTemplatesOf } from "@/features/channels/service";
 import { listTeamMembers } from "@/features/organizations/service";
@@ -94,6 +94,8 @@ function toMessage(row: MessageRow, byId: Map<string, MessageRow>): InboxMessage
             footer: typeof template.footer === "string" ? template.footer : undefined,
             buttons: Array.isArray(template.buttons) ? template.buttons.filter((button): button is string => typeof button === "string") : undefined,
             rich: typeof template.rich === "string" ? template.rich : undefined,
+            amount: typeof template.amount === "number" ? template.amount : undefined,
+            code: typeof template.code === "string" ? template.code : undefined,
           },
         }
       : {}),
@@ -275,17 +277,13 @@ export async function retryInboxMessage(client: InboxClient, admin: InboxClient,
 }
 
 /**
- * Uma mensagem além do texto numa conversa (2026-12-14): pergunta com opções, Pix, botão com link, localização, pedir a
- * localização e contato, no que o canal aceita. Fica guardada com o texto e os botões que o balão mostra, e sai pela
+ * Uma mensagem além do texto numa conversa (2026-12-14): o Pix e o botão com link. Fica guardada com o texto e os botões que o balão mostra, e sai pela
  * Meta como o tipo de verdade. Dentro da janela de 24 horas, como o texto.
  */
 export async function sendInboxRich(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: SendInboxRichInput): Promise<Result<SentMessage & { fallback: boolean }>> {
   const conversation = await readConversation(client, organizationId, input.conversationId);
   if (!conversation) return { ok: false, error: "Conversa não encontrada." };
   if (!richByChannel[conversation.channel].includes(input.message.type)) return { ok: false, error: `O ${channelLabels[conversation.channel]} não manda esse tipo de mensagem.` };
-  if (input.message.type === "options" && conversation.channel === "whatsapp" && input.message.options.length > richLimits.whatsappOptions) {
-    return { ok: false, error: `No WhatsApp, até ${richLimits.whatsappOptions} opções.` };
-  }
   if (!windowOpen(conversation.window_expires_at)) {
     return { ok: false, error: conversation.channel === "whatsapp" ? "A janela de 24 horas fechou: para falar com o contato, mande um modelo aprovado." : `O ${channelLabels[conversation.channel]} só deixa responder até 24 horas depois da última mensagem do contato.` };
   }
@@ -304,7 +302,14 @@ export async function sendInboxRich(client: InboxClient, admin: InboxClient, org
       kind: "text",
       body: summary.text.slice(0, 4096),
       status: "sending",
-      template: { footer: summary.footer ?? null, buttons: summary.buttons, rich: input.message.type, reference },
+      template: {
+        footer: summary.footer ?? null,
+        buttons: summary.buttons,
+        rich: input.message.type,
+        reference,
+        /* O Pix guarda o valor e o código: a conversa desenha o cartão do Pix com eles. */
+        ...(input.message.type === "pix" ? { amount: input.message.amount, code: pixCodeOf(input.message, reference) } : {}),
+      },
     })
     .select(MESSAGE_COLUMNS)
     .single();

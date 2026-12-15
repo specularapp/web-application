@@ -1,0 +1,157 @@
+/*
+ * O cartão do Pix como o WhatsApp mostra, do ERP da Leange: o verde é o do próprio WhatsApp (não é cor da casa, por
+ * isso fica em valor fixo, nos dois temas, como no aplicativo), na fonte da casa.
+ */
+.wrap {
+  width: min(20.25rem, calc(100vw - 6rem));
+  max-width: 100%;
+  min-width: 0;
+}
+
+.card {
+  display: block;
+  width: 100%;
+  padding: 0.25rem;
+  font-family: inherit;
+  color: #fff;
+  text-align: start;
+  cursor: pointer;
+  background: #144d37;
+  border: 0;
+  border-radius: 0.5rem;
+}
+
+div.card {
+  cursor: default;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.face {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.3125rem 0.4375rem 0.3125rem;
+  background: #103f30;
+  border-radius: 0.3125rem;
+}
+
+.amount {
+  display: block;
+  font-size: 2.25rem;
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pay {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+}
+
+.logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.5625rem;
+  color: #00bca5;
+  background: #fff;
+  border-radius: 0.1875rem;
+}
+
+.logo > svg {
+  width: 1.3125rem;
+  height: 1.3125rem;
+}
+
+.footer {
+  display: flex;
+  gap: 0.3125rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0.1875rem 0.4375rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: #a8bcb4;
+}
+
+.footer > span:first-child {
+  min-width: 0;
+}
+
+.meta {
+  display: inline-flex;
+  flex: none;
+  gap: 0.1875rem;
+  align-items: center;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+
+.meta > svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* O detalhe aberto embaixo do cartão: o código e o copiar, no papel da casa. */
+.details {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  margin-block-start: var(--space-2);
+  font-size: var(--text-footnote);
+  color: var(--color-label);
+  background: var(--color-bg);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.detailsLabel {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.code {
+  padding: var(--space-2);
+  font-family: var(--font-code);
+  font-size: var(--text-caption-1);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  background: var(--color-fill-quaternary);
+  border-radius: var(--radius-md);
+}
+
+.detailsActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.notice {
+  color: var(--color-label-secondary);
+}
+
+@media (max-width: 24rem) {
+  .amount {
+    font-size: 1.875rem;
+  }
+
+  .footer {
+    flex-wrap: wrap;
+  }
+
+  .meta {
+    margin-inline-start: auto;
+  }
+}

@@ -7,6 +7,7 @@ import { MessageText } from "../format";
 import { documentType, formatDuration, formatSize, formatTime } from "../inbox";
 import { QUICK_REACTIONS, type InboxMessage } from "../types";
 import { DeliveryMark } from "./delivery-mark";
+import { PixMessageCard } from "./pix-message-card";
 import { ReplyQuote } from "./reply-quote";
 import styles from "./thread.module.css";
 
@@ -81,8 +82,10 @@ export const MessageBubble = memo(function MessageBubble({ message, first, conta
   const tone = message.kind === "note" ? "note" : message.kind === "template" ? "template" : message.author;
   const pending = out && message.status === "sending";
   /* O modelo aprovado e a mensagem além do texto (enquete, Pix, link) mostram os botões embaixo do balão. */
+  /* O Pix vira o cartão verde do WhatsApp (do ERP da Leange, 2026-12-14), com o código no detalhe. */
+  const pix = message.template?.rich === "pix" && typeof message.template.amount === "number" ? { amount: message.template.amount, code: message.template.code } : null;
   const shaped = message.kind === "template" || Boolean(message.template?.rich);
-  const buttons = shaped ? (message.template?.buttons ?? []) : [];
+  const buttons = shaped && !pix ? (message.template?.buttons ?? []) : [];
   const media = message.kind === "image";
   const reactions = message.reactions ?? [];
   const mine = reactions.find((reaction) => reaction.from === "agent")?.emoji;
@@ -106,7 +109,7 @@ export const MessageBubble = memo(function MessageBubble({ message, first, conta
   return (
     <div className={styles.row} data-out={out || undefined} data-first={first || undefined}>
       <div className={buttons.length > 0 ? styles.templateStack : styles.passThrough}>
-        <div className={styles.bubble} data-tone={tone} data-first={first || undefined} data-media={media || undefined} data-reacted={reactions.length > 0 || undefined} data-pending={pending || undefined} aria-busy={pending || undefined}>
+        <div className={styles.bubble} data-tone={tone} data-first={first || undefined} data-media={media || undefined} data-reacted={reactions.length > 0 || undefined} data-pix={pix ? "" : undefined} data-pending={pending || undefined} aria-busy={pending || undefined}>
           {first && out && (
             <span className={styles.bubbleAuthor}>
               {message.kind === "note" ? (
@@ -152,24 +155,28 @@ export const MessageBubble = memo(function MessageBubble({ message, first, conta
 
           {message.kind === "template" && message.template?.header && <strong className={styles.templateHeader}>{message.template.header}</strong>}
 
-          {message.text && (
+          {pix && <PixMessageCard amount={pix.amount} code={pix.code} time={formatTime(message.at)} ticks={out && message.status ? <DeliveryMark status={message.status} /> : undefined} />}
+
+          {message.text && !pix && (
             <p className={styles.text}>
               <MessageText text={message.text} />
               {!message.template?.footer && <span className={styles.spacer} data-out={out || undefined} aria-hidden="true" />}
             </p>
           )}
 
-          {shaped && message.template?.footer && (
+          {shaped && !pix && message.template?.footer && (
             <small className={styles.templateFooter}>
               {message.template.footer}
               <span className={styles.spacer} data-out={out || undefined} aria-hidden="true" />
             </small>
           )}
 
+          {!pix && (
           <span className={styles.meta} data-overlay={media && !message.text ? "" : undefined}>
             <time dateTime={message.at}>{formatTime(message.at)}</time>
             {out && message.status && <DeliveryMark status={message.status} />}
           </span>
+          )}
 
           {/* A barra da mensagem ao passar o ponteiro, como no WhatsApp e no ERP da Milena Kerbage (2026-12-14): as
               reações rápidas nas mensagens do contato, o responder e o menu de mais opções. */}

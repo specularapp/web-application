@@ -25,7 +25,7 @@ import { byLastMessage, fillTemplate, firstName, formatPhone, windowOpen, type I
 import type { DeliveryStatus, MessageKind, MessageQuote, MessageReaction, MessageTemplate, InboxContact, InboxConversation, InboxMessage, InboxSample } from "../types";
 import { channels, InboxChannelProvider, type ChannelId } from "../channels";
 import { whatsappPlain } from "../format";
-import { richByChannel, richSummary, type RichKind, type RichMessage } from "@/features/channels/rich";
+import { pixCodeOf, richByChannel, richSummary, type RichKind, type RichMessage } from "@/features/channels/rich";
 import { ContactPanel } from "./contact-panel";
 import { RichMessageDialog } from "./rich-message-dialog";
 import { ConversationList } from "./conversation-list";
@@ -314,8 +314,18 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
     const conversationId = current.id;
     if (!live) {
       /* A conversa de exemplo: a mensagem fica só na tela, como sairia, e anda até entregue. */
-      const summary = richSummary(message, `demo${Date.now().toString(36)}`);
-      const entry: InboxMessage = { id: localId("rica"), author: "agent", authorName: meName, at: new Date().toISOString(), kind: "text", text: summary.text, status: "sending", template: { footer: summary.footer, buttons: summary.buttons, rich: message.type } };
+      const reference = `demo${Date.now().toString(36)}`;
+      const summary = richSummary(message, reference);
+      const entry: InboxMessage = {
+        id: localId("rica"),
+        author: "agent",
+        authorName: meName,
+        at: new Date().toISOString(),
+        kind: "text",
+        text: summary.text,
+        status: "sending",
+        template: { footer: summary.footer, buttons: summary.buttons, rich: message.type, ...(message.type === "pix" ? { amount: message.amount, code: pixCodeOf(message, reference) } : {}) },
+      };
       append(conversationId, [entry]);
       deliver(conversationId, [entry.id]);
       setRichKind(null);
@@ -651,7 +661,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
       )}
 
       {usable && current && (
-        <RichMessageDialog kind={richKind} channel={channelId} channelName={channel.name} contactName={current.contact.name} sending={sendingRich} onClose={() => setRichKind(null)} onSend={(message) => void sendRich(message)} />
+        <RichMessageDialog kind={richKind} channel={channelId} channelName={channel.name} contactName={current.contact.name} sender={sample.sender} sending={sendingRich} onClose={() => setRichKind(null)} onSend={(message) => void sendRich(message)} />
       )}
 
       <ConfirmDialog

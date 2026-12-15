@@ -50,7 +50,7 @@ export type InboxMessage = {
   /** As reações da equipe e do contato (2026-12-14). */
   reactions?: MessageReaction[];
   /** O modelo aprovado, ou a mensagem além do texto (`rich`: pergunta com opções, Pix, link, localização, contato). */
-  template?: { header?: string; footer?: string; buttons?: string[]; rich?: string };
+  template?: { header?: string; footer?: string; buttons?: string[]; rich?: string; amount?: number; code?: string };
   /**
    * Um compromisso da agenda marcado de dentro da conversa (2026-12-14). Não é mensagem guardada: a leitura da caixa
    * monta esta entrada a partir da agenda, na hora em que o compromisso foi marcado, e a conversa desenha o cartão.
@@ -131,6 +131,8 @@ export type QuickReply = { id: string; shortcut: string; title: string; text: st
 export type ContactStage = { id: string; label: string; hue: string };
 
 export type InboxSample = {
+  /** Quem manda, como o contato vê: o nome e a logo da equipe, para a prévia das mensagens. */
+  sender?: { name: string; logoUrl: string | null };
   /** O instante em que a amostra foi montada: as datas relativas da tela partem dele. */
   now: string;
   /** Quem está na tela. */

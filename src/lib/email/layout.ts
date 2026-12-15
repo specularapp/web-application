@@ -23,7 +23,12 @@ export type EmailBlock =
   | { type: "steps"; items: string[] }
   | { type: "code"; value: string }
   | { type: "button"; label: string; url: string; fallback?: boolean }
-  | { type: "note"; html: string };
+  | { type: "note"; html: string }
+  /**
+   * Quem fala com a pessoa (2026-12-14, a pedido: "quando eu enviar convite, ir com a minha foto"): a foto redonda, o
+   * nome e uma linha embaixo. Sem foto, as iniciais num círculo.
+   */
+  | { type: "person"; name: string; photoUrl?: string | null; caption?: string };
 
 /** O primeiro cartão é o de abertura, com a faixa de degradê e a etiqueta. */
 export type EmailCard = { badge?: string; blocks: EmailBlock[] };
@@ -91,6 +96,19 @@ function block(item: EmailBlock) {
     }
     case "note":
       return `<p style="margin:20px 0 0;${font(14, `line-height:1.6;color:${C.muted};`)}">${item.html}</p>`;
+    case "person": {
+      const initials =
+        item.name
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((part) => part[0]?.toUpperCase() ?? "")
+          .join("") || "?";
+      const photo = item.photoUrl && /^https:\/\//.test(item.photoUrl)
+        ? `<img src="${escapeHtml(item.photoUrl)}" alt="${escapeHtml(item.name)}" width="56" height="56" style="display:block;width:56px;height:56px;border:0;border-radius:28px;object-fit:cover;" />`
+        : `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="56" height="56" align="center" valign="middle" style="width:56px;height:56px;border-radius:28px;background-color:${C.rule};${font(20, `font-weight:700;color:${C.ink};`)}">${escapeHtml(initials)}</td></tr></table>`;
+      return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr><td valign="middle" width="56" style="width:56px;">${photo}</td><td valign="middle" style="padding:0 0 0 14px;"><p style="margin:0;${font(17, `line-height:1.3;font-weight:700;color:${C.ink};`)}">${escapeHtml(item.name)}</p>${item.caption ? `<p style="margin:4px 0 0;${font(14, `line-height:1.4;color:${C.muted};`)}">${escapeHtml(item.caption)}</p>` : ""}</td></tr></table>`;
+    }
   }
 }
 
@@ -146,6 +164,8 @@ const plain = (html: string) =>
 
 function textOf(item: EmailBlock): string {
   switch (item.type) {
+    case "person":
+      return [item.name, item.caption].filter(Boolean).join("\n");
     case "title":
     case "subtitle":
       return item.text;
