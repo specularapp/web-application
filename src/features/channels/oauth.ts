@@ -139,7 +139,8 @@ async function inspectToken(token: string, app: MetaApp = mainApp()) {
     return Array.isArray(targets) ? targets.map(text).filter(isMetaId) : [];
   };
   const expires = Number(data.expires_at);
-  return { ok: true as const, userId: isMetaId(text(data.user_id)) ? text(data.user_id) : null, targetsOf, expiresAt: expires > 0 ? new Date(expires * 1000).toISOString() : null };
+  const granted = scopes.map((entry) => text(entry.scope)).filter(Boolean);
+  return { ok: true as const, userId: isMetaId(text(data.user_id)) ? text(data.user_id) : null, targetsOf, granted, expiresAt: expires > 0 ? new Date(expires * 1000).toISOString() : null };
 }
 
 /** O código do Login do Facebook para empresas trocado pelo token, no servidor. */
@@ -375,6 +376,11 @@ async function discoverInstagramUnified(code: string): Promise<Discovery> {
     const subscribed = await graph(facebookGraph(`${accountId}/subscribed_apps?subscribed_fields=${INSTAGRAM_FIELDS}`), { method: "POST", token });
     if (!subscribed.ok) return { ok: false, error: why(subscribed, "A Meta não inscreveu a conta do Instagram no app") };
   }
+
+  /* O que a Meta concedeu e o que ficou inscrito, só os nomes (2026-12-15, na homologação: comentários chegavam e
+     DMs não). Sem a permissão de mensagens no login, a inscrição passa e as DMs nunca vêm. */
+  const fields = await graph(facebookGraph(`${accountId}/subscribed_apps`), { method: "GET", token });
+  console.info("Instagram conectado:", JSON.stringify({ conta: accountId, permissoes: inspected.granted, inscricao: fields.ok ? fields.data : fields.error }));
 
   const me = await graph(facebookGraph("me?fields=client_business_id"), { method: "GET", token });
   const business = me.ok ? text(me.data.client_business_id) : "";
