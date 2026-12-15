@@ -28,5 +28,5 @@ export async function POST(request: Request) {
     if (!writes) return Response.json({ error: "Seu acesso nesta equipe é só de leitura." }, { status: 403 });
     return fromResult(await generatePayment(createAdminClient(), organizationId, body.data.gerar));
   }
-  return fromMutation(await connectPaymentProvider(supabase, organizationId, userId, body.data), organizationId, []);
+  return fromMutation(await connectPaymentProvider(supabase, createAdminClient(), organizationId, userId, body.data), organizationId, []);
 }

@@ -19,7 +19,7 @@ export async function connectPaymentAction(input: unknown): Promise<{ ok: true; 
   const parsed = connectPaymentSchema.safeParse(input);
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
   const { supabase, organizationId, user } = guard.context;
-  const saved = await connectPaymentProvider(supabase, organizationId, user.id, parsed.data);
+  const saved = await connectPaymentProvider(supabase, createAdminClient(), organizationId, user.id, parsed.data);
   if (!saved.ok) return saved;
   await revalidateDomain(organizationId, [], [PATH], false);
   return { ok: true, connection: saved.data };
@@ -30,7 +30,7 @@ export async function disconnectPaymentAction(input: unknown): Promise<{ ok: tru
   if (!guard.ok) return guard;
   const parsed = paymentProviderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
-  const removed = await disconnectPaymentProvider(guard.context.supabase, guard.context.organizationId, parsed.data.provider);
+  const removed = await disconnectPaymentProvider(guard.context.supabase, createAdminClient(), guard.context.organizationId, parsed.data.provider);
   if (!removed.ok) return removed;
   await revalidateDomain(guard.context.organizationId, [], [PATH], false);
   return { ok: true };

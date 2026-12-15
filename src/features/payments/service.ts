@@ -192,25 +192,45 @@ export async function listPaymentConnections(client: PaymentsClient, organizatio
   return (data ?? []).flatMap((row) => (isPaymentProvider(row.provider) ? [{ id: row.id, provider: row.provider, accountLabel: row.account_label, live: row.live, connectedAt: row.created_at }] : []));
 }
 
+/* Quem conecta e desconecta: dono ou admin, com a escrita liberada (o 2FA da equipe entra por `can_write`). Conferido
+   pela sessão; a gravação vai pela chave de serviço, porque a tela não lê a cifra e o "insere ou troca" precisa ler a
+   linha que já existe (2026-12-15: o dono recebia a recusa da RLS ao conectar o Mercado Pago). */
+async function canManagePayments(client: PaymentsClient, organizationId: string): Promise<Result<null>> {
+  const [{ data: writes }, { data: manager }] = await Promise.all([
+    client.rpc("can_write", { p_organization_id: organizationId }),
+    client.rpc("has_role", { p_organization_id: organizationId, p_roles: ["owner", "admin"] }),
+  ]);
+  if (!manager) return { ok: false, error: "Só quem é dono ou admin da equipe conecta uma conta de recebimento." };
+  if (!writes) return { ok: false, error: "A equipe pede a verificação em duas etapas para mudar as integrações. Entre com o segundo fator e tente de novo." };
+  return { ok: true, data: null };
+}
+
 /** Confere a chave no provedor e guarda cifrada. Conectar de novo o mesmo provedor troca a chave. */
-export async function connectPaymentProvider(client: PaymentsClient, organizationId: string, userId: string, input: ConnectPaymentInput): Promise<Result<PaymentConnectionView>> {
+export async function connectPaymentProvider(client: PaymentsClient, admin: PaymentsClient, organizationId: string, userId: string, input: ConnectPaymentInput): Promise<Result<PaymentConnectionView>> {
+  const allowed = await canManagePayments(client, organizationId);
+  if (!allowed.ok) return allowed;
+
   const inspected = await inspectKey(input.provider, input.secret);
   if (!inspected.ok) return inspected;
 
-  const { error } = await client.from("payment_connections").upsert(
+  const { error } = await admin.from("payment_connections").upsert(
     { organization_id: organizationId, provider: input.provider, account_label: inspected.data.label.slice(0, 120), live: inspected.data.live, secret_cipher: sealSecret(input.secret), connected_by: userId },
     { onConflict: "organization_id,provider" },
   );
-  if (error) return { ok: false, error: error.code === "42501" ? "Só quem é dono ou admin da equipe conecta uma conta de recebimento." : "Não deu para guardar a conta. Tente de novo em instantes." };
+  if (error) {
+    console.error("conta de recebimento não foi guardada:", error.code, error.message);
+    return { ok: false, error: "Não deu para guardar a conta. Tente de novo em instantes." };
+  }
 
   const saved = (await listPaymentConnections(client, organizationId)).find((entry) => entry.provider === input.provider);
   return saved ? { ok: true, data: saved } : { ok: false, error: "A conta foi conferida, mas não apareceu na lista. Atualize a página." };
 }
 
-export async function disconnectPaymentProvider(client: PaymentsClient, organizationId: string, provider: PaymentProvider): Promise<Result<null>> {
-  const { error, count } = await client.from("payment_connections").delete({ count: "exact" }).eq("organization_id", organizationId).eq("provider", provider);
+export async function disconnectPaymentProvider(client: PaymentsClient, admin: PaymentsClient, organizationId: string, provider: PaymentProvider): Promise<Result<null>> {
+  const allowed = await canManagePayments(client, organizationId);
+  if (!allowed.ok) return allowed;
+  const { error } = await admin.from("payment_connections").delete().eq("organization_id", organizationId).eq("provider", provider);
   if (error) return { ok: false, error: "Não deu para desconectar. Tente de novo em instantes." };
-  if (!count) return { ok: false, error: "Só quem é dono ou admin da equipe desconecta uma conta de recebimento." };
   return { ok: true, data: null };
 }
 
