@@ -1,39 +1,79 @@
 /*
- * O campo no pé da conversa: uma barra de ponta a ponta com o fio só em cima, o texto alinhado com as mensagens e as
- * funções embaixo. Respostas rápidas e emojis sobem da barra como uma folha só, por cima do fim da conversa.
+ * O campo no pé da conversa, no desenho do compositor da página do SpeculAI (2026-12-14, a pedido: "pegue o padrão
+ * e estilo dos anexos e tudo mais da IA e adapte minimalista"): a moldura cinza com as fichas dos anexos, o cartão de
+ * papel com o texto e a barra de botões quadrados, todos na mesma medida. Respostas rápidas e emojis sobem do campo
+ * como uma folha só, por cima do fim da conversa.
  */
 .composer {
+  --ink-line: light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.1));
+  --ink-lift: 0 0.0625rem 0.125rem light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4));
+  --paper: light-dark(var(--color-bg), var(--color-bg-tertiary));
+  --bar-size: 2rem;
+  --bar-radius: 0.625rem;
+  --bar-glyph: 1rem;
+
   position: relative;
   display: grid;
-}
-
-/* No escuro a barra ganha um destaque suave sobre a conversa (2026-10-26, a pedido): no fundo quase preto, a
-   mesma cor da página fazia o campo sumir; no claro ela continua a da página. */
-.box {
-  display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) clamp(var(--space-3), 4%, var(--space-12)) var(--space-2);
-  background-color: light-dark(var(--color-bg), color-mix(in oklab, var(--color-label) 8%, var(--color-bg)));
-  border-block-start: var(--line);
+  padding: var(--space-2) clamp(var(--space-3), 4%, var(--space-12)) var(--space-3);
 }
 
-/* A nota interna troca o fundo da barra pelo amarelo das notas, para ninguém mandar ao cliente o que era da equipe */
-.box[data-note] {
+/* A moldura: o cinza leve com o fio, que segura as fichas dos anexos em cima do cartão. */
+.tray {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.1875rem;
+  background-color: light-dark(rgb(0 0 0 / 0.025), rgb(255 255 255 / 0.04));
+  border: 0.0625rem solid light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+  border-radius: 1.25rem;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.tray[data-dragging] {
+  border-style: dashed;
+  border-color: var(--color-label-secondary);
+}
+
+/* O cartão de papel: a resposta citada, o campo e a barra. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+  background-color: var(--paper);
+  border: 0.0625rem solid var(--ink-line);
+  border-radius: 1.0625rem;
+  box-shadow: 0 0.0625rem 0.1875rem light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4));
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.sheet:focus-within {
+  border-color: color-mix(in oklab, var(--color-label) 22%, var(--ink-line));
+}
+
+/* A nota interna troca o papel pelo amarelo das notas, para ninguém mandar ao cliente o que era da equipe. */
+.sheet[data-note] {
   background-color: var(--tone-note);
 }
 
 .field {
   display: block;
   width: 100%;
-  min-height: var(--space-12);
+  min-height: 2.75rem;
   max-height: 11rem;
-  padding: var(--space-1) var(--space-1) 0;
+  padding: var(--space-1) 0 0;
+  overflow-y: auto;
   font-family: var(--font-body);
   /* Piso de 16px, senão o iPhone dá zoom ao focar. */
   font-size: max(16px, var(--text-subheadline));
   line-height: var(--leading-normal);
   letter-spacing: var(--tracking-tight);
   color: var(--color-label);
+  field-sizing: content;
   resize: none;
   background: transparent;
   border: 0;
@@ -41,58 +81,165 @@
 }
 
 .field::placeholder {
-  color: var(--color-placeholder);
+  color: light-dark(rgb(0 0 0 / 0.32), rgb(255 255 255 / 0.34));
 }
 
-.tools {
+.recording {
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  justify-content: space-between;
+  min-width: 0;
+  font-size: var(--text-caption-1);
 }
 
-.toolGroup {
+.recordingTime {
+  font-weight: var(--weight-medium);
+  color: var(--color-danger);
+}
+
+.recordingLabel {
+  color: var(--color-label-secondary);
+}
+
+/* A barra: o anexar, os dois grupos e, na outra ponta, a dica do Enter, o microfone e o enviar. */
+.toolbar {
   display: flex;
-  gap: var(--space-half);
+  flex-wrap: wrap;
+  gap: 0.375rem;
   align-items: center;
   min-width: 0;
 }
 
-.toolGroup:last-child {
-  gap: var(--space-3);
-}
-
-.tool.tool[data-on] {
+.square {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--bar-size);
+  height: var(--bar-size);
+  padding: 0;
   color: var(--color-label);
-  background-color: var(--color-fill-tertiary);
+  cursor: pointer;
+  background-color: var(--paper);
+  border: 0.0625rem solid var(--ink-line);
+  border-radius: var(--bar-radius);
+  box-shadow: var(--ink-lift);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
-.toolDivider {
-  width: 0.0625rem;
-  height: var(--space-4);
-  margin-inline: var(--space-1);
-  background-color: var(--color-border);
+.square svg {
+  width: var(--bar-glyph);
+  height: var(--bar-glyph);
 }
 
-.hints {
+@media (hover: hover) {
+  .square:hover:not(:disabled) {
+    background-color: light-dark(rgb(0 0 0 / 0.03), rgb(255 255 255 / 0.06));
+  }
+}
+
+.square:focus-visible,
+.groupButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* O enviar pronto: a mesma caixa, cheia na tinta do texto. */
+.square[data-tone="primary"] {
+  color: var(--color-bg);
+  background-color: var(--color-label);
+  border-color: var(--color-label);
+}
+
+@media (hover: hover) {
+  .square[data-tone="primary"]:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--color-label) 85%, var(--color-bg));
+  }
+}
+
+.square:disabled {
+  color: var(--color-label-tertiary);
+  cursor: default;
+  box-shadow: none;
+}
+
+.square[data-recording] {
+  color: var(--color-danger);
+}
+
+/* Os grupos, como os modos da IA: o cinza com cada glifo num quadrado, o escolhido em papel com fio e sombra. */
+.group {
   display: inline-flex;
-  gap: var(--space-3);
+  gap: 0.125rem;
   align-items: center;
-  overflow: hidden;
+  height: var(--bar-size);
+  padding: 0.125rem;
+  background-color: light-dark(rgb(0 0 0 / 0.045), rgb(255 255 255 / 0.07));
+  border-radius: var(--bar-radius);
+}
+
+.groupButton {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  color: color-mix(in oklab, var(--color-label) 72%, transparent);
+  cursor: pointer;
+  background: transparent;
+  border: 0.0625rem solid transparent;
+  border-radius: 0.5rem;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.groupButton svg {
+  width: var(--bar-glyph);
+  height: var(--bar-glyph);
+}
+
+@media (hover: hover) {
+  .groupButton:hover:not(:disabled) {
+    color: var(--color-label);
+  }
+}
+
+.groupButton[aria-pressed="true"] {
+  color: var(--color-label);
+  background-color: var(--paper);
+  border-color: var(--ink-line);
+  box-shadow: 0 0.0625rem 0.1875rem light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
+}
+
+.groupButton:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.end {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.375rem;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.hint {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-inline-end: var(--space-1);
   font-size: var(--text-caption-2);
   color: var(--color-label-tertiary);
   white-space: nowrap;
 }
 
-/* Onde não sobra largura, as dicas de teclado saem antes de qualquer botão: primeiro a do Shift, depois as outras */
-@container thread (max-width: 40rem) {
-  .hints > span:last-child {
-    display: none;
-  }
-}
-
-@container thread (max-width: 30rem) {
-  .hints {
+/* Onde não sobra largura, a dica do Enter sai antes de qualquer botão. */
+@container thread (max-width: 34rem) {
+  .hint {
     display: none;
   }
 }
@@ -108,19 +255,39 @@
   }
 }
 
+@media (pointer: coarse) {
+  .composer {
+    --bar-size: 2.5rem;
+    --bar-glyph: 1.125rem;
+  }
+
+  .groupButton {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tray,
+  .sheet,
+  .square,
+  .groupButton {
+    transition: none;
+  }
+}
+
 /* ---------- Janela fechada ---------- */
 
+/* O aviso da janela de 24 horas, em cima da moldura, sem caixa: o cadeado, a frase e o botão do modelo. */
 .closedStrip {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
   align-items: center;
-  padding: var(--space-2) clamp(var(--space-3), 4%, var(--space-12));
+  padding-inline: var(--space-1);
   font-size: var(--text-footnote);
   line-height: var(--leading-tight);
   color: var(--color-label-secondary);
-  background-color: var(--color-bg);
-  border-block-start: var(--line);
 }
 
 .closedStrip > svg {
@@ -135,65 +302,22 @@
   min-width: 12rem;
 }
 
-/* ---------- Anexos ---------- */
-
-.attachments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: 0;
-  margin: 0;
-  list-style: none;
-}
-
-.attachments li {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  max-width: 16rem;
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
-  background-color: var(--color-fill-quaternary);
-  border-radius: var(--radius-md);
-}
-
-.attachments li > svg {
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  color: var(--color-label-secondary);
-}
-
-.attachments li > span {
-  display: grid;
-  min-width: 0;
-  line-height: var(--leading-tight);
-}
-
-.attachments strong {
-  overflow: hidden;
-  font-size: var(--text-caption-1);
-  font-weight: var(--weight-medium);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.attachments small {
-  font-size: var(--text-caption-2);
-  color: var(--color-label-secondary);
-}
-
 /* ---------- Respostas rápidas e emojis ---------- */
 
+/* Os dois painéis abrem dentro da moldura do campo, acima do cartão, no fundo dela (2026-12-14, a pedido: "faça o bg
+   do input se comunicar com o emoji e resposta rápida para se fundir e ficar tudo mesclado"): sem caixa própria, sem
+   sombra, só o conteúdo. A moldura cresce para cima e o campo segue embaixo. */
 .quick,
 .emojiPanel {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 100%;
-  z-index: 4;
-  height: min(18rem, 50dvh);
+  height: min(18rem, 45dvh);
+  min-height: 0;
   overflow: hidden;
-  background-color: var(--color-bg);
-  border-block-start: var(--line);
+  /* O mesmo papel do cartão do campo, com o fio e a sombra curta (2026-12-14, a pedido: "coloque o bg mesmo assim,
+     para ficar top e suave em ambas"): dois cartões na mesma moldura. */
+  background-color: var(--paper);
+  border: 0.0625rem solid var(--ink-line);
+  border-radius: 1.0625rem;
+  box-shadow: 0 0.0625rem 0.1875rem light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4));
   animation: rise var(--duration-base) var(--ease-settle);
 }
 
@@ -217,7 +341,7 @@
   padding: var(--space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-inline-end: var(--line);
+  border-inline-end: 0.0625rem solid light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
 }
 
 .quickItem {
@@ -225,8 +349,8 @@
   gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
-  min-height: var(--control-height-sm);
-  padding: var(--space-1) var(--space-2);
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
   font: inherit;
   font-size: var(--text-footnote);
   font-weight: var(--weight-medium);
@@ -234,9 +358,11 @@
   text-align: start;
   cursor: pointer;
   background: transparent;
-  border: 0;
-  border-radius: var(--radius-md);
-  transition: background-color var(--duration-fast) var(--ease-standard);
+  border: 0.0625rem solid transparent;
+  border-radius: 0.75rem;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
 }
 
 .quickItem > span {
@@ -246,8 +372,10 @@
   white-space: nowrap;
 }
 
+/* A escolhida em papel com fio e sombra curta, como o modo escolhido da barra. */
 .quickItem[data-active] {
-  background-color: var(--color-fill-tertiary);
+  background-color: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.07));
+  border-color: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.06));
 }
 
 .quickPreview {
@@ -255,7 +383,7 @@
   flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -263,10 +391,14 @@
 .quickPreview > p {
   flex: 1;
   margin: 0;
+  padding: var(--space-3);
   font-size: var(--text-footnote);
   line-height: var(--leading-relaxed);
   color: var(--color-label);
   white-space: pre-wrap;
+  background-color: light-dark(rgb(0 0 0 / 0.025), rgb(255 255 255 / 0.04));
+  border: 0.0625rem solid light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+  border-radius: 0.75rem;
 }
 
 .quickKeys {
@@ -308,50 +440,152 @@
   }
 }
 
-.emojiPanel {
-  display: grid;
-  align-content: start;
+/* ---------- O seletor de emoji (frimousse) ---------- */
+
+.emojiRoot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.emojiTop {
+  display: flex;
   gap: var(--space-2);
-  padding: var(--space-2);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  align-items: center;
+  padding: var(--space-2) var(--space-2) var(--space-1);
 }
 
-.emojiGrid {
+/* A busca no desenho do campo: o fundo cinza da moldura, o canto e o fio. */
+.emojiSearch {
+  flex: 1;
+  min-width: 0;
+  height: 2.25rem;
+  padding-inline: var(--space-3);
+  font-family: var(--font-body);
+  font-size: max(16px, var(--text-footnote));
+  color: var(--color-label);
+  background-color: light-dark(rgb(0 0 0 / 0.035), rgb(255 255 255 / 0.06));
+  border: 0.0625rem solid light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+  border-radius: 0.75rem;
+  outline: none;
+}
+
+.emojiSearch::placeholder {
+  color: light-dark(rgb(0 0 0 / 0.32), rgb(255 255 255 / 0.34));
+}
+
+.emojiSearch:focus-visible {
+  border-color: color-mix(in oklab, var(--color-label) 22%, var(--ink-line));
+}
+
+.emojiSkin {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--control-height-sm), 1fr));
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  font-size: 1.125rem;
+  cursor: pointer;
+  background-color: var(--paper);
+  border: 0.0625rem solid var(--ink-line);
+  border-radius: 0.75rem;
+  box-shadow: var(--ink-lift);
 }
 
-.emoji {
+.emojiViewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  outline: none;
+}
+
+.emojiNote {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  height: var(--control-height-sm);
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.emojiList {
+  padding-block-end: var(--space-2);
+  user-select: none;
+}
+
+.emojiCategory {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--text-caption-1);
+  font-weight: var(--weight-semibold);
+  color: var(--color-label-secondary);
+  /* O papel do cartão, opaco, para o cabeçalho fixo cobrir os emojis que rolam por baixo. */
+  background-color: var(--paper);
+}
+
+.emojiRow {
+  gap: 0.125rem;
+  padding-inline: var(--space-2);
+  scroll-margin-block: var(--space-2);
+}
+
+.emojiButton {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  aspect-ratio: 1;
+  max-width: 2.5rem;
   padding: 0;
-  font-size: var(--text-title-3);
+  font-size: 1.375rem;
   line-height: 1;
   cursor: pointer;
-  background: none;
+  background: transparent;
   border: 0;
-  border-radius: var(--radius-md);
-  transition: background-color var(--duration-fast) var(--ease-standard);
+  border-radius: 0.625rem;
+}
+
+.emojiButton[data-active] {
+  background-color: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1));
+}
+
+/* O emoji apontado embaixo, com o nome em português. */
+.emojiFooter {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  border-block-start: 0.0625rem solid light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08));
+}
+
+.emojiFooterGlyph {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.emojiFooterLabel {
+  overflow: hidden;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (hover: hover) {
-  .quickItem:hover,
-  .emoji:hover {
-    background-color: var(--color-fill-quaternary);
+  .quickItem:hover {
+    background-color: light-dark(rgb(0 0 0 / 0.025), rgb(255 255 255 / 0.05));
   }
 
   .quickItem:focus-visible,
-  .emoji:focus-visible {
+  .emojiSkin:focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: -2px;
   }
 }
 
 @media (pointer: coarse) {
-  .quickItem,
-  .emoji {
+  .quickItem {
     min-height: var(--touch-target);
   }
 }

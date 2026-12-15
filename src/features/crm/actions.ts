@@ -73,6 +73,7 @@ export async function moveOpportunityAction(input: unknown): Promise<Opportunity
     guard.context.organizationId,
     parsed.data.id,
     parsed.data.stage,
+    { lostReason: parsed.data.lostReason, lostNote: parsed.data.lostNote },
   );
   if (!moved.ok) return { ok: false, error: moved.error };
 

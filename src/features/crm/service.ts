@@ -17,6 +17,7 @@ import type {
   OpportunitySource,
   OpportunityTemperature,
 } from "./summary";
+import { lossLabel, lossReasonValues, type LossReason } from "./loss";
 import type { CrmFunnel, CrmOpenCounts, CrmTreeNode, FunnelGlyph } from "./tree";
 
 /** A regra do funil de vendas contra o banco, na mesma forma dos outros domínios. */
@@ -34,7 +35,7 @@ const columns = `
   contact_name, contact_email, contact_phone, stage, value, temperature, probability, city, state,
   expected_at, entered_at, closed_at, stage_since, first_response_minutes, average_response_minutes,
   owner_id, tags, source, attribution, partner_code, last_touch_at, next_step_label, next_step_at,
-  attachments, activity,
+  attachments, activity, lost_reason, lost_note,
   clients(reference),
   crm_funnels(name, reference, slug),
   quotes(id, reference),
@@ -76,6 +77,8 @@ type Row = {
   next_step_at: string | null;
   attachments: number;
   activity: number;
+  lost_reason: string | null;
+  lost_note: string | null;
   clients: { reference: string } | null;
   crm_funnels: { name: string; reference: string; slug: string } | null;
   quotes: { id: string; reference: string } | null;
@@ -139,7 +142,22 @@ function toOpportunity(row: Row, people: Map<string, CrmPerson>, definitions: Cr
     quote: row.quotes ? { id: row.quotes.id, reference: row.quotes.reference } : undefined,
     attachments: row.attachments,
     activity: row.activity,
+    loss: isLossReason(row.lost_reason) ? { reason: row.lost_reason, note: row.lost_note ?? undefined } : undefined,
   };
+}
+
+const isLossReason = (value: string | null): value is LossReason => (lossReasonValues as readonly string[]).includes(value ?? "");
+
+/**
+ * A regra do motivo (2026-12-14): levar uma venda para uma etapa de perda pede o motivo da lista, e "Outro" pede o
+ * texto. Vale para toda mudança de etapa que entra numa etapa de perda, venha do quadro, da ficha ou da API; editar
+ * uma venda que já está perdida, sem mudar de etapa, não pede de novo.
+ */
+function checkLoss(stage: CrmStage, loss: { lostReason?: LossReason; lostNote?: string }): string | null {
+  if (stageKind(stage) !== "lost") return null;
+  if (!loss.lostReason) return "Escolha o motivo da perda.";
+  if (loss.lostReason === "other" && (loss.lostNote ?? "").trim().length < 3) return "Escreva o motivo da perda.";
+  return null;
 }
 
 async function peopleOf(client: CrmClient, organizationId: string) {
@@ -346,6 +364,9 @@ export async function saveOpportunity(
     next_step_label: input.nextStepLabel || null,
     next_step_at: input.nextStepAt || null,
     closed_at: closing ? new Date().toISOString() : null,
+    /* O motivo só é escrito quando vem: a ficha salva sozinha a cada mudança, e sem isto um salvar qualquer
+       apagaria o motivo gravado. Fora de uma etapa de perda o banco o limpa. */
+    ...(input.lostReason ? { lost_reason: input.lostReason, lost_note: input.lostNote?.trim() || null } : {}),
   };
 
   if (input.id) {
@@ -357,6 +378,12 @@ export async function saveOpportunity(
       .maybeSingle();
 
     if (closing && before?.closed_at) values.closed_at = before.closed_at;
+
+    /* Entrar numa etapa de perda pela ficha pede o motivo, como no quadro; ficar nela editando o resto, não. */
+    if (before && before.stage !== input.stage) {
+      const refused = checkLoss(input.stage, input);
+      if (refused) return { ok: false, error: refused };
+    }
 
     const { data, error } = await client
       .from("opportunities")
@@ -429,11 +456,20 @@ export async function moveOpportunity(
   organizationId: string,
   id: string,
   stage: CrmStage,
+  loss: { lostReason?: LossReason; lostNote?: string } = {},
 ): Promise<ServiceResult<undefined>> {
   const closing = stageKind(stage) !== "open";
+  const refused = checkLoss(stage, loss);
+  if (refused) return { ok: false, error: refused };
+  const lost = stageKind(stage) === "lost";
   const { error } = await client
     .from("opportunities")
-    .update({ stage, closed_at: closing ? new Date().toISOString() : null, last_touch_at: format(new Date(), "yyyy-MM-dd") })
+    .update({
+      stage,
+      closed_at: closing ? new Date().toISOString() : null,
+      last_touch_at: format(new Date(), "yyyy-MM-dd"),
+      ...(lost ? { lost_reason: loss.lostReason, lost_note: loss.lostNote?.trim() || null } : {}),
+    })
     .eq("id", id)
     .eq("organization_id", organizationId);
 
@@ -446,7 +482,7 @@ export async function moveOpportunity(
       recordType: "opportunity",
       recordId: id,
       action: "updated",
-      summary: stageKind(stage) === "won" ? "Marcou como ganha" : "Marcou como perdida",
+      summary: stageKind(stage) === "won" ? "Marcou como ganha" : `Marcou como perdida: ${lossLabel({ reason: loss.lostReason ?? "other", note: loss.lostNote })}`,
       changes: [{ field: "stage", label: "etapa", from: null, to: stage }],
     });
   }

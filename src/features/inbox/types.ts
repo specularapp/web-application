@@ -19,9 +19,21 @@ export type MessageAttachment = {
   size: number;
   /** Em segundos, para áudio. */
   duration?: number;
+  /**
+   * O endereço da foto quando ela existe neste navegador (a que acabou de ser enviada desta tela, um `blob:`). Nunca
+   * é gravado: a caixa ainda não baixa a mídia do canal, e sem endereço a foto aparece no espaço reservado.
+   */
+  url?: string;
 };
 
-export type MessageQuote = { id: string; text: string; author: MessageAuthor; kind: MessageKind };
+/** A mensagem citada numa resposta; o anexo vai junto para a citação de foto ou documento mostrar o arquivo. */
+/** Uma reação na mensagem, como no WhatsApp: uma da equipe e uma do contato, cada uma com o emoji e de quem é. */
+export type MessageReaction = { from: "agent" | "contact"; emoji: string; by?: string };
+
+/** As reações que a barra da mensagem oferece, as mesmas do ERP da Milena Kerbage e do WhatsApp. */
+export const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
+
+export type MessageQuote = { id: string; text: string; author: MessageAuthor; kind: MessageKind; attachment?: MessageAttachment };
 
 export type InboxMessage = {
   id: string;
@@ -35,7 +47,10 @@ export type InboxMessage = {
   status?: DeliveryStatus;
   attachment?: MessageAttachment;
   replyTo?: MessageQuote;
-  template?: { header?: string; footer?: string; buttons?: string[] };
+  /** As reações da equipe e do contato (2026-12-14). */
+  reactions?: MessageReaction[];
+  /** O modelo aprovado, ou a mensagem além do texto (`rich`: pergunta com opções, Pix, link, localização, contato). */
+  template?: { header?: string; footer?: string; buttons?: string[]; rich?: string };
   /**
    * Um compromisso da agenda marcado de dentro da conversa (2026-12-14). Não é mensagem guardada: a leitura da caixa
    * monta esta entrada a partir da agenda, na hora em que o compromisso foi marcado, e a conversa desenha o cartão.

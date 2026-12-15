@@ -242,6 +242,29 @@
   background-color: color-mix(in oklab, var(--head-ink) 12%, transparent);
 }
 
+/* O motivo da perda embaixo da etapa, quando a venda está numa etapa de perda: o selo vermelho e o texto. */
+.loss {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  margin-block-start: var(--space-1);
+  font-size: var(--text-caption-1);
+  line-height: var(--leading-tight);
+  color: var(--head-muted);
+}
+
+.loss svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--color-danger);
+}
+
+.loss strong {
+  font-weight: var(--weight-semibold);
+  color: var(--head-ink);
+}
+
 .funnelName {
   font-size: var(--text-caption-1);
   color: var(--head-muted);

@@ -8,7 +8,7 @@ import {
   LockSimpleIcon,
   MagnifyingGlassIcon,
   MicrophoneIcon,
-  NotePencilIcon,
+  PlusIcon,
   PushPinIcon,
   SlidersHorizontalIcon,
   StarIcon,
@@ -324,8 +324,9 @@ export function ConversationList({ conversations, team, stages, selectedId, tab,
           </Text>
           {onNewConversation && (
             <Tooltip content="Nova conversa">
+              {/* Um "+" (2026-12-14, a pedido: "o botão de começar nova conversa, transforme em um +"). */}
               <IconButton label="Nova conversa pelo número" variant="outline" size="sm" radius="md" onClick={onNewConversation}>
-                <NotePencilIcon />
+                <PlusIcon />
               </IconButton>
             </Tooltip>
           )}

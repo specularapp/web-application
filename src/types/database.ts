@@ -2706,11 +2706,14 @@ export type Database = {
           body: string
           conversation_id: string
           created_at: string
+          deleted_at: string | null
+          deleted_by: string | null
           error: string | null
           external_id: string | null
           id: string
           kind: string
           organization_id: string
+          reactions: NonNullable<Json>
           reply_to_id: string | null
           status: string | null
           template: Json | null
@@ -2724,11 +2727,14 @@ export type Database = {
           body?: string
           conversation_id: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           error?: string | null
           external_id?: string | null
           id?: string
           kind?: string
           organization_id: string
+          reactions?: NonNullable<Json>
           reply_to_id?: string | null
           status?: string | null
           template?: Json | null
@@ -2741,11 +2747,14 @@ export type Database = {
           body?: string
           conversation_id?: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: string | null
           error?: string | null
           external_id?: string | null
           id?: string
           kind?: string
           organization_id?: string
+          reactions?: NonNullable<Json>
           reply_to_id?: string | null
           status?: string | null
           template?: Json | null
@@ -4173,6 +4182,8 @@ export type Database = {
           funnel_id: string | null
           id: string
           last_touch_at: string | null
+          lost_note: string | null
+          lost_reason: string | null
           next_step_at: string | null
           next_step_label: string | null
           organization_id: string
@@ -4214,6 +4225,8 @@ export type Database = {
           funnel_id?: string | null
           id?: string
           last_touch_at?: string | null
+          lost_note?: string | null
+          lost_reason?: string | null
           next_step_at?: string | null
           next_step_label?: string | null
           organization_id: string
@@ -4254,6 +4267,8 @@ export type Database = {
           funnel_id?: string | null
           id?: string
           last_touch_at?: string | null
+          lost_note?: string | null
+          lost_reason?: string | null
           next_step_at?: string | null
           next_step_label?: string | null
           organization_id?: string

@@ -1,11 +1,14 @@
 "use client";
 
-import { CalendarPlusIcon, ChatTextIcon, ChatsCircleIcon, LightningIcon, LinkIcon, NotePencilIcon, UserIcon } from "@/components/ui/icon";
+import { CalendarPlusIcon, ChatTextIcon, ChatsCircleIcon, LightningIcon, LinkIcon, NotePencilIcon, PlusIcon, UserIcon } from "@/components/ui/icon";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { usePresence } from "@/hooks/use-presence";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogFooter, DialogHeader } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QuickRepliesDialog } from "./quick-replies-dialog";
 import { ScheduleDialog } from "@/features/calendar/components/schedule-dialog";
@@ -17,12 +20,14 @@ import { markQuoteStatusAction } from "@/features/quotes/actions";
 import { quoteMessage, type ConversationQuote } from "@/features/quotes/conversation";
 import { appointmentMessage, quoteEntry } from "../appointments";
 import { callAction } from "@/lib/action";
-import { retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, updateInboxConversationAction } from "../actions";
+import { editInboxNoteAction, reactInboxMessageAction, removeInboxMessageAction, sendInboxRichAction, retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, updateInboxConversationAction } from "../actions";
 import { byLastMessage, fillTemplate, firstName, formatPhone, windowOpen, type InboxTab } from "../inbox";
-import type { DeliveryStatus, MessageKind, MessageQuote, MessageTemplate, InboxContact, InboxConversation, InboxMessage, InboxSample } from "../types";
+import type { DeliveryStatus, MessageKind, MessageQuote, MessageReaction, MessageTemplate, InboxContact, InboxConversation, InboxMessage, InboxSample } from "../types";
 import { channels, InboxChannelProvider, type ChannelId } from "../channels";
 import { whatsappPlain } from "../format";
+import { richByChannel, richSummary, type RichKind, type RichMessage } from "@/features/channels/rich";
 import { ContactPanel } from "./contact-panel";
+import { RichMessageDialog } from "./rich-message-dialog";
 import { ConversationList } from "./conversation-list";
 import { ConversationThread } from "./conversation-thread";
 import styles from "./inbox.module.css";
@@ -54,7 +59,7 @@ function mergeLive(server: InboxConversation[], local: InboxConversation[]) {
   });
 }
 
-const quoteOf = (message: InboxMessage): MessageQuote => ({ id: message.id, text: message.text, author: message.author, kind: message.kind });
+const quoteOf = (message: InboxMessage): MessageQuote => ({ id: message.id, text: message.text, author: message.author, kind: message.kind, ...(message.attachment ? { attachment: message.attachment } : {}) });
 
 export type ChannelInboxProps = {
   /** O canal pelo id, e não o objeto: a tela é Server Component e não passa função para o navegador. */
@@ -266,7 +271,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
       mode === "note"
         ? [{ ...base, id: localId("nota"), kind: "note", text }]
         : [
-            ...files.map((file): InboxMessage => ({ ...base, id: localId("arquivo"), kind: kindOf(file), text: "", status: "sending", attachment: { name: file.name, size: file.size } })),
+            ...files.map((file): InboxMessage => ({ ...base, id: localId("arquivo"), kind: kindOf(file), text: "", status: "sending", attachment: { name: file.name, size: file.size, ...(file.type.startsWith("image/") ? { url: URL.createObjectURL(file) } : {}) } })),
             ...(text ? [{ ...base, id: localId("mensagem"), kind: "text" as const, text, status: "sending" as const, ...(replyTo ? { replyTo } : {}) }] : []),
           ];
     append(current.id, outgoing);
@@ -297,6 +302,108 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
     };
     append(conversationId, [message]);
     deliver(conversationId, [message.id]);
+  };
+
+  /* ---------- Enquete, Pix, link, localização, pedir localização e contato (2026-12-14) ---------- */
+
+  const [richKind, setRichKind] = useState<RichKind | null>(null);
+  const [sendingRich, setSendingRich] = useState(false);
+
+  const sendRich = async (message: RichMessage) => {
+    if (!current) return;
+    const conversationId = current.id;
+    if (!live) {
+      /* A conversa de exemplo: a mensagem fica só na tela, como sairia, e anda até entregue. */
+      const summary = richSummary(message, `demo${Date.now().toString(36)}`);
+      const entry: InboxMessage = { id: localId("rica"), author: "agent", authorName: meName, at: new Date().toISOString(), kind: "text", text: summary.text, status: "sending", template: { footer: summary.footer, buttons: summary.buttons, rich: message.type } };
+      append(conversationId, [entry]);
+      deliver(conversationId, [entry.id]);
+      setRichKind(null);
+      return;
+    }
+    setSendingRich(true);
+    const result = await callAction(sendInboxRichAction({ conversationId, message }));
+    setSendingRich(false);
+    if (!result.ok) return toast({ title: "A mensagem não saiu", description: result.error, tone: "danger" });
+    append(conversationId, [result.data.message]);
+    setRichKind(null);
+    if (result.data.error) toast({ title: `O ${channel.name} não entregou`, description: result.data.error, tone: "danger" });
+    else if (result.data.fallback) toast({ title: "O Pix saiu como texto", description: "A conta do WhatsApp não está habilitada para pagamentos: o contato recebeu o código copia e cola.", tone: "warning" });
+  };
+
+  /* ---------- Reagir, copiar, editar nota e apagar (2026-12-14) ---------- */
+
+  const [removing, setRemoving] = useState<{ message: InboxMessage; busy: boolean } | null>(null);
+  const [editing, setEditing] = useState<{ message: InboxMessage; text: string; busy: boolean } | null>(null);
+
+  const patchMessage = (conversationId: string, messageId: string, change: (message: InboxMessage) => InboxMessage) =>
+    patch(conversationId, (conversation) => ({ ...conversation, messages: conversation.messages.map((message) => (message.id === messageId ? change(message) : message)) }));
+
+  /* A reação aparece na hora; com o canal de verdade ela sai pela Meta, e se a Meta recusar volta a de antes. */
+  const react = (message: InboxMessage, emoji: string) => {
+    if (!current) return;
+    const conversationId = current.id;
+    const before = message.reactions ?? [];
+    const next = before.find((reaction) => reaction.from === "agent")?.emoji === emoji ? "" : emoji;
+    const after: MessageReaction[] = [...before.filter((reaction) => reaction.from !== "agent"), ...(next ? [{ from: "agent" as const, emoji: next, by: meName }] : [])];
+    patchMessage(conversationId, message.id, (entry) => ({ ...entry, reactions: after }));
+    if (!live) return;
+    void callAction(reactInboxMessageAction({ messageId: message.id, emoji: next })).then((result) => {
+      if (result.ok) patchMessage(conversationId, message.id, (entry) => ({ ...entry, reactions: result.data.reactions }));
+      else {
+        patchMessage(conversationId, message.id, (entry) => ({ ...entry, reactions: before }));
+        toast({ title: next ? "A reação não saiu" : "A reação não saiu do WhatsApp", description: result.error, tone: "danger" });
+      }
+    });
+  };
+
+  const messageAction = (message: InboxMessage, action: "copy" | "edit" | "delete") => {
+    if (action === "copy") {
+      void navigator.clipboard
+        ?.writeText(whatsappPlain(message.text))
+        .then(() => notify("Texto copiado"))
+        .catch(() => toast({ title: "Não deu para copiar", description: "O navegador não deixou usar a área de transferência.", tone: "warning" }));
+      return;
+    }
+    if (action === "edit") setEditing({ message, text: message.text, busy: false });
+    else setRemoving({ message, busy: false });
+  };
+
+  const confirmRemove = async () => {
+    if (!current || !removing) return;
+    const conversationId = current.id;
+    const { message } = removing;
+    if (live) {
+      setRemoving({ message, busy: true });
+      const result = await callAction(removeInboxMessageAction({ messageId: message.id }));
+      if (!result.ok) {
+        setRemoving({ message, busy: false });
+        toast({ title: "Não deu para apagar", description: result.error, tone: "danger" });
+        return;
+      }
+    }
+    patch(conversationId, (conversation) => ({ ...conversation, messages: conversation.messages.filter((entry) => entry.id !== message.id) }));
+    setRemoving(null);
+    notify(message.kind === "note" ? "Nota apagada" : "Mensagem apagada do Specular");
+  };
+
+  const saveNote = async () => {
+    if (!current || !editing) return;
+    const conversationId = current.id;
+    const text = editing.text.trim();
+    if (!text || text === editing.message.text) return setEditing(null);
+    if (live) {
+      setEditing({ ...editing, busy: true });
+      const result = await callAction(editInboxNoteAction({ messageId: editing.message.id, text }));
+      if (!result.ok) {
+        setEditing({ ...editing, busy: false });
+        toast({ title: "Não deu para salvar a nota", description: result.error, tone: "danger" });
+        return;
+      }
+    }
+    patchMessage(conversationId, editing.message.id, (entry) => ({ ...entry, text }));
+    setEditing(null);
+    notify("Nota salva");
   };
 
   const retry = (message: InboxMessage) => {
@@ -446,6 +553,9 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
             onDraft={(text) => setDrafts((list) => ({ ...list, [current.id]: text }))}
             onSend={send}
             onRetry={retry}
+            onReact={usable ? react : undefined}
+            onMessageAction={usable ? messageAction : undefined}
+            meName={meName}
             onOpenTemplates={openTemplates}
             onManageQuickReplies={live ? () => setRepliesOpen(true) : undefined}
             onSchedule={live || demo ? () => setScheduleOpen(true) : undefined}
@@ -453,6 +563,8 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
             onConfirmAppointment={(event) => void confirmAppointment(current, event)}
             confirmingId={confirmingId}
             onQuote={usable ? () => setQuoteOpen(true) : undefined}
+            richKinds={usable ? richByChannel[channelId] : []}
+            onRich={usable ? setRichKind : undefined}
             onSendQuote={(quote) => void sendQuote(current, quote)}
             sendingQuoteId={sendingQuoteId}
           />
@@ -477,7 +589,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
                 </Button>
               )}
               {live && openNew && (
-                <Button size="sm" radius="md" variant="secondary" iconStart={<NotePencilIcon />} onClick={openNew}>
+                <Button size="sm" radius="md" variant="secondary" iconStart={<PlusIcon />} onClick={openNew}>
                   Nova conversa
                 </Button>
               )}
@@ -537,6 +649,43 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
           }}
         />
       )}
+
+      {usable && current && (
+        <RichMessageDialog kind={richKind} channel={channelId} channelName={channel.name} contactName={current.contact.name} sending={sendingRich} onClose={() => setRichKind(null)} onSend={(message) => void sendRich(message)} />
+      )}
+
+      <ConfirmDialog
+        open={removing !== null}
+        pending={removing?.busy}
+        title={removing?.message.kind === "note" ? "Apagar a nota?" : "Apagar do Specular?"}
+        description={
+          removing?.message.kind === "note"
+            ? "A nota some da conversa para toda a equipe."
+            : `A mensagem some desta conversa para toda a equipe. No ${channel.name} do contato ela continua: a API da Meta não apaga mensagens no aparelho dele.`
+        }
+        confirmLabel="Apagar"
+        onClose={() => setRemoving(null)}
+        onConfirm={() => void confirmRemove()}
+      />
+
+      <Dialog open={editing !== null} onClose={() => !editing?.busy && setEditing(null)} label="Editar nota interna" size="sm" surface="solid">
+        {editing && (
+          <>
+            <DialogHeader title="Editar nota interna" description="Só a equipe vê." onClose={() => setEditing(null)} closeDisabled={editing.busy} />
+            <div className={styles.noteEditor}>
+              <Textarea rows={5} value={editing.text} maxLength={4096} aria-label="Texto da nota" disabled={editing.busy} onChange={(change) => setEditing({ ...editing, text: change.target.value })} />
+            </div>
+            <DialogFooter mobile="always">
+              <Button variant="outline" radius="md" disabled={editing.busy} onClick={() => setEditing(null)}>
+                Cancelar
+              </Button>
+              <Button radius="md" loading={editing.busy} disabled={!editing.text.trim() || editing.text.trim() === editing.message.text} onClick={() => void saveNote()}>
+                Salvar nota
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </Dialog>
 
       {channel.templates && (
       <TemplateDialog

@@ -154,3 +154,25 @@
   }
 }
 
+/* O motivo da perda embaixo de para quem é: o selo vermelho e o motivo numa linha só. */
+.loss {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+}
+
+.loss svg {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--color-danger);
+}
+
+.loss span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

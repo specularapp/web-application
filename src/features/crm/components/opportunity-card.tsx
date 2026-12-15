@@ -1,7 +1,7 @@
 "use client";
 
 import type { DraggableAttributes, DraggableSyntheticListeners } from "@dnd-kit/core";
-import { CalendarBlankIcon, HourglassIcon, ThermometerIcon } from "@/components/ui/icon";
+import { CalendarBlankIcon, HourglassIcon, ProhibitIcon, ThermometerIcon } from "@/components/ui/icon";
 import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +11,8 @@ import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import { compactMoney } from "@/lib/utils/format";
 import { rounded, roundedAuto } from "@/lib/corners";
 import { expectedOf, isStale, temperatureHues, temperatureLabels, touchLabel } from "../labels";
-import type { CrmStage } from "../stages";
+import { lossLabel } from "../loss";
+import { stageKind, type CrmStage } from "../stages";
 import type { Opportunity } from "../summary";
 import { OpportunityMenu } from "./opportunity-menu";
 import styles from "./opportunity-card.module.css";
@@ -122,6 +123,13 @@ export const OpportunityCard = memo(function OpportunityCard({
             <Text as="span" variant="caption1" tone="secondary" truncate>
               {opportunity.client.company ?? opportunity.client.name}
             </Text>
+            {/* O motivo da perda, no cartão da coluna de perda (2026-12-14): o que se lê ao varrer quem se perdeu. */}
+            {opportunity.loss && stageKind(opportunity.stage) === "lost" && (
+              <span className={styles.loss}>
+                <ProhibitIcon aria-hidden="true" />
+                <span>{lossLabel(opportunity.loss)}</span>
+              </span>
+            )}
           </span>
           {!overlay && (
             <span className={styles.menu}>

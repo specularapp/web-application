@@ -1,0 +1,29 @@
+/* A janela do motivo da perda: o selo vermelho no cabeçalho, o dropdown do motivo e o detalhe. */
+.mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1.125rem;
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.body {
+  --line: 0.0375rem;
+
+  display: grid;
+  gap: var(--space-5);
+  min-height: 0;
+  padding: var(--space-5) var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 47.9375rem) {
+  .body {
+    padding: var(--space-4);
+  }
+}

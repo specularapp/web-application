@@ -8,7 +8,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const body = await readPayload(request, opportunityMoveSchema);
   if ("response" in body) return body.response;
   if (body.data.id !== (await params).id) return Response.json({ error: "Oportunidade divergente" }, { status: 422 });
-  return fromMutation(await moveOpportunity(auth.session.supabase, auth.session.organizationId, body.data.id, body.data.stage), auth.session.organizationId, ["crm"]);
+  return fromMutation(await moveOpportunity(auth.session.supabase, auth.session.organizationId, body.data.id, body.data.stage, { lostReason: body.data.lostReason, lostNote: body.data.lostNote }), auth.session.organizationId, ["crm"]);
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {

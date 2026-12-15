@@ -2264,3 +2264,110 @@ e "deixe o título com um campo dedicado para não cortar". As duas janelas pass
   livres se espalham pela largura.
 - **Orçamento**: cliente e título, cada um na largura toda, para o título não cortar; a lista do catálogo mais alta
   (18rem); no pé, a validade de um lado e o total do outro, que no celular voltam a ficar um embaixo do outro.
+
+### Motivo da perda no funil
+
+A pedido: "sempre que eu for movimentar para essa etapa [perdido, desqualificado], eu coloco uma justificativa; liste
+várias objeções comuns e coloque também um campo de outro" e "o motivo precisa ser dropdown".
+
+- **Quando pede**: toda mudança para uma etapa de perda (`stageKind` "lost": Perdido e as etapas criadas como perda,
+  como Desqualificado), venha do arraste, do "Mover para" do cartão, da ficha (seletor, trilha de etapas e menu) ou de
+  `PATCH /api/v1/crm/[id]`. Quem exige é o serviço (`checkLoss` em `crm/service.ts`); editar uma venda que já está
+  perdida, sem mudar de etapa, não pede de novo. Criar uma oportunidade direto na coluna de perda não pede.
+- **A janela** (`crm/components/loss-reason-dialog.tsx`): o motivo num dropdown com busca e o detalhe em texto livre,
+  opcional; "Outro" torna o texto obrigatório. Cancelar deixa o cartão onde estava: no quadro, ele só muda de coluna
+  depois do confirmar.
+- **Os motivos** (`crm/loss.ts`, junto com o `check` do banco): achou o preço caro, sem verba no momento, não quer no
+  momento, fechou com a concorrência, preferiu outro sistema construtivo, parou de responder, prazo não atende,
+  condição de pagamento não atende, não conseguiu crédito ou financiamento, desistiu da obra ou do projeto, não é quem
+  decide, fora da área de atendimento, fora do perfil de cliente, só estava pesquisando preço, contato inválido ou
+  duplicado, e outro.
+- **No banco** (migração `crm/add_loss_reason`): `opportunities.lost_reason` (o código) e `lost_note` (até 500). O
+  gatilho `clear_opportunity_loss` apaga os dois quando a venda volta para uma etapa aberta ou é ganha. O histórico
+  registra "Marcou como perdida: motivo".
+- **Na tela**: o cartão da coluna de perda mostra o motivo embaixo do cliente; a ficha mostra o motivo e o detalhe
+  embaixo da etapa.
+
+### Campo de mensagem do WhatsApp e do Instagram no desenho da IA
+
+A pedido: "atualize o input do wpp e ig, pegue o padrão e estilo dos anexos e tudo mais da IA da Specular e adapte
+minimalista" e "coloque uma coloração nas opções para dar um charme". O `Composer` (`inbox/components/composer.tsx`)
+segue o compositor da página do SpeculAI, numa medida menor (botões de 32px):
+
+- **Moldura e cartão**: a moldura cinza com as fichas dos anexos em cima e o cartão de papel com a resposta citada, o
+  campo e a barra. Em nota interna o cartão fica no amarelo das notas e os anexos saem.
+- **Anexos**: as fichas de `components/ui/attachment-chips` (tiradas do desenho da IA): a miniatura da imagem ou o glifo
+  do tipo na cor dele (PDF, imagem, vídeo, áudio, planilha, documento), e a prévia ao passar o ponteiro com o tipo, o
+  tamanho e o conteúdo que o navegador consegue ler. Arrastar arquivos para o campo ou colar uma imagem também anexa.
+- **Barra**: o anexar (foto ou vídeo, documento, áudio e o modelo aprovado), o grupo Mensagem ou Nota interna no
+  desenho dos modos da IA, o grupo das funções (respostas rápidas, agendar, orçamento e emojis) na tinta do texto,
+  a dica do Enter, o microfone e o enviar. Cor por função foi testada (tom claro e depois cor cheia) e recusada: ficou
+  o preto de antes.
+- **Microfone**: o áudio gravado entra como arquivo da mensagem, como um áudio escolhido do computador. Com o canal de
+  verdade, os anexos ainda não saem pelo canal (o aviso de antes continua).
+- O compositor da IA continua com a cópia dele das fichas; os dois podem passar a usar a mesma peça depois.
+
+### Responder no campo novo
+
+A pedido: "a parte de responder a mensagem nesse novo layout está feio, tire esse border-left" e "se for respondendo
+foto, precisa ficar um design mostrando a foto com aquela prévia igual o anexo".
+
+- A citação no campo virou uma ficha de papel na moldura, como as fichas dos anexos: o glifo de responder, "Respondendo
+  a Marina" (ou "à sua mensagem") e o trecho numa linha, sem fio lateral nem cor. A citação dentro do balão segue a de
+  antes.
+- Respondendo foto, áudio ou documento: a miniatura da foto (ou o glifo do tipo) no lugar do glifo, e ao passar o
+  ponteiro a mesma prévia das fichas de anexo (`AttachmentPreviewCard`, em `components/ui/attachment-chips`). A
+  citação leva o anexo (`MessageQuote.attachment`).
+- A foto só tem imagem quando ela existe neste navegador: a enviada desta tela guarda um `blob:` em
+  `MessageAttachment.url`, nunca gravado, e o balão passa a mostrar a foto de verdade. A que vem do canal segue no espaço
+  reservado, porque a caixa ainda não baixa a mídia do WhatsApp nem do Instagram.
+
+### Reagir, apagar e editar nota na conversa
+
+A pedido: "tá faltando a forma de reagir à mensagem, excluir etc., olhe o ERP da Milena Kerbage", decidido "completo,
+com a Meta" (o WhatsApp estava em análise com o Wallace; a escolha foi do usuário).
+
+- **A barra da mensagem**, em cima do balão ao passar o ponteiro: 👍 ❤️ 😂 😮 😢 🙏 nas mensagens do contato, responder
+  e o menu de mais opções (responder, copiar texto, editar nota, apagar). As reações aparecem numa pílula embaixo do
+  balão.
+- **Reagir** (`reactToInboxMessage`): uma reação da equipe por mensagem, como no WhatsApp; sai pela Meta antes de ser
+  gravada (`reactWhatsApp`, `type: "reaction"`; `reactInstagram`, `sender_action` "react" e "unreact"). Só mensagem do
+  contato, que é o que o WhatsApp aceita (até 30 dias). Tirar a reação no WhatsApp não está documentado: vai o emoji
+  vazio, e se a Meta recusar, a tela avisa.
+- **A reação do contato** chega pelo webhook (`ReactionUpdate`): no WhatsApp `messages[].type = "reaction"` (sem
+  `emoji` quando é tirada), no Instagram `messaging[].reaction` com `action`. No Instagram é preciso assinar o campo
+  `message_reactions` no app da Meta.
+- **Apagar** (`removeInboxMessage`): a mensagem sai da conversa para a equipe e a linha fica marcada (`deleted_at`),
+  para o histórico. Nem o WhatsApp nem o Instagram apagam no aparelho do contato, e a confirmação diz isso.
+- **Editar nota**: só quem escreveu a nota interna corrige o texto.
+- Migração `inbox/add_reactions_and_removal` (`reactions`, `deleted_at`, `deleted_by`). Rotas:
+  `POST /api/v1/conversas/mensagens/[id]/reacao`, `PATCH` e `DELETE /api/v1/conversas/mensagens/[id]`.
+
+### Respostas rápidas e emojis no campo novo
+
+- Os dois painéis abrem dentro da moldura do campo, num cartão de papel em cima do cartão do texto: a moldura cresce
+  para cima e é uma peça só.
+- **Emojis** pelo `frimousse` (sem estilo próprio, no desenho da casa): todos os emojis do Unicode, busca em português,
+  categorias, tom de pele e teclado. Os dados vêm do próprio Specular, em `public/emojibase/pt` (copiados do
+  `emojibase-data`, que fica como dependência de desenvolvimento); o `proxy` deixa a pasta passar como estática.
+- O botão de conversa nova virou um "+".
+
+### Enquete, Pix e outros tipos da Meta
+
+A pedido: "integre tudo do Meta, deixe pronto, para enviar enquete, pix etc., tudo bem completo e funcional". O
+anexar do campo ganhou a seção **Mensagem**, com o que o canal manda (`channels/rich.ts`, pelas docs da Meta lidas no
+dia):
+
+- **Enquete**: nem o WhatsApp Cloud API nem o Instagram têm enquete nativa. Vira pergunta com opções: no WhatsApp, até
+  3 em botões e até 10 em lista; no Instagram, até 13 respostas rápidas. O toque do contato volta como mensagem com a
+  opção.
+- **Pix**: no WhatsApp sai como pedido com Pix (`order_details`, `pix_dynamic_code`); no Instagram, texto com o código.
+  O código copia e cola é o do banco, quando colado na janela, ou o BR Code estático gerado pela chave (`lib/pix.ts`,
+  conferido com o exemplo do manual do Banco Central). Se a conta do WhatsApp não estiver habilitada para pagamentos e
+  a Meta recusar, o Pix sai como texto com o código e a tela avisa. A confirmação do pagamento é com a equipe.
+- **Botão com link** (`cta_url` no WhatsApp, cartão com botão no Instagram), **Localização**, **Pedir localização** e
+  **Contato** (só WhatsApp).
+- A mensagem fica guardada como texto com os botões (`template.rich`), e o balão a mostra como o contato vê. Reenviar
+  uma falha dessas é pelo anexar de novo.
+- O que chega: localização e contato do contato viram texto legível, com o link do mapa e o telefone.
+- Rota: `POST /api/v1/conversas/[id]/interativas`.

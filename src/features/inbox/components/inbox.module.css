@@ -665,3 +665,8 @@
     width: 100%;
   }
 }
+
+/* O campo da janela de editar a nota interna. */
+.noteEditor {
+  padding: var(--space-4) var(--space-5);
+}

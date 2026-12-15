@@ -1,3 +1,4 @@
+import type { LossReason } from "./loss";
 import type { CrmStage } from "./stages";
 
 /**
@@ -162,4 +163,6 @@ export type Opportunity = {
   /** Quantos anexos e quantos registros de histórico ela tem, para o cartão contar sem carregar os dois. */
   attachments: number;
   activity: number;
+  /** O motivo da perda, quando a venda está numa etapa de perda e ele foi dado na mudança. */
+  loss?: { reason: LossReason; note?: string };
 };

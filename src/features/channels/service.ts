@@ -11,7 +11,11 @@ import {
   graph,
   instagramGraph,
   listWhatsAppTemplates,
+  reactInstagram,
+  reactWhatsApp,
   sendInstagram,
+  sendInstagramPayload,
+  sendWhatsAppPayload,
   sendMessenger,
   sendWhatsApp,
   sendWhatsAppTemplate,
@@ -22,6 +26,7 @@ import {
   type SendResult,
   type WhatsAppTemplate,
 } from "./meta";
+import { instagramRichMessage, richByChannel, richSummary, whatsappRichPayload, type RichMessage } from "./rich";
 import { authorizeUrl, createState, discoverChannel, discoverWhatsAppSignup, refreshInstagramToken, requestWhatsAppHistory, type DiscoveredChannel, type OAuthState, type SignupHint } from "./oauth";
 import type { ConnectChannelInput } from "./schemas";
 
@@ -231,6 +236,36 @@ export async function sendThroughChannel(admin: ChannelsClient, organizationId: 
   if (channel === "whatsapp") return sendWhatsApp(connection.externalId, connection.token, to, text, replyTo);
   if (channel === "instagram") return sendInstagram(connection.externalId, connection.token, to, text, replyTo, connection.unified);
   return sendMessenger(connection.externalId, connection.token, to, text);
+}
+
+/** A reação da equipe a uma mensagem do contato, pelo canal da conversa; `emoji` nulo tira. O Messenger fica de fora. */
+export async function reactThroughChannel(admin: ChannelsClient, organizationId: string, channel: ChannelKind, to: string, messageId: string, emoji: string | null): Promise<SendResult> {
+  if (channel === "messenger") return { ok: false, error: "O Messenger não recebe reações por aqui." };
+  const connection = await openConnection(admin, organizationId, channel);
+  if (!connection.ok) return connection;
+  if (channel === "whatsapp") return reactWhatsApp(connection.externalId, connection.token, to, messageId, emoji);
+  return reactInstagram(connection.externalId, connection.token, to, messageId, emoji, connection.unified);
+}
+
+/**
+ * Uma mensagem além do texto, pelo canal da conversa. No WhatsApp, o Pix sai como pedido com Pix (`order_details`); se a
+ * conta não estiver habilitada para pagamentos e a Meta recusar, ele sai como texto com o código copia e cola, e o
+ * resultado diz isso em `fallback`.
+ */
+export async function richThroughChannel(admin: ChannelsClient, organizationId: string, channel: ChannelKind, to: string, rich: RichMessage, reference: string): Promise<SendResult & { fallback?: boolean }> {
+  if (!richByChannel[channel].includes(rich.type)) return { ok: false, error: `O ${channelLabels[channel]} não manda esse tipo de mensagem.` };
+  const connection = await openConnection(admin, organizationId, channel);
+  if (!connection.ok) return connection;
+  if (channel === "whatsapp") {
+    const sent = await sendWhatsAppPayload(connection.externalId, connection.token, to, whatsappRichPayload(rich, reference));
+    if (sent.ok || rich.type !== "pix" || sent.expired) return sent;
+    const summary = richSummary(rich, reference);
+    const text = await sendWhatsApp(connection.externalId, connection.token, to, `${summary.text}\n\n${summary.footer ?? ""}`.trim());
+    return text.ok ? { ...text, fallback: true } : sent;
+  }
+  const message = instagramRichMessage(rich, reference);
+  if (!message) return { ok: false, error: "O Instagram não manda esse tipo de mensagem." };
+  return sendInstagramPayload(connection.externalId, connection.token, to, message, connection.unified);
 }
 
 /** Um modelo aprovado pelo WhatsApp da equipe. */

@@ -170,6 +170,52 @@ export async function sendInstagram(accountId: string, token: string, to: string
   return result.ok ? { ok: true, messageId: text(result.data.message_id) || null } : failed("Instagram", result);
 }
 
+/**
+ * Uma reação da equipe a uma mensagem do contato pelo WhatsApp (2026-12-14): `type: "reaction"` com o id da mensagem
+ * e o emoji. A Meta só aceita reagir a mensagem que o contato mandou, de até 30 dias; fora disso ela responde pelo
+ * webhook com o erro 131009. Tirar a reação não está documentado: vai o emoji vazio, e se a Meta recusar, o erro volta.
+ */
+export async function reactWhatsApp(phoneNumberId: string, token: string, to: string, messageId: string, emoji: string | null): Promise<SendResult> {
+  const result = await graph(facebookGraph(`${phoneNumberId}/messages`), {
+    method: "POST",
+    token,
+    body: { messaging_product: "whatsapp", recipient_type: "individual", ...whatsappTarget(to), type: "reaction", reaction: { message_id: messageId, emoji: emoji ?? "" } },
+  });
+  return result.ok ? { ok: true, messageId: whatsappMessageId(result.data) } : failed("WhatsApp", result);
+}
+
+/** Uma reação da equipe pelo Instagram: `sender_action` "react" com o emoji, ou "unreact" para tirar. */
+export async function reactInstagram(accountId: string, token: string, to: string, messageId: string, emoji: string | null, unified = false): Promise<SendResult> {
+  const result = await graph((unified ? facebookGraph : instagramGraph)(`${accountId}/messages`), {
+    method: "POST",
+    token,
+    body: emoji
+      ? { recipient: { id: to }, sender_action: "react", payload: { message_id: messageId, reaction: emoji } }
+      : { recipient: { id: to }, sender_action: "unreact", payload: { message_id: messageId } },
+  });
+  return result.ok ? { ok: true, messageId: null } : failed("Instagram", result);
+}
+
+/** Uma mensagem além do texto pelo WhatsApp (botões, lista, Pix, link, localização, contato), já montada em `rich.ts`. */
+export async function sendWhatsAppPayload(phoneNumberId: string, token: string, to: string, payload: Record<string, unknown>): Promise<SendResult> {
+  const result = await graph(facebookGraph(`${phoneNumberId}/messages`), {
+    method: "POST",
+    token,
+    body: { messaging_product: "whatsapp", recipient_type: "individual", ...whatsappTarget(to), ...payload },
+  });
+  return result.ok ? { ok: true, messageId: whatsappMessageId(result.data) } : failed("WhatsApp", result);
+}
+
+/** Uma mensagem além do texto pelo Instagram (respostas rápidas, cartão com link), já montada em `rich.ts`. */
+export async function sendInstagramPayload(accountId: string, token: string, to: string, message: Record<string, unknown>, unified = false): Promise<SendResult> {
+  const result = await graph((unified ? facebookGraph : instagramGraph)(`${accountId}/messages`), {
+    method: "POST",
+    token,
+    body: { recipient: { id: to }, message },
+  });
+  return result.ok ? { ok: true, messageId: text(result.data.message_id) || null } : failed("Instagram", result);
+}
+
 /** Uma resposta pelo Messenger da página, dentro da janela de 24 horas da última mensagem do contato. */
 export async function sendMessenger(pageId: string, token: string, to: string, body: string): Promise<SendResult> {
   const result = await graph(facebookGraph(`${pageId}/messages`), {
@@ -358,7 +404,14 @@ export type ContactSync = { type: "contact_sync"; channel: "whatsapp"; accountId
 /** A conta saiu: o cliente tirou o app da conta do WhatsApp Business (`account_update`) ou desinstalou a integração. */
 export type AccountRemoved = { type: "account_removed"; channel: ChannelKind; accountId: string };
 
-export type MetaEvent = InboundMessage | DeliveryUpdate | ReadUntil | OutboundEcho | HistoryMessage | ContactSync | AccountRemoved;
+/**
+ * O contato reagiu a uma mensagem, ou tirou a reação (2026-12-14). `messageId` é o id na Meta da mensagem que levou a
+ * reação; `emoji` nulo é tirar. No WhatsApp a reação vem em `messages` com `type: "reaction"` (sem `emoji` quando é
+ * tirada); no Instagram, em `messaging[].reaction` com `action` "react" ou "unreact".
+ */
+export type ReactionUpdate = { type: "reaction"; channel: ChannelKind; accountId: string; contactId: string; messageId: string; emoji: string | null };
+
+export type MetaEvent = InboundMessage | DeliveryUpdate | ReadUntil | OutboundEcho | HistoryMessage | ContactSync | AccountRemoved | ReactionUpdate;
 
 const asArray = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? (value.filter((entry) => entry && typeof entry === "object") as Record<string, unknown>[]) : []);
 const record = (value: unknown) => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});
@@ -374,6 +427,28 @@ const attachmentKind = (type: string): InboundKind => (type === "image" || type 
 
 const attachmentLabels: Record<string, string> = { image: "Imagem", video: "Vídeo", sticker: "Figurinha", audio: "Áudio", document: "Documento", file: "Arquivo", story_mention: "Menção no story", share: "Compartilhamento", ig_reel: "Reel", reel: "Reel", location: "Localização", contacts: "Contato" };
 
+/* A localização e o contato que o contato mandou, em texto legível (2026-12-14): o nome e o endereço com o link do mapa,
+   e o nome com o telefone de cada contato. Antes chegavam só como "Localização" e "Contato". */
+function sharedContent(type: string, message: Record<string, unknown>) {
+  if (type === "location") {
+    const location = record(message.location);
+    const latitude = Number(location.latitude);
+    const longitude = Number(location.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return "";
+    return ["📍 " + (text(location.name) || "Localização"), text(location.address), `https://maps.google.com/?q=${latitude},${longitude}`].filter(Boolean).join("\n");
+  }
+  if (type === "contacts") {
+    return asArray(message.contacts)
+      .map((contact) => {
+        const name = text(record(contact.name).formatted_name) || "Contato";
+        const phones = asArray(contact.phones).map((phone) => text(phone.phone)).filter(Boolean);
+        return ["👤 " + name, ...phones].join("\n");
+      })
+      .join("\n\n");
+  }
+  return "";
+}
+
 /* O conteúdo de uma mensagem do WhatsApp, igual no que chega, no eco e no histórico. */
 function whatsappContent(message: Record<string, unknown>) {
   const type = text(message.type);
@@ -384,7 +459,8 @@ function whatsappContent(message: Record<string, unknown>) {
     text(record(message.button).text) ||
     text(record(record(message.interactive).button_reply).title) ||
     text(record(record(message.interactive).list_reply).title) ||
-    text(media.caption);
+    text(media.caption) ||
+    sharedContent(type, message);
   if (!body && !isMedia && type !== "location" && type !== "contacts") return null;
   return {
     kind: isMedia ? attachmentKind(type) : ("text" as InboundKind),
@@ -457,6 +533,12 @@ function whatsappEvents(body: Record<string, unknown>): MetaEvent[] {
         const contactId = from || userId;
         const id = text(message.id);
         if (!contactId || !id) continue;
+        if (text(message.type) === "reaction") {
+          const reaction = record(message.reaction);
+          const target = text(reaction.message_id);
+          if (target) events.push({ type: "reaction", channel: "whatsapp", accountId: phoneNumberId, contactId, messageId: target, emoji: text(reaction.emoji) || null });
+          continue;
+        }
         const contact = contacts.find((entry) => (from && entry.wa_id === from) || (userId && entry.user_id === userId));
         const content = whatsappContent(message);
         if (!content) continue;
@@ -492,6 +574,9 @@ function whatsappEvents(body: Record<string, unknown>): MetaEvent[] {
   return events;
 }
 
+/* O nome da reação do Instagram, quando a Meta não manda o emoji junto (Graph API v12 em diante). */
+const namedReactions: Record<string, string> = { love: "❤️", like: "👍", laugh: "😂", wow: "😮", sad: "😢", angry: "😡" };
+
 /* Instagram e Messenger mandam o mesmo formato de `messaging`: muda o canal e o que é a conta. */
 function messagingEvents(body: Record<string, unknown>, channel: "instagram" | "messenger"): MetaEvent[] {
   const events: MetaEvent[] = [];
@@ -521,6 +606,14 @@ function messagingEvents(body: Record<string, unknown>, channel: "instagram" | "
           attachment: attachments.length > 0 && !body ? { name: attachmentLabels[firstType] ?? "Anexo", mime: null } : null,
           replyTo: text(record(message.reply_to).mid) || null,
         });
+        continue;
+      }
+      const reaction = record(event.reaction);
+      if (event.reaction && sender && sender !== accountId) {
+        const target = text(reaction.mid);
+        const removed = text(reaction.action) === "unreact";
+        const emoji = removed ? null : text(reaction.emoji) || namedReactions[text(reaction.reaction)] || null;
+        if (target) events.push({ type: "reaction", channel, accountId, contactId: sender, messageId: target, emoji });
         continue;
       }
       const read = record(event.read);

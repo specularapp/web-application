@@ -28,6 +28,7 @@ import { AppointmentCard } from "@/features/calendar/components/appointment-card
 import type { CalendarEvent } from "@/features/calendar/summary";
 import { ConversationQuoteCard } from "@/features/quotes/components/conversation-quote-card";
 import type { ConversationQuote } from "@/features/quotes/conversation";
+import type { RichKind } from "@/features/channels/rich";
 import { IconButton } from "@/components/ui/icon-button";
 import { Listbox, type ListboxOption } from "@/components/ui/listbox";
 import { firstName, formatDayDivider, formatFull, formatTime, groupByDay, windowOpen } from "../inbox";
@@ -60,6 +61,10 @@ export type ConversationThreadProps = {
   onDraft: (text: string) => void;
   onSend: (text: string, mode: "text" | "note", files: File[]) => void;
   onRetry: (message: InboxMessage) => void;
+  /** Reagir, copiar, editar nota e apagar, pela barra da mensagem (2026-12-14). */
+  onReact?: (message: InboxMessage, emoji: string) => void;
+  onMessageAction?: (message: InboxMessage, action: "copy" | "edit" | "delete") => void;
+  meName?: string;
   onOpenTemplates?: () => void;
   onManageQuickReplies?: () => void;
   /** Abre a janela de agendar um compromisso com o contato; só existe na caixa de verdade. */
@@ -72,6 +77,8 @@ export type ConversationThreadProps = {
   confirmingId?: string | null;
   /** Abre a janela de gerar um orçamento para o contato; só existe onde há conversa para abrir. */
   onQuote?: () => void;
+  richKinds?: readonly RichKind[];
+  onRich?: (kind: RichKind) => void;
   /** Envia ao contato um orçamento gerado daqui: marca como enviado e manda o link pela conversa. */
   onSendQuote?: (quote: ConversationQuote) => void;
   /** O orçamento com o envio em curso, pelo id. */
@@ -101,6 +108,9 @@ export function ConversationThread({
   onDraft,
   onSend,
   onRetry,
+  onReact,
+  onMessageAction,
+  meName,
   onOpenTemplates,
   onManageQuickReplies,
   onSchedule,
@@ -108,6 +118,8 @@ export function ConversationThread({
   onConfirmAppointment,
   confirmingId = null,
   onQuote,
+  richKinds,
+  onRich,
   onSendQuote,
   sendingQuoteId = null,
 }: ConversationThreadProps) {
@@ -276,7 +288,7 @@ export function ConversationThread({
                       <ConversationQuoteCard quote={message.quote} sending={sendingQuoteId === message.quote.id} onSend={onSendQuote ? () => onSendQuote(message.quote!) : undefined} />
                     </div>
                   ) : (
-                    <MessageBubble key={message.id} message={message} first={first} contactName={name} onReply={onReply} onRetry={onRetry} />
+                    <MessageBubble key={message.id} message={message} first={first} contactName={name} onReply={onReply} onRetry={onRetry} onReact={onReact} onAction={onMessageAction} meName={meName} />
                   ),
                 )}
               </section>
@@ -318,6 +330,8 @@ export function ConversationThread({
         onManageQuickReplies={onManageQuickReplies}
         onSchedule={onSchedule}
         onQuote={onQuote}
+        richKinds={richKinds}
+        onRich={onRich}
       />
     </>
   );

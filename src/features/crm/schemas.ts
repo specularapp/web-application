@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_TAGS } from "@/lib/tags";
+import { LOSS_NOTE_MAX, lossReasonValues } from "./loss";
 import { crmStageValues, crmHues } from "./stages";
 import { opportunityTagValues } from "./tags";
 import { opportunitySourceValues } from "./summary";
@@ -66,6 +67,9 @@ export const opportunityFormSchema = z.object({
   firstResponseMinutes: z.number().int().min(0).max(525600).nullable().default(null),
   averageResponseMinutes: z.number().int().min(0).max(525600).nullable().default(null),
   peopleIds: z.array(z.uuid()).max(50).default([]),
+  /** O motivo da perda, quando a ficha leva a venda para uma etapa de perda. Ausente, o que está gravado fica. */
+  lostReason: z.enum(lossReasonValues).optional(),
+  lostNote: z.string().trim().max(LOSS_NOTE_MAX, "Detalhe longo demais").optional(),
   attribution: z.object({
     campaign: z.string().trim().max(opportunityLimits.attribution).default(""),
     adSet: z.string().trim().max(opportunityLimits.attribution).default(""),
@@ -96,6 +100,9 @@ export type OpportunityFormInput = z.infer<typeof opportunityFormSchema>;
 export const opportunityMoveSchema = z.object({
   id: z.uuid(),
   stage: crmStageSchema,
+  /** O motivo, quando a etapa de destino é de perda: o serviço recusa a mudança sem ele. */
+  lostReason: z.enum(lossReasonValues).optional(),
+  lostNote: z.string().trim().max(LOSS_NOTE_MAX, "Detalhe longo demais").optional(),
 });
 
 export const opportunityIdSchema = z.uuid();

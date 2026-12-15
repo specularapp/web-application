@@ -1,0 +1,39 @@
+/* A janela das mensagens além do texto: o selo do tipo no cabeçalho e a lista das opções da enquete. */
+.mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1.125rem;
+  color: var(--color-label);
+  background-color: var(--color-fill-quaternary);
+  border-radius: var(--radius-full);
+}
+
+.hint {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-tertiary);
+}
+
+.options {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.optionIndex {
+  font-size: var(--text-footnote);
+  font-weight: var(--weight-medium);
+  color: var(--color-label-tertiary);
+  text-align: center;
+}

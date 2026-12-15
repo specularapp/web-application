@@ -96,7 +96,9 @@ import {
   File01Icon as HugeFile01Icon,
   File02Icon as HugeFile02Icon,
   FileAddIcon as HugeFileAddIcon,
+  FileAudioIcon as HugeFileAudioIcon,
   FileImageIcon as HugeFileImageIcon,
+  FileVideoIcon as HugeFileVideoIcon,
   FileUnknownIcon as HugeFileUnknownIcon,
   FilterHorizontalIcon as HugeFilterHorizontalIcon,
   FilterIcon as HugeFilterIcon,
@@ -406,7 +408,9 @@ export const FacebookLogoIcon = createIcon(HugeFacebook01Icon, "FacebookLogoIcon
 export const FigmaLogoIcon = createIcon(HugeFigmaIcon, "FigmaLogoIcon");
 export const FileDashedIcon = createIcon(HugeFileUnknownIcon, "FileDashedIcon");
 export const FileIcon = createIcon(HugeFile01Icon, "FileIcon");
+export const FileAudioIcon = createIcon(HugeFileAudioIcon, "FileAudioIcon");
 export const FileImageIcon = createIcon(HugeFileImageIcon, "FileImageIcon");
+export const FileVideoIcon = createIcon(HugeFileVideoIcon, "FileVideoIcon");
 export const FilePdfIcon = createIcon(HugePdf01Icon, "FilePdfIcon");
 export const FilePlusIcon = createIcon(HugeFileAddIcon, "FilePlusIcon");
 export const FileTextIcon = createIcon(HugeFile02Icon, "FileTextIcon");

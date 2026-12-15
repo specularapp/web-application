@@ -1,13 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { richByChannel, richLimits, richSummary } from "@/features/channels/rich";
 import { channelLabels, type ChannelKind, type MetaEvent, type InboundMessage, type WhatsAppTemplate } from "@/features/channels/meta";
-import { contactProfileOf, sendTemplateThroughChannel, sendThroughChannel, teamOfChannel, whatsappTemplatesOf } from "@/features/channels/service";
+import { contactProfileOf, reactThroughChannel, richThroughChannel, sendTemplateThroughChannel, sendThroughChannel, teamOfChannel, whatsappTemplatesOf } from "@/features/channels/service";
 import { listTeamMembers } from "@/features/organizations/service";
 import { dbMessage } from "@/lib/db/message";
 import type { Database, Json } from "@/types/database";
 import { fillTemplate } from "./inbox";
-import type { QuickReplyInput, SendInboxMessageInput, SendInboxTemplateInput, StartInboxConversationInput, UpdateInboxConversationInput } from "./schemas";
-import type { DeliveryStatus, InboxConversation, InboxMessage, MessageAuthor, MessageKind, MessageTemplate, QuickReply, TeamMember } from "./types";
+import type { EditInboxNoteInput, QuickReplyInput, ReactInboxMessageInput, SendInboxRichInput, SendInboxMessageInput, SendInboxTemplateInput, StartInboxConversationInput, UpdateInboxConversationInput } from "./schemas";
+import type { DeliveryStatus, InboxConversation, InboxMessage, MessageAuthor, MessageKind, MessageReaction, MessageTemplate, QuickReply, TeamMember } from "./types";
 
 /**
  * A caixa de entrada dos canais da Meta (2026-12-07): as conversas e as mensagens no banco, o que o webhook trouxe e o
@@ -21,7 +22,7 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
 const CONVERSATION_COLUMNS =
   "id, channel, contact_external_id, contact_name, contact_phone, contact_username, contact_email, contact_company, contact_role, contact_city, contact_tags, contact_stage, status, assignee_id, unread, pinned, starred, waiting_since, window_expires_at, last_message_at, created_at, handoff_at, handoff_reason";
-const MESSAGE_COLUMNS = "id, conversation_id, external_id, author, author_name, kind, body, status, error, attachment, template, reply_to_id, created_at";
+const MESSAGE_COLUMNS = "id, conversation_id, external_id, author, author_name, kind, body, status, error, attachment, template, reply_to_id, reactions, created_at";
 
 type ConversationRow = Pick<
   Database["public"]["Tables"]["inbox_conversations"]["Row"],
@@ -51,8 +52,18 @@ type ConversationRow = Pick<
 >;
 type MessageRow = Pick<
   Database["public"]["Tables"]["inbox_messages"]["Row"],
-  "id" | "conversation_id" | "external_id" | "author" | "author_name" | "kind" | "body" | "status" | "error" | "attachment" | "template" | "reply_to_id" | "created_at"
+  "id" | "conversation_id" | "external_id" | "author" | "author_name" | "kind" | "body" | "status" | "error" | "attachment" | "template" | "reply_to_id" | "reactions" | "created_at"
 >;
+
+/* As reações guardadas no jsonb: só as de forma certa, para um dado torto não derrubar a conversa. */
+function reactionsOf(value: Json | null | undefined): MessageReaction[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const item = entry && typeof entry === "object" && !Array.isArray(entry) ? (entry as Record<string, unknown>) : null;
+    if (!item || (item.from !== "agent" && item.from !== "contact") || typeof item.emoji !== "string" || !item.emoji) return [];
+    return [{ from: item.from, emoji: item.emoji, ...(typeof item.by === "string" && item.by ? { by: item.by } : {}) }];
+  });
+}
 
 const MESSAGE_KINDS: MessageKind[] = ["text", "image", "audio", "document", "template", "note"];
 const DELIVERY: DeliveryStatus[] = ["sending", "sent", "delivered", "read", "failed"];
@@ -74,13 +85,15 @@ function toMessage(row: MessageRow, byId: Map<string, MessageRow>): InboxMessage
     at: row.created_at,
     ...(row.status && DELIVERY.includes(row.status as DeliveryStatus) ? { status: row.status as DeliveryStatus } : {}),
     ...(row.attachment ? { attachment: { name: String(attachment.name ?? "Anexo"), size: Number(attachment.size) || 0 } } : {}),
-    ...(quoted ? { replyTo: { id: quoted.id, text: quoted.body, author: quoted.author === "contact" ? "contact" : "agent", kind: MESSAGE_KINDS.includes(quoted.kind as MessageKind) ? (quoted.kind as MessageKind) : "text" } } : {}),
+    ...(reactionsOf(row.reactions).length > 0 ? { reactions: reactionsOf(row.reactions) } : {}),
+    ...(quoted ? { replyTo: { id: quoted.id, text: quoted.body, author: quoted.author === "contact" ? "contact" : "agent", kind: MESSAGE_KINDS.includes(quoted.kind as MessageKind) ? (quoted.kind as MessageKind) : "text", ...(quoted.attachment ? { attachment: { name: String(object(quoted.attachment).name ?? "Anexo"), size: Number(object(quoted.attachment).size) || 0 } } : {}) } } : {}),
     ...(row.template
       ? {
           template: {
             header: typeof template.header === "string" ? template.header : undefined,
             footer: typeof template.footer === "string" ? template.footer : undefined,
             buttons: Array.isArray(template.buttons) ? template.buttons.filter((button): button is string => typeof button === "string") : undefined,
+            rich: typeof template.rich === "string" ? template.rich : undefined,
           },
         }
       : {}),
@@ -140,6 +153,7 @@ export async function listInboxConversations(client: InboxClient, organizationId
     .from("inbox_messages")
     .select(MESSAGE_COLUMNS)
     .eq("organization_id", organizationId)
+    .is("deleted_at", null)
     .in(
       "conversation_id",
       rows.map((row) => row.id),
@@ -249,6 +263,7 @@ export async function sendInboxMessage(client: InboxClient, admin: InboxClient, 
 export async function retryInboxMessage(client: InboxClient, admin: InboxClient, organizationId: string, messageId: string): Promise<Result<SentMessage>> {
   const { data: message } = await client.from("inbox_messages").select(`${MESSAGE_COLUMNS}, author_id`).eq("organization_id", organizationId).eq("id", messageId).maybeSingle();
   if (!message || message.author !== "agent" || message.status !== "failed" || message.kind !== "text") return { ok: false, error: "Só dá para reenviar uma mensagem de texto que não saiu." };
+  if (message.template && typeof (message.template as Record<string, unknown>).rich === "string") return { ok: false, error: "Mande de novo pelo botão de anexar: essa mensagem não é só texto." };
   const conversation = await readConversation(client, organizationId, message.conversation_id);
   if (!conversation) return { ok: false, error: "Conversa não encontrada." };
   if (!windowOpen(conversation.window_expires_at)) return { ok: false, error: "A janela de 24 horas fechou: a mensagem não pode mais sair." };
@@ -257,6 +272,112 @@ export async function retryInboxMessage(client: InboxClient, admin: InboxClient,
   const sent = await sendThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), message.body);
   const settled = (await settle(admin, message.id, sent)) ?? message;
   return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error } };
+}
+
+/**
+ * Uma mensagem além do texto numa conversa (2026-12-14): pergunta com opções, Pix, botão com link, localização, pedir a
+ * localização e contato, no que o canal aceita. Fica guardada com o texto e os botões que o balão mostra, e sai pela
+ * Meta como o tipo de verdade. Dentro da janela de 24 horas, como o texto.
+ */
+export async function sendInboxRich(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: SendInboxRichInput): Promise<Result<SentMessage & { fallback: boolean }>> {
+  const conversation = await readConversation(client, organizationId, input.conversationId);
+  if (!conversation) return { ok: false, error: "Conversa não encontrada." };
+  if (!richByChannel[conversation.channel].includes(input.message.type)) return { ok: false, error: `O ${channelLabels[conversation.channel]} não manda esse tipo de mensagem.` };
+  if (input.message.type === "options" && conversation.channel === "whatsapp" && input.message.options.length > richLimits.whatsappOptions) {
+    return { ok: false, error: `No WhatsApp, até ${richLimits.whatsappOptions} opções.` };
+  }
+  if (!windowOpen(conversation.window_expires_at)) {
+    return { ok: false, error: conversation.channel === "whatsapp" ? "A janela de 24 horas fechou: para falar com o contato, mande um modelo aprovado." : `O ${channelLabels[conversation.channel]} só deixa responder até 24 horas depois da última mensagem do contato.` };
+  }
+
+  /* O identificador do pedido no Pix e do BR Code: letras e números, único por mensagem. */
+  const reference = `spc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const summary = richSummary(input.message, reference);
+  const { data: created, error } = await client
+    .from("inbox_messages")
+    .insert({
+      organization_id: organizationId,
+      conversation_id: conversation.id,
+      author: "agent",
+      author_id: author.userId,
+      author_name: author.name.slice(0, 120),
+      kind: "text",
+      body: summary.text.slice(0, 4096),
+      status: "sending",
+      template: { footer: summary.footer ?? null, buttons: summary.buttons, rich: input.message.type, reference },
+    })
+    .select(MESSAGE_COLUMNS)
+    .single();
+  if (error || !created) return { ok: false, error: dbMessage(error, "Não deu para guardar a mensagem. Tente de novo em instantes.") };
+
+  const sent = await richThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), input.message, reference);
+  if (sent.ok) await takeOver(client, conversation.id, "Respondida pela equipe");
+  const settled = (await settle(admin, created.id, sent)) ?? created;
+  return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error, fallback: sent.ok && Boolean(sent.fallback) } };
+}
+
+/* A mensagem e a conversa dela, lidas pela sessão (a policy de leitura confere a equipe), mais se a pessoa escreve. */
+async function messageInTeam(client: InboxClient, organizationId: string, messageId: string) {
+  const [{ data: message }, { data: writes }] = await Promise.all([
+    client.from("inbox_messages").select(`${MESSAGE_COLUMNS}, author_id, deleted_at`).eq("organization_id", organizationId).eq("id", messageId).maybeSingle(),
+    client.rpc("can_write", { p_organization_id: organizationId }),
+  ]);
+  if (!message || message.deleted_at) return { ok: false as const, error: "Mensagem não encontrada." };
+  if (!writes) return { ok: false as const, error: "Seu acesso nesta equipe é só de leitura." };
+  return { ok: true as const, message };
+}
+
+/**
+ * A equipe reage a uma mensagem do contato (2026-12-14): a reação sai pela Meta e só depois é gravada, para a conversa
+ * nunca mostrar uma reação que o contato não viu. Uma reação da equipe por mensagem, como no WhatsApp: reagir de novo
+ * troca, e o emoji vazio tira. Só mensagem do contato, que é o que o WhatsApp aceita.
+ */
+export async function reactToInboxMessage(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: ReactInboxMessageInput): Promise<Result<{ reactions: MessageReaction[] }>> {
+  const found = await messageInTeam(client, organizationId, input.messageId);
+  if (!found.ok) return found;
+  const { message } = found;
+  if (message.author !== "contact") return { ok: false, error: "Só dá para reagir às mensagens do contato." };
+  const conversation = await readConversation(client, organizationId, message.conversation_id);
+  if (!conversation) return { ok: false, error: "Conversa não encontrada." };
+
+  const current = reactionsOf(message.reactions);
+  const mine = current.find((reaction) => reaction.from === "agent");
+  const emoji = input.emoji || null;
+  if ((mine?.emoji ?? null) === emoji) return { ok: true, data: { reactions: current } };
+
+  if (message.external_id) {
+    const sent = await reactThroughChannel(admin, organizationId, conversation.channel, recipientOf(conversation), message.external_id, emoji);
+    if (!sent.ok) return { ok: false, error: emoji ? sent.error : `Não deu para tirar a reação. ${sent.error}` };
+  }
+
+  const reactions = [...current.filter((reaction) => reaction.from !== "agent"), ...(emoji ? [{ from: "agent" as const, emoji, by: author.name.slice(0, 120) }] : [])];
+  const { error } = await admin.from("inbox_messages").update({ reactions: reactions.map((reaction) => ({ ...reaction, at: new Date().toISOString() })) }).eq("id", message.id);
+  if (error) return { ok: false, error: dbMessage(error, "A reação saiu, mas não deu para guardar. Atualize a conversa.") };
+  return { ok: true, data: { reactions } };
+}
+
+/**
+ * Apagar uma mensagem no Specular: ela sai da conversa para a equipe toda e a linha fica marcada, para o histórico.
+ * Nem o WhatsApp nem o Instagram apagam no aparelho do contato pela API, e a tela diz isso antes de apagar.
+ */
+export async function removeInboxMessage(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, messageId: string): Promise<Result<undefined>> {
+  const found = await messageInTeam(client, organizationId, messageId);
+  if (!found.ok) return found;
+  if (found.message.author === "system") return { ok: false, error: "Esse aviso da conversa não sai." };
+  const { error } = await admin.from("inbox_messages").update({ deleted_at: new Date().toISOString(), deleted_by: author.userId }).eq("id", found.message.id).is("deleted_at", null);
+  if (error) return { ok: false, error: dbMessage(error, "Não deu para apagar a mensagem. Tente de novo em instantes.") };
+  return { ok: true, data: undefined };
+}
+
+/** Corrigir o texto de uma nota interna, que não sai do sistema. Só quem escreveu a nota corrige. */
+export async function editInboxNote(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: EditInboxNoteInput): Promise<Result<{ text: string }>> {
+  const found = await messageInTeam(client, organizationId, input.messageId);
+  if (!found.ok) return found;
+  if (found.message.kind !== "note") return { ok: false, error: "Só a nota interna pode ser editada." };
+  if (found.message.author_id !== author.userId) return { ok: false, error: "Só quem escreveu a nota pode editar." };
+  const { error } = await admin.from("inbox_messages").update({ body: input.text }).eq("id", found.message.id);
+  if (error) return { ok: false, error: dbMessage(error, "Não deu para salvar a nota. Tente de novo em instantes.") };
+  return { ok: true, data: { text: input.text } };
 }
 
 /* O modelo pelo id `nome:idioma`, dos aprovados na conta: o corpo vem da Meta, nunca do que a tela mandou. */
@@ -465,6 +586,16 @@ export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]):
       if (!event.removed && event.name) {
         await admin.from("inbox_conversations").update({ contact_name: event.name }).eq("organization_id", organizationId).eq("channel", "whatsapp").eq("contact_external_id", event.contactId).eq("contact_name", "");
       }
+      continue;
+    }
+
+    /* O contato reagiu ou tirou a reação: a mensagem é achada pelo id dela na Meta, dentro da equipe. */
+    if (event.type === "reaction") {
+      const { data: target } = await admin.from("inbox_messages").select("id, reactions").eq("organization_id", organizationId).eq("external_id", event.messageId).limit(1).maybeSingle();
+      if (!target) continue;
+      const kept = reactionsOf(target.reactions).filter((reaction) => reaction.from !== "contact");
+      const reactions = [...kept, ...(event.emoji ? [{ from: "contact" as const, emoji: event.emoji }] : [])];
+      await admin.from("inbox_messages").update({ reactions: reactions.map((reaction) => ({ ...reaction, at: new Date().toISOString() })) }).eq("id", target.id);
       continue;
     }
 

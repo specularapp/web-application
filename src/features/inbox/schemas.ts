@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { pixKeyTypes, richLimits } from "@/features/channels/rich";
+import { QUICK_REACTIONS } from "./types";
 
 /*
  * O zod da caixa de entrada: o que chega da tela e do aplicativo é fechado aqui, no servidor. O modelo aprovado do
@@ -19,6 +21,60 @@ export const sendInboxMessageSchema = z.object({
   mode: z.enum(["text", "note"]).default("text"),
   replyToId: z.uuid().optional(),
 });
+
+const option = z.string().trim().min(1, "Preencha a opção").max(richLimits.option, `Cada opção com até ${richLimits.option} caracteres`);
+const body = z.string().trim().min(1, "Escreva a mensagem").max(richLimits.body, `Use até ${richLimits.body} caracteres`);
+
+/**
+ * As mensagens além do texto (2026-12-14): pergunta com opções (a "enquete"), Pix, botão com link, localização, pedir
+ * a localização e contato. Os limites são os das docs da Meta; o canal decide o que aceita, no serviço.
+ */
+export const richMessageSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("options"),
+    text: body,
+    options: z
+      .array(option)
+      .min(2, "Dê ao menos duas opções")
+      .max(richLimits.instagramOptions, `No máximo ${richLimits.instagramOptions} opções`)
+      .refine((options) => new Set(options.map((entry) => entry.toLowerCase())).size === options.length, "As opções precisam ser diferentes"),
+  }),
+  z.object({
+    type: z.literal("pix"),
+    amount: z.number().int().min(1, "Informe o valor").max(100_000_000_00, "Valor alto demais"),
+    description: z.string().trim().max(richLimits.pixDescription, "Descrição longa demais").default(""),
+    key: z.string().trim().min(3, "Informe a chave Pix").max(77, "Chave longa demais"),
+    keyType: z.enum(pixKeyTypes),
+    merchantName: z.string().trim().min(2, "Informe quem recebe").max(richLimits.merchantName, `Até ${richLimits.merchantName} caracteres`),
+    merchantCity: z.string().trim().min(2, "Informe a cidade").max(richLimits.merchantCity, `Até ${richLimits.merchantCity} caracteres`),
+    code: z.string().trim().max(512, "Código longo demais").optional(),
+  }),
+  z.object({
+    type: z.literal("link"),
+    text: body,
+    label: z.string().trim().min(1, "Escreva o texto do botão").max(richLimits.linkLabel, `Até ${richLimits.linkLabel} caracteres`),
+    url: z.url({ protocol: /^https?$/, message: "Use um endereço que começa com https://" }).max(2000),
+  }),
+  z.object({
+    type: z.literal("location"),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    name: z.string().trim().max(100).optional(),
+    address: z.string().trim().max(200).optional(),
+  }),
+  z.object({ type: z.literal("location_request"), text: body }),
+  z.object({
+    type: z.literal("contact"),
+    name: z.string().trim().min(2, "Informe o nome").max(120),
+    phone: z.string().trim().max(30).optional(),
+    email: z.union([z.literal(""), z.email("E-mail inválido")]).optional(),
+    company: z.string().trim().max(120).optional(),
+  }),
+]);
+
+export const sendInboxRichSchema = z.object({ conversationId: z.uuid(), message: richMessageSchema });
+
+export type SendInboxRichInput = z.infer<typeof sendInboxRichSchema>;
 
 export const sendInboxTemplateSchema = z.object({
   conversationId: z.uuid(),
@@ -54,6 +110,21 @@ export const updateInboxConversationSchema = z
   .refine((value) => Object.keys(value).length > 1, "Nada para mudar");
 
 export const inboxMessageIdSchema = z.object({ messageId: z.uuid() });
+
+/** Reagir a uma mensagem do contato: um dos emojis da barra, ou vazio para tirar a reação da equipe. */
+export const reactInboxMessageSchema = z.object({
+  messageId: z.uuid(),
+  emoji: z.union([z.enum(QUICK_REACTIONS, { message: "Reação inválida" }), z.literal("")]),
+});
+
+/** O texto novo de uma nota interna, que é só da equipe e pode ser corrigido. */
+export const editInboxNoteSchema = z.object({
+  messageId: z.uuid(),
+  text: z.string().trim().min(1, "Escreva a nota").max(4096, "Nota longa demais"),
+});
+
+export type ReactInboxMessageInput = z.infer<typeof reactInboxMessageSchema>;
+export type EditInboxNoteInput = z.infer<typeof editInboxNoteSchema>;
 
 export type SendInboxMessageInput = z.infer<typeof sendInboxMessageSchema>;
 export type SendInboxTemplateInput = z.infer<typeof sendInboxTemplateSchema>;

@@ -3,9 +3,9 @@
 import { refresh, revalidatePath } from "next/cache";
 import { firstIssue, guardAction } from "@/features/organizations/context";
 import { createAdminClient } from "@/lib/supabase/server";
-import { inboxMessageIdSchema, quickReplyIdSchema, quickReplySchema, sendInboxMessageSchema, sendInboxTemplateSchema, startInboxConversationSchema, updateInboxConversationSchema } from "./schemas";
-import { deleteQuickReply, retryInboxMessage, saveQuickReply, sendInboxMessage, sendInboxTemplate, startInboxConversation, updateInboxConversation, type SentMessage } from "./service";
-import type { InboxConversation } from "./types";
+import { editInboxNoteSchema, inboxMessageIdSchema, quickReplyIdSchema, reactInboxMessageSchema, sendInboxRichSchema, quickReplySchema, sendInboxMessageSchema, sendInboxTemplateSchema, startInboxConversationSchema, updateInboxConversationSchema } from "./schemas";
+import { deleteQuickReply, editInboxNote, reactToInboxMessage, removeInboxMessage, retryInboxMessage, sendInboxRich, saveQuickReply, sendInboxMessage, sendInboxTemplate, startInboxConversation, updateInboxConversation, type SentMessage } from "./service";
+import type { InboxConversation, MessageReaction } from "./types";
 
 /*
  * As ações da caixa de entrada dos canais da Meta (2026-12-07): mandar, reenviar, modelo aprovado, conversa nova no
@@ -33,6 +33,42 @@ export async function retryInboxMessageAction(input: unknown): Promise<{ ok: tru
   const parsed = inboxMessageIdSchema.safeParse(input);
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
   return retryInboxMessage(guard.context.supabase, createAdminClient(), guard.context.organizationId, parsed.data.messageId);
+}
+
+/** Uma mensagem além do texto: pergunta com opções, Pix, link, localização, pedir localização ou contato (2026-12-14). */
+export async function sendInboxRichAction(input: unknown): Promise<{ ok: true; data: SentMessage & { fallback: boolean } } | ActionError> {
+  const guard = await guardAction("inbox-rich");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = sendInboxRichSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  return sendInboxRich(guard.context.supabase, createAdminClient(), guard.context.organizationId, authorOf(guard.context), parsed.data);
+}
+
+/** Reagir a uma mensagem do contato, ou tirar a reação: sai pela Meta e fica na mensagem (2026-12-14). */
+export async function reactInboxMessageAction(input: unknown): Promise<{ ok: true; data: { reactions: MessageReaction[] } } | ActionError> {
+  const guard = await guardAction("inbox-react");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = reactInboxMessageSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  return reactToInboxMessage(guard.context.supabase, createAdminClient(), guard.context.organizationId, authorOf(guard.context), parsed.data);
+}
+
+/** Apagar uma mensagem no Specular; no aparelho do contato ela continua. */
+export async function removeInboxMessageAction(input: unknown): Promise<{ ok: true; data: undefined } | ActionError> {
+  const guard = await guardAction("inbox-remove");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = inboxMessageIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  return removeInboxMessage(guard.context.supabase, createAdminClient(), guard.context.organizationId, authorOf(guard.context), parsed.data.messageId);
+}
+
+/** Corrigir o texto de uma nota interna, pela pessoa que escreveu. */
+export async function editInboxNoteAction(input: unknown): Promise<{ ok: true; data: { text: string } } | ActionError> {
+  const guard = await guardAction("inbox-note");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = editInboxNoteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  return editInboxNote(guard.context.supabase, createAdminClient(), guard.context.organizationId, authorOf(guard.context), parsed.data);
 }
 
 export async function sendInboxTemplateAction(input: unknown): Promise<{ ok: true; data: SentMessage } | ActionError> {

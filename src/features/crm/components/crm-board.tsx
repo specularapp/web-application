@@ -70,6 +70,7 @@ import {
   type CrmQuery,
 } from "../list-options";
 import { crmStageValues, type CrmStage, stageKind } from "../stages";
+import type { LossInput } from "../loss";
 import type { CrmClientOption, CrmPerson, Opportunity } from "../summary";
 import type { CrmFunnel } from "../tree";
 import { saveCrmView, type CrmView } from "../view-cookie";
@@ -79,6 +80,7 @@ import { deleteOpportunityAction } from "../actions";
 import { OpportunitiesTable } from "./opportunities-table";
 import { OpportunityCard } from "./opportunity-card";
 import { OpportunityColumn } from "./opportunity-column";
+import { LossReasonDialog } from "./loss-reason-dialog";
 import { OpportunityDialog } from "./opportunity-dialog";
 import styles from "./crm-board.module.css";
 import { callAction } from "@/lib/action";
@@ -528,10 +530,14 @@ function CrmBoardContent({
   /** Levar uma oportunidade para outra etapa, venha o pedido de onde vier: do arraste, do leque do cartão ou
    *  da ficha. Fica num lugar só porque a etapa de destino recolhida precisa abrir nos três casos. */
   const pendingMoves = useRef(new Set<string>());
+  /* A venda a caminho de uma etapa de perda espera o motivo (2026-12-14): o cartão só muda de coluna depois que a
+     janela confirma, e cancelar o deixa onde estava. */
+  const [losing, setLosing] = useState<{ opportunity: Opportunity; to: CrmStage; from: CrmStage } | null>(null);
   const moveOpportunity = async (
     opportunity: Opportunity,
     to: CrmStage,
     from: CrmStage,
+    loss?: LossInput,
   ) => {
     if (to === from || pendingMoves.current.has(opportunity.id)) return;
     const allowed = funnels.find(
@@ -545,13 +551,24 @@ function CrmBoardContent({
       });
       return;
     }
+    if (stageKind(to) === "lost" && !loss) {
+      setLosing({ opportunity, to, from });
+      return;
+    }
     pendingMoves.current.add(opportunity.id);
     setMoved((current) => ({ ...current, [opportunity.id]: to }));
     if (overrides[to]) changeCollapsed(to, false);
     const result = await callAction(
-      moveOpportunityAction({ id: opportunity.id, stage: to }),
+      moveOpportunityAction({ id: opportunity.id, stage: to, ...loss }),
     );
     pendingMoves.current.delete(opportunity.id);
+    /* O cartão na coluna de perda já mostra o motivo, sem esperar a próxima leitura do quadro. */
+    if (result.ok) {
+      setSavedOpportunities((current) => ({
+        ...current,
+        [opportunity.id]: { ...(current[opportunity.id] ?? opportunity), stage: to, loss: loss ? { reason: loss.lostReason, note: loss.lostNote || undefined } : undefined },
+      }));
+    }
     if (!result.ok) {
       setMoved((current) => ({ ...current, [opportunity.id]: from }));
       setOpen((current) =>
@@ -867,6 +884,17 @@ function CrmBoardContent({
           setCreating(null);
           openOpportunity(opportunity);
           startTransition(() => router.refresh());
+        }}
+      />
+      <LossReasonDialog
+        open={losing !== null}
+        title={losing?.opportunity.title ?? ""}
+        stageLabel={losing ? crmStageMeta[losing.to]?.label ?? "Perdido" : ""}
+        onCancel={() => setLosing(null)}
+        onConfirm={(loss) => {
+          const pending = losing;
+          setLosing(null);
+          if (pending) void moveOpportunity(pending.opportunity, pending.to, pending.from, loss);
         }}
       />
       <ConfirmDialog

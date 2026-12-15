@@ -17,6 +17,7 @@ import {
   ThermometerIcon,
   UserCircleIcon,
   XIcon,
+  ProhibitIcon,
 } from "@/components/ui/icon";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import type { Route } from "next";
@@ -70,7 +71,8 @@ import {
   temperatureValues,
   type OpportunityFormInput,
 } from "../schemas";
-import type { CrmStage } from "../stages";
+import { lossLabel } from "../loss";
+import { stageKind, type CrmStage } from "../stages";
 import {
   opportunitySourceValues,
   type CrmClientOption,
@@ -82,6 +84,7 @@ import type { CrmFunnel } from "../tree";
 import { OpportunityMenu } from "./opportunity-menu";
 import { SourceMark } from "./source-mark";
 import { WhatsappPreview } from "./whatsapp-preview";
+import { LossReasonDialog } from "./loss-reason-dialog";
 import { useCrmStages } from "./stage-context";
 import styles from "./opportunity-dialog.module.css";
 import profile from "./opportunity-profile.module.css";
@@ -385,6 +388,7 @@ function OpportunityDetail({
   const [section, setSection] = useState<ProfileSection>("principal");
   /** A etapa sob o mouse na linha do funil: a linha acende até ela e diz para onde o clique leva. */
   const [hoverStage, setHoverStage] = useState<number | null>(null);
+  const [losingStage, setLosingStage] = useState<CrmStage | null>(null);
   /* Cada aba começa do topo, como na ficha do lead da pousada: a rolagem é uma só para as três. */
   const bodyRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -467,6 +471,17 @@ function OpportunityDetail({
     void persist(next);
   };
 
+  /* Levar a venda para uma etapa de perda pede o motivo antes (2026-12-14), como no quadro: a janela abre, e só o
+     confirmar muda a etapa. As outras etapas mudam na hora. */
+  const changeStage = (id: CrmStage) => {
+    if (id === values.stage) return;
+    if (stageKind(id) === "lost") {
+      setLosingStage(id);
+      return;
+    }
+    changeAndSave({ stage: id });
+  };
+
   const funnel = funnels.find((entry) => entry.id === values.funnelId);
   const availableStages = funnel?.stages ?? stages;
   const at = Math.max(0, availableStages.indexOf(values.stage));
@@ -545,7 +560,7 @@ function OpportunityDetail({
             <Glyph weight="bold" style={{ color: item.hue } as CSSProperties} />
           ),
           selected: values.stage === id,
-          onSelect: () => changeAndSave({ stage: id }),
+          onSelect: () => changeStage(id),
         };
       }),
     },
@@ -612,7 +627,7 @@ function OpportunityDetail({
           label: `Avançar para ${meta[next].label}`,
           icon: <ArrowRightIcon weight="bold" />,
           loading: saving,
-          onClick: () => changeAndSave({ stage: next }),
+          onClick: () => changeStage(next),
         }
       : undefined,
     cancel: { label: "Fechar oportunidade", onClick: onClose },
@@ -671,7 +686,7 @@ function OpportunityDetail({
               maxLength={opportunityLimits.title}
             />
           </span>
-          <OpportunityMenu opportunity={view} stages={availableStages} onMove={(id) => changeAndSave({ stage: id })} icon={<DotsThreeIcon />} />
+          <OpportunityMenu opportunity={view} stages={availableStages} onMove={(id) => changeStage(id)} icon={<DotsThreeIcon />} />
         </div>
 
         <div className={profile.tagRow}>
@@ -740,10 +755,19 @@ function OpportunityDetail({
                 onMouseLeave={() => setHoverStage(null)}
                 onFocus={() => setHoverStage(index)}
                 onBlur={() => setHoverStage(null)}
-                onClick={() => index !== stageIndex && changeAndSave({ stage: id })}
+                onClick={() => index !== stageIndex && changeStage(id)}
               />
             ))}
           </div>
+          {stageKind(values.stage) === "lost" && opportunity.loss && opportunity.stage === values.stage && (
+            <span className={profile.loss}>
+              <ProhibitIcon aria-hidden="true" />
+              <span>
+                <strong>{lossLabel(opportunity.loss)}</strong>
+                {opportunity.loss.reason !== "other" && opportunity.loss.note ? `, ${opportunity.loss.note}` : ""}
+              </span>
+            </span>
+          )}
           <span className={profile.stepHint} aria-hidden="true" data-visible={(hoverStage !== null && hoverStage !== stageIndex) || undefined}>
             {hoverStage !== null && hoverStage !== stageIndex ? `Mover para ${meta[availableStages[hoverStage]].label}` : " "}
           </span>
@@ -1125,13 +1149,33 @@ function OpportunityDetail({
 
   /* Com largura, os dois cartões lado a lado, a conversa mais larga, como a gaveta do lead da pousada; na
      bandeja do celular, um de cada vez, trocados pelo seletor acima dela. */
+  const lossDialog = (
+    <LossReasonDialog
+      open={losingStage !== null}
+      title={values.title}
+      stageLabel={losingStage ? meta[losingStage]?.label ?? "Perdido" : ""}
+      onCancel={() => setLosingStage(null)}
+      onConfirm={(loss) => {
+        const target = losingStage;
+        setLosingStage(null);
+        if (target) changeAndSave({ stage: target, lostReason: loss.lostReason, lostNote: loss.lostNote });
+      }}
+    />
+  );
+
   if (wide) {
     return (
       <>
         {chat}
         {card}
+        {lossDialog}
       </>
     );
   }
-  return tab === "stage" ? <div className={profile.single}>{chat}</div> : card;
+  return (
+    <>
+      {tab === "stage" ? <div className={profile.single}>{chat}</div> : card}
+      {lossDialog}
+    </>
+  );
 }
