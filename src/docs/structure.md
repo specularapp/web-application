@@ -2413,3 +2413,10 @@ Pedidos de 2026-12-14, na caixa do WhatsApp e do Instagram:
   saiu da lista volta ao padrão sem levar junto as cores escolhidas. Fica nos dados da conta (`user_metadata.inbox_appearance`, `appearance.ts`), vale em
   qualquer navegador e não muda nada para o contato. O padrão é o fundo de antes (pontos sobre o cinza claro). O
   fundo vai por trás das mensagens e do campo, que flutua por cima.
+
+### Chaves Pix nas contas bancárias
+
+Pedido de 2026-12-15: cada conta bancária (`/financeiro/contas`, aba **Pix** do editor) guarda quem recebe, a cidade e
+até cinco chaves (`finance_accounts.pix_holder`, `pix_city` e `pix_keys`, migração `finance/add_pix_keys`), conferidas
+pelo formato de cada tipo (`pixKeySchema`). A janela do Pix da conversa lê essas chaves (`listSavedPixKeys`) e já abre
+com a da conta padrão escolhida: chave, quem recebe e cidade saem prontos, e "Digitar outra chave" volta aos campos.

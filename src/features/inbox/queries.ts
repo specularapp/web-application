@@ -1,4 +1,5 @@
 import "server-only";
+import { listSavedPixKeys } from "@/features/finance/accounts-service";
 import { listConversationEvents } from "@/features/calendar/service";
 import type { ChannelKind } from "@/features/channels/meta";
 import { requireOrganization } from "@/features/organizations/context";
@@ -39,13 +40,14 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
   const { data: connection } = await supabase.from("channel_connections").select("id").eq("organization_id", organizationId).eq("channel", channel).maybeSingle();
   if (!connection) return null;
 
-  const [conversations, team, templates, quickReplies, sender, appearance] = await Promise.all([
+  const [conversations, team, templates, quickReplies, sender, appearance, pixKeys] = await Promise.all([
     listInboxConversations(supabase, organizationId, channel),
     inboxTeam(supabase, organizationId),
     channel === "whatsapp" ? inboxTemplates(createAdminClient(), organizationId) : Promise.resolve([]),
     listQuickReplies(supabase, organizationId),
     senderOf(supabase, organizationId),
     readInboxAppearance(supabase),
+    listSavedPixKeys(supabase, organizationId),
   ]);
   const [appointments, quotes] = await Promise.all([listConversationEvents(supabase, organizationId), listConversationQuotes(supabase, organizationId)]);
   const records = [
@@ -57,6 +59,7 @@ export async function getChannelInbox(channel: ChannelKind): Promise<InboxSample
     me: user.id,
     sender,
     appearance,
+    pixKeys,
     team,
     conversations: withRecords(conversations, records),
     templates,
@@ -82,7 +85,7 @@ const minutesAgo = (now: number, minutes: number) => new Date(now - minutes * 60
  */
 export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
   const { supabase, organizationId, user } = await requireOrganization(paths[channel]);
-  const [team, sender, appearance] = await Promise.all([inboxTeam(supabase, organizationId), senderOf(supabase, organizationId), readInboxAppearance(supabase)]);
+  const [team, sender, appearance, pixKeys] = await Promise.all([inboxTeam(supabase, organizationId), senderOf(supabase, organizationId), readInboxAppearance(supabase), listSavedPixKeys(supabase, organizationId)]);
   const now = Date.now();
   const me = team.find((member) => member.id === user.id)?.name ?? "Você";
   const instagram = channel === "instagram";
@@ -144,5 +147,5 @@ export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
     },
   ];
 
-  return { now: new Date(now).toISOString(), me: user.id, sender, appearance, team, conversations, templates: [], quickReplies: starterQuickReplies, stages: contactStages };
+  return { now: new Date(now).toISOString(), me: user.id, sender, appearance, pixKeys, team, conversations, templates: [], quickReplies: starterQuickReplies, stages: contactStages };
 }

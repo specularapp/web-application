@@ -1,6 +1,6 @@
 "use client";
 
-import { BankIcon, CalendarBlankIcon, CheckIcon, CoinsIcon, HashIcon, StarIcon } from "@/components/ui/icon";
+import { BankIcon, CalendarBlankIcon, CheckIcon, CoinsIcon, CurrencyCircleDollarIcon, HashIcon, PlusIcon, StarIcon, TrashIcon } from "@/components/ui/icon";
 import { format, parseISO } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
@@ -20,14 +20,20 @@ import { callAction } from "@/lib/action";
 import { onlyDigits } from "@/lib/masks";
 import { formatMoney } from "@/lib/utils/format";
 import { saveAccountAction } from "../accounts-actions";
-import { accountKinds, accountKindValues, bankKeys, bankOf, banks, type AccountHue, type AccountKind, type FinanceAccount } from "../accounts";
+import { accountKinds, accountKindValues, bankKeys, bankOf, banks, pixKeyLabels, type AccountHue, type AccountKind, type AccountPixKey, type FinanceAccount } from "../accounts";
+import type { PixKeyType } from "@/lib/pix";
 import { accountLimits } from "../schemas";
+import styles from "./account-editor.module.css";
 import { AccountMark } from "./account-mark";
 import { dayYear, type Opened } from "./money";
 
 const kindOptions = accountKindValues.map((value) => ({ value, label: accountKinds[value].label }));
 
 const NO_BANK = "outro";
+
+const pixTypeOptions = (Object.keys(pixKeyLabels) as PixKeyType[]).map((value) => ({ value, label: pixKeyLabels[value] }));
+
+const pixPlaceholders: Record<PixKeyType, string> = { CPF: "000.000.000-00", CNPJ: "00.000.000/0000-00", EMAIL: "financeiro@empresa.com.br", PHONE: "(11) 99999-9999", EVP: "A chave aleatória do banco" };
 
 const bankOptions = [
   ...bankKeys.map((key) => ({ value: key as string, label: banks[key].label, media: <AccountMark account={{ bank: key, kind: "checking", hue: banks[key].hue }} /> })),
@@ -61,6 +67,9 @@ function AccountForm({ account, today, onClose }: { account: FinanceAccount | nu
   const [opening, setOpening] = useState(account ? String(Math.abs(account.openingBalance)) : "");
   const [openingDate, setOpeningDate] = useState(account?.openingDate ?? today);
   const [isDefault, setIsDefault] = useState(account?.isDefault ?? false);
+  const [pixHolder, setPixHolder] = useState(account?.pix.holder ?? "");
+  const [pixCity, setPixCity] = useState(account?.pix.city ?? "");
+  const [pixKeys, setPixKeys] = useState<AccountPixKey[]>(account?.pix.keys ?? []);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,6 +102,7 @@ function AccountForm({ account, today, onClose }: { account: FinanceAccount | nu
         openingBalance: Number(opening || 0) * (account && account.openingBalance < 0 ? -1 : 1),
         openingDate,
         isDefault,
+        pix: { holder: pixHolder.trim() || null, city: pixCity.trim() || null, keys: pixKeys.filter((entry) => entry.key.trim()) },
       }),
     );
     setSaving(false);
@@ -143,6 +153,50 @@ function AccountForm({ account, today, onClose }: { account: FinanceAccount | nu
           </WindowFormRow>
         </WindowFormSection>
       )}
+    </WindowForm>
+  );
+
+  const changeKey = (index: number, patch: Partial<AccountPixKey>) => setPixKeys((current) => current.map((entry, at) => (at === index ? { ...entry, ...patch } : entry)));
+
+  /* O Pix da conta (2026-12-15): quem recebe e a cidade, que o código do Pix exige, e as chaves. A janela do Pix da
+     conversa oferece estas chaves prontas, para ninguém digitar a chave a cada cobrança. */
+  const pixSegment = (
+    <WindowForm>
+      <WindowFormSection>
+        <WindowFormRow>
+          <Field label="Quem recebe">
+            <Input size="sm" value={pixHolder} maxLength={25} placeholder="Nome da empresa" disabled={saving} onChange={(event) => setPixHolder(event.target.value)} />
+          </Field>
+          <Field label="Cidade">
+            <Input size="sm" value={pixCity} maxLength={15} placeholder="São Paulo" disabled={saving} onChange={(event) => setPixCity(event.target.value)} />
+          </Field>
+        </WindowFormRow>
+        <Text as="p" variant="footnote" tone="secondary">
+          O nome e a cidade que aparecem no app do banco de quem paga.
+        </Text>
+      </WindowFormSection>
+      <WindowFormSection title="Chaves">
+        {pixKeys.map((entry, index) => (
+          <div key={index} className={styles.pixKey}>
+            <Field label="Tipo">
+              <Select<string> label="Tipo da chave" size="sm" options={pixTypeOptions} value={entry.type} disabled={saving} onChange={(value) => changeKey(index, { type: value as PixKeyType })} />
+            </Field>
+            <Field label="Chave">
+              <Input size="sm" value={entry.key} maxLength={77} placeholder={pixPlaceholders[entry.type]} disabled={saving} onChange={(event) => changeKey(index, { key: event.target.value })} />
+            </Field>
+            <Button variant="ghost" size="sm" radius="md" iconOnly aria-label="Tirar esta chave" disabled={saving} onClick={() => setPixKeys((current) => current.filter((_, at) => at !== index))}>
+              <TrashIcon />
+            </Button>
+          </div>
+        ))}
+        {pixKeys.length < 5 && (
+          <div>
+            <Button variant="outline" size="sm" radius="md" iconStart={<PlusIcon />} disabled={saving} onClick={() => setPixKeys((current) => [...current, { type: current.length === 0 ? "CNPJ" : "EVP", key: "" }])}>
+              Adicionar chave
+            </Button>
+          </div>
+        )}
+      </WindowFormSection>
     </WindowForm>
   );
 
@@ -214,6 +268,7 @@ function AccountForm({ account, today, onClose }: { account: FinanceAccount | nu
       segments={[
         { id: "account", label: "Conta", icon: BankIcon, content: accountSegment },
         { id: "opening", label: "Abertura", icon: CalendarBlankIcon, content: openingSegment },
+        ...(cash ? [] : [{ id: "pix", label: "Pix", icon: CurrencyCircleDollarIcon, content: pixSegment }]),
       ]}
       footer={
         <>

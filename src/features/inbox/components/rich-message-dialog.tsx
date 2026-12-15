@@ -11,6 +11,7 @@ import { WhatsAppMockup, type MockSender } from "@/components/ui/message-mockup"
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { pixKeyTypes, richLimits, type RichKind, type RichMessage } from "@/features/channels/rich";
+import type { SavedPixKey } from "@/features/finance/accounts";
 import { onlyDigits } from "@/lib/masks";
 import { pixCopyPaste, type PixKeyType } from "@/lib/pix";
 import frame from "./conversation-dialog.module.css";
@@ -24,6 +25,9 @@ export const richKindMeta: Record<RichKind, { label: string; hint: string; icon:
   link: { label: "Botão com link", hint: "Uma mensagem com um botão que abre o endereço", icon: LinkIcon },
 };
 
+/* O valor do seletor para digitar uma chave que não está salva. */
+const OTHER_KEY = "outra";
+
 const keyLabels: Record<PixKeyType, string> = { CPF: "CPF", CNPJ: "CNPJ", EMAIL: "E-mail", PHONE: "Telefone", EVP: "Chave aleatória" };
 
 export type RichMessageDialogProps = {
@@ -34,6 +38,8 @@ export type RichMessageDialogProps = {
   /** Quem manda, como o contato vê: o nome e a logo da equipe, para a prévia. */
   sender?: MockSender;
   sending: boolean;
+  /** As chaves salvas nas contas bancárias: a primeira já vem escolhida e preenche chave, quem recebe e cidade. */
+  pixKeys?: SavedPixKey[];
   onClose: () => void;
   onSend: (message: RichMessage) => void;
 };
@@ -53,7 +59,7 @@ export function RichMessageDialog({ kind, onClose, ...props }: RichMessageDialog
   );
 }
 
-function RichForm({ kind, channelName, contactName, sender, sending, preview, onClose, onSend }: Omit<RichMessageDialogProps, "kind"> & { kind: RichKind; preview: boolean }) {
+function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [], preview, onClose, onSend }: Omit<RichMessageDialogProps, "kind"> & { kind: RichKind; preview: boolean }) {
   const meta = richKindMeta[kind];
   const firstName = contactName.split(" ")[0] || contactName;
 
@@ -62,7 +68,10 @@ function RichForm({ kind, channelName, contactName, sender, sending, preview, on
   const [url, setUrl] = useState("https://");
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
-  const [pix, setPix] = useState<{ key: string; keyType: PixKeyType; merchantName: string; merchantCity: string }>({ key: "", keyType: "EVP", merchantName: "", merchantCity: "" });
+  const fromSaved = (saved: SavedPixKey | undefined) => (saved ? { key: saved.key, keyType: saved.type, merchantName: saved.holder, merchantCity: saved.city } : { key: "", keyType: "EVP" as PixKeyType, merchantName: "", merchantCity: "" });
+  const [savedId, setSavedId] = useState(pixKeys[0]?.id ?? OTHER_KEY);
+  const [pix, setPix] = useState<{ key: string; keyType: PixKeyType; merchantName: string; merchantCity: string }>(() => fromSaved(pixKeys[0]));
+  const typing = savedId === OTHER_KEY;
   const [code, setCode] = useState("");
   const [qr, setQr] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -139,6 +148,24 @@ function RichForm({ kind, channelName, contactName, sender, sending, preview, on
                   <Input value={description} maxLength={richLimits.pixDescription} placeholder="Sinal da obra" onChange={(change) => setDescription(change.target.value)} />
                 </Field>
               </div>
+              {pixKeys.length > 0 && (
+                <Field label="Chave Pix" required>
+                  <Select
+                    label="Chave Pix salva"
+                    value={savedId}
+                    onChange={(next) => {
+                      setSavedId(next);
+                      setPix(next === OTHER_KEY ? fromSaved(undefined) : fromSaved(pixKeys.find((entry) => entry.id === next)));
+                    }}
+                    options={[
+                      ...pixKeys.map((entry) => ({ value: entry.id, label: `${entry.accountName}, ${keyLabels[entry.type]} ${entry.key}` })),
+                      { value: OTHER_KEY, label: "Digitar outra chave" },
+                    ]}
+                  />
+                </Field>
+              )}
+              {typing && (
+              <>
               <div className={frame.pair}>
                 <Field label="Tipo da chave" required>
                   <Select label="Tipo da chave" value={pix.keyType} onChange={(next) => setPix({ ...pix, keyType: next as PixKeyType })} options={pixKeyTypes.map((entry) => ({ value: entry, label: keyLabels[entry] }))} />
@@ -155,6 +182,8 @@ function RichForm({ kind, channelName, contactName, sender, sending, preview, on
                   <Input value={pix.merchantCity} maxLength={richLimits.merchantCity} placeholder="São Paulo" onChange={(change) => setPix({ ...pix, merchantCity: change.target.value })} />
                 </Field>
               </div>
+              </>
+              )}
               <Field label="Código do banco">
                 <Textarea rows={2} value={code} maxLength={512} placeholder="Opcional: o Pix copia e cola dinâmico gerado pelo banco, para a baixa automática" onChange={(change) => setCode(change.target.value)} />
               </Field>

@@ -2240,6 +2240,9 @@ export type Database = {
           opening_balance: number
           opening_date: string
           organization_id: string
+          pix_city: string | null
+          pix_holder: string | null
+          pix_keys: NonNullable<Json>
           position: number
           updated_at: string
         }
@@ -2259,6 +2262,9 @@ export type Database = {
           opening_balance?: number
           opening_date?: string
           organization_id: string
+          pix_city?: string | null
+          pix_holder?: string | null
+          pix_keys?: NonNullable<Json>
           position?: number
           updated_at?: string
         }
@@ -2277,6 +2283,9 @@ export type Database = {
           opening_balance?: number
           opening_date?: string
           organization_id?: string
+          pix_city?: string | null
+          pix_holder?: string | null
+          pix_keys?: NonNullable<Json>
           position?: number
           updated_at?: string
         }

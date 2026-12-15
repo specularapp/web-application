@@ -112,6 +112,20 @@ export const stopRecurrenceSchema = z.object({ id: idSchema });
 
 /* Contas bancárias, ajuste de saldo e transferências (2026-10-27, fase 2 da vinda do financeiro da Le Ange). O
    saldo é sempre calculado no banco; aqui entra só o que a pessoa digita. */
+/* Uma chave Pix conferida pelo formato de cada tipo: o que não bate seria um Pix que o banco do cliente recusa. */
+export const pixKeySchema = z
+  .object({ type: z.enum(["CPF", "CNPJ", "EMAIL", "PHONE", "EVP"]), key: z.string().trim().min(3, "Informe a chave.").max(77, "A chave está longa demais.") })
+  .superRefine((value, context) => {
+    const digits = value.key.replace(/\D/g, "");
+    const ok =
+      value.type === "CPF" ? digits.length === 11
+      : value.type === "CNPJ" ? digits.length === 14
+      : value.type === "PHONE" ? digits.length >= 10 && digits.length <= 13
+      : value.type === "EMAIL" ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.key)
+      : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.key);
+    if (!ok) context.addIssue({ code: "custom", path: ["key"], message: `Confira a chave ${{ CPF: "CPF", CNPJ: "CNPJ", PHONE: "de telefone", EMAIL: "de e-mail", EVP: "aleatória" }[value.type]}.` });
+  });
+
 export const accountLimits = { name: 60, note: 120, balance: 99_999_999_999 } as const;
 
 export const saveAccountSchema = z.object({
@@ -133,6 +147,19 @@ export const saveAccountSchema = z.object({
   openingBalance: z.number().int().min(-accountLimits.balance).max(accountLimits.balance, "Confira o saldo de abertura."),
   openingDate: dateSchema.refine((value) => value <= houseDay(), "A abertura não pode ser no futuro."),
   isDefault: z.boolean(),
+  /** O Pix da conta (2026-12-15): quem recebe, a cidade e até cinco chaves. Ausente mantém o que estava. */
+  pix: z
+    .object({
+      holder: z.string().trim().max(25, "O nome de quem recebe vai até 25 letras.").nullable(),
+      city: z.string().trim().max(15, "A cidade vai até 15 letras.").nullable(),
+      keys: z.array(pixKeySchema).max(5, "Até cinco chaves por conta."),
+    })
+    .superRefine((value, context) => {
+      if (value.keys.length === 0) return;
+      if (!value.holder || value.holder.length < 2) context.addIssue({ code: "custom", path: ["holder"], message: "Informe quem recebe o Pix." });
+      if (!value.city || value.city.length < 2) context.addIssue({ code: "custom", path: ["city"], message: "Informe a cidade de quem recebe o Pix." });
+    })
+    .optional(),
 });
 
 export type SaveAccountInput = z.infer<typeof saveAccountSchema>;

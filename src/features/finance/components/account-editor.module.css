@@ -67,3 +67,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Uma chave Pix: o tipo, a chave e o tirar, na mesma linha. */
+.pixKey {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+}

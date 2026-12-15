@@ -1,6 +1,7 @@
 import type { Icon } from "@/components/ui/icon";
 import { ArrowsLeftRightIcon, BankIcon, CreditCardIcon, FlagIcon, HandCoinsIcon, PiggyBankIcon, ReceiptIcon, ScalesIcon, WalletIcon } from "@/components/ui/icon";
 import type { BadgeTone } from "@/components/ui/badge";
+import type { PixKeyType } from "@/lib/pix";
 import type { Database } from "@/types/database";
 
 /*
@@ -12,6 +13,27 @@ import type { Database } from "@/types/database";
 export type AccountKind = Database["public"]["Enums"]["finance_account_kind"];
 export type AccountHue = Database["public"]["Enums"]["palette_hue"];
 export type MovementOrigin = Database["public"]["Enums"]["transaction_origin"];
+
+/** Uma chave Pix da conta (2026-12-15): o tipo e a chave, como o banco mostra. */
+export type AccountPixKey = { type: PixKeyType; key: string };
+
+/** O Pix de uma conta: quem recebe e a cidade, que o BR Code exige, e as chaves. */
+export type AccountPix = { holder: string | null; city: string | null; keys: AccountPixKey[] };
+
+/** Uma chave pronta para o Pix da conversa: a chave com a conta dela e os dados de quem recebe. */
+export type SavedPixKey = { id: string; accountName: string; bank: string | null; type: PixKeyType; key: string; holder: string; city: string };
+
+export const pixKeyLabels: Record<PixKeyType, string> = { CPF: "CPF", CNPJ: "CNPJ", EMAIL: "E-mail", PHONE: "Telefone", EVP: "Chave aleatória" };
+
+/** Lê o que o banco guardou em `pix_keys`, descartando o que não for chave. */
+export function pixKeysOf(value: unknown): AccountPixKey[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const { type, key } = entry as Record<string, unknown>;
+    return typeof key === "string" && typeof type === "string" && type in pixKeyLabels ? [{ type: type as PixKeyType, key }] : [];
+  });
+}
 
 /** Uma conta com o saldo de agora e o que entrou e saiu nela nos últimos 30 dias (só o que é da empresa). */
 export type FinanceAccount = {
@@ -27,6 +49,8 @@ export type FinanceAccount = {
   openingDate: string;
   isDefault: boolean;
   active: boolean;
+  /** As chaves Pix da conta, que a janela do Pix da conversa oferece prontas. */
+  pix: AccountPix;
   balance: number;
   recentIn: number;
   recentOut: number;

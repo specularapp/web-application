@@ -2,7 +2,7 @@ import "server-only";
 import { dbMessage, type DbError } from "@/lib/db/message";
 import { houseDay, houseDayWithOffset } from "@/lib/utils/day";
 import type { Database } from "@/types/database";
-import { isFlow, type AccountMovement, type FinanceAccount, type FinanceTransfer } from "./accounts";
+import { isFlow, pixKeysOf, type AccountMovement, type FinanceAccount, type FinanceTransfer, type SavedPixKey } from "./accounts";
 import type { AdjustAccountInput, CreateTransferInput, SaveAccountInput } from "./schemas";
 import type { FinanceClient } from "./service";
 
@@ -106,11 +106,31 @@ export async function listFinanceAccounts(client: FinanceClient, organizationId:
       openingDate: row.opening_date,
       isDefault: row.is_default,
       active: row.active,
+      pix: { holder: row.pix_holder, city: row.pix_city, keys: pixKeysOf(row.pix_keys) },
       balance: balanceOf.get(row.id) ?? row.opening_balance,
       recentIn: sum("in"),
       recentOut: sum("out"),
     };
   });
+}
+
+/**
+ * As chaves Pix das contas ativas, prontas para a janela do Pix da conversa (2026-12-15): só as contas com quem
+ * recebe e cidade preenchidos, a padrão primeiro. Quem não lê o financeiro recebe a lista vazia e digita a chave.
+ */
+export async function listSavedPixKeys(client: FinanceClient, organizationId: string): Promise<SavedPixKey[]> {
+  const { data } = await client
+    .from("finance_accounts")
+    .select("id, name, bank, is_default, pix_holder, pix_city, pix_keys")
+    .eq("organization_id", organizationId)
+    .eq("active", true)
+    .order("is_default", { ascending: false })
+    .order("position");
+  return (data ?? []).flatMap((row) =>
+    row.pix_holder && row.pix_city
+      ? pixKeysOf(row.pix_keys).map((entry, index) => ({ id: `${row.id}:${index}`, accountName: row.name, bank: row.bank, type: entry.type, key: entry.key, holder: row.pix_holder ?? "", city: row.pix_city ?? "" }))
+      : [],
+  );
 }
 
 export async function listTransfers(client: FinanceClient, organizationId: string): Promise<FinanceTransfer[]> {
@@ -141,6 +161,14 @@ export async function saveAccount(client: FinanceClient, organizationId: string,
     hue: input.hue,
     opening_balance: input.openingBalance,
     opening_date: input.openingDate,
+    ...(input.pix
+      ? {
+          pix_holder: input.pix.holder || null,
+          pix_city: input.pix.city || null,
+          /* A chave guardada como o cliente vai digitar: CPF, CNPJ e telefone só com os números. */
+          pix_keys: input.pix.keys.map((entry) => ({ type: entry.type, key: ["CPF", "CNPJ", "PHONE"].includes(entry.type) ? entry.key.replace(/\D/g, "") : entry.key.trim() })),
+        }
+      : {}),
   };
 
   if (input.isDefault) {

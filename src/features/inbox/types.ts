@@ -140,6 +140,8 @@ export type ContactStage = { id: string; label: string; hue: string };
 export type InboxSample = {
   /** O fundo da conversa e a cor do balão que a pessoa escolheu para ela (2026-12-14). */
   appearance?: import("./appearance").InboxAppearance;
+  /** As chaves Pix salvas nas contas bancárias, para o Pix da conversa sair sem digitar a chave (2026-12-15). */
+  pixKeys?: import("@/features/finance/accounts").SavedPixKey[];
   /** Quem manda, como o contato vê: o nome e a logo da equipe, para a prévia das mensagens. */
   sender?: { name: string; logoUrl: string | null };
   /** O instante em que a amostra foi montada: as datas relativas da tela partem dele. */
