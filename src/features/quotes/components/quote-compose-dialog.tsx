@@ -79,7 +79,7 @@ export type QuoteComposeDialogProps = {
  */
 export function QuoteComposeDialog({ open, onClose, ...props }: QuoteComposeDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} label={`Orçamento para ${props.contact.name}`} size="sm" surface="solid" className={frame.dialog}>
+    <Dialog open={open} onClose={onClose} label={`Orçamento para ${props.contact.name}`} size="md" surface="solid" className={frame.dialog}>
       {open && <QuoteComposeForm onClose={onClose} {...props} />}
     </Dialog>
   );
@@ -237,6 +237,7 @@ function QuoteComposeForm({ onClose, conversationId, contact, channelName, onCre
           <Input value={title} maxLength={quoteLimits.title} invalid={Boolean(errorOf("title"))} onChange={(change) => { setTitle(change.target.value); setFailure(null); }} />
         </Field>
 
+
         <div className={frame.group}>
           <div className={frame.groupHead}>
             <span className={frame.groupLabel}>Produtos e serviços</span>
@@ -376,16 +377,18 @@ function QuoteComposeForm({ onClose, conversationId, contact, channelName, onCre
           )}
         </div>
 
-        <Field label="Validade">
-          <Select label="Validade" value={validity} onChange={setValidity} options={VALIDITY} />
-        </Field>
+        <div className={styles.closing}>
+          <Field label="Validade">
+            <Select label="Validade" value={validity} onChange={setValidity} options={VALIDITY} />
+          </Field>
 
-        <div className={styles.total} role="status">
-          <div className={styles.totalText}>
-            <span className={styles.totalLabel}>Total</span>
-            <span className={styles.totalHint}>À vista, no Pix. As condições se ajustam no editor.</span>
+          <div className={styles.total} role="status">
+            <div className={styles.totalText}>
+              <span className={styles.totalLabel}>Total</span>
+              <span className={styles.totalHint}>À vista, no Pix. As condições se ajustam no editor.</span>
+            </div>
+            <span className={styles.totalValue}>{formatMoney(total)}</span>
           </div>
-          <span className={styles.totalValue}>{formatMoney(total)}</span>
         </div>
 
         {failure && !failure.field && (

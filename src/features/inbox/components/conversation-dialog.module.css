@@ -1,11 +1,16 @@
 /* O que as janelas abertas de dentro de uma conversa têm em comum: o teto de altura, o corpo que rola, os grupos com
    o rótulo pequeno, a nota e o erro. Os fios usam a linha do menu. */
-/* As janelas que nascem de dentro de uma conversa (agendar, gerar orçamento) são mais altas que o teto das janelas
-   pequenas da casa: com ele, o fim do formulário ficava escondido atrás de uma rolagem mesmo sobrando tela. A classe vem dobrada para valer sobre o estilo da janela, que
-   é injetado depois; a bandeja do celular tem as próprias medidas e não é tocada. */
-@media (min-width: 48rem) {
-  .dialog.dialog {
-    max-height: min(44rem, calc(100dvh - var(--space-8)));
+/* Dois campos lado a lado, que na bandeja do celular voltam a um embaixo do outro. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (max-width: 30rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -49,4 +54,20 @@
 .error {
   font-size: var(--text-footnote);
   color: var(--color-danger);
+}
+
+/* As janelas que nascem de dentro de uma conversa (agendar, gerar orçamento) são mais altas que o teto das janelas da
+   casa: com ele, o fim do formulário ficava escondido atrás de uma rolagem mesmo sobrando tela. E mais largas
+   (2026-12-14, a pedido: "muito apertado, expanda isso"): o tamanho médio, 36rem, com o corpo com mais respiro. A
+   classe vem dobrada para valer sobre o estilo da janela, que é injetado depois; a bandeja do celular tem as próprias
+   medidas e não é tocada. */
+@media (min-width: 48rem) {
+  .dialog.dialog {
+    max-height: min(48rem, calc(100dvh - var(--space-8)));
+  }
+
+  .body {
+    gap: var(--space-5);
+    padding: var(--space-6);
+  }
 }

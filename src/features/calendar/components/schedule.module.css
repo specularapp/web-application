@@ -18,7 +18,7 @@
 
 .days {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
@@ -82,7 +82,7 @@
 /* Os próximos horários livres, numa linha de quatro: atalho para a hora, sem rolagem. */
 .times {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
   gap: var(--space-2);
 }
 

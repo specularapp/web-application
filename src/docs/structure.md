@@ -2253,3 +2253,14 @@ A pedido: "no gerar orçamento em mensagens, precisa listar as opções de itens
 - **No orçamento**: os itens escolhidos, com a arte, o preço por unidade, o total da linha e a quantidade, e o
   **Item avulso** para o que não está cadastrado. O preço do item do catálogo continua lido no servidor.
 - O catálogo é o mesmo de `/produtos` e `/servicos` (`catalog_items`), só os itens ativos.
+
+### Janelas de agendar e de orçamento mais largas
+
+A pedido: "melhore o container de criar orçamento na conversa, muito apertado, e o de agendar também, expanda isso"
+e "deixe o título com um campo dedicado para não cortar". As duas janelas passaram do tamanho pequeno da casa
+(26rem) para o médio (36rem), com o teto de altura de 48rem e o corpo com mais respiro (`conversation-dialog.module.css`).
+
+- **Agendar**: a faixa de dias mostra uma semana inteira por página (sete dias, cinco semanas à frente) e os horários
+  livres se espalham pela largura.
+- **Orçamento**: cliente e título, cada um na largura toda, para o título não cortar; a lista do catálogo mais alta
+  (18rem); no pé, a validade de um lado e o total do outro, que no celular voltam a ficar um embaixo do outro.

@@ -31,6 +31,20 @@
   gap: var(--space-2);
 }
 
+/* O pé do formulário na janela média: a validade de um lado e o total do outro; no celular, um embaixo do outro. */
+.closing {
+  display: grid;
+  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: end;
+}
+
+@media (max-width: 30rem) {
+  .closing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* O total, no pé do formulário: o número grande de um lado e o que ele soma do outro. */
 .total {
   display: grid;
@@ -118,7 +132,7 @@
 
 .catalog {
   display: grid;
-  max-height: 15rem;
+  max-height: 18rem;
   padding: 0;
   margin: 0;
   overflow-y: auto;

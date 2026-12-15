@@ -36,8 +36,9 @@ import frame from "@/features/inbox/components/conversation-dialog.module.css";
 import styles from "./schedule.module.css";
 
 /** Os dias que a janela mostra de cada vez e até onde dá para avançar: a agenda da pessoa vem numa leitura só. */
-const PAGE = 5;
-const PAGES = 6;
+/* Uma semana por página, que cabe na janela média (2026-12-14), e cinco semanas à frente. */
+const PAGE = 7;
+const PAGES = 5;
 /** De quanto em quanto a janela sugere horário, e quantas sugestões cabem numa linha. */
 const STEP = SLOT_STEP * 2;
 const SUGGESTIONS = 4;
@@ -72,7 +73,7 @@ export type ScheduleDialogProps = {
  */
 export function ScheduleDialog({ open, onClose, ...props }: ScheduleDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} label={`Agendar com ${props.contactName}`} size="sm" surface="solid" className={frame.dialog}>
+    <Dialog open={open} onClose={onClose} label={`Agendar com ${props.contactName}`} size="md" surface="solid" className={frame.dialog}>
       {open && <ScheduleForm onClose={onClose} {...props} />}
     </Dialog>
   );
