@@ -144,6 +144,16 @@ a.line:hover .lineName {
   transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
+/* Editando: o mesmo texto, com o cursor e a largura do próprio valor, sem caixa de campo. */
+.money[data-editing] {
+  field-sizing: content;
+  min-width: 4ch;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--color-accent);
+  background-color: var(--color-fill-quaternary);
+}
+
 .money[data-suggested] {
   color: var(--color-label-secondary);
 }
@@ -157,6 +167,10 @@ a.line:hover .lineName {
 .money:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 1px;
+}
+
+.money[data-editing]:focus-visible {
+  outline: none;
 }
 
 .empty {

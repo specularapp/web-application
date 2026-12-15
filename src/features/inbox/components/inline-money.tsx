@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
 import { onlyDigits } from "@/lib/masks";
 import { formatMoney } from "@/lib/utils/format";
 import styles from "./contact-panel.module.css";
@@ -36,17 +35,25 @@ export function InlineMoney({ label, value, suggestion, onChange }: InlineMoneyP
     if (next !== value) onChange(next);
   };
 
+  /* Editando, o valor continua no mesmo lugar e com a mesma cara: o campo não tem borda nem fundo próprio, só o
+     cursor, e cada dígito já sai formatado em reais (2026-12-14, a pedido: "não criar um input no clique"). */
   if (editing) {
+    const cents = Number(onlyDigits(draft) || 0);
     return (
-      <Input
+      <input
         type="text"
-        mask="currency"
-        size="sm"
-        value={draft}
+        inputMode="numeric"
+        className={styles.money}
+        data-editing=""
+        value={formatMoney(cents)}
         aria-label={label}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- o campo abre pelo toque no valor e já é para digitar
         autoFocus
-        onChange={(change) => setDraft(onlyDigits(change.target.value))}
+        onFocus={(event) => {
+          const end = event.currentTarget.value.length;
+          event.currentTarget.setSelectionRange(end, end);
+        }}
+        onChange={(change) => setDraft(onlyDigits(change.target.value).replace(/^0+/, "").slice(0, 11))}
         onBlur={save}
         onKeyDown={(event) => {
           if (event.key === "Enter") {

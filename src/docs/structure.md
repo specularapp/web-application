@@ -2398,7 +2398,7 @@ Pedidos de 2026-12-14, na caixa do WhatsApp e do Instagram:
   filtro. Na ficha entram os **desenvolvedores**, mais de um, em lista ligada pelo fio reto do menu lateral
   (`inbox_conversations.developer_ids`, migração `inbox/add_developers`, com o gatilho que só aceita gente da equipe).
 - **Vendas na ficha**, em linhas como o resto: **valor da venda** e **em negociação**, que se editam na própria linha
-  (`InlineMoney`: toque, máscara de dinheiro, Enter salva, Esc desiste; `inbox_conversations.sold_value` e
+  (`InlineMoney`: o toque edita o próprio texto, sem caixa de campo, já formatado em reais; Enter salva, Esc desiste; `inbox_conversations.sold_value` e
   `negotiation_value`, migração `inbox/add_deal_values`). Sem valor digitado, cada um mostra apagada a soma dos
   orçamentos da conversa (aprovados para a venda; rascunho, enviado e visto para a negociação), os orçamentos da conversa com a situação e o valor, os produtos orçados somados, o próximo compromisso, as
   mensagens do contato e da equipe e a última mensagem. Sai dos orçamentos e compromissos que nasceram na conversa.

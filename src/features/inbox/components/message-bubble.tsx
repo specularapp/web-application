@@ -121,7 +121,7 @@ export const MessageBubble = memo(function MessageBubble({ message, first, conta
               {message.kind !== "template" && message.authorName && <Avatar name={message.authorName} src={authorAvatarUrl ?? undefined} seed={message.authorName} size="xs" className={styles.authorFace} style={faceSize} />}
               {message.kind === "note" ? (
                 <>
-                  <LockSimpleIcon weight="fill" aria-hidden="true" /> Nota interna de {message.authorName}
+                  <LockSimpleIcon weight="fill" aria-hidden="true" /> Nota de {message.authorName}
                 </>
               ) : message.kind === "template" ? (
                 `Modelo ${message.authorName ?? ""}`.trim()
