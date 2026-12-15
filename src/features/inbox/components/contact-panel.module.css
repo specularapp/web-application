@@ -129,18 +129,21 @@ a.line:hover .lineName {
   color: var(--color-label-secondary);
 }
 
-/* O valor editável: parece texto da ficha e mostra que se toca; a soma sugerida dos orçamentos vem apagada. */
+/* O valor editável: no mesmo padrão dos outros valores da ficha (tamanho, recuo, véu e canto), e a soma sugerida dos
+   orçamentos vem apagada. */
 .money {
-  padding: 0.125rem var(--space-2);
-  margin-inline: calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  margin: 0;
+  margin-inline-start: calc(var(--space-2) * -1);
   font: inherit;
-  font-size: var(--text-subheadline);
+  font-size: inherit;
+  line-height: inherit;
   color: var(--color-label);
   text-align: start;
   cursor: text;
   background: transparent;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
@@ -149,6 +152,7 @@ a.line:hover .lineName {
   field-sizing: content;
   min-width: 4ch;
   max-width: 100%;
+  height: auto;
   font-variant-numeric: tabular-nums;
   caret-color: var(--color-accent);
   background-color: var(--color-fill-quaternary);
