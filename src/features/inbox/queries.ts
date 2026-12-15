@@ -88,7 +88,7 @@ const minutesAgo = (now: number, minutes: number) => new Date(now - minutes * 60
  */
 export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
   const { supabase, organizationId, user } = await requireOrganization(paths[channel]);
-  const [team, sender, appearance, pixKeys] = await Promise.all([inboxTeam(supabase, organizationId), senderOf(supabase, organizationId), readInboxAppearance(supabase), listSavedPixKeys(supabase, organizationId)]);
+  const [team, sender, appearance, pixKeys, payments] = await Promise.all([inboxTeam(supabase, organizationId), senderOf(supabase, organizationId), readInboxAppearance(supabase), listSavedPixKeys(supabase, organizationId), listPaymentConnections(supabase, organizationId)]);
   const now = Date.now();
   const me = team.find((member) => member.id === user.id)?.name ?? "Você";
   const instagram = channel === "instagram";
@@ -150,5 +150,5 @@ export async function getDemoInbox(channel: ChannelKind): Promise<InboxSample> {
     },
   ];
 
-  return { now: new Date(now).toISOString(), me: user.id, sender, appearance, pixKeys, team, conversations, templates: [], quickReplies: starterQuickReplies, stages: contactStages };
+  return { now: new Date(now).toISOString(), me: user.id, sender, appearance, pixKeys, paymentProviders: payments.map((entry) => entry.provider), team, conversations, templates: [], quickReplies: starterQuickReplies, stages: contactStages };
 }

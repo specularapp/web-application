@@ -28,6 +28,7 @@ import { whatsappPlain } from "../format";
 import { pixCodeOf, richByChannel, richSummary, type RichKind, type RichMessage } from "@/features/channels/rich";
 import { ContactPanel } from "./contact-panel";
 import { RichMessageDialog } from "./rich-message-dialog";
+import { generatePaymentAction } from "@/features/payments/actions";
 import { AppearanceDialog } from "./appearance-dialog";
 import { defaultAppearance, type InboxAppearance } from "../appearance";
 import { ConversationList } from "./conversation-list";
@@ -331,11 +332,32 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
   const [richKind, setRichKind] = useState<RichKind | null>(null);
   const [sendingRich, setSendingRich] = useState(false);
 
-  const sendRich = async (message: RichMessage) => {
+  const sendRich = async (sent: RichMessage) => {
+    let message = sent;
     if (!current) return;
     const conversationId = current.id;
     if (!live) {
-      /* A conversa de exemplo: a mensagem fica só na tela, como sairia, e anda até entregue. */
+      /* A conversa de exemplo: a mensagem fica só na tela, como sairia, e anda até entregue. Com uma conta de
+         recebimento escolhida, o Pix e o link são gerados de verdade nela (2026-12-15, a pedido: "conectei, agora como
+         faço para enviar link e Pix"), para a equipe testar a conta antes de conectar o WhatsApp; nada sai para ninguém. */
+      const provider = message.type === "pix" ? message.provider : message.payment?.provider;
+      if (provider) {
+        setSendingRich(true);
+        const generated = await callAction(
+          generatePaymentAction({
+            provider,
+            kind: message.type,
+            amount: message.type === "pix" ? message.amount : (message.payment?.amount ?? 0),
+            title: (message.type === "pix" ? message.description : message.text).slice(0, 120) || `Cobrança para ${current.contact.name}`,
+            payerEmail: message.type === "pix" ? (message.payerEmail ?? null) : null,
+            payerName: current.contact.name,
+          }),
+        );
+        setSendingRich(false);
+        if (!generated.ok) return toast({ title: "A cobrança não foi gerada", description: generated.error, tone: "danger" });
+        message = message.type === "pix" ? { ...message, code: generated.payment.code ?? undefined } : { ...message, url: generated.payment.url ?? "" };
+        toast({ title: message.type === "pix" ? "Pix gerado na sua conta" : "Link gerado na sua conta", description: "É uma conversa de exemplo: nada foi enviado ao contato.", tone: "success" });
+      }
       const reference = `demo${Date.now().toString(36)}`;
       const summary = richSummary(message, reference);
       const entry: InboxMessage = {
