@@ -252,15 +252,26 @@ export function Composer({ contactName, open, closedAt, replyTo, onCancelReply, 
         }}
       />
 
+      {/* A janela fechada no mesmo desenho do campo, a moldura e o cartão de papel (2026-12-18, a pedido: "ajuste a
+          interface de enviar modelo para ficar no padrão do input"), dizendo quando foi a última mensagem do contato,
+          que é o que fecha a janela. */}
       {!open && (
-        <div className={styles.closedStrip} title={closedAt ? `A janela fechou em ${formatFull(closedAt)}` : undefined}>
-          <LockSimpleIcon weight="fill" aria-hidden="true" />
-          <span>Janela de 24 horas fechada. {channel.closedHint(contactName)}</span>
-          {templates && (
-            <Button size="sm" variant="secondary" radius="md" onClick={templates}>
-              Enviar modelo
-            </Button>
-          )}
+        <div className={styles.tray} {...rounded("2xl")}>
+          <div className={styles.closedSheet}>
+            <LockSimpleIcon weight="fill" aria-hidden="true" />
+            <p>
+              <strong>Janela de 24 horas fechada</strong>
+              <span>
+                {closedAt ? `A última mensagem de ${contactName} foi em ${formatFull(new Date(Date.parse(closedAt) - 86_400_000).toISOString())}. ` : ""}
+                {channel.closedHint(contactName)}
+              </span>
+            </p>
+            {templates && (
+              <Button size="sm" variant="outline" radius="md" onClick={templates}>
+                Enviar modelo
+              </Button>
+            )}
+          </div>
         </div>
       )}
 

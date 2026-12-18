@@ -3,7 +3,7 @@
 import { firstIssue, guardAction, revalidateDomain } from "@/features/organizations/context";
 import { createAdminClient } from "@/lib/supabase/server";
 import { channelOnlySchema, connectChannelSchema, disconnectChannelSchema, whatsappSignupSchema } from "./schemas";
-import { completeWhatsAppSignup, connectChannel, disconnectChannel, startChannelOAuth, type ChannelConnection } from "./service";
+import { completeWhatsAppSignup, connectChannel, disconnectChannel, listChannels, startChannelOAuth, type ChannelConnection } from "./service";
 
 export type ActionError = { ok: false; error: string; field?: string };
 
@@ -65,6 +65,21 @@ export async function connectWhatsAppSignupAction(input: unknown): Promise<{ ok:
   const { code, ...hint } = parsed.data;
   const result = await completeWhatsAppSignup(createAdminClient(), guard.context.organizationId, guard.context.user.id, code, hint);
   if (!result.ok) return result;
-  await revalidateDomain(guard.context.organizationId, [], [CHANNELS_PATH]);
+  /* Guardada a conexão, o resto não vira erro na tela (2026-12-15, a pedido: "a Meta conecta tudo certo, mas no final
+     mostra erro"): uma falha ao atualizar a página não desfaz o que a Meta e o banco já fizeram. */
+  await revalidateDomain(guard.context.organizationId, [], [CHANNELS_PATH]).catch((error: unknown) => console.error("canais não foram revalidados:", error));
   return result;
+}
+
+/**
+ * Se um canal está conectado na equipe: a tela pergunta quando a resposta de conectar não volta (tempo esgotado, rede),
+ * para não mostrar erro de uma conexão que deu certo no servidor.
+ */
+export async function channelConnectedAction(input: unknown): Promise<{ ok: true; connection: ChannelConnection | null } | ActionError> {
+  const guard = await guardAction("channel-status");
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const parsed = channelOnlySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
+  const connections = await listChannels(guard.context.supabase, guard.context.organizationId);
+  return { ok: true, connection: connections.find((entry) => entry.channel === parsed.data.channel) ?? null };
 }

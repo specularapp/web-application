@@ -103,7 +103,6 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
   const [repliesOpen, setRepliesOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   /* Soma um quando a tela escreve no campo por conta própria, para o campo remontar com o texto novo. */
-  const [draftVersion, setDraftVersion] = useState(0);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [sendingQuoteId, setSendingQuoteId] = useState<string | null>(null);
@@ -128,19 +127,21 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
     return () => window.clearInterval(timer);
   }, [live, router]);
 
-  /** Escreve no campo da conversa sem enviar: mandar continua sendo um gesto da pessoa. */
-  const write = (conversationId: string, text: string) => {
-    setDrafts((list) => ({ ...list, [conversationId]: text }));
-    setDraftVersion((version) => version + 1);
-  };
-
   /* O compromisso marcado entra na conversa como cartão, na hora; a próxima leitura da caixa traz o mesmo cartão da
      agenda, com o mesmo id, e toma o lugar deste. */
   const scheduled = (conversationId: string, event: CalendarEvent, confirm: boolean) => {
     setScheduleOpen(false);
     setConversations((list) => list.map((conversation) => (conversation.id === conversationId ? { ...conversation, messages: [...conversation.messages, appointmentMessage(event)] } : conversation)));
-    if (confirm) write(conversationId, confirmationText(event));
-    toast({ title: "Compromisso agendado", description: confirm ? "A confirmação está escrita no campo, é só enviar." : event.title, tone: "success" });
+    /* A confirmação sai direto para o contato e nunca passa pelo campo de mensagem (2026-12-18, a pedido: "na verdade
+       nunca deve aparecer no input"). Com a janela de 24 horas fechada, só a agenda muda. */
+    const conversation = conversations.find((entry) => entry.id === conversationId);
+    const canSend = Boolean(confirm && conversation && windowOpen(conversation.windowExpiresAt, new Date().toISOString()));
+    if (canSend) send(confirmationText(event), "text", []);
+    toast({
+      title: "Compromisso agendado",
+      description: !confirm ? event.title : canSend ? `A confirmação foi enviada para ${firstName(conversation?.contact.name ?? "")}.` : "A janela de 24 horas está fechada, então a confirmação não foi enviada.",
+      tone: confirm && !canSend ? "warning" : "success",
+    });
   };
 
   /* Enviar o orçamento: ele passa a enviado e o link público sai para o contato pelo mesmo caminho de qualquer
@@ -617,7 +618,6 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
             onOpenTemplates={openTemplates}
             onManageQuickReplies={live ? () => setRepliesOpen(true) : undefined}
             onSchedule={live || demo ? () => setScheduleOpen(true) : undefined}
-            draftVersion={draftVersion}
             onConfirmAppointment={(event) => void confirmAppointment(current, event)}
             confirmingId={confirmingId}
             onQuote={usable ? () => setQuoteOpen(true) : undefined}

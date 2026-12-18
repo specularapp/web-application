@@ -27,7 +27,7 @@ import { SettingsPage } from "@/features/settings/components/settings-page";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { callAction } from "@/lib/action";
 import { slugify } from "@/lib/utils/slug";
-import { connectChannelAction, connectWhatsAppSignupAction, disconnectChannelAction, startChannelOAuthAction } from "../actions";
+import { channelConnectedAction, connectChannelAction, connectWhatsAppSignupAction, disconnectChannelAction, startChannelOAuthAction } from "../actions";
 import type { ChannelKind } from "../meta";
 import type { ChannelConnection } from "../service";
 import styles from "./channels-settings.module.css";
@@ -125,12 +125,20 @@ export function ChannelsSettings({ connections, canManage, loginReady, embeddedS
         else toast({ title: "Cadastro do WhatsApp não terminou", description: "Nada foi conectado. Quando quiser, abra de novo e vá até o fim.", tone: "neutral" });
         return;
       }
-      void callAction(connectWhatsAppSignupAction({ code: outcome.code, ...outcome.session })).then((result) => {
-        setRedirecting(null);
+      void callAction(connectWhatsAppSignupAction({ code: outcome.code, ...outcome.session })).then(async (result) => {
         if (!result.ok) {
+          /* A resposta pode falhar depois de a conexão ser guardada (tempo esgotado, rede): antes do erro, pergunta. */
+          const check = await callAction(channelConnectedAction({ channel: "whatsapp" }));
+          setRedirecting(null);
+          if (check.ok && check.connection) {
+            toast({ title: "WhatsApp conectado", description: check.connection.displayName, tone: "success" });
+            router.refresh();
+            return;
+          }
           toast({ title: "Não deu para conectar o WhatsApp", description: result.error, tone: "danger" });
           return;
         }
+        setRedirecting(null);
         toast({ title: "WhatsApp conectado", description: result.connection.coexistence ? `${result.connection.displayName}: o app do celular segue funcionando junto.` : result.connection.displayName, tone: "success" });
         router.refresh();
       });
