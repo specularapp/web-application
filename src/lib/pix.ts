@@ -80,3 +80,40 @@ export function isPixCode(code: string) {
   const body = code.slice(0, -4);
   return body.endsWith("6304") && crc16(body) === code.slice(-4).toUpperCase();
 }
+
+/* Os campos de um BR Code: dois dígitos de id, dois de tamanho e o valor. */
+function readFields(payload: string) {
+  const fields = new Map<string, string>();
+  let at = 0;
+  while (at + 4 <= payload.length) {
+    const id = payload.slice(at, at + 2);
+    const size = Number(payload.slice(at + 2, at + 4));
+    if (!Number.isInteger(size)) break;
+    fields.set(id, payload.slice(at + 4, at + 4 + size));
+    at += 4 + size;
+  }
+  return fields;
+}
+
+/** O tipo de uma chave Pix pela forma dela. */
+export function pixKeyTypeOf(key: string): PixKeyType {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) return "EVP";
+  if (key.includes("@")) return "EMAIL";
+  if (key.startsWith("+")) return "PHONE";
+  const digits = key.replace(/\D/g, "");
+  return digits.length === 14 ? "CNPJ" : "CPF";
+}
+
+/**
+ * A chave, o nome e a cidade de quem recebe, lidos de um código Pix (2026-12-18, a pedido: "Pix não envia certo
+ * nativamente"): o código que o Mercado Pago devolve traz a chave aleatória da conta, e com ela o Pix sai no cartão de
+ * pagamento do WhatsApp, que exige a chave. Nulo quando o código é dinâmico por endereço, sem chave.
+ */
+export function readPixCode(code: string): { key: string; keyType: PixKeyType; merchantName: string; merchantCity: string } | null {
+  if (!isPixCode(code)) return null;
+  const fields = readFields(code.slice(0, -4));
+  const account = readFields(fields.get("26") ?? "");
+  const key = account.get("01")?.trim();
+  if (!key) return null;
+  return { key, keyType: pixKeyTypeOf(key), merchantName: fields.get("59") ?? "", merchantCity: fields.get("60") ?? "" };
+}

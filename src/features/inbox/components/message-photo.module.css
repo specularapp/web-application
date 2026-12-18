@@ -1,0 +1,108 @@
+/* O quadro da foto: reservado no tamanho de uma foto enquanto ela vem, e do tamanho dela depois. */
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(16rem, 60vw);
+  min-height: 10rem;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: var(--color-label-tertiary);
+  cursor: zoom-in;
+  background-color: color-mix(in oklab, var(--color-label) 6%, transparent);
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.frame[data-state="ready"] {
+  min-height: 0;
+  background-color: transparent;
+}
+
+.frame[data-state="error"] {
+  gap: var(--space-2);
+  align-content: center;
+  padding: var(--space-4);
+  cursor: default;
+}
+
+.frame[data-state="error"] small {
+  font-size: var(--text-caption-1);
+  color: var(--color-label-secondary);
+  text-align: center;
+}
+
+.frame:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* O brilho que passa pelo quadro enquanto a foto carrega. */
+.frame[data-state="loading"]::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--color-label) 7%, transparent) 50%, transparent 80%);
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame[data-state="loading"]::after {
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  .photo {
+    transition: opacity var(--duration-slow) var(--ease-settle);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+
+  to {
+    background-position: -50% 0;
+  }
+}
+
+.glyph {
+  position: absolute;
+  width: var(--space-8);
+  height: var(--space-8);
+}
+
+.frame svg {
+  width: var(--space-8);
+  height: var(--space-8);
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  max-height: 20rem;
+  object-fit: cover;
+}
+
+.frame[data-state="loading"] .photo {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+/* A foto inteira, por cima da conversa, sem cortar. */
+.viewer {
+  display: grid;
+  place-items: center;
+  padding: 0 var(--space-5) var(--space-5);
+}
+
+.viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: min(78vh, 60rem);
+  object-fit: contain;
+  border-radius: var(--radius-lg);
+}

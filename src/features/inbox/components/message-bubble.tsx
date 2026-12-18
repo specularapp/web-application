@@ -2,6 +2,7 @@
 
 import { ArrowBendUpLeftIcon, CopyIcon, DotsThreeIcon, FileTextIcon, ImageIcon, LockSimpleIcon, PauseIcon, PencilSimpleIcon, PlayIcon, TrashIcon } from "@/components/ui/icon";
 import { Avatar } from "@/components/ui/avatar";
+import { MessagePhoto } from "./message-photo";
 import { DropdownMenu, type DropdownSection } from "@/components/ui/dropdown-menu";
 import { memo, useEffect, useState, type CSSProperties } from "react";
 import { MessageText } from "../format";
@@ -135,9 +136,8 @@ export const MessageBubble = memo(function MessageBubble({ message, first, conta
 
           {media && (
             message.attachment?.url ? (
-              /* A foto enviada desta tela, que existe neste navegador; a que vem do canal segue no espaço reservado. */
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className={styles.photo} src={message.attachment.url} alt={`Foto ${message.attachment.name}`} />
+              /* A foto enviada desta tela ou a que veio do canal, baixada da Meta pela rota da caixa. */
+              <MessagePhoto url={message.attachment.url} name={message.attachment.name} />
             ) : (
               <span className={styles.image} role="img" aria-label={message.attachment?.name ? `Foto ${message.attachment.name}` : "Foto"}>
                 <ImageIcon aria-hidden="true" />

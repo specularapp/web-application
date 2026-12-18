@@ -1,5 +1,6 @@
 import "server-only";
 import { generatePayment } from "@/features/payments/service";
+import { readPixCode } from "@/lib/pix";
 import { fetchChannelMedia } from "@/features/channels/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pixCodeOf, richByChannel, richSummary } from "@/features/channels/rich";
@@ -306,7 +307,10 @@ export async function sendInboxRich(client: InboxClient, admin: InboxClient, org
   if (message.type === "pix" && message.provider) {
     const generated = await generatePayment(admin, organizationId, { provider: message.provider, kind: "pix", amount: message.amount, title: message.description || `Pix para ${conversation.contact_name || "o cliente"}`, payerEmail: message.payerEmail, payerName: conversation.contact_name || null });
     if (!generated.ok) return generated;
-    message = { ...message, code: generated.data.code ?? undefined, key: "", merchantName: "", merchantCity: "" };
+    /* O código do Mercado Pago traz a chave da conta: com ela, o Pix sai no cartão de pagamento do WhatsApp, e não como
+       texto (2026-12-18, a pedido: "Pix não envia certo nativamente"). Sem chave no código, sai como texto. */
+    const read = generated.data.code ? readPixCode(generated.data.code) : null;
+    message = { ...message, code: generated.data.code ?? undefined, key: read?.key ?? "", keyType: read?.keyType ?? message.keyType, merchantName: read?.merchantName.slice(0, 25) ?? "", merchantCity: read?.merchantCity.slice(0, 15) ?? "" };
     payment = { provider: generated.data.provider, id: generated.data.externalId };
   }
   if (message.type === "link" && message.payment) {
