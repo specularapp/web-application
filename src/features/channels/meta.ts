@@ -381,7 +381,7 @@ export type InboundMessage = {
   at: string;
   kind: InboundKind;
   text: string;
-  attachment: { name: string; mime: string | null } | null;
+  attachment: InboundAttachment | null;
   replyTo: string | null;
 };
 
@@ -395,9 +395,9 @@ export type ReadUntil = { type: "read_until"; channel: ChannelKind; accountId: s
  * tempo. O que a pessoa manda pelo celular volta como eco (`smb_message_echoes`); o histórico de até 180 dias chega em
  * pedaços (`history`); os contatos do celular, em `smb_app_state_sync`. Nada disso dispara automação.
  */
-export type OutboundEcho = { type: "echo"; channel: "whatsapp"; accountId: string; contactId: string; messageId: string; at: string; kind: InboundKind; text: string; attachment: { name: string; mime: string | null } | null };
+export type OutboundEcho = { type: "echo"; channel: "whatsapp"; accountId: string; contactId: string; messageId: string; at: string; kind: InboundKind; text: string; attachment: InboundAttachment | null };
 
-export type HistoryMessage = { type: "history"; channel: "whatsapp"; accountId: string; contactId: string; fromBusiness: boolean; messageId: string; at: string; kind: InboundKind; text: string; attachment: { name: string; mime: string | null } | null };
+export type HistoryMessage = { type: "history"; channel: "whatsapp"; accountId: string; contactId: string; fromBusiness: boolean; messageId: string; at: string; kind: InboundKind; text: string; attachment: InboundAttachment | null };
 
 export type ContactSync = { type: "contact_sync"; channel: "whatsapp"; accountId: string; contactId: string; name: string; removed: boolean };
 
@@ -422,6 +422,9 @@ function instant(value: unknown) {
   if (!Number.isFinite(number) || number <= 0) return new Date().toISOString();
   return new Date(number < 1e12 ? number * 1000 : number).toISOString();
 }
+
+/** O anexo que chega: o id da mídia no WhatsApp (baixada pela Graph API com o token) ou o endereço no Instagram. */
+export type InboundAttachment = { name: string; mime: string | null; mediaId?: string | null; url?: string | null };
 
 const attachmentKind = (type: string): InboundKind => (type === "image" || type === "video" || type === "sticker" || type === "ig_reel" || type === "reel" || type === "story_mention" ? "image" : type === "audio" ? "audio" : "document");
 
@@ -465,7 +468,7 @@ function whatsappContent(message: Record<string, unknown>) {
   return {
     kind: isMedia ? attachmentKind(type) : ("text" as InboundKind),
     text: (body || (isMedia ? "" : (attachmentLabels[type] ?? ""))).slice(0, 4096),
-    attachment: isMedia ? { name: text(media.filename) || attachmentLabels[type] || "Arquivo", mime: text(media.mime_type) || null } : null,
+    attachment: isMedia ? { name: text(media.filename) || attachmentLabels[type] || "Arquivo", mime: text(media.mime_type) || null, mediaId: text(media.id) || null } : null,
   };
 }
 
@@ -603,7 +606,7 @@ function messagingEvents(body: Record<string, unknown>, channel: "instagram" | "
           at: instant(event.timestamp),
           kind: attachments.length > 0 && !body ? attachmentKind(firstType) : "text",
           text: (body || "").slice(0, 4096),
-          attachment: attachments.length > 0 && !body ? { name: attachmentLabels[firstType] ?? "Anexo", mime: null } : null,
+          attachment: attachments.length > 0 && !body ? { name: attachmentLabels[firstType] ?? "Anexo", mime: null, url: text(record(attachments[0]?.payload).url) || null } : null,
           replyTo: text(record(message.reply_to).mid) || null,
         });
         continue;

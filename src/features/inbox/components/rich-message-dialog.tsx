@@ -234,7 +234,7 @@ function RichForm({ kind, channelName, contactName, sender, sending, pixKeys = [
               )}
               <p className={frame.note}>
                 {generated
-                  ? `${providerName(source, true)} gera o Pix na sua conta, e o código copia e cola e o QR Code saem para o contato.`
+                  ? `${providerName(source, true)} gera o Pix na sua conta, e o código copia e cola e o QR Code saem para o contato. O cartão de Pix do WhatsApp, com o botão de copiar, precisa da chave: escolha "Chave Pix da conta" para ele.`
                   : preview
                   ? "Sai como pedido com Pix no WhatsApp, com o botão de copiar o código. Se a conta não estiver habilitada para pagamentos, sai como texto com o código copia e cola."
                   : "Sai como texto com o código copia e cola."}{" "}

@@ -335,3 +335,31 @@ export async function contactProfileOf(admin: ChannelsClient, organizationId: st
   const name = [result.data.first_name, result.data.last_name].filter((part) => typeof part === "string" && part).join(" ");
   return { name: name.slice(0, 120), username: null };
 }
+
+/**
+ * Baixa a mídia de uma mensagem pela conexão da equipe (2026-12-18). WhatsApp: `GET /{media-id}` devolve um endereço
+ * que só abre com o token. Instagram: o endereço veio na mensagem e abre sem token, mas passa por aqui para a tela
+ * não depender de domínio de fora. Teto de 20 MB.
+ */
+export async function fetchChannelMedia(admin: ChannelsClient, organizationId: string, channel: ChannelKind, mediaId: string | null, url: string | null): Promise<{ ok: true; body: ArrayBuffer; type: string } | { ok: false }> {
+  try {
+    let source = url;
+    let headers: Record<string, string> = {};
+    if (mediaId) {
+      const connection = await openConnection(admin, organizationId, channel);
+      if (!connection.ok) return { ok: false };
+      const info = await graph(facebookGraph(mediaId), { method: "GET", token: connection.token });
+      if (!info.ok) return { ok: false };
+      source = typeof info.data.url === "string" ? info.data.url : null;
+      headers = { Authorization: `Bearer ${connection.token}` };
+    }
+    if (!source || !/^https:\/\//.test(source)) return { ok: false };
+    const response = await fetch(source, { headers, signal: AbortSignal.timeout(15_000), cache: "no-store" });
+    if (!response.ok) return { ok: false };
+    const size = Number(response.headers.get("content-length") ?? 0);
+    if (size > 20 * 1024 * 1024) return { ok: false };
+    return { ok: true, body: await response.arrayBuffer(), type: response.headers.get("content-type") ?? "" };
+  } catch {
+    return { ok: false };
+  }
+}

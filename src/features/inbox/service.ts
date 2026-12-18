@@ -1,5 +1,6 @@
 import "server-only";
 import { generatePayment } from "@/features/payments/service";
+import { fetchChannelMedia } from "@/features/channels/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pixCodeOf, richByChannel, richSummary } from "@/features/channels/rich";
 import { channelLabels, type ChannelKind, type MetaEvent, type InboundMessage, type WhatsAppTemplate } from "@/features/channels/meta";
@@ -89,7 +90,9 @@ function toMessage(row: MessageRow, byId: Map<string, MessageRow>): InboxMessage
     text: row.body,
     at: row.created_at,
     ...(row.status && DELIVERY.includes(row.status as DeliveryStatus) ? { status: row.status as DeliveryStatus } : {}),
-    ...(row.attachment ? { attachment: { name: String(attachment.name ?? "Anexo"), size: Number(attachment.size) || 0 } } : {}),
+    /* A mídia que chegou pela Meta abre pela rota da caixa, que baixa com o token da conexão (2026-12-18, a pedido:
+       "imagem não está renderizando"); o endereço de fora nunca vai para a tela. */
+    ...(row.attachment ? { attachment: { name: String(attachment.name ?? "Anexo"), size: Number(attachment.size) || 0, ...(typeof attachment.media_id === "string" || typeof attachment.url === "string" ? { url: `/api/inbox/midia/${row.id}` } : {}) } } : {}),
     ...(reactionsOf(row.reactions).length > 0 ? { reactions: reactionsOf(row.reactions) } : {}),
     ...(quoted ? { replyTo: { id: quoted.id, text: quoted.body, author: quoted.author === "contact" ? "contact" : "agent", kind: MESSAGE_KINDS.includes(quoted.kind as MessageKind) ? (quoted.kind as MessageKind) : "text", ...(quoted.attachment ? { attachment: { name: String(object(quoted.attachment).name ?? "Anexo"), size: Number(object(quoted.attachment).size) || 0 } } : {}) } } : {}),
     ...(row.template
@@ -606,7 +609,7 @@ export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]):
         kind: event.kind,
         body: event.text,
         status: fromTeam ? "sent" : null,
-        attachment: event.attachment ? { name: event.attachment.name, mime: event.attachment.mime } : null,
+        attachment: event.attachment ? { name: event.attachment.name, mime: event.attachment.mime, ...(event.attachment.mediaId ? { media_id: event.attachment.mediaId } : {}), ...(event.attachment.url ? { url: event.attachment.url } : {}) } : null,
         created_at: event.at,
       });
       if (error) {
@@ -652,7 +655,7 @@ export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]):
         author_name: event.contactName,
         kind: event.kind,
         body: event.text,
-        attachment: event.attachment ? { name: event.attachment.name, mime: event.attachment.mime } : null,
+        attachment: event.attachment ? { name: event.attachment.name, mime: event.attachment.mime, ...(event.attachment.mediaId ? { media_id: event.attachment.mediaId } : {}), ...(event.attachment.url ? { url: event.attachment.url } : {}) } : null,
         reply_to_id: replyToId,
         created_at: event.at,
       });
@@ -741,4 +744,24 @@ export async function saveInboxAppearance(client: InboxClient, appearance: Inbox
   const { error } = await client.auth.updateUser({ data: { [APPEARANCE_KEY]: appearance } });
   if (error) return { ok: false, error: "Não deu para guardar a aparência agora. Tente de novo em instantes." };
   return { ok: true, data: appearance };
+}
+
+/**
+ * A mídia de uma mensagem recebida (2026-12-18): a conversa abre a foto pela rota `api/inbox/midia/[id]`, que chama
+ * aqui. A mensagem é lida pela sessão (a RLS confere a equipe); o arquivo vem da Meta com o token da conexão, que
+ * nunca sai do servidor. No WhatsApp, o id da mídia vira um endereço temporário que só abre com o token; no Instagram,
+ * o endereço já vem na mensagem.
+ */
+export async function readInboxMedia(client: InboxClient, admin: InboxClient, organizationId: string, messageId: string): Promise<{ ok: true; body: ArrayBuffer; type: string } | { ok: false; status: number }> {
+  const { data: message } = await client.from("inbox_messages").select("conversation_id, attachment").eq("organization_id", organizationId).eq("id", messageId).maybeSingle();
+  const attachment = message ? object(message.attachment) : {};
+  const mediaId = typeof attachment.media_id === "string" ? attachment.media_id : null;
+  const url = typeof attachment.url === "string" ? attachment.url : null;
+  if (!message || (!mediaId && !url)) return { ok: false, status: 404 };
+
+  const conversation = await readConversation(client, organizationId, message.conversation_id);
+  if (!conversation) return { ok: false, status: 404 };
+
+  const file = await fetchChannelMedia(admin, organizationId, conversation.channel, mediaId, url);
+  return file.ok ? { ok: true, body: file.body, type: file.type || (typeof attachment.mime === "string" ? attachment.mime : "application/octet-stream") } : { ok: false, status: 502 };
 }
