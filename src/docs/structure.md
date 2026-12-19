@@ -2460,3 +2460,12 @@ Pedido de 2026-12-18. Todo Pix e todo link com valor que sai da conversa cria um
   os de sempre da API; as docs de referência estavam fora do ar no dia, então a leitura é defensiva.
 - O Pix do Mercado Pago sai no cartão de pagamento do WhatsApp com a chave lida do próprio código (`readPixCode`).
 - Stripe, Asaas e Pagar.me ainda não são consultados: o link deles fica como "Aguardando" até a baixa manual.
+
+### DMs do Instagram pela API
+
+Pedido de 2026-12-18, porque a Meta não mandava o aviso das mensagens diretas. A caixa do Instagram busca as conversas
+da conta pela Graph API (`fetchInstagramDirect`: `graph.facebook.com/{conta}/conversations?platform=instagram` no login
+unificado, `graph.instagram.com/me/conversations` no login do Instagram) ao abrir e a cada minuto, enquanto está à vista,
+e grava pelo mesmo caminho do webhook, sem repetir (`syncInstagramDirect`). O do contato das últimas 24 horas entra como
+mensagem nova; o mais antigo e o que a conta mandou, como histórico. Cada busca grava no log `instagram pela API:` com a
+inscrição da conta no app (`subscribed_apps`), o caminho que respondeu e quantas conversas e mensagens vieram.

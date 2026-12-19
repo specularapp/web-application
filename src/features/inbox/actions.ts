@@ -4,7 +4,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { firstIssue, guardAction } from "@/features/organizations/context";
 import { createAdminClient } from "@/lib/supabase/server";
 import { editInboxNoteSchema, inboxMessageIdSchema, quickReplyIdSchema, reactInboxMessageSchema, sendInboxRichSchema, quickReplySchema, sendInboxMessageSchema, sendInboxTemplateSchema, startInboxConversationSchema, updateInboxConversationSchema } from "./schemas";
-import { deleteQuickReply, editInboxNote, saveInboxAppearance, reactToInboxMessage, removeInboxMessage, retryInboxMessage, sendInboxRich, saveQuickReply, sendInboxMessage, sendInboxTemplate, startInboxConversation, updateInboxConversation, type SentMessage } from "./service";
+import { syncInstagramDirect, deleteQuickReply, editInboxNote, saveInboxAppearance, reactToInboxMessage, removeInboxMessage, retryInboxMessage, sendInboxRich, saveQuickReply, sendInboxMessage, sendInboxTemplate, startInboxConversation, updateInboxConversation, type SentMessage } from "./service";
 import type { InboxConversation, MessageReaction } from "./types";
 import { appearanceSchema, type InboxAppearance } from "./appearance";
 
@@ -131,4 +131,12 @@ export async function saveInboxAppearanceAction(input: unknown): Promise<{ ok: t
   const parsed = appearanceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, ...firstIssue(parsed.error) };
   return saveInboxAppearance(guard.context.supabase, parsed.data);
+}
+
+/** Busca as DMs do Instagram pela API (2026-12-18): a caixa chama ao abrir e a cada minuto, enquanto está aberta. */
+export async function syncInstagramDirectAction(): Promise<{ ok: true; imported: number } | ActionError> {
+  const guard = await guardAction("instagram-direct-sync");
+  if (!guard.ok) return guard;
+  const synced = await syncInstagramDirect(createAdminClient(), guard.context.organizationId);
+  return synced.ok ? { ok: true, imported: synced.data.imported } : synced;
 }

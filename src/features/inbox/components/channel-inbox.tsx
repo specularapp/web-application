@@ -20,7 +20,7 @@ import { markQuoteStatusAction } from "@/features/quotes/actions";
 import { quoteMessage, type ConversationQuote } from "@/features/quotes/conversation";
 import { appointmentMessage, quoteEntry } from "../appointments";
 import { callAction } from "@/lib/action";
-import { editInboxNoteAction, reactInboxMessageAction, removeInboxMessageAction, saveInboxAppearanceAction, sendInboxRichAction, retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, updateInboxConversationAction } from "../actions";
+import { editInboxNoteAction, reactInboxMessageAction, removeInboxMessageAction, saveInboxAppearanceAction, sendInboxRichAction, retryInboxMessageAction, sendInboxMessageAction, sendInboxTemplateAction, startInboxConversationAction, syncInstagramDirectAction, updateInboxConversationAction } from "../actions";
 import { byLastMessage, fillTemplate, firstName, formatPhone, windowOpen, type InboxTab } from "../inbox";
 import type { DeliveryStatus, MessageKind, MessageQuote, MessageReaction, MessageTemplate, InboxContact, InboxConversation, InboxMessage, InboxSample } from "../types";
 import { channels, InboxChannelProvider, type ChannelId } from "../channels";
@@ -126,6 +126,30 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
     }, LIVE_REFRESH);
     return () => window.clearInterval(timer);
   }, [live, router]);
+
+  /* As DMs do Instagram pela API (2026-12-18, a pedido: "faça pela API"): a Meta não manda o aviso das mensagens
+     diretas, então a caixa do Instagram busca as conversas ao abrir e a cada minuto, enquanto está à vista. */
+  useEffect(() => {
+    if (!live || channelId !== "instagram") return;
+    let alive = true;
+    let warned = false;
+    const pull = async () => {
+      if (document.visibilityState !== "visible") return;
+      const result = await callAction(syncInstagramDirectAction());
+      if (!alive) return;
+      if (result.ok && result.imported > 0) router.refresh();
+      if (!result.ok && !warned) {
+        warned = true;
+        toast({ title: "Não deu para buscar as DMs do Instagram", description: result.error, tone: "warning" });
+      }
+    };
+    void pull();
+    const timer = window.setInterval(() => void pull(), 60_000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [live, channelId, router, toast]);
 
   /* O compromisso marcado entra na conversa como cartão, na hora; a próxima leitura da caixa traz o mesmo cartão da
      agenda, com o mesmo id, e toma o lugar deste. */

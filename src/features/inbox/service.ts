@@ -2,7 +2,8 @@ import "server-only";
 import { generatePayment } from "@/features/payments/service";
 import { readPixCode } from "@/lib/pix";
 import { createReceivable, type NewReceivable } from "@/features/payments/reconcile";
-import { fetchChannelMedia } from "@/features/channels/service";
+import { fetchChannelMedia, fetchInstagramDirect } from "@/features/channels/service";
+import { dispatchAutomationEvent } from "@/features/automations/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pixCodeOf, richByChannel, richSummary } from "@/features/channels/rich";
 import { channelLabels, type ChannelKind, type MetaEvent, type InboundMessage, type WhatsAppTemplate } from "@/features/channels/meta";
@@ -622,14 +623,14 @@ export async function recordMetaEvents(admin: InboxClient, events: MetaEvent[]):
 
     if (event.type === "echo" || event.type === "history") {
       const fromTeam = event.type === "echo" || event.fromBusiness;
-      const conversationId = await conversationFor(admin, organizationId, { type: "message", channel: "whatsapp", accountId: event.accountId, contactId: event.contactId, contactPhone: /^[0-9]{8,15}$/.test(event.contactId) ? event.contactId : null, contactName: "", messageId: event.messageId, at: event.at, kind: event.kind, text: event.text, attachment: event.attachment, replyTo: null });
+      const conversationId = await conversationFor(admin, organizationId, { type: "message", channel: event.channel, accountId: event.accountId, contactId: event.contactId, contactPhone: event.channel === "whatsapp" && /^[0-9]{8,15}$/.test(event.contactId) ? event.contactId : null, contactName: "", messageId: event.messageId, at: event.at, kind: event.kind, text: event.text, attachment: event.attachment, replyTo: null });
       if (!conversationId) continue;
       const { error } = await admin.from("inbox_messages").insert({
         organization_id: organizationId,
         conversation_id: conversationId,
         external_id: event.messageId,
         author: fromTeam ? "agent" : "contact",
-        author_name: fromTeam ? "WhatsApp Business" : "",
+        author_name: fromTeam ? (event.channel === "instagram" ? "Instagram" : "WhatsApp Business") : "",
         kind: event.kind,
         body: event.text,
         status: fromTeam ? "sent" : null,
@@ -788,4 +789,30 @@ export async function readInboxMedia(client: InboxClient, admin: InboxClient, or
 
   const file = await fetchChannelMedia(admin, organizationId, conversation.channel, mediaId, url);
   return file.ok ? { ok: true, body: file.body, type: file.type || (typeof attachment.mime === "string" ? attachment.mime : "application/octet-stream") } : { ok: false, status: 502 };
+}
+
+/**
+ * As DMs do Instagram pela API (2026-12-18, a pedido: "faça pela API"): a Meta não estava mandando o aviso das
+ * mensagens diretas, então a caixa busca as conversas da conta com o token da conexão e grava pelo mesmo caminho do
+ * webhook (o id da mensagem é único: nada se repete). O que o contato mandou nas últimas 24 horas entra como mensagem
+ * nova, com não lida, janela e automação; o mais antigo e o que a própria conta mandou entram como histórico.
+ */
+export async function syncInstagramDirect(admin: InboxClient, organizationId: string): Promise<Result<{ imported: number }>> {
+  const fetched = await fetchInstagramDirect(admin, organizationId);
+  if (!fetched.ok) return fetched;
+  const recent = Date.now() - 24 * 60 * 60_000;
+  const events: MetaEvent[] = fetched.data.map((message) =>
+    !message.fromBusiness && Date.parse(message.at) > recent
+      ? { type: "message", channel: "instagram", accountId: message.accountId, contactId: message.contactId, contactPhone: null, contactName: "", messageId: message.messageId, at: message.at, kind: message.kind, text: message.text, attachment: message.attachment, replyTo: null }
+      : { type: "history", channel: "instagram", accountId: message.accountId, contactId: message.contactId, fromBusiness: message.fromBusiness, messageId: message.messageId, at: message.at, kind: message.kind, text: message.text, attachment: message.attachment },
+  );
+  const fresh = await recordMetaEvents(admin, events);
+  /* Só o que acabou de chegar dispara a automação, como no webhook: a busca não responde mensagem velha. */
+  for (const message of fresh) {
+    if (message.channel !== "instagram" || !message.text || message.handedOff || Date.now() - Date.parse(message.at) > 10 * 60_000) continue;
+    await dispatchAutomationEvent(message.organizationId, "instagram_message", {
+      mensagem: { texto: message.text, de: message.contactPhone ?? message.contactId, nome: message.contactName, canal: message.channel },
+    }).catch((error: unknown) => console.error("automação de mensagem falhou:", error));
+  }
+  return { ok: true, data: { imported: fresh.length } };
 }

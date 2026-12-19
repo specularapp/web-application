@@ -397,7 +397,7 @@ export type ReadUntil = { type: "read_until"; channel: ChannelKind; accountId: s
  */
 export type OutboundEcho = { type: "echo"; channel: "whatsapp"; accountId: string; contactId: string; messageId: string; at: string; kind: InboundKind; text: string; attachment: InboundAttachment | null };
 
-export type HistoryMessage = { type: "history"; channel: "whatsapp"; accountId: string; contactId: string; fromBusiness: boolean; messageId: string; at: string; kind: InboundKind; text: string; attachment: InboundAttachment | null };
+export type HistoryMessage = { type: "history"; channel: "whatsapp" | "instagram"; accountId: string; contactId: string; fromBusiness: boolean; messageId: string; at: string; kind: InboundKind; text: string; attachment: InboundAttachment | null };
 
 export type ContactSync = { type: "contact_sync"; channel: "whatsapp"; accountId: string; contactId: string; name: string; removed: boolean };
 

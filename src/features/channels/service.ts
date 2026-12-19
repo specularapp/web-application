@@ -363,3 +363,80 @@ export async function fetchChannelMedia(admin: ChannelsClient, organizationId: s
     return { ok: false };
   }
 }
+
+/** Uma mensagem direta do Instagram lida pela API, no formato que a caixa grava. */
+export type InstagramDirectMessage = { accountId: string; contactId: string; fromBusiness: boolean; messageId: string; at: string; kind: "text" | "image" | "audio" | "document"; text: string; attachment: { name: string; mime: string | null; url?: string | null } | null };
+
+const DIRECT_FIELDS = "id,updated_time,participants,messages.limit(25){id,created_time,from,to,message,attachments}";
+
+/**
+ * As conversas diretas do Instagram pela API (2026-12-18): o login unificado lê em `graph.facebook.com/{conta}`, e o
+ * login do Instagram em `graph.instagram.com/me`; o caminho que responder vale. Cada busca grava no log a inscrição da
+ * conta no app (`subscribed_apps`) e o que veio, para saber se a Meta deveria estar mandando o aviso das DMs.
+ */
+export async function fetchInstagramDirect(admin: ChannelsClient, organizationId: string): Promise<{ ok: true; data: InstagramDirectMessage[] } | { ok: false; error: string }> {
+  const connection = await openConnection(admin, organizationId, "instagram");
+  if (!connection.ok) return { ok: false, error: connection.error };
+  const account = connection.externalId;
+  const base = connection.unified ? facebookGraph : instagramGraph;
+
+  const subscribed = await graph(base(connection.unified ? `${account}/subscribed_apps` : "me/subscribed_apps"), { method: "GET", token: connection.token });
+  const paths = connection.unified
+    ? [facebookGraph(`${account}/conversations?platform=instagram&fields=${DIRECT_FIELDS}&limit=25`), instagramGraph(`${account}/conversations?platform=instagram&fields=${DIRECT_FIELDS}&limit=25`)]
+    : [instagramGraph(`me/conversations?platform=instagram&fields=${DIRECT_FIELDS}&limit=25`)];
+
+  let listed: Awaited<ReturnType<typeof graph>> | null = null;
+  let used = "";
+  for (const path of paths) {
+    listed = await graph(path, { method: "GET", token: connection.token });
+    used = path.split("?")[0];
+    if (listed.ok) break;
+  }
+  const record = (value: unknown) => (value && typeof value === "object" ? (value as Record<string, unknown>) : {});
+  const list = (value: unknown) => (Array.isArray(value) ? value.map(record) : []);
+  const conversations = listed?.ok ? list(listed.data.data) : [];
+
+  const messages: InstagramDirectMessage[] = [];
+  for (const conversation of conversations) {
+    const people = list(record(conversation.participants).data).map((person) => String(person.id ?? ""));
+    const contact = people.find((id) => id && id !== account) ?? "";
+    for (const message of list(record(conversation.messages).data)) {
+      const from = String(record(message.from).id ?? "");
+      const id = String(message.id ?? "");
+      if (!id || !from) continue;
+      const fromBusiness = from === account || (contact !== "" && from !== contact);
+      const contactId = fromBusiness ? String(list(record(message.to).data)[0]?.id ?? contact) : from;
+      if (!contactId) continue;
+      const files = list(record(message.attachments).data);
+      const file = files[0];
+      const image = file ? String(record(file.image_data).url ?? "") : "";
+      const body = String(message.message ?? "");
+      if (!body && !file) continue;
+      messages.push({
+        accountId: account,
+        contactId,
+        fromBusiness,
+        messageId: id,
+        at: new Date(String(message.created_time ?? Date.now())).toISOString(),
+        kind: !body && image ? "image" : !body && file ? "document" : "text",
+        text: body.slice(0, 4096),
+        attachment: !body && file ? { name: image ? "Imagem" : String(file.name ?? "Anexo"), mime: String(file.mime_type ?? "") || null, url: image || String(file.file_url ?? "") || null } : null,
+      });
+    }
+  }
+
+  console.info(
+    "instagram pela API:",
+    JSON.stringify({
+      conta: account,
+      login: connection.unified ? "unificado" : "instagram",
+      inscricao: subscribed.ok ? subscribed.data : subscribed.error,
+      caminho: used,
+      conversas: conversations.length,
+      mensagens: messages.length,
+      erro: listed && !listed.ok ? listed.error : null,
+    }),
+  );
+  if (listed && !listed.ok) return { ok: false, error: `A Meta não deixou ler as conversas: ${listed.error}` };
+  return { ok: true, data: messages };
+}
