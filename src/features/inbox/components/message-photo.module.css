@@ -92,17 +92,67 @@
   opacity: 0;
 }
 
-/* A foto inteira, por cima da conversa, sem cortar. */
+/* A foto inteira: a tela toda escura e a foto no centro, nos dois eixos, sem cortar e sem passar da tela. */
 .viewer {
+  position: fixed;
+  inset: 0;
   display: grid;
   place-items: center;
-  padding: 0 var(--space-5) var(--space-5);
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: calc(var(--space-12) + var(--space-4)) var(--space-4) var(--space-6);
+  margin: 0;
+  background: rgb(0 0 0 / 0.88);
+  border: 0;
 }
 
-.viewer img {
+.viewer:not([open]) {
+  display: none;
+}
+
+.viewer::backdrop {
+  background: transparent;
+}
+
+.viewerBackdrop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  cursor: zoom-out;
+  background: transparent;
+  border: 0;
+}
+
+.viewerPhoto {
+  position: relative;
+  z-index: 1;
   display: block;
-  max-width: 100%;
-  max-height: min(78vh, 60rem);
+  max-width: min(100%, 72rem);
+  max-height: 100%;
   object-fit: contain;
   border-radius: var(--radius-lg);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.45);
+}
+
+.viewerBar {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-4);
+  right: var(--space-4);
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .viewer[open] {
+    animation: viewerIn var(--duration-fast) var(--ease-settle);
+  }
+}
+
+@keyframes viewerIn {
+  from {
+    opacity: 0;
+  }
 }

@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogHeader } from "@/components/ui/dialog";
-import { ArrowClockwiseIcon, ArrowSquareOutIcon, ImageIcon } from "@/components/ui/icon";
+import { ArrowClockwiseIcon, ArrowSquareOutIcon, ImageIcon, XIcon } from "@/components/ui/icon";
 import styles from "./message-photo.module.css";
 
 /**
@@ -48,21 +47,47 @@ export function MessagePhoto({ url, name }: { url: string; name: string }) {
         <img key={attempt} className={styles.photo} src={src} alt={label} decoding="async" onLoad={() => setState("ready")} onError={() => setState("error")} />
       </button>
 
-      <Dialog open={open} onClose={() => setOpen(false)} label={label} size="xl" surface="solid">
-        <DialogHeader
-          title={label}
-          onClose={() => setOpen(false)}
-          actions={
-            <Button variant="outline" size="sm" radius="md" iconStart={<ArrowSquareOutIcon />} href={src} target="_blank" rel="noreferrer">
-              Abrir em outra aba
-            </Button>
-          }
-        />
-        <div className={styles.viewer}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={label} />
-        </div>
-      </Dialog>
+      {open && <PhotoViewer src={src} label={label} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/**
+ * A foto inteira por cima de tudo (2026-12-18, a pedido: "faça a imagem aberta ficar alinhada corretamente"): o
+ * `<dialog>` nativo na camada de cima, fundo escuro na tela toda e a foto no centro, nos dois eixos, sem cortar. Esc,
+ * o fechar e o clique fora fecham; o foco volta para a foto da conversa.
+ */
+function PhotoViewer({ src, label, onClose }: { src: string; label: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className={styles.viewer}
+      aria-label={label}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      {/* O fundo inteiro é o fechar: clicar fora da foto sai. */}
+      <button type="button" className={styles.viewerBackdrop} aria-label="Fechar a foto" tabIndex={-1} onClick={onClose} />
+      <div className={styles.viewerBar}>
+        <Button variant="secondary" size="sm" radius="md" iconStart={<ArrowSquareOutIcon />} href={src} target="_blank" rel="noreferrer">
+          Abrir em outra aba
+        </Button>
+        <Button variant="secondary" size="sm" radius="md" iconOnly aria-label="Fechar a foto" onClick={onClose}>
+          <XIcon />
+        </Button>
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={styles.viewerPhoto} src={src} alt={label} />
+    </dialog>
   );
 }
