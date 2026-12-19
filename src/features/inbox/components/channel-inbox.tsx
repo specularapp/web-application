@@ -385,6 +385,7 @@ export function ChannelInbox({ channel: channelId, sample, live = false, demo = 
     if (result.data.error) toast({ title: `O ${channel.name} não entregou`, description: result.data.error, tone: "danger" });
     else if (result.data.fallback) toast({ title: "O Pix saiu como texto", description: "A conta do WhatsApp não está habilitada para pagamentos: o contato recebeu o código copia e cola.", tone: "warning" });
     if (result.data.qrError) toast({ title: "O QR Code do Pix não saiu", description: result.data.qrError, tone: "warning" });
+    if (result.data.receivableError) toast({ title: "A conta a receber não foi criada", description: `${result.data.receivableError} Lance em Financeiro, Contas a receber.`, tone: "warning" });
   };
 
   /* ---------- Reagir, copiar, editar nota e apagar (2026-12-14) ---------- */

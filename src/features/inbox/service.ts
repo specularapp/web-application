@@ -1,6 +1,7 @@
 import "server-only";
 import { generatePayment } from "@/features/payments/service";
 import { readPixCode } from "@/lib/pix";
+import { createReceivable, type NewReceivable } from "@/features/payments/reconcile";
 import { fetchChannelMedia } from "@/features/channels/service";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pixCodeOf, richByChannel, richSummary } from "@/features/channels/rich";
@@ -292,7 +293,7 @@ export async function retryInboxMessage(client: InboxClient, admin: InboxClient,
  * Uma mensagem além do texto numa conversa (2026-12-14): o Pix e o botão com link. Fica guardada com o texto e os botões que o balão mostra, e sai pela
  * Meta como o tipo de verdade. Dentro da janela de 24 horas, como o texto.
  */
-export async function sendInboxRich(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: SendInboxRichInput): Promise<Result<SentMessage & { fallback: boolean; qrError: string | null }>> {
+export async function sendInboxRich(client: InboxClient, admin: InboxClient, organizationId: string, author: Author, input: SendInboxRichInput): Promise<Result<SentMessage & { fallback: boolean; qrError: string | null; receivableError: string | null }>> {
   const conversation = await readConversation(client, organizationId, input.conversationId);
   if (!conversation) return { ok: false, error: "Conversa não encontrada." };
   if (!richByChannel[conversation.channel].includes(input.message.type)) return { ok: false, error: `O ${channelLabels[conversation.channel]} não manda esse tipo de mensagem.` };
@@ -303,7 +304,7 @@ export async function sendInboxRich(client: InboxClient, admin: InboxClient, org
   /* A cobrança gerada na conta de recebimento da equipe (2026-12-15): o Pix do Mercado Pago traz o código, e o link de
      pagamento traz o endereço do provedor. Falhou, nada sai para o contato. */
   let message = input.message;
-  let payment: { provider: string; id: string } | null = null;
+  let payment: { provider: string; id: string; reference: string } | null = null;
   if (message.type === "pix" && message.provider) {
     const generated = await generatePayment(admin, organizationId, { provider: message.provider, kind: "pix", amount: message.amount, title: message.description || `Pix para ${conversation.contact_name || "o cliente"}`, payerEmail: message.payerEmail, payerName: conversation.contact_name || null });
     if (!generated.ok) return generated;
@@ -311,14 +312,14 @@ export async function sendInboxRich(client: InboxClient, admin: InboxClient, org
        texto (2026-12-18, a pedido: "Pix não envia certo nativamente"). Sem chave no código, sai como texto. */
     const read = generated.data.code ? readPixCode(generated.data.code) : null;
     message = { ...message, code: generated.data.code ?? undefined, key: read?.key ?? "", keyType: read?.keyType ?? message.keyType, merchantName: read?.merchantName.slice(0, 25) ?? "", merchantCity: read?.merchantCity.slice(0, 15) ?? "" };
-    payment = { provider: generated.data.provider, id: generated.data.externalId };
+    payment = { provider: generated.data.provider, id: generated.data.externalId, reference: generated.data.reference };
   }
   if (message.type === "link" && message.payment) {
     const generated = await generatePayment(admin, organizationId, { provider: message.payment.provider, kind: "link", amount: message.payment.amount, title: message.text.slice(0, 120) });
     if (!generated.ok) return generated;
     if (!generated.data.url) return { ok: false, error: "O provedor não devolveu o link de pagamento." };
     message = { ...message, url: generated.data.url };
-    payment = { provider: generated.data.provider, id: generated.data.externalId };
+    payment = { provider: generated.data.provider, id: generated.data.externalId, reference: generated.data.reference };
   }
 
   /* O identificador do pedido no Pix e do BR Code: letras e números, único por mensagem. */
@@ -354,7 +355,26 @@ export async function sendInboxRich(client: InboxClient, admin: InboxClient, org
   if (sent.ok) await takeOver(client, conversation.id, "Respondida pela equipe");
   const settled = (await settle(admin, created.id, sent)) ?? created;
   const qrError = sent.ok && "qr" in sent && sent.qr && !sent.qr.ok ? (sent.qr.error ?? "A Meta não aceitou a imagem.") : null;
-  return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error, fallback: sent.ok && Boolean(sent.fallback), qrError } };
+
+  /* Todo Pix e todo link com valor que saiu vira conta a receber e movimentação de recebimento (2026-12-18, a pedido:
+     "quando é gerado um Pix na conversa, precisa criar por padrão um contas a receber"). */
+  let receivableError: string | null = null;
+  if (sent.ok && (message.type === "pix" || message.payment)) {
+    const created = await createReceivable(client, admin, organizationId, author.userId, {
+      provider: (payment?.provider as NewReceivable["provider"] | undefined) ?? "chave",
+      kind: message.type,
+      reference: payment?.reference ?? reference,
+      externalId: payment?.id ?? null,
+      amount: message.type === "pix" ? message.amount : (message.payment?.amount ?? 0),
+      title: message.type === "pix" ? message.description || "Pix" : message.text,
+      contactName: conversation.contact_name || "",
+      channelName: channelLabels[conversation.channel],
+      howToPay: message.type === "pix" ? pixCodeOf(message, reference) : message.url,
+      conversationId: conversation.id,
+    });
+    if (!created.ok) receivableError = created.error;
+  }
+  return { ok: true, data: { message: toMessage(settled, new Map()), error: sent.ok ? null : sent.error, fallback: sent.ok && Boolean(sent.fallback), qrError, receivableError } };
 }
 
 /* A mensagem e a conversa dela, lidas pela sessão (a policy de leitura confere a equipe), mais se a pessoa escreve. */

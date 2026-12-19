@@ -2444,3 +2444,19 @@ exposta por `actions.ts` e por `api/v1/integracoes/recebimentos`.
   o seletor da chave salva mostra a logo do banco e a chave formatada (`formatPixKey`).
 - A conexão é por chave, e não por OAuth: o login com a conta (Stripe Connect, OAuth do Mercado Pago) depende de um app
   da plataforma registrado em cada provedor.
+
+### Conciliação dos recebimentos e conta a receber pela conversa
+
+Pedido de 2026-12-18. Todo Pix e todo link com valor que sai da conversa cria uma **conta a receber** no financeiro
+(pela sessão de quem enviou) e uma **movimentação** em `payment_transactions` (migração
+`integrations/add_payment_transactions`, só o servidor grava), ligadas. Regra em `features/payments/reconcile.ts`.
+
+- O Mercado Pago avisa cada pagamento em `api/recebimentos/mercadopago?equipe=<id>` (`notification_url` do Pix e do
+  link); o pagamento é relido na API com a chave da equipe antes de valer.
+- Ao abrir Recebimentos (ou em Atualizar), a sessão atualiza o que está pendente e **concilia** o que foi pago: baixa
+  a conta a receber na data do pagamento, na conta bancária do Mercado Pago (ou na padrão), e lança a tarifa como
+  despesa. A tela mostra cobrado, tarifas, líquido, aguardando e a data de liberação de cada um.
+- Os campos lidos do Mercado Pago (`fee_details`, `transaction_details.net_received_amount`, `money_release_date`) são
+  os de sempre da API; as docs de referência estavam fora do ar no dia, então a leitura é defensiva.
+- O Pix do Mercado Pago sai no cartão de pagamento do WhatsApp com a chave lida do próprio código (`readPixCode`).
+- Stripe, Asaas e Pagar.me ainda não são consultados: o link deles fica como "Aguardando" até a baixa manual.

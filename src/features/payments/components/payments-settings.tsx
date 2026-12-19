@@ -4,7 +4,7 @@ import { ArrowCounterClockwiseIcon, ArrowSquareOutIcon, CalendarBlankIcon, Cards
 import { formatDistanceStrict, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale/pt-BR";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PageToolbar } from "@/components/layout/page-toolbar";
 import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
@@ -24,8 +24,11 @@ import { SettingsPage } from "@/features/settings/components/settings-page";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/use-media-query";
 import { callAction } from "@/lib/action";
 import { slugify } from "@/lib/utils/slug";
-import { connectPaymentAction, disconnectPaymentAction } from "../actions";
-import { ofProvider, paymentProviders, paymentProviderValues, providerName, type PaymentConnectionView, type PaymentProvider } from "../providers";
+import { connectPaymentAction, disconnectPaymentAction, reconcilePaymentsAction } from "../actions";
+import type { PaymentTransactionView } from "../reconcile";
+import { BrandIcon } from "@/components/ui/brand-icon";
+import { formatMoney } from "@/lib/utils/format";
+import { isPaymentProvider, ofProvider, paymentProviders, paymentProviderValues, providerName, type PaymentConnectionView, type PaymentProvider } from "../providers";
 import { ProviderLogo } from "./provider-logo";
 import styles from "./payments-settings.module.css";
 
@@ -46,7 +49,7 @@ const makesLabel = (provider: PaymentProvider) => (paymentProviders[provider].ma
  * o clique abre a janela em segmentos, com a conta conectada e a aba Conectar, onde vai a chave. A chave é conferida no
  * provedor antes de ser guardada, cifrada, e nunca volta para a tela.
  */
-export function PaymentsSettings({ connections, canManage, ai }: { connections: PaymentConnectionView[]; canManage: boolean; ai: AiUsage }) {
+export function PaymentsSettings({ connections, transactions, canManage, ai }: { connections: PaymentConnectionView[]; transactions: PaymentTransactionView[]; canManage: boolean; ai: AiUsage }) {
   const router = useRouter();
   const { toast } = useToast();
   const [openProvider, setOpenProvider] = useState<PaymentProvider | null>(null);
@@ -153,6 +156,8 @@ export function PaymentsSettings({ connections, canManage, ai }: { connections: 
           Só o dono e os administradores conectam contas de recebimento.
         </Text>
       )}
+
+      <Reconciliation transactions={transactions} />
 
       {opened && (
         <PaymentWindow
@@ -297,5 +302,100 @@ function ConnectForm({ provider, connected, onSaved }: { provider: PaymentProvid
         </Button>
       </div>
     </form>
+  );
+}
+
+const statusLabels: Record<PaymentTransactionView["status"], { label: string; tone: "success" | "neutral" | "warning" | "danger" }> = {
+  pending: { label: "Aguardando", tone: "neutral" },
+  paid: { label: "Pago", tone: "success" },
+  failed: { label: "Recusado", tone: "danger" },
+  refunded: { label: "Devolvido", tone: "warning" },
+  cancelled: { label: "Cancelado", tone: "neutral" },
+};
+
+/**
+ * A conciliação (2026-12-18, a pedido: "o tanto cobrado e o quanto recebeu"): o que se cobrou, as tarifas do provedor,
+ * o líquido e o que ainda está para entrar, e cada Pix ou link da conversa numa linha. Ao abrir, a tela pede ao
+ * servidor para atualizar com o provedor e conciliar o que foi pago (baixa da conta a receber e tarifa como despesa).
+ */
+function Reconciliation({ transactions }: { transactions: PaymentTransactionView[] }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [syncing, setSyncing] = useState(false);
+  const started = useRef(false);
+
+  const paid = transactions.filter((entry) => entry.status === "paid");
+  const sum = (list: PaymentTransactionView[], pick: (entry: PaymentTransactionView) => number) => list.reduce((total, entry) => total + pick(entry), 0);
+  const figures = [
+    { label: "Cobrado e pago", value: sum(paid, (entry) => entry.amount) },
+    { label: "Tarifas", value: sum(paid, (entry) => entry.fee) },
+    { label: "Líquido recebido", value: sum(paid, (entry) => entry.net ?? entry.amount - entry.fee) },
+    { label: "Aguardando pagamento", value: sum(transactions.filter((entry) => entry.status === "pending"), (entry) => entry.amount) },
+  ];
+
+  const sync = async (quiet: boolean) => {
+    setSyncing(true);
+    const result = await callAction(reconcilePaymentsAction());
+    setSyncing(false);
+    if (!result.ok) {
+      if (!quiet) toast({ title: "Não deu para atualizar", description: result.error, tone: "danger" });
+      return;
+    }
+    if (result.updated > 0 || result.reconciled > 0) {
+      toast({ title: "Recebimentos atualizados", description: result.reconciled > 0 ? `${result.reconciled} ${result.reconciled === 1 ? "pagamento conciliado" : "pagamentos conciliados"} no financeiro.` : "As situações foram atualizadas com o provedor.", tone: "success" });
+      router.refresh();
+    } else if (!quiet) {
+      toast({ title: "Tudo em dia", description: "Nenhum pagamento novo no provedor.", tone: "neutral" });
+    }
+  };
+
+  /* Ao abrir, concilia sozinho quando há o que conferir. */
+  useEffect(() => {
+    if (started.current || !transactions.some((entry) => !entry.reconciled && entry.status !== "failed" && entry.status !== "cancelled")) return;
+    started.current = true;
+    void sync(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- roda uma vez, na abertura
+  }, []);
+
+  const columns: DataTableColumn<PaymentTransactionView>[] = [
+    { id: "title", header: "Recebimento", cell: (row) => <DataTableTitle title={row.title || (row.kind === "pix" ? "Pix" : "Link de pagamento")} media={isPaymentProvider(row.provider) ? <ProviderLogo provider={row.provider} /> : <BrandIcon name="pix" color className={styles.pixMark} />} caption={`${row.kind === "pix" ? "Pix" : "Link"}${isPaymentProvider(row.provider) ? `, ${paymentProviders[row.provider].label}` : ", chave da conta"}`} /> },
+    { id: "status", header: "Situação", cell: (row) => <DataTableStatus tone={statusLabels[row.status].tone}>{row.status === "paid" && !row.reconciled ? "Pago, a conciliar" : row.status === "paid" ? "Conciliado" : statusLabels[row.status].label}</DataTableStatus> },
+    { id: "amount", header: "Cobrado", cell: (row) => formatMoney(row.amount) },
+    { id: "fee", header: "Tarifa", hideBelow: "md", cell: (row) => (row.status === "paid" ? formatMoney(row.fee) : <span className={styles.muted}>—</span>) },
+    { id: "net", header: "Líquido", cell: (row) => (row.status === "paid" ? <strong>{formatMoney(row.net ?? row.amount - row.fee)}</strong> : <span className={styles.muted}>—</span>) },
+    { id: "release", header: "Liberação", hideBelow: "lg", cell: (row) => (row.releaseAt ? <DataTableDate iso={row.releaseAt.slice(0, 10)} /> : <span className={styles.muted}>—</span>) },
+    { id: "created", header: "Gerado em", hideBelow: "lg", cell: (row) => <DataTableDate iso={row.createdAt.slice(0, 10)} /> },
+  ];
+
+  return (
+    <section className={styles.reconcile} aria-labelledby="conciliacao">
+      <div className={styles.reconcileHead}>
+        <Text as="h2" id="conciliacao" variant="title3" weight="semibold">
+          Conciliação
+        </Text>
+        <Button variant="outline" size="sm" radius="md" iconStart={<ArrowCounterClockwiseIcon />} loading={syncing} onClick={() => void sync(false)}>
+          Atualizar
+        </Button>
+      </div>
+      <dl className={styles.figures}>
+        {figures.map((figure) => (
+          <div key={figure.label}>
+            <dt>{figure.label}</dt>
+            <dd>{formatMoney(figure.value)}</dd>
+          </div>
+        ))}
+      </dl>
+      <DataTable
+        label="Recebimentos gerados na conversa"
+        rows={transactions}
+        rowKey={(row) => row.id}
+        columns={columns}
+        onRowClick={(row) => row.chargeId && router.push("/financeiro/a-receber")}
+        empty={<EmptyState icon={CurrencyCircleDollarIcon} title="Nenhum recebimento ainda" description="Cada Pix ou link de pagamento enviado na conversa aparece aqui, com a tarifa e o líquido quando o cliente pagar." size="sm" />}
+      />
+      <Text variant="caption1" tone="secondary">
+        A tarifa é o que o provedor descontou. Impostos da sua empresa, como a nota fiscal, não entram aqui: o provedor não os desconta.
+      </Text>
+    </section>
   );
 }

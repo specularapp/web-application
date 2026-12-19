@@ -12,5 +12,5 @@ export const metadata = createMetadata({
 
 export default async function PaymentsPage() {
   const [data, ai] = await Promise.all([getPaymentsSettings(), getAiUsageData()]);
-  return <PaymentsSettings connections={data.connections} canManage={data.canManage} ai={ai} />;
+  return <PaymentsSettings connections={data.connections} transactions={data.transactions} canManage={data.canManage} ai={ai} />;
 }

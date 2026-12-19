@@ -4748,6 +4748,101 @@ export type Database = {
           },
         ]
       }
+      payment_transactions: {
+        Row: {
+          amount: number
+          charge_id: string | null
+          conversation_id: string | null
+          created_at: string
+          created_by: string | null
+          external_id: string | null
+          fee: number
+          id: string
+          kind: string
+          net: number | null
+          organization_id: string
+          paid_at: string | null
+          payment_id: string | null
+          provider: string
+          provider_status: string | null
+          reconciled_at: string | null
+          reference: string
+          release_at: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          charge_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          external_id?: string | null
+          fee?: number
+          id?: string
+          kind: string
+          net?: number | null
+          organization_id: string
+          paid_at?: string | null
+          payment_id?: string | null
+          provider: string
+          provider_status?: string | null
+          reconciled_at?: string | null
+          reference: string
+          release_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          charge_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          external_id?: string | null
+          fee?: number
+          id?: string
+          kind?: string
+          net?: number | null
+          organization_id?: string
+          paid_at?: string | null
+          payment_id?: string | null
+          provider?: string
+          provider_status?: string | null
+          reconciled_at?: string | null
+          reference?: string
+          release_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_transactions_charge_id_fkey"
+            columns: ["charge_id"]
+            isOneToOne: false
+            referencedRelation: "charges"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_transactions_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "inbox_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_transactions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_entitlements: {
         Row: {
           created_at: string

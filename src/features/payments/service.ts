@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { openSecret, sealSecret } from "@/features/credentials/crypto";
+import { siteConfig } from "@/lib/metadata";
 import { isPixCode } from "@/lib/pix";
 import type { Database } from "@/types/database";
 import { isPaymentProvider, ofProvider, paymentProviders, providerName, type PaymentConnectionView, type PaymentProvider } from "./providers";
@@ -18,7 +19,7 @@ import type { ConnectPaymentInput, GeneratePaymentInput } from "./schemas";
 export type PaymentsClient = SupabaseClient<Database>;
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
-export type GeneratedPayment = { provider: PaymentProvider; externalId: string; url: string | null; code: string | null };
+export type GeneratedPayment = { provider: PaymentProvider; externalId: string; url: string | null; code: string | null; reference: string };
 
 const TIMEOUT = 15_000;
 
@@ -107,7 +108,9 @@ async function inspectKey(provider: PaymentProvider, secret: string): Promise<Re
   return refused(last.status, last.ok ? "" : last.error);
 }
 
-async function generateWith(provider: PaymentProvider, secret: string, input: GeneratePaymentInput, reference: string): Promise<Result<GeneratedPayment>> {
+async function generateWith(provider: PaymentProvider, secret: string, input: GeneratePaymentInput, reference: string, organizationId: string): Promise<Result<Omit<GeneratedPayment, "reference">>> {
+  /* O aviso do Mercado Pago volta para a rota da casa, com a equipe; o pagamento é relido na API antes de valer. */
+  const notificationUrl = `${siteConfig.url}/api/recebimentos/mercadopago?equipe=${organizationId}`;
   const fail = (error: string) => ({ ok: false as const, error: `${paymentProviders[provider].label}: ${error}` });
 
   if (provider === "stripe") {
@@ -134,6 +137,7 @@ async function generateWith(provider: PaymentProvider, secret: string, input: Ge
           payment_method_id: "pix",
           installments: 1,
           external_reference: reference,
+          notification_url: notificationUrl,
           payer: { email: input.payerEmail, ...(input.payerName ? { first_name: input.payerName.split(" ")[0] } : {}) },
         }),
       });
@@ -146,7 +150,7 @@ async function generateWith(provider: PaymentProvider, secret: string, input: Ge
     const preference = await call("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",
       headers: mercadoHeaders(secret),
-      body: JSON.stringify({ items: [{ id: reference, title: input.title, quantity: 1, unit_price: reais(input.amount), currency_id: "BRL" }], external_reference: reference }),
+      body: JSON.stringify({ items: [{ id: reference, title: input.title, quantity: 1, unit_price: reais(input.amount), currency_id: "BRL" }], external_reference: reference, notification_url: notificationUrl }),
     });
     if (!preference.ok) return fail(preference.error);
     return { ok: true, data: { provider, externalId: text(preference.body.id), url: text(preference.body.init_point) || null, code: null } };
@@ -249,5 +253,6 @@ export async function generatePayment(admin: PaymentsClient, organizationId: str
   if (!secret) return { ok: false, error: `A chave ${ofProvider(input.provider)} foi conectada em outro ambiente (produção ou local). Conecte a conta de novo aqui, em Configurações, Recebimentos.` };
 
   const reference = `spc${Date.now().toString(36)}${crypto.randomUUID().slice(0, 8)}`;
-  return generateWith(input.provider, secret, input, reference);
+  const generated = await generateWith(input.provider, secret, input, reference, organizationId);
+  return generated.ok ? { ok: true, data: { ...generated.data, reference } } : generated;
 }

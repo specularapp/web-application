@@ -54,3 +54,48 @@
   width: 0.875rem;
   height: 0.875rem;
 }
+
+/* A conciliação: o título com o atualizar, os números em uma linha e a tabela. */
+.reconcile {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-6);
+  margin-top: var(--space-2);
+  border-top: 0.0625rem solid var(--color-separator);
+}
+
+.reconcileHead {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.figures div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.figures dt {
+  font-size: var(--text-footnote);
+  color: var(--color-label-secondary);
+}
+
+.figures dd {
+  margin: 0;
+  font-size: var(--text-title-2);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.pixMark.pixMark {
+  width: 1.5rem;
+  height: 1.5rem;
+}

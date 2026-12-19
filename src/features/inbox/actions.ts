@@ -37,7 +37,7 @@ export async function retryInboxMessageAction(input: unknown): Promise<{ ok: tru
 }
 
 /** Uma mensagem além do texto: pergunta com opções, Pix, link, localização, pedir localização ou contato (2026-12-14). */
-export async function sendInboxRichAction(input: unknown): Promise<{ ok: true; data: SentMessage & { fallback: boolean; qrError: string | null } } | ActionError> {
+export async function sendInboxRichAction(input: unknown): Promise<{ ok: true; data: SentMessage & { fallback: boolean; qrError: string | null; receivableError: string | null } } | ActionError> {
   const guard = await guardAction("inbox-rich");
   if (!guard.ok) return { ok: false, error: guard.error };
   const parsed = sendInboxRichSchema.safeParse(input);
